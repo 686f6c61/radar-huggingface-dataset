@@ -2,94 +2,96 @@
 
 ## Resumen
 
-`qwen3-1.7b-sand-nudge` es un artefacto de vector de direccionamiento de activaciones (steering vector) publicado por el usuario sand-steer, no un modelo de lenguaje completo. Se asocia al modelo base `mlx-community/Qwen3-1.7B-bf16` (Qwen3 de 1.700 millones de parametros en formato MLX bf16) y contiene el "thinking nudge" que emplea el metodo SAND (Steerable Activation Nudge Decoding) descrito en el articulo arXiv:2612.35187.
+`sand-steer/qwen3-1.7b-sand-nudge` es un artefacto de vector de activacion (steering vector) que el autor publica junto al articulo *Weight-Space Programming Doesn't Replace Thinking, But It Can Decide When to Think: Steerable Activation Nudge Decoding* (arXiv:2612.35187). No es un modelo completo: contiene un unico vector `float32` de 2.048 valores que se anade una sola vez, en la capa 11 del decodificador y en el token de inicio de respuesta, a la representacion de un borrador generado en modo "thinking-off" del modelo base Qwen3-1.7B en formato MLX (`mlx-community/Qwen3-1.7B-bf16`).
 
-SAND aborda el coste computacional de los modelos de razonamiento hibrido: en lugar de generar siempre una traza de razonamiento larga (thinking-on), decodifica dos borradores en modo thinking-off —uno plano y otro con un vector sumado una sola vez en el token de inicio de respuesta— y solo recurre al modo thinking-on cuando ambos borradores discrepan. El vector se obtiene de forma cerrada como diferencia de medias entre activaciones thinking-off y thinking-on sobre un pequeno conjunto de ajuste de GSM8K, sin entrenamiento por gradientes ni modificacion de pesos.
+El vector se obtiene de forma cerrada como diferencia de medias entre activaciones de modo thinking-off y thinking-on sobre preguntas dificiles del conjunto de entrenamiento de GSM8K. El metodo SAND decodifica dos borradores thinking-off (uno normal y otro con el nudge), responde directamente si ambos coinciden y, si discrepan o no hay respuesta extraible, recurre a una fila thinking-on. No requiere entrenamiento por gradiente ni modificacion de pesos.
 
-Su relevancia es metodologica: demuestra que un desplazamiento de 2.048 dimensiones en la salida de la capa 11 del decodificador puede reducir el numero de tokens generados entre un 29% y un 41% manteniendo la precision en tareas aritmeticas, lo que resulta util para evaluar tecnicas de test-time compute en entornos con recursos limitados.
+Su relevancia es practica: permitir que un modelo hibrido de razonamiento decida *cuando* pensar sin reentrenar, reduciendo el coste de tokens. En las cifras del articulo, SAND mantiene precision cercana al modo thinking-on con una fraccion de los tokens: 89,7% en GSM8K con el 59% de tokens, y 90,1% en MATH-500 niveles 1-4 con el 71% de tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo: vector de direccionamiento de activaciones (float32, 2.048 valores) aplicado sobre el modelo base Qwen3-1.7B (transformer decoder-only) |
-| Parametros totales | No disponible para el artefacto; el modelo base Qwen3-1.7B tiene 1.700 millones de parametros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (depende del modelo base) |
-| Tipos de cuantizacion | No disponible; el checkpoint base referenciado es bf16 |
-| Idiomas soportados | No disponibles |
-| Licencia | EPL-2.0 (el modelo base conserva su propia licencia) |
-| Formato de pesos | `nudge.npz` (NPZ con un vector float32) y `manifest.json` (formato `sand-nudge/1`); el modelo base en formato MLX |
+| Arquitectura | Vector de steering (steering vector) para Qwen3-1.7B; no es un modelo de red neuronal |
+| Parametros totales | No aplica: vector de 2.048 valores float32 (repo de 0,0 GB) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (depende del modelo base) |
+| Tipos de cuantizacion | No disponible; el artefacto es un vector float32 en `nudge.npz` |
+| Idiomas soportados | No disponibles (no declarados) |
+| Licencia | EPL-2.0; el modelo base conserva su propia licencia |
+| Formato de pesos | `nudge.npz` (NumPy, vector float32) + `manifest.json` (formato `sand-nudge/1`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena pesos: el vector se calcula en forma cerrada como la diferencia de medias entre activaciones thinking-off y thinking-on sobre preguntas dificiles del conjunto de ajuste de GSM8K, en la salida de la capa 11 del decodificador. La seleccion del vector se realiza sobre el conjunto de validacion de GSM8K; segun la model card, no se ajusto ni selecciono nada sobre MATH-500.
+El repo no contiene pesos de una red neuronal, sino los artefactos de un metodo de *activation steering* llamado SAND (Steerable Activation Nudge Decoding). El nudge es la diferencia de medias entre las activaciones thinking-on y thinking-off, calculada sobre un pequeno conjunto de preguntas dificiles de GSM8K, en la salida de la capa 11 del decodificador. Se aplica como `h_L <- h_L + alpha * vector` con `L = 11` y `alpha = 1` (vector crudo), una unica vez, en el token de inicio de respuesta del borrador con nudge.
 
-En inferencia, SAND anade el vector una unica vez en el token de inicio de respuesta del borrador con nudge: `h_L <- h_L + alpha * vector`, con L = 11 y alpha = 1 (el vector en bruto). El manifiesto registra modelo, checkpoint, capa, fuerza, alpha y el hash del vector (`vec_sha`), que el paquete verifica al cargar. El metodo no requiere entrenamiento basado en gradientes ni cambios en los pesos del modelo base.
+El nudge se ajusto con preguntas de entrenamiento de GSM8K y se selecciono con preguntas de validacion de GSM8K; nada se ajusto ni selecciono con MATH-500. No hay entrenamiento por gradiente, RLHF ni DPO: el metodo es de forma cerrada. El `manifest.json` registra modelo, checkpoint, capa, fuerza, alpha y el hash del vector (`vec_sha`), que el paquete verifica al cargar. La procedencia es el modelo base `mlx-community/Qwen3-1.7B-bf16`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento aritmetico heredados del modelo base Qwen3-1.7B.
-- Decodificacion con test-time compute adaptativo: decide cuando activar el modo thinking-on segun la coincidencia entre dos borradores thinking-off.
-- Reduccion del numero de tokens generados respecto a thinking-on puro (59% en GSM8K y 71% en MATH-500 niveles 1-4, segun la model card).
-- Integracion con la libreria MLX de Apple Silicon mediante el paquete `sand-steer`.
-- Soporte de verificacion de integridad del vector mediante hash al cargar.
-- No se documentan capacidades de tool calling, agentes, vision ni audio para este artefacto.
+- Razonamiento matematico de apoyo: el nudge fuerza el umbral de paso a un razonamiento largo en los borradores thinking-off, aprovechando la precision del modo thinking-on.
+- Decodificacion hibrida think/off: el metodo combina borradores thinking-off (con y sin nudge) con una fila thinking-on cuando discrepan.
+- Ahorro de tokens: en el articulo reduce el gasto de tokens frente a thinking-on manteniendo precision.
+- Generacion de texto en texto a traves del modelo base Qwen3-1.7B.
+- Soporte multilingue: no declarado en el artefacto; depende del modelo base.
+- Tool calling, agentes y vision: no disponibles en la informacion proporcionada.
+- Uso como vector reutilizable: puede aplicarse en las demos `sand-chat`, `sand-test` y `sand-eval-math500`.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de test-time compute: el vector permite reproducir las filas QuickSAND del articulo sobre GSM8K y MATH-500 sin reentrenar, util para comparar estrategias de decodificacion adaptativa.
-- Razonamiento aritmetico con presupuesto de tokens ajustado: en entornos donde el coste por token importa, SAND reduce la generacion media de 2.269 a 1.336 tokens en GSM8K manteniendo precision cercana a thinking-on.
-- Investigacion en direccionamiento de activaciones: sirve como caso reproducible de vector obtenido por diferencia de medias en una capa concreta (capa 11) y con un alpha fijo.
-- Prototipado en Apple Silicon: el flujo `sand-chat` con `--nudge-from-hub` permite probar el metodo en un equipo M2 Pro con 16 GB de memoria unificada.
-- Reproducibilidad de resultados publicados: los comandos `sand-test` y `sand-eval-math500` permiten verificar las cifras del articulo con el mismo vector y los mismos identificadores de pregunta.
-- Docencia y formacion: ilustra de forma concreta la diferencia entre modificar pesos y modificar activaciones en un modelo de razonamiento hibrido.
+- Evaluacion controlada de razonamiento matematico en GSM8K: aplicar el nudge con `sand-test --method sand` para reproducir las filas QuickSAND del articulo y comparar think-on frente a think-off.
+- Evaluacion en MATH-500 niveles 1-4: usar `sand-eval-math500 --levels 1,2,3,4 --nudge-from-hub` para medir precision y tokens en una ejecucion reproducible.
+- Servicio en Apple Silicon: integrar `sand-chat --model qwen3-1.7b --nudge-from-hub` en una maquina M2 Pro de 16 GB para respuestas de matematicas con coste de tokens contenido.
+- Prototipo de investigacion en activation steering: reutilizar `nudge.npz` y `manifest.json` como referencia de como construir nudges de forma cerrada sin entrenamiento, por ejemplo para generar un nudge equivalente en otro checkpoint.
+- Control de presupuesto de inferencia en produccion: usar la estrategia SAND para decidir cuando lanzar una fila thinking-on solo cuando los borradores thinking-off discrepan, evitando decodificaciones largas innecesarias.
+- Banco de pruebas de reproducibilidad: verificar `vec_sha` al cargar para garantizar que los resultados de evaluacion corresponden exactamente al vector publicado.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card (un seed, Apple M2 Pro con 16 GB; los tokens son la media de tokens generados por pregunta):
+Resultados del articulo (una semilla, Apple M2 Pro con 16 GB). La columna SAND corresponde a la ejecucion de decodificacion completa del articulo; los runs QuickSAND usan el mismo nudge.
 
 | Benchmark | Thinking-off | Thinking-on | SAND | Tokens SAND vs thinking-on |
 |---|---|---|---|---|
 | GSM8K test (300 preguntas) | 83,0% | 90,7% | 89,7% | 1.336 vs 2.269 (59%) |
 | MATH-500 niveles 1-4 (213 preguntas) | 77,5% | 89,7% | 90,1% | 2.817 vs 3.955 (71%) |
 
-La model card indica ademas que la precision QuickSAND del articulo es del 91,0% en GSM8K y del 88,7% en MATH-500 niveles 1-4, y advierte de que una decodificacion nueva puede diferir ligeramente por empates cercanos. No se han publicado en la informacion disponible resultados de MMLU, HumanEval ni otros benchmarks.
+Las cifras del usuario pueden diferir ligeramente por empates cercanos en la decodificacion. El autor declara QuickSAND de 91,0% en GSM8K y 88,7% en MATH-500 niveles 1-4.
 
 ## Requisitos de hardware
 
-- El artefacto en si ocupa 0,0 GB en el repositorio; el coste real lo determina el modelo base Qwen3-1.7B.
-- La model card reporta ejecucion en Apple M2 Pro con 16 GB de memoria unificada, unico entorno documentado.
-- No se proporcionan estimaciones de VRAM para GPU NVIDIA ni recomendaciones de A100, H100 o RTX 4090.
-- El despliegue documentado es mediante MLX (`sand-chat`, `sand-test`, `sand-eval-math500`) con el paquete `sand-steer[mlx,ui]`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- No se publican datos de latencia ni throughput mas alla del recuento medio de tokens por pregunta.
+- Inferencia documentada en Apple M2 Pro con 16 GB unificados, sobre el modelo base MLX `mlx-community/Qwen3-1.7B-bf16`.
+- El nudge en si no anade coste: 2.048 valores float32 (8 KB), aplicado una vez por borrador en la capa 11.
+- VRAM estimada: no verificada en la informacion disponible; depende del modelo base en formato bf16 MLX (recomendado delegar en una fuente que la cuantifique); no se publica en la model card.
+- GPU recomendadas: Apple Silicon (las instrucciones de instalacion y los comandos son especificos de MLX); no se declara soporte CUDA.
+- Despliegue: paquete Python `sand-steer[mlx,ui]` desde `git+https://github.com/johnhalloran321/sand-steer`; comandos `sand-chat`, `sand-test` y `sand-eval-math500`; descarga del artefacto con `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el articulo solo informa del numero medio de tokens generados por pregunta.
 
 ## Comparativa con modelos similares
 
-| Modelo / metodo | Parametros | Contexto | Precision GSM8K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-1.7B + SAND nudge | 1.700 M (base) | No disponible | 89,7% (test, 300 preguntas) | EPL-2.0 (artefacto) | Hugging Face, MLX |
-| Qwen3-1.7B thinking-on | 1.700 M | No disponible | 90,7% (test, 300 preguntas) | Licencia del modelo base | Hugging Face |
-| Qwen3-1.7B thinking-off | 1.700 M | No disponible | 83,0% (test, 300 preguntas) | Licencia del modelo base | Hugging Face |
+No se proporciona comparativa con otros nudges ni con modelos de steering en la informacion disponible; la coleccion `sand-steer/sand-nudges` agrupa otros nudges del mismo autor. Frente al modelo base sin nudge, el artefacto ofrece el mecanismo de ahorro descrito en la tabla de benchmarks.
 
-No se dispone de datos en la informacion proporcionada para comparar con otros metodos de direccionamiento de activaciones o con modelos de razonamiento de tamano similar.
+| Artefacto | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| sand-steer/qwen3-1.7b-sand-nudge | Vector de 2.048 valores float32 | Depende del base | EPL-2.0 | HF, MLX |
+| Qwen3-1.7B (base) | No disponible | No disponible | Licencia propia del base | HF |
+| Otros nudges de sand-steer/sand-nudges | No disponibles | Depende del base | No disponible | Coleccion HF |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el modelo base `mlx-community/Qwen3-1.7B-bf16` y el paquete `sand-steer` para funcionar.
-- Los resultados proceden de un unico seed y de un unico entorno hardware (Apple M2 Pro, 16 GB); no hay validacion multi-seed ni en GPU.
-- La decodificacion puede variar ligeramente entre ejecuciones por empates cercanos en la comparacion de borradores.
-- El vector se ajusto y selecciono exclusivamente sobre GSM8K; su comportamiento fuera de tareas aritmeticas o en otros dominios no esta documentado.
-- No se especifican sesgos conocidos ni riesgo de alucinacion del artefacto; estos dependen del modelo base.
-- La licencia EPL-2.0 del artefacto no sustituye a la licencia del modelo base, que debe respetarse por separado.
-- No se documentan idiomas soportados ni longitud de contexto; ambos dependen del modelo base.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, sin senales de adopcion en produccion.
+- No es un modelo autonomo: es un vector que solo funciona junto al checkpoint `mlx-community/Qwen3-1.7B-bf16` en MLX; su uso fuera de Apple Silicon no esta documentado.
+- Dependencia de la capa y del token exacto: el nudge se aplica en la capa 11 y en el token de inicio de respuesta con `alpha = 1`; cambiarlos altera su efecto.
+- Riesgo de alucinacion: no se documenta en la informacion disponible; el metodo no lo elimina, solo controla el modo de razonamiento.
+- Ajuste y seleccion solo con GSM8K: no esta validado en MATH-500, por lo que el rendimiento fuera de esa distribucion es incierto.
+- Variabilidad de decodificacion: el propio autor advierte de diferencias ligeras en el numero de aciertos por empates cercanos.
+- Licencia EPL-2.0 para el artefacto y licencia separada del modelo base; revisar ambas antes de uso comercial.
+- Datos abiertos: sin datos de sesgos, idiomas ni cuantizaciones declaradas.
+- Artefacto recien creado (diciembre de 2026), con 0 descargas y 1 like; adopcion comunitaria nula.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sand-steer/qwen3-1.7b-sand-nudge
+- Modelo en Hugging Face: https://huggingface.co/sand-steer/qwen3-1.7b-sand-nudge
 - Modelo base: https://huggingface.co/mlx-community/Qwen3-1.7B-bf16
-- Articulo: https://arxiv.org/abs/2612.35187
+- Paper: https://arxiv.org/abs/2612.35187
 - Codigo: https://github.com/johnhalloran321/sand-steer
 - Coleccion de nudges: https://huggingface.co/collections/sand-steer/sand-nudges
 - Dataset: https://huggingface.co/datasets/openai/gsm8k

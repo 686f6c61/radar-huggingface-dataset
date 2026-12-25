@@ -2,87 +2,94 @@
 
 ## Resumen
 
-Overtone LiteRT es una conversión a formato LiteRT (TFLite) del modelo de audio Overtone, desarrollado originalmente por mrfakename y empaquetado por mlboydaisuke. Se trata de un modelo de audio-a-audio especializado en extensión de ancho de banda y restauración musical: toma audio estéreo comprimido o limitado en banda y lo restaura a 48 kHz estéreo mediante dos pasos de flow matching. No es un modelo de lenguaje, sino un modelo generativo de audio con arquitectura de flow matching que opera sobre espectrogramas STFT.
+Overtone LiteRT es una conversión a formato LiteRT/TFLite en float32 de los dos checkpoints (base y small) del modelo de audio Overtone, desarrollado originalmente por el usuario mrfakename. La conversión la firma mlboydaisuke y su propósito es ejecutar el modelo en dispositivos con LiteRT (incluidos móviles Android) sin depender de PyTorch.
 
-El paquete incluye dos grafos float32 (variantes base y small) junto con una tabla de ventana Hann compartida. El host en Python (NumPy y ai-edge-litert) gestiona el preprocesado y postprocesado: STFT, los dos pasos de flow matching y la STFT inversa. El modelo está pensado para ejecución en CPU, incluyendo dispositivos móviles como el Pixel 8a, aunque con latencias muy superiores al tiempo real.
+Overtone resuelve un problema concreto de restauración de audio: reconstruir audio estéreo comprimido o limitado en banda hasta 48 kHz estéreo. Lo hace mediante un modelo de flow matching con dos pasos de inferencia, donde cada grafo LiteRT implementa la pasada forward aprendida del modelo, mientras que el resto del pipeline (STFT, los dos pasos de flow y la STFT inversa) se ejecuta en un host Python con NumPy y ai-edge-litert.
 
-Su relevancia radica en ser una implementación ligera y portable de un modelo de restauración de audio para entornos con recursos limitados (móvil, edge), aunque su uso está restringido a restauración de audio grabado, no a procesado en vivo.
+Es relevante porque demuestra una vía práctica de portar modelos de audio generativos a LiteRT con verificaciones numéricas estrictas frente al modelo PyTorch original, si bien todavía no es apto para audio en tiempo real y no cuenta con versión int8 operativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching sobre espectrogramas STFT (no transformer) |
-| Parametros totales | No disponible (tamaño de grafo: 123,7 MB base; 75,3 MB small) |
+| Arquitectura | Flow matching (modelo de audio generativo) convertido a grafos LiteRT float32 |
+| Parametros totales | No disponible (tamaño de fichero: 123.7 MB base, 75.3 MB small) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de audio; chunks de 2,03 s de audio) |
-| Tipos de cuantizacion | Solo float32 (int8 falló la comprobación de precisión) |
-| Idiomas soportados | No aplica (modelo de audio) |
+| Longitud de contexto | No aplica; procesa chunks de audio de 2.03 s por paso (2 forwards por chunk) |
+| Tipos de cuantizacion | float32 únicamente; int8 falló la comprobación de precisión |
+| Idiomas soportados | No aplica (modelo de audio, no de texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | LiteRT / TFLite (.tflite) + hann.npy |
+| Formato de pesos | TFLite/LiteRT (.tflite) + tabla Hann en .npy (hann.npy) |
 
 ## Arquitectura y entrenamiento
 
-Overtone emplea flow matching para restaurar audio estéreo a 48 kHz en dos pasos. Cada grafo LiteRT representa el forward pass aprendido del modelo: recibe el estado actual y el espectro de entrada (ambos `[1, 4, 1024, 255]`) junto con el tiempo (`[1]`, valores 0 o 0.5) y devuelve el endpoint predicho (`[1, 4, 1024, 255]`), todo en float32. Los pasos de audio alrededor del grafo (STFT, los dos pasos de flow y la STFT inversa) se ejecutan en el host Python mediante NumPy y ai-edge-litert.
+El modelo pertenece a la familia de modelos generativos de flujo continuo (flow matching) para audio. Overtone reconstruye audio estéreo de entrada comprimido o limitado en banda y lo mapea a un objetivo de 48 kHz estéreo mediante dos pasos de flow. En esta versión LiteRT, cada grafo `.tflite` contiene exclusivamente la pasada forward aprendida del modelo, con una única firma `serving_default`: recibe el estado actual y el espectro de entrada (`[1, 4, 1024, 255]` cada uno) más el tiempo escalar (`[1]`, 0 o 0.5), y devuelve el endpoint predicho (`[1, 4, 1024, 255]`), todo en float32.
 
-La conversión se realizó con la herramienta hf-to-litertlm a partir de mrfakename/overtone en la revisión `779a51098736`, en float32. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo técnicas de alineación como RLHF o DPO. La innovación técnica destacable es la portabilidad a LiteRT con verificación numérica frente al modelo PyTorch original (diferencia máxima de waveform de 2,1e-05 en base y 1,8e-05 en small, con límite de 0,001).
+La conversión se realizó con la herramienta `hf-to-litertlm` a partir del modelo `mrfakename/overtone` en la revisión `779a51098736`, en float32. Los pasos que rodean al grafo (STFT, los dos pasos de flow, STFT inversa) se ejecutan en el host Python usando NumPy y ai-edge-litert. No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo ajuste por RLHF/DPO.
 
 ## Capacidades
 
-- Restauración de audio estéreo: convierte audio comprimido o limitado en banda a 48 kHz estéreo.
-- Extensión de ancho de banda (bandwidth extension) para música y audio grabado.
-- Generación de audio-a-audio mediante flow matching en dos pasos.
-- Ejecución en CPU, incluyendo dispositivos móviles (verificado en Pixel 8a).
-- Procesado por chunks de 2,03 s de audio (dos forwards por chunk).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades multilingües ni de visión.
+- Restauración de audio estéreo: reconstrucción de audio comprimido o limitado en banda a 48 kHz estéreo.
+- Extensión de ancho de banda (bandwidth extension).
+- Generación audio-a-audio (pipeline `audio-to-audio`).
+- Procesamiento por chunks: cada chunk procesa 2.03 s de audio con dos forwards.
+- Ejecución en CPU de dispositivos móviles (verificado en Pixel 8a).
+- Reproducibilidad numérica verificada frente al modelo PyTorch original (diferencia máxima de forma de onda 2.1e-05).
+- No soporta tool calling ni agentes: no es un modelo de lenguaje.
+- No dispone de capacidades multilingües en el sentido textual (es un modelo de audio).
 
 ## Casos de uso
 
-- Restauración de archivos musicales comprimidos: el modelo puede tomar grabaciones con ancho de banda reducido (por ejemplo, audio de baja calidad o comprimido) y restaurarlas a 48 kHz estéreo, adecuado para archivos históricos o descargas de baja fidelidad.
-- Mejora de audio en dispositivos móviles: al ejecutarse en CPU de Pixel 8a, puede integrarse en aplicaciones Android que procesen audio grabado localmente sin depender de la nube.
-- Postprocesado de grabaciones de campo: para audio capturado con micrófonos limitados en banda, el modelo reconstruye las frecuencias altas ausentes antes de su publicación o archivo.
-- Pipeline de digitalización de archivos: restauración por lotes de audio analógico digitalizado a baja tasa de muestreo, aprovechando el procesado por chunks de 2,03 s.
-- Prototipado de investigación en restauración de audio: al ser una conversión verificada numéricamente del modelo PyTorch original, sirve como referencia portable para comparar implementaciones en edge.
-- Integración en herramientas de edición de audio offline: dado que no es tiempo real (aproximadamente 4,2 s por segundo de audio en small y 13,4 s en base en Pixel 8a), es adecuado para procesado batch en lugar de edición en vivo.
+- Restauración de archivos musicales históricos: el modelo puede procesar grabaciones comprimidas o de baja frecuencia de muestreo y reconstruirlas a 48 kHz estéreo, adecuado por su foco específico en extensión de ancho de banda.
+- Post-procesado de audio en dispositivos móviles: gracias a la versión LiteRT y a la verificación en Pixel 8a CPU, puede integrarse en apps Android que restauren clips ya grabados sin salir del dispositivo.
+- Preprocesado en pipelines de producción de contenido: reconvertir material de archivo o entrevistas de baja calidad a 48 kHz estéreo antes de la edición, con procesamiento offline (no requiere tiempo real).
+- Investigación en modelos generativos de audio: los grafos LiteRT permiten inspeccionar la pasada forward del modelo fuera de PyTorch y facilitar experimentos en entornos ligeros.
+- Prototipado de extensión de ancho de banda en edge: al ejecutarse en CPU móvil con LiteRT, sirve como prueba de concepto de despliegue en hardware con recursos limitados.
+- Recuperación de material de radio o podcast: aplicar restauración offline a episodios con compresión agresiva usando el checkpoint base o small según tolerancia de latencia/memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Las únicas métricas proporcionadas son comprobaciones numéricas de fidelidad frente al modelo PyTorch original:
+No se han publicado resultados de benchmarks en la información disponible. Las verificaciones publicadas son numéricas, no perceptuales:
 
-| Comprobación | Base | Small | Límite |
-|---|---|---|---|
-| Diferencia máxima de waveform (Linux CPU, 5 clips de 8 s) | 2,1e-05 | 1,8e-05 | 0,001 |
-| Diferencia máxima en Pixel 8a CPU (8 forwards) | 9,7e-05 | 4,9e-05 | 0,001 |
-| Tiempo por forward en Pixel 8a CPU (4 hilos, LiteRT 2.4.1) | 13,6 s (mediana) | 4,3 s (mediana) | — |
-| Tiempo por segundo de audio (2 forwards por chunk de 2,03 s) | ~13,4 s | ~4,2 s | — |
+| Prueba | Base | Small | Límite |
+|---|---:|---:|---:|
+| Diferencia máxima vs. PyTorch (Linux CPU, 5 clips de 8 s) | 2.1e-05 | 1.8e-05 | 0.001 |
+| Diferencia máxima vs. LiteRT Linux (Pixel 8a CPU, 8 forwards) | 9.7e-05 | 4.9e-05 | 0.001 |
+
+El autor advierte explícitamente que estas comprobaciones no miden la calidad sonora del resultado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (el modelo está diseñado para CPU; los grafos ocupan 123,7 MB en base y 75,3 MB en small en disco).
-- GPU recomendadas: no se recomienda GPU; en Pixel 8a el acelerador GPU produjo valores incorrectos en todos los forwards de ambos grafos.
-- Cabe en consumer GPU: sí, por tamaño, pero la ejecución verificada es en CPU.
-- Opciones de despliegue: LiteRT (ai-edge-litert) con host Python basado en NumPy; el pipeline completo se verificó en CPU Linux y los grafos en CPU de Pixel 8a.
-- Latencia y throughput estimados: en Pixel 8a CPU (4 hilos), mediana de 4,3 s por forward (small) y 13,6 s (base); aproximadamente 4,2 s (small) y 13,4 s (base) por segundo de audio. Muy lejos del tiempo real.
+- VRAM/RAM: no se proporciona cifra concreta; los grafos pesan 123.7 MB (base) y 75.3 MB (small), más 8.3 KB para `hann.npy`.
+- GPU: el autor recomienda explícitamente usar CPU; en Pixel 8a el acelerador GPU produjo valores erróneos en todos los forwards de ambos grafos.
+- Compatibilidad consumer: verificado en Pixel 8a CPU (4 hilos, LiteRT 2.4.1) y en Linux CPU. No hay pruebas publicadas en RTX 4090, A100 ni H100.
+- Despliegue: LiteRT/ai-edge-litert con host Python; no se documenta soporte con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este formato).
+- Latencia y throughput: "lejos de tiempo real"; cada chunk procesa 2.03 s de audio y ejecuta dos forwards. La velocidad sigue en ajuste según el autor.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables de restauración de audio o extensión de ancho de banda en la información disponible.
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
+
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Overtone LiteRT (base) | No disponible (123.7 MB) | No aplica (chunks de 2.03 s) | TFLite float32 | Apache-2.0 | Hugging Face |
+| Overtone LiteRT (small) | No disponible (75.3 MB) | No aplica (chunks de 2.03 s) | TFLite float32 | Apache-2.0 | Hugging Face |
+| mrfakename/overtone (original) | No disponible | No disponible | PyTorch | Apache 2.0 (según card) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es tiempo real: la latencia en Pixel 8a es de aproximadamente 4,2 s (small) y 13,4 s (base) por segundo de audio; solo apto para audio grabado.
-- El acelerador GPU de Pixel 8a produce valores incorrectos en todos los forwards; debe usarse CPU.
-- No existe versión int8: la cuantización int8 falló la comprobación de precisión.
-- Las comprobaciones realizadas son numéricas y no miden la calidad perceptual del audio restaurado.
-- La velocidad aún está en ajuste según el autor.
-- El repositorio original no tiene archivo LICENSE; el texto completo de Apache-2.0 se adjunta en este paquete.
-- No se dispone de información sobre sesgos, riesgo de alucinación de contenido musical ni limitaciones de idioma (no aplica).
-- El modelo base es mrfakename/overtone; cualquier limitación de ese modelo original se hereda en esta conversión.
+- No es apto para audio en tiempo real: el procesamiento es offline por diseño.
+- La versión int8 no es viable: falló la comprobación de precisión en ambos grafos.
+- El acelerador GPU de LiteRT en Pixel 8a devuelve resultados incorrectos; debe usarse CPU.
+- Las verificaciones son numéricas y no miden calidad perceptual; no hay evaluación auditiva publicada.
+- El modelo es específico de audio; no tiene capacidades de texto ni multilingües.
+- Licencia Apache-2.0: el repo original no incluye fichero LICENSE, y el texto completo se adjunta en esta conversión; conviene revisar el cumplimiento de atribución al derivar.
+- La velocidad aún está en ajuste, por lo que el rendimiento en producción puede variar entre versiones.
+- Sesgos específicos del modelo no documentados en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mlboydaisuke/overtone-LiteRT
 - Modelo base: https://huggingface.co/mrfakename/overtone
-- Repositorio hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
+- Herramienta de conversión: https://github.com/john-rocky/hf-to-litertlm
 - Documentación de la conversión: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/overtone.md

@@ -2,104 +2,106 @@
 
 ## Resumen
 
-Iven-Qwen3.5-9B-Director es un modelo derivado de Qwen3.5-9B, publicado por el usuario Iven55 en formato GGUF, especializado en la generacion de prompts de video cinematograficos en chino para modelos como Seedance 2.5, asi como en la descomposicion de guiones en clips y en flujos de trabajo de contexto largo con LM Studio Bionic. Parte del modelo base huihui-ai/Huihui-Qwen3.5-9B-abliterated, una variante "abliterated" (sin las capas de rechazo habituales) de Qwen3.5-9B, y ha sido ajustado mediante un proceso de dos etapas: SFT (supervised fine-tuning) seguido de DPO (direct preference optimization).
+Iven-Qwen3.5-9B-Director-GGUF es una cuantizacion en formato GGUF (Q6_K, 6,5655 BPW) del modelo Iven-Qwen3.5-9B-Director v4-1M, un ajuste fino vertical de huihui-ai/Huihui-Qwen3.5-9B-abliterated orientado a la direccion de cine y a la generacion de prompts nativos para modelos de video generativo. El autor, Iven55, lo ha publicado en Hugging Face con licencia Apache 2.0 y 2.072 descargas acumuladas desde el 22 de diciembre de 2026.
 
-El modelo tiene 8.953.803.264 parametros (aproximadamente 9B) y una arquitectura hibrida que combina atencion completa con Gated DeltaNet, segun se describe en la model card. Su proposito es actuar como un "motor de direccion de storyboard cinematografico en chino", produciendo prompts listos para copiar y pegar en herramientas de generacion de video, con una salida limpia en bloques de texto plano y un modo de razonamiento ("think") que se limita a 120-260 caracteres de verificacion en chino.
+El modelo resuelve un problema muy concreto: producir desgloses de storyboard (split de clips, continuidad entre planos y entre episodios, `continuity_bible`) y prompts en la sintaxis oficial de diez plataformas de video (Seedance 2.5, Kling 3.0, Veo 3.1, Sora 2, Runway Gen-4.5, Wan 2.5/2.6, Vidu Q2, Hailuo 2.3, Higgsfield Cinema Studio y XiaoYunque), todo en chino y en ingles. Su relevancia actual radica en la ventana de contexto de 1.048.576 tokens mediante extension YaRN (factor 4,0 sobre 262.144 originales), que permite mantener coherencia sobre guiones largos y series completas.
 
-Es relevante porque demuestra un caso de uso muy vertical: en lugar de un asistente generalista, el ajuste se centra en un formato de salida concreto, la fidelidad a guiones y dialogos, y la estabilidad en contextos largos (hasta 10K tokens con XML de "skill"), todo ejecutable en GPUs de consumo de 12 GB. La licencia es Apache 2.0.
+La arquitectura subyacente es Qwen3.5-9B, un transformer hibrido con 24 capas de atencion lineal Gated DeltaNet (coste de memoria O(1)) y solo 8 capas de atencion completa, con 8.953.803.264 parametros en total. El repositorio incluye tambien el proyector visual `mmproj-model-bf16.gguf` (0,858 GiB), lo que habilita entrada image-text-to-text sin haber entrenado la torre de vision (permanecio congelada durante el SFT y el DPO).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: Full-Attention + Gated DeltaNet (Qwen3_5ForConditionalGeneration, 32 capas) |
-| Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | Hasta 57.344 tokens segun metadatos del modelo base; recomendado 16.384 en 12 GB de VRAM |
-| Tipos de cuantizacion | GGUF Q6_K (6.5655 BPW); el repositorio incluye tambien mmproj en BF16 |
+| Arquitectura | Transformer hibrido Qwen3.5: 24 capas Gated DeltaNet (atencion lineal) + 8 capas de atencion completa (`head_count_kv=4`, `key_length=256`) |
+| Parametros totales | 8.953.803.264 (~8,95 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.048.576 tokens (YaRN ×4,0 sobre 262.144 nativos) |
+| Tipos de cuantizacion | GGUF Q6_K (unico publicado en el repo; 6,5655 BPW) |
 | Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Iven-Qwen3.5-9B-Director-Q6_K.gguf, 6.854 GiB) y mmproj-model-bf16.gguf (0.858 GiB) |
+| Formato de pesos | GGUF (`Iven-Qwen3.5-9B-Director-Q6_K.gguf`, 6,854 GiB; mas `mmproj-model-bf16.gguf`, 0,858 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre huihui-ai/Huihui-Qwen3.5-9B-abliterated, una variante de Qwen3.5-9B con 32 capas que combina mecanismos de atencion completa con Gated DeltaNet (una arquitectura de atencion lineal/SSM hibrida). El ajuste se realizo con LoRA (r=64, alpha=128, lr=1.2e-4) sobre 248 proyecciones lineales del tronco linguistico (q/k/v/o_proj de atencion completa, in_proj_qkv/z/b/a y out_proj de Gated DeltaNet, y gate/up/down_proj del MLP), manteniendo congelados los modulos visual y merger para preservar la capacidad de vision del mmproj original. El entrenamiento se ejecuto en una RTX 5090 D de 32 GB con flash-linear-attention 0.6.2, Triton 3.9 y un MaskedLogitsTrainer que calcula la entropia cruzada solo sobre los tokens de respuesta.
+El modelo parte de `huihui-ai/Huihui-Qwen3.5-9B-abliterated`, una variante "abliterated" (sin rechazo) de Qwen3.5-9B. Sobre esa base se aplico un LoRA completo en BF16 de 16 bits —no QLoRA de 4 bits— con SFT seguido de DPO "estable", ejecutado en una NVIDIA RTX PRO 6000 Blackwell de 96 GB. Los datos de entrenamiento son internos y no se detallan volumen ni composicion en la model card. Los hiperparametros reportados son: `eval_loss` minimo de 1,550 en la epoca 2 del SFT y, en DPO, `margin` de +8,15 con `entropy` de 1,366, valores que el autor presenta como los mas estables y diversos de su serie.
 
-El proceso tuvo dos etapas. La Stage 1 (SFT) uso 379 muestras de entrenamiento, incluyendo 112 con contexto largo real de Bionic 10K en XML de "skill", 220 con etiquetas think en chino y 159 sin etiquetas think, con max_seq_length=9216 sin truncado, 3 epocas y eval_loss de 1.698 en la epoca 2. La Stage 2 (DPO) uso 210 pares de preferencia (50 etiquetados manualmente y 160 con inyeccion de fallos, 105 con XML de Bionic 10K), con beta=0.1, lr=2e-5 y 1 epoca, alcanzando rewards/accuracies del 100% y rewards/margins de +14.153. El conjunto de datos de evaluacion consta de 276 escenarios independientes que cubren desde clips de 30 s hasta prompts con multiples imagenes de referencia.
+Los GGUF llevan incrustados los parametros YaRN: `qwen35.context_length = 1048576`, `qwen35.rope.scaling.type = "yarn"`, `qwen35.rope.scaling.factor = 4.0` y `original_context_length = 262144`. El autor reporta una evolucion v1 (aprendizaje 4-bit) → v2 (QLoRA a 4 bits en RTX 5090D) → v3 (BF16 completo en RTX 4090 48 GB) → v4-1M, donde la precision de entrenamiento pasa de 4 bits a BF16 completo y la ventana maxima sube de 256K a 1M.
 
 ## Capacidades
 
-- Generacion de prompts de video cinematograficos en chino para Seedance 2.5, con salida en bloque de texto plano listo para copiar.
-- Descomposicion de guiones completos en clips, con respeto a ejes de 180 grados, lineas de tiempo en segundos enteros y dialogos originales entre comillas.
-- Modo de razonamiento ("think") con etiquetas think, limitado a 120-260 caracteres de verificacion en chino (comprobacion de ejes, lineas de tiempo, dialogos y palabras prohibidas).
-- Capacidad de vision: soporta entrada de imagen y texto (pipeline image-text-to-text) mediante el mmproj BF16, incluyendo prompts con referencias @图1/@图2/@图3.
-- Generacion de codigo Python basica (con resultados limitados segun los benchmarks del autor).
-- Generacion de archivos SKILL.md en chino para flujos de trabajo de agentes.
-- Soporte de contexto largo (hasta 10K+ tokens con XML de "skill") con estabilidad de formato.
-- Capacidades multilingues limitadas a chino e ingles; el ajuste prioriza el chino.
-- No se menciona soporte explicito de tool calling o function calling en la informacion disponible.
+- Generacion de texto conversacional en chino e ingles, con `pipeline_tag` image-text-to-text y modo de razonamiento controlable (el autor lo llama «思考 ON/OFF», es decir, con etiquetas think activadas o desactivadas).
+- Desglose de guiones en clips y sub-planos (split de storyboard): `entry_state` / `exit_state`, cadena de estado de props (`prop_state_chain`), 15 combinaciones de encuadre y 6 tipos de transicion sin corte visible.
+- Generacion de prompts en la sintaxis nativa de diez modelos de video: Seedance 2.0/2.5 y 2.5 Pro/S9, Kling 3.0/3.0 Omni, Google Veo 3.1, OpenAI Sora 2, Runway Gen-4.5, Wan 2.5/2.6, Vidu Q2, Hailuo 2.3, Higgsfield Cinema Studio y XiaoYunque.
+- Gestion de referencias multi-imagen con nombres explicitos (`@图片1..@图片N` hasta 9 ranuras, `@音频N`, `@a`/`@b`) y bloqueo de riesgo local.
+- `continuity_bible` y validacion de duracion (`duration_assessment`) para mantener coherencia entre planos y entre episodios (`ep-1 → ep`).
+- Cobertura de 16 generos: crimen y accion ya no es el unico dominio; tambien drama vertical 9:16, wuxia, xianxia, ciencia ficcion, terror folclorico, cine historico, anime Sakuga, animacion de tinta 3D, TVC de producto, documental gastronomico, entre otros.
+- Percepcion de imagen gracias al `mmproj` BF16 heredado del modelo base (la torre de vision se congelo durante el ajuste).
+- Modo "S9 sin paja": salidas compactas con menos relleno.
 
 ## Casos de uso
 
-- Generacion de prompts de video para Seedance 2.5: el modelo produce bloques de texto plano directamente copiables en la herramienta de generacion de video, con lineas de tiempo en segundos enteros y descripciones de camara, iluminacion y sonido, lo que elimina la necesidad de reformatear la salida.
-- Descomposicion de guiones en clips: a partir de un guion completo, el modelo divide la narrativa en clips de 30 s o 2x15 s con continuidad de eje y de raccord, util para equipos de produccion que preparan storyboards.
-- Flujos de trabajo con LM Studio Bionic y contexto largo: el modelo se entrena especificamente con XML de "skill" de 10K tokens, por lo que mantiene el formato de salida incluso con system prompts extensos, adecuado para pipelines de agentes que inyectan instrucciones largas.
-- Generacion de prompts con imagenes de referencia: usando el mmproj BF16, el modelo puede recibir imagenes de referencia (@图1, @图2, @图3) y generar prompts que las integran, util para produccion de video con consistencia de personajes o escenarios.
-- Creacion de archivos SKILL.md en chino: el modelo genera documentacion de habilidades para agentes en chino, con formato Markdown completo, util para equipos que documentan flujos de trabajo de IA.
-- Reparacion de prompts defectuosos: el modelo puede recibir un prompt mal formado y corregirlo (eliminando palabras en ingles filtradas, falsos informes de autoverificacion o reglas filtradas), util como paso de control de calidad en pipelines de generacion de video.
-- Generacion de codigo Python de apoyo: aunque con resultados limitados, el modelo puede generar scripts de verificacion sin dependencias para validar prompts, util como complemento en pipelines de QA.
+- Produccion de storyboards para series verticales de 9:16: el modelo recibe la sinopsis y devuelve planos numerados en segundos enteros con ganchos en los primeros 3 segundos, aprovechando los 1.048.576 tokens de ventana para no perder el hilo entre episodios.
+- Traduccion de guion a prompt para Veo 3.1: emite la estructura modular `[Visual Baseline] + [Shot N] + [Audio]` con lineas `SFX:`, `Dialogue:` y `Ambient noise`, lista para pegar en la plataforma sin post-procesado.
+- Prompts de lote para Kling 3.0 en formato `[0-3s] / [3-6s] / [6-10s]` con la camara declarada antes de cualquier accion y una sola accion por plano.
+- Produccion de spots (TVC) de producto: mantiene la incubacion de marca en continuidad entre tomas cortas y genera el bloque de efecto de sonido para sincronizacion de producto.
+- Gestion de reparto y props en rodajes generativos: el `continuity_bible` y la cadena de estado anotan el estado de cada accesorio (por ejemplo, la posicion de una arma) entre planos y evitan los saltos de continuidad tipicos.
+- Direccion de documentales gastronomicos y de artesania no material: genera prompts con la terminologia correcta de luz y lente, y hoja de secuencia de pasos de proceso.
+- Prompts de referencia con imagen: con el `mmproj` importado y las ranuras `@图片1` a `@图片9` (hasta 9) genera prompts coherentes con imagenes aportadas de cada personaje o producto.
+- Control de calidad y auditoria de guiones: se usa como evaluador que señala perdidas de coherencia, exceso de duraccion o transiciones mal declaradas antes de mandar las tomas a produccion.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card del autor y se basan en una evaluacion propia con el verificador `yd_verifier v2`, no en benchmarks estandar como MMLU o HumanEval.
+| Metrica | v1 Gemma-4-12B | v2 QLoRA 4-bit | v3 BF16 completo | v4-1M (publicado) |
+|---|---|---|---|---|
+| `eval_loss` SFT (la mejor epoca) | — | 1,698 (ep2) | 1,583 (ep3) | 1,550 (ep2) |
+| DPO `margin` / `entropy` | — | +14,15 / 1,322 | +9,24 / 1,324 | +8,15 / 1,366 |
+| Ventana maxima | 128K | 256K | 256K | 1M (YaRN ×4,0) |
+| Velocidad en Intel Arc B580 (16K) | ~38 tok/s | 40,9 tok/s | 45,6–46,0 tok/s | 42,5–45,7 tok/s |
+| Blind test de 6 preguntas (think ON) | 0/6 (0,2417) | 4/6 (0,8467) | 5/6 (0,8750) | 5/6 (0,8750) |
+| Blind test de 6 preguntas (think OFF) | — | 5/6 (0,8500) | 5/6 (0,8750) | 5/6 (0,8500) |
 
-| Prueba | Gemma-4-12B (Think ON) | Iven-Qwen3.5-9B-Director (Think ON) | Iven-Qwen3.5-9B-Director (Think OFF) |
-|---|---|---|---|
-| t1_clip_split (division de guion en clips) | 0.75 FAIL | 1.00 PASS (25.0 s) | 1.00 PASS (37.6 s) |
-| t2_sd25_live_action (accion realista) | 0.30 FAIL | 1.00 PASS (20.6 s) | 1.00 PASS (17.8 s) |
-| t3_sd25_anime_sakuga (anime) | 0.00 FAIL | 1.00 PASS (24.1 s) | 1.00 PASS (17.6 s) |
-| t4_sd25_with_refs (tres imagenes de referencia) | 0.00 FAIL | 0.83 (738 caracteres, ligeramente por debajo de 850) | 1.00 PASS (17.9 s) |
-| t5_python_code (pruebas unitarias en Python) | 0.00 FAIL | 0.25 (sintaxis completa, aserciones con defectos) | 0.10 (comillas sin cerrar al final) |
-| t6_skill_markdown (SKILL.md en chino) | 0.40 FAIL | 1.00 PASS (48.8 s) | 1.00 PASS (37.9 s) |
-| Media | 0/6 (0.2417) | 4/6 (0.8467, 40.9 tok/s) | 5/6 (0.8500, 40.9 tok/s) |
-
-En una prueba adicional con contexto Bionic 10K (escenario "lavanderia, juego de discos", no incluido en entrenamiento): con el modo think activado se obtuvieron 42.2 s (31.0 tok/s), cadena de pensamiento de 171 caracteres en chino y 1.526 caracteres de texto plano con 12/12 puntos clave y 0 palabras en ingles filtradas; con el modo think desactivado, 24.1 s (40.1 tok/s) y 1.199 caracteres.
+Nota aclaratoria: estas cifras son autocritos del autor en la model card, con evaluacion propia de 6 preguntas y sin un protocolo de benchmark publico comparable a MMLU, HumanEval o GSM8K. No hay publicados resultados de benchmarks estandar en la informacion disponible; en particular, el `t5_python_code` del blind test del autor produce 0,25/0,10 en regex complejas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8,3 GiB con contexto de 16K y Q6_K, segun la model card; el archivo GGUF pesa 6,854 GiB y el mmproj 0,858 GiB.
-- GPU recomendadas: Intel Arc B580 de 12 GB (medida de referencia del autor), RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB; para mayor velocidad, RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: si, en GPUs de 12 GB o mas con contexto de 16K; el autor advierte de no subir a 57.344 tokens en 12 GB.
-- Opciones de despliegue: LM Studio (con Bionic), llama.cpp (formato compatible con llama.cpp@2.89.0), llama-server; no se menciona soporte de vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: aproximadamente 40,9 tok/s en Intel Arc B580 con Vulkan y contexto de 16K; 31,0 tok/s con modo think activado y 40,1 tok/s con modo think desactivado en el escenario de prueba.
-- Parametros de muestreo recomendados: temperature=0.5-0.6, top_p=0.9; GPU Offload completo (-ngl 99).
+- Inferencia minimo con cuantizacion Q6_K (6,854 GiB de pesos): cabe en GPUs de 12 GB con margen; el autor lo ha probado en Intel Arc B580 12 GB, RTX 3060 12 GB y RTX 4060 Ti 16 GB, reportando entre 42,5 y 45,7 tok/s en 16K.
+- Memoria de KV Cache (según el propio repuesto del autor, referida al Q6_K):
+  - 16K: 0,50 GiB FP16; 0,27 GiB Q8_0; 0,14 GiB Q4_0.
+  - 64K: 2,00 GiB FP16; 1,06 GiB Q8_0; 0,56 GiB Q4_0.
+  - 128K: 4,00 GiB FP16; 2,13 GiB Q8_0; 1,13 GiB Q4_0.
+  - 256K: 8,00 GiB FP16; 4,25 GiB Q8_0; 2,25 GiB Q4_0 (cabe completo en 12 GB con KV Q4_0).
+  - 1M: 32 GiB FP16; 17 GiB Q8_0; 9,00 GiB Q4_0. En 12 GB hay que usar descarga hibrida GPU+RAM; para 1M completo, GPU de 24 GB o mas.
+- Despliegue: llama.cpp (`llama-server` con `--mmproj` y `-ngl 99`, probado con `llama.cpp@2.89.0`) y LM Studio; el tag `endpoints_compatible` sugiere compatibilidad con exploits atendidos mediante la API de texto de imagen.
+- Tambien hay via de ejecucion nativa en RTX 4090 48 GB (para v3) y RTX PRO 6000 96 GB (para el entrenamiento v4); en inference se indica que 24 GB+ o cloud sirve para ventanas de 1M.
+- La opcion principal recomendada para local con 16K–256K es `llama-server -m … --mmproj … --ctx-size 32768 -ctk q8_0 -ctv q8_0 -ngl 99`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (media evaluacion del autor) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| Iven-Qwen3.5-9B-Director (Q6_K) | ~9B | Hasta 57.344 (recomendado 16.384) | 4/6 con think ON, 5/6 con think OFF | Apache 2.0 | GGUF en Hugging Face |
-| Huihui-Qwen3.5-9B-abliterated (base) | ~9B | Hasta 57.344 | No disponible | Apache 2.0 | Hugging Face |
-| Huihui-Gemma4-12B-YD-Director (Q4_K) | ~12B | No disponible | 0/6 con think ON (0.2417) | No disponible | GGUF (mencionado en la model card) |
-| Huihui-Qwythos-9B | ~9B | No disponible | No disponible | No disponible | Mencionado en la model card |
+| Iven-Qwen3.5-9B-Director-GGUF (v4-1M) | ~8,95 B | 1.048.576 (YaRN) | Apache 2.0 | Director de cine, prompts de video | GGUF Q6_K en HF |
+| huihui-ai/Huihui-Qwen3.5-9B-abliterated (base) | ~8,95 B | 256K original (sin YaRN del ajuste) | Apache 2.0 | Chat sin rechazo, uso general | HF (pesos BF16) |
+| Qwen/Qwen3.5-9B | ~8,95 B | 262.144 original | Apache 2.0 | Chat multimodal uso general | HF |
+| v3 del mismo autor (Full BF16) | ~8,95 B | 256K | Apache 2.0 | Director, solo Seedance | Repo anterior del autor |
+
+No se han publicado datos de otros modelos de la misma categoria (directores de prompts de video) en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo base es una variante "abliterated", lo que implica que se han reducido o eliminado las capas de rechazo del modelo original; esto puede aumentar el riesgo de generar contenido inapropiado o no seguro en contextos generalistas.
-- El ajuste esta muy especializado en generacion de prompts de video en chino; su rendimiento en tareas generales de conversacion, razonamiento o codigo es limitado (0,25 y 0,10 en la prueba de Python).
-- El rendimiento en generacion de codigo es bajo segun los benchmarks del autor; no es adecuado para tareas de programacion en produccion.
-- Los benchmarks presentados son propios del autor con un verificador personalizado (`yd_verifier v2`), no estandarizados; no hay resultados en MMLU, HumanEval, GSM8K u otros benchmarks publicos.
-- El soporte multilingue se limita a chino e ingles; el ajuste prioriza el chino, por lo que el rendimiento en otros idiomas no esta documentado.
-- Riesgo de alucinacion: como modelo de 9B ajustado, puede generar detalles inventados en prompts o guiones; no se han publicado evaluaciones de fidelidad factual fuera del dominio de storyboard.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base "abliterated" puede tener implicaciones eticas y de seguridad que deben evaluarse antes de un despliegue en produccion.
-- El repositorio tiene 0 descargas y 0 "likes" en el momento de la consulta; no hay validacion independiente de la comunidad.
-- El autor advierte de no configurar el contexto a 57.344 tokens en GPUs de 12 GB; hacerlo puede provocar degradacion del rendimiento o errores de memoria.
-- La fecha de creacion del repositorio (2026-12-22) es posterior a la fecha actual; los datos deben tratarse con cautela.
+- Base sin censura ("abliterated"): hereda la falta de rechazo del modelo base, por lo que puede producir contenido inapropiado si no se filtra en produccion. El autor restringe el uso a "creacion cinematografica legal y flujos de trabajo personales locales".
+- Alucinaciones en prompts: el modelo puede inventar nombres de camara o terminologia de plataforma, ademas de las reglas oficiales; conviene validar contra la documentacion de cada plataforma de video.
+- Regresiones en regex de Python: el autor mismo reporta fallos en grupos de captura y en el equilibrio de parentesis en el `t5_python_code` (0,25 y 0,10 en escenarios considerados); no sirve como sustituto de un modelo de codigo en tareas de validacion.
+- Ambiguidad con los OS (voz en off): en tarjetas S9 de narracion interna puede etiquetar por error "sincronizacion labial"; hay que anadir la instruccion explicita de que el OS va en cerrado y no se sincroniza.
+- Ventana de 1M con coste real: el KV Cache en FP16 en 1M ocupa 32 GiB; con 12 GB hay que usar Q4_0 (9 GiB) o descarga hibrida, lo que degrada el rendimiento.
+- Idiomas: solo chino e ingles. No hay datos de rendimiento en castellano.
+- Sin benchmarks publicos estandar (MMLU, HumanEval, GSM8K): las cifras del repositorio son de un blind test propio de 6 preguntas.
+- Consistencia por generacion: el autor senala que en esquemas largos v4-1M puede devolver 4 tiempos donde v3 devolvia 8 sub-planos.
+- El repositorio pesa 23 GB pero solo se publica una cuantizacion Q6_K; no hay Q4_K_M, Q5 o Q8 alternativas en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Iven55/Iven-Qwen3.5-9B-Director-GGUF
-- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated
-- Modelo comparado mencionado: Huihui-Gemma4-12B-YD-Director (sin enlace disponible en la informacion proporcionada)
-- Modelo comparado mencionado: Huihui-Qwythos-9B (sin enlace disponible en la informacion proporcionada)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/Iven55/Iven-Qwen3.5-9B-Director-GGUF
+- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-Qwen3.5-9B-abliterated
+- Modelo original: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Autores y herramientas relacionadas: LM Studio y Bionic (mencionados en la model card, sin URL en la informacion disponible)

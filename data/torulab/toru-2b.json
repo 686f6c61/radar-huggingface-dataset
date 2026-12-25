@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "torulab/Toru-2B",
+  "slug": "torulab-toru-2b",
+  "author": "torulab",
+  "url": "https://huggingface.co/torulab/Toru-2B",
+  "created_at": "2026-12-25T04:02:01.000Z",
+  "updated_at": "2026-12-25T09:01:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "llama",
+    "text-generation",
+    "minicpm",
+    "lateral-thinking",
+    "turtle-soup",
+    "word-guessing",
+    "structured-referee",
+    "constrained-decoding",
+    "lora",
+    "knowledge-distillation",
+    "conversational",
+    "zh",
+    "en",
+    "base_model:openbmb/MiniCPM5-2B",
+    "base_model:finetune:openbmb/MiniCPM5-2B",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 129,
+  "trending_score": 0,
+  "parameters": 2516756480,
+  "parameters_human": "2.52B",
+  "storage_bytes": 11447732094,
+  "storage_human": "11.4 GB",
+  "context_length": 131072,
+  "base_model": "openbmb/MiniCPM5-2B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Structured Lateral-Thinking Adjudication",
+      "dataset": "D_dev_450 (In-Domain Structured Adjudication)",
+      "metric": "9-Class Verdict Accuracy",
+      "value": 98.44
+    },
+    {
+      "task": "Structured Lateral-Thinking Adjudication",
+      "dataset": "D_dev_450 (In-Domain Structured Adjudication)",
+      "metric": "Joint Verdict + Fact-Anchor Accuracy",
+      "value": 98.44
+    },
+    {
+      "task": "Out-of-Domain Blind Adjudication",
+      "dataset": "r4_blind_320 (Out-of-Domain Blind Evaluation)",
+      "metric": "Overall 9-Class Accuracy",
+      "value": 96.25
+    },
+    {
+      "task": "Out-of-Domain Blind Adjudication",
+      "dataset": "r4_blind_320 (Out-of-Domain Blind Evaluation)",
+      "metric": "Closed-World Word-Guess Accuracy",
+      "value": 100
+    },
+    {
+      "task": "Out-of-Domain Blind Adjudication",
+      "dataset": "r4_blind_320 (Out-of-Domain Blind Evaluation)",
+      "metric": "2-Pass Fact-Order Flip Rate (Lower is Better)",
+      "value": 2.5
+    },
+    {
+      "task": "Reproducible Open Adversarial Adjudication",
+      "dataset": "toru_open_eval_85 (Zero-Leakage Public Benchmark, Q8_0)",
+      "metric": "9-Class Verdict Accuracy",
+      "value": 91.76
+    },
+    {
+      "task": "Reproducible Open Adversarial Adjudication",
+      "dataset": "toru_open_eval_85 (Zero-Leakage Public Benchmark, Q8_0)",
+      "metric": "2-Pass Fact-Order Flip Rate (Lower is Better)",
+      "value": 1.18
+    },
+    {
+      "task": "Quantization Fidelity",
+      "dataset": "Q8_0 GGUF vs BF16 Parity (D_dev_450)",
+      "metric": "Exact Agreement",
+      "value": 99.78
+    }
+  ],
+  "sources": []
+}

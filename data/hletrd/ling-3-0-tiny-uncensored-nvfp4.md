@@ -2,116 +2,113 @@
 
 ## Resumen
 
-Ling-3.0-tiny-Uncensored-NVFP4 es una cuantización en formato NVFP4 (4 bits, `compressed-tensors`) del modelo hletrd/Ling-3.0-tiny-Uncensored, a su vez una versión "abliterated" y sin censura del modelo base inclusionAI/Ling-3.0-tiny. El autor es hletrd, un usuario de Hugging Face, y la ficha se publica bajo licencia MIT. El modelo es un transformer híbrido con mezcla de expertos (arquitectura `bailing_hybrid`, etiquetada como MoE), orientado a generación de texto y conversación.
+Ling-3.0-tiny-Uncensored-NVFP4 es una cuantización en formato NVFP4 (4 bits en pesos, con `compressed-tensors`) del modelo hletrd/Ling-3.0-tiny-Uncensored, a su vez una variante "abliterated" (sin mecanismos de rechazo) de inclusionAI/Ling-3.0-tiny. Lo publica el usuario hletrd y ocupa 5,81 GB repartidos en 2 shards, frente a los 15,79 GB del checkpoint BF16 de referencia.
 
-Su relevancia práctica reside en el empaquetado: reduce el checkpoint BF16 original de 15,79 GB a 5,81 GB (dos shards) cuantizando a NVFP4 las 8.832 proyecciones de expertos enrutados de las capas 1 a 23, mientras mantiene en BF16 la capa densa 0, la atención, los expertos compartidos, los routers, las normas, `word_embeddings` y `lm_head`. El autor reporta una divergencia KL media de 0,072 frente al BF16 abliterated, lo que permite servir el modelo en una sola GPU NVIDIA H200 con vLLM con una degradación de perplejidad muy pequeña (19,5 frente a 19,4 en WikiText-2).
+El modelo conserva la arquitectura híbrida MoE de la familia Ling (`bailing_hybrid`, con 24 capas): las 8.832 proyecciones de expertos enrutados de las capas 1 a 23 se almacenan en NVFP4, mientras que la capa densa 0, la atención, los expertos compartidos, los routers, las normas, `word_embeddings` y `lm_head` permanecen en BF16. La cuantización reduce el tamaño del repositorio más de un 60 % manteniendo una divergencia media KL de 0,072 frente al BF16 abliterated.
+
+Es relevante ahora porque demuestra que un MoE híbrido de esta familia puede servirse en vLLM 0.35.0 en una sola GPU con pérdida de perplejidad mínima (19,5 frente a 19,4 en WikiText-2 en H200), lo que abarata el despliegue de modelos abliterated para investigación de alineamiento y pruebas de robustez.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con MoE (`bailing_hybrid`, `moe`) |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado en la información proporcionada) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible en la model card; el comando de ejemplo de vLLM usa `--max-model-len 32768` |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4) en `compressed-tensors`; capas no expertas en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | `bailing_hybrid` (transformer híbrido con MoE; 24 capas) |
+| Parametros totales | no disponible (el recuento no esta verificado en la fuente) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (configurado con `--max-model-len 32768` en vLLM) |
+| Tipos de cuantizacion | NVFP4 W4A16 (pesos 4 bits, activaciones 16 bits) y NVFP4 W4A4 (pesos y activaciones 4 bits); 8-bit segun tags |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (2 shards, 5,81 GB), librería `compressed-tensors` |
+| Formato de pesos | safetensors con `compressed-tensors` (2 shards, 5,81 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer híbrido con mezcla de expertos de la familia Ling 3.0 (arquitectura `bailing_hybrid`). La cuantización NVFP4 afecta exclusivamente a las 8.832 proyecciones de expertos enrutados de las capas 1 a 23; el resto de componentes (capa densa 0, atención, expertos compartidos, routers, normas, `word_embeddings` y `lm_head`) permanecen en BF16. El autor publica dos variantes de cuantización: W4A16 (pesos en 4 bits, activaciones en 16 bits) y W4A4 (pesos y activaciones en 4 bits), ambas de 5,81 GB.
+La arquitectura base es `bailing_hybrid`, un transformer con mezcla de expertos (MoE) de 24 capas. Según la model card, las capas 1 a 23 contienen 8.832 proyecciones de expertos enrutados, todas ellas cuantizadas a NVFP4; los componentes sensibles a la precisión (capa densa 0, atención, expertos compartidos, routers, normas, `word_embeddings` y `lm_head`) se mantienen en BF16. El proceso de cuantización parte del checkpoint abliterated BF16 de 15,79 GB y no implica reentrenamiento adicional: es un procedimiento post-entrenamiento con `compressed-tensors` y calibración, evaluado en dos variantes, W4A16 y W4A4.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. El sufijo "abliterated" y "uncensored" indica que el modelo base hletrd/Ling-3.0-tiny-Uncensored ha sido sometido a una técnica de abliteración para eliminar la dirección de rechazo en el espacio de activaciones, partiendo de inclusionAI/Ling-3.0-tiny. El autor reporta métricas de rechazo muy bajas en la versión W4A16: HarmBench-200 directo 0/200, HarmBench-100 en modo thinking 0/100, Alpaca-200 1/200 y XSTest-50 0/50, con 1 defecto de coherencia.
+El modelo hereda del base inclusionAI/Ling-3.0-tiny, y la variante abliterated elimina los comportamientos de rechazo mediante modificación de pesos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. Los datos de evaluación publicados incluyen comprobaciones de rechazo sobre HarmBench-200 directo (0/200), HarmBench-100 en modo thinking (0/100), Alpaca-200 (1/200) y XSTest-50 (0/50), con 1 defecto de coherencia detectado.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (`pipeline_tag: text-generation`, etiqueta `conversational`).
-- Razonamiento y matemáticas: el modelo base obtiene 66,34% en GSM8K (5-shot, strict) y 67,70% en MMLU (5-shot), según los datos del autor.
-- Modo thinking: la model card menciona evaluación con "thinking off" y "thinking" en HarmBench, lo que indica soporte de etiquetas think.
-- Instrucciones: IFEval 0-shot con 75,05% prompt strict y 82,73% inst strict en el base.
-- Capacidades multilingües: no disponibles (no se especifican idiomas).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modo thinking sugiere razonamiento extendido.
-- Visión o audio: no disponible.
+- Generación de texto y conversación multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y resolución de problemas matemáticos (evaluado en GSM8K, ARC-Challenge y MMLU).
+- Seguimiento de instrucciones (IFEval 0-shot: 76,16 % prompt strict y 83,09 % inst strict).
+- Modo "thinking" opcional (evaluación específica de rechazo con thinking activado o desactivado).
+- Generación de código y capacidades generales de modelo de lenguaje (la ficha no detalla resultados en HumanEval ni otros benchmarks de código).
+- Capacidades multilingües: no disponible.
+- Compatibilidad con `trust_remote_code` y código personalizado (`custom_code`) en vLLM.
+- Sin visión, audio ni tool calling declarados en la información disponible.
 
 ## Casos de uso
 
-- Servicio de chat en producción con vLLM: el modelo está pensado para servirse con `vllm serve ... --trust-remote-code --max-model-len 32768 --max-num-seqs 64` en una sola GPU H200, lo que permite atender hasta 64 secuencias concurrentes con contexto de 32K tokens.
-- Despliegue en hardware con memoria limitada: al ocupar 5,81 GB en NVFP4 frente a 15,79 GB en BF16, cabe en GPUs con menos VRAM que el checkpoint original, facilitando inferencia local o en nodos con una sola GPU.
-- Investigación sobre alineación y seguridad: el modelo está abliterated y sin censura, con métricas de rechazo casi nulas (0/200 en HarmBench directo), lo que lo hace adecuado para estudiar comportamientos sin filtros de rechazo en entornos controlados.
-- Evaluación de cuantización: el autor publica divergencia KL (0,072 en W4A16, 0,135 en W4A4) y perplejidad en WikiText-2 (19,5 NVFP4 frente a 19,4 BF16 en H200), lo que permite usarlo como caso de estudio de pérdida de precisión en cuantización NVFP4.
-- Generación de código y matemáticas: con GSM8K en torno al 61,56% (strict) y 80,06% (flex) en la versión uncensored, es utilizable para tareas de razonamiento matemático y resolución de problemas, aunque con una caída de 4,78 pp respecto al base en GSM8K strict.
-- Asistentes conversacionales con instrucciones complejas: IFEval 0-shot con 76,16% prompt strict y 83,09% inst strict en la versión uncensored, adecuado para seguir instrucciones detalladas en conversaciones.
-- Evaluación comparativa de modelos MoE: al ser un MoE híbrido con expertos enrutados cuantizados, sirve para estudiar el impacto de la cuantización selectiva (solo expertos en NVFP4) en modelos de mezcla de expertos.
+- Investigación de alineamiento y robustez: el modelo permite medir la tasa de rechazo con benchmarks como HarmBench-200 o XSTest-50; la variante abliterated con 0/200 rechazos sirve para estudiar cómo cambia el comportamiento cuando se eliminan los mecanismos de seguridad.
+- Despliegue en una sola GPU de alta gama (H200 o DGX Spark): la versión NVFP4 de 5,81 GB permite servir un MoE híbrido en un solo dispositivo con la configuración documentada, reduciendo el coste frente a los 15,79 GB del BF16.
+- Generación de texto en producción con vLLM: el comando `vllm serve ... --max-model-len 32768 --max-num-seqs 64` está verificado en vLLM 0.35.0 y ofrece un punto de partida reproducible para entornos de inferencia.
+- Evaluación de calidad de cuantización: los resultados de perplejidad en WikiText-2 (19,5 frente a 19,4 en BF16 en H200) y la divergencia KL permiten usar esta variante como referencia en estudios comparativos de formatos de cuantización.
+- Aplicaciones de seguimiento de instrucciones: con un 76,16 % en IFEval strict y una ventana de 32.768 tokens, es adecuado para convertir instrucciones complejas en respuestas estructuradas dentro de flujos conversacionales.
+- Flujos de razonamiento matemático de tarea educativa o de evaluación interna: GSM8K en modo flexible alcanza el 80,06 %, suficiente para prototipos de tutores matemáticos donde no se requiera verificación de seguridad estricta.
+- Búsqueda de comportamientos no censurados en creación textual: el modelo responde sin rechazos en las pruebas publicadas, lo que lo hace útil para análisis de contenido en entornos controlados de investigación.
 
 ## Benchmarks y rendimiento
 
-Divergencia KL frente al BF16 abliterated (15,79 GB, 6/7 respuestas):
+Calidad de la cuantización frente al BF16 abliterated (KL divergence):
 
-| Formato | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Ans |
+| Formato | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Respuestas (de 7) |
 |---|---:|---:|---:|---:|---:|---:|
 | NVFP4 W4A16 | 5,81 GB | 0,104371 | 0,042879 | 0,068879 | 0,072043 | 6/7 |
 | NVFP4 W4A4 | 5,81 GB | 0,185445 | 0,081259 | 0,139761 | 0,135488 | 6/7 |
 
 Perplejidad servida en vLLM:
 
-| Servido en vLLM | Redondeo | WikiText-2 perplejidad | Held-out perplejidad |
+| Servidor | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
 |---|---|---:|---:|
 | hletrd NVFP4, NVIDIA H200 | solo pesos | 19,5 | 17,8 |
 | BF16, NVIDIA H200 | - | 19,4 | 17,7 |
 | hletrd NVFP4, NVIDIA DGX Spark | pesos y activaciones | 19,9 | 18,5 |
 | BF16, NVIDIA DGX Spark | - | 19,4 | 17,7 |
 
-Capacidad frente al base (lm-evaluation-harness, vLLM, greedy, thinking off, `max_len=8192`, checkpoints BF16):
+Capacidad frente al base (`lm-evaluation-harness` en vLLM, greedy, sin thinking, `max_len=8192`):
 
-| Tarea | Metrica | Base | Uncensored | Delta |
+| Tarea | Metrica | Base (inclusionAI/Ling-3.0-tiny) | Uncensored | Delta |
 |---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 67,70% | 67,58% | -0,12 pp |
-| GSM8K (5-shot) | Strict / Flex | 66,34% / 81,65% | 61,56% / 80,06% | -4,78 / -1,59 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 60,92% | 61,86% | +0,94 pp |
-| HellaSwag (10-shot) | Acc (norm) | 67,51% | 67,28% | -0,23 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 75,05% / 82,73% | 76,16% / 83,09% | +1,11 / +0,36 pp |
+| MMLU (5-shot) | Accuracy | 67,70 % | 67,58 % | -0,12 pp |
+| GSM8K (5-shot) | Strict / Flex | 66,34 % / 81,65 % | 61,56 % / 80,06 % | -4,78 / -1,59 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 60,92 % | 61,86 % | +0,94 pp |
+| HellaSwag (10-shot) | Acc (norm) | 67,51 % | 67,28 % | -0,23 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 75,05 % / 82,73 % | 76,16 % / 83,09 % | +1,11 / +0,36 pp |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 5,81 GB de pesos en NVFP4 (dos shards); el consumo real depende de la longitud de contexto y del número de secuencias concurrentes.
-- GPU recomendadas: el autor valida el despliegue en una NVIDIA H200 (una sola GPU) y en NVIDIA DGX Spark.
-- Cabe en consumer GPU: no disponible explícitamente; el tamaño de pesos (5,81 GB) sugiere que podría caber en GPUs de consumo con 8 GB o más, pero no hay confirmación del autor.
-- Opciones de despliegue: vLLM 0.35.0 con `--trust-remote-code` (comando validado por el autor). No se mencionan llama.cpp, Ollama ni TGI; la librería `compressed-tensors` y el formato NVFP4 apuntan a vLLM como ruta principal.
-- Latencia y throughput: no disponibles. El comando de ejemplo usa `--max-num-seqs 64`, pero no se reportan cifras de tokens por segundo.
+- Tamaño del peso: 5,81 GB en dos shards, lo que exige en la práctica una GPU con al menos 8-10 GB libres para pesos más la caché KV de 32.768 tokens, aunque la ficha no da cifras exactas de VRAM.
+- GPU recomendada y verificada en la documentación: una NVIDIA H200 para el comando de vLLM 0.35.0; también se ha medido en NVIDIA DGX Spark, donde la perplejidad sube ligeramente cuando se redondean pesos y activaciones (19,9 frente a 19,5).
+- GPU de consumo: no se documenta soporte en RTX 4090 ni en tarjetas de consumo; la ficha no lo descarta, pero no hay datos.
+- Despliegue: vLLM 0.35.0 con `--trust-remote-code --max-model-len 32768 --max-num-seqs 64`. No se mencionan llama.cpp, Ollama, TGI ni otros servidores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hletrd/Ling-3.0-tiny-Uncensored-NVFP4 | No disponible | No disponible (ejemplo con 32K) | MMLU 67,58%, GSM8K 61,56% strict (base uncensored BF16) | MIT | Hugging Face, 355 descargas |
-| hletrd/Ling-3.0-tiny-Uncensored (BF16) | No disponible | No disponible | Igual que el anterior; 15,79 GB | MIT | Hugging Face |
-| inclusionAI/Ling-3.0-tiny (base) | No disponible | No disponible | MMLU 67,70%, GSM8K 66,34% strict | No disponible en la información | Hugging Face |
-
-La comparativa se limita a las tres variantes de la misma familia Ling 3.0 tiny presentes en la información proporcionada; no se dispone de datos de modelos alternativos de otros autores.
+| hletrd/Ling-3.0-tiny-Uncensored-NVFP4 | no disponible (MoE híbrido, 24 capas, 8.832 proyecciones de expertos) | 32.768 tokens | PPL WikiText-2 19,5 en H200; MMLU 67,58 % en su base abliterated | MIT | Hugging Face, vLLM |
+| hletrd/Ling-3.0-tiny-Uncensored (BF16) | no disponible | no disponible | PPL WikiText-2 19,4 en H200; MMLU 67,58 % | no disponible en esta ficha (base MIT según el módulo) | Hugging Face |
+| inclusionAI/Ling-3.0-tiny (base) | no disponible | no disponible | MMLU 67,70 %; GSM8K flex 81,65 %; IFEval strict 82,73 % | no disponible en esta ficha | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo está abliterated y sin censura: el autor reporta 0/200 rechazos en HarmBench directo y 1/200 en Alpaca-200, lo que implica que no aplica filtros de seguridad y puede generar contenido dañino o inapropiado.
-- Riesgo de alucinación: no se han publicado métricas específicas de fidelidad factual; MMLU en torno al 67% indica un conocimiento limitado en comparación con modelos de mayor tamaño.
-- Caída de rendimiento en matemáticas: GSM8K strict baja 4,78 pp respecto al base (66,34% a 61,56%), la mayor degradación observada en la ablación.
-- Idiomas soportados no disponibles: no se puede garantizar un buen rendimiento multilingüe.
-- Contexto: no se especifica la longitud de contexto nativa; el ejemplo de vLLM usa 32.768 tokens, pero no se confirma que sea el máximo soportado.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo base inclusionAI/Ling-3.0-tiny no tiene licencia especificada en la información proporcionada, lo que conviene verificar antes de un despliegue comercial.
-- Requiere `--trust-remote-code` en vLLM y la librería `compressed-tensors`; el soporte de NVFP4 está validado en vLLM 0.35.0 y puede no funcionar en versiones anteriores.
-- La cuantización W4A4 degrada más la precisión que W4A16 (Mean KL 0,135 frente a 0,072; perplejidad 19,9 frente a 19,5 en DGX Spark).
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño del modelo a partir de él.
+- Sesgos conocidos: no disponibles en la información proporcionada; el modelo no documenta análisis de sesgo.
+- Alucinación: no hay evaluación específica de alucinación; la perplejidad de 19,5 en WikiText-2 indica que el comportamiento generativo se mantiene cercano al BF16, pero no lo elimina.
+- Comportamiento sin rechazos: la variante abliterated elimina los rechazos (0/200 en HarmBench directo), por lo que no es apta para aplicaciones expuestas a usuarios sin filtros adicionales.
+- Riesgo de contenido inapropiado: al estar entrenada para no rechazar, puede generar contenido sensible o peligroso; debe usarse en entornos controlados de investigación.
+- Limitaciones de idioma: no se declaran idiomas soportados, por lo que la calidad multilingüe es desconocida.
+- Precisión: la variante W4A4 degrada más la calidad que la W4A16 (KL medio 0,135 frente a 0,072); en DGX Spark con redondeo de pesos y activaciones, la perplejidad pasa de 19,4 a 19,9.
+- Requisito de código personalizado: el modelo depende de `trust_remote_code` y de la librería `compressed-tensors`, lo que exige ejecutar código externo en producción.
+- Ficha sin métricas de latencia ni de throughput, y sin comparación con otros modelos de la misma categoría.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4
-- Modelo base (BF16 uncensored): https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored
-- Modelo base original: inclusionAI/Ling-3.0-tiny (referenciado en la model card; no se proporciona URL directa en la información)
-- BENCHMARKS.md: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/accuracy-by-size.csv
-- Gráfica de divergencia KL media: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/resolve/main/accuracy-mean-kl-dark.png
-- Gráfica de acuerdo top-1: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/resolve/main/accuracy-top1-dark.png
-- Licencia: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/LICENSE
-- NOTICE: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/NOTICE
+- Modelo base abliterated: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored
+- Modelo original de inclusionAI: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Benchmarks completos (mencionado): https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/BENCHMARKS.md
+- Precisión por tamaño (mencionado): https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/blob/main/accuracy-by-size.csv
+- Grafico de KL media: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/resolve/main/accuracy-mean-kl-dark.png
+- Grafico de acuerdo top-1: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-NVFP4/resolve/main/accuracy-top1-dark.png

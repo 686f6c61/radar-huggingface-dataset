@@ -2,95 +2,92 @@
 
 ## Resumen
 
-CRISP-Qwen3-1.7B-OPD es un ajuste fino por destilación de conocimiento (knowledge distillation) del modelo Qwen3-1.7B de Alibaba, publicado por el usuario yunjae-won. El modelo se entrena con el método OPD (On-Policy Distillation) descrito en el artículo "Let's Fail Step by Step: Better Contrastive Distillation with Reliable Worse Teachers" (arXiv:2612.15491, ICLR 2027), donde la recompensa se define como la diferencia de log-probabilidades por token entre un profesor fuerte (Qwen3-14B) y un profesor débil (Qwen3-1.7B).
+CRISP-Qwen3-1.7B-OPD es un ajuste fino (finetune) de Qwen3-1.7B destilado mediante OPD (on-policy distillation) sobre datos de matematicas. Lo desarrolla el usuario yunjae-won como parte de la coleccion CRISP (Contrastive Rewards from Instruction-Steered Policies), asociada a un articulo aceptado en ICLR 2027 sobre destilacion contrastiva con profesores fiables "peores". La idea central es que un estudiante como Qwen3-1.7B minimice la divergencia KL inversa respecto a un profesor mucho mayor, Qwen3-14B, sobre prefijos generados por su propia politica (on-policy), lo que corrige la deriva de distribucion tipica de la destilacion clasica offline.
 
-El objetivo es mejorar las capacidades matemáticas de un modelo pequeño de 1.700 millones de parámetros mediante destilación contrastiva, aprovechando el modelo base como "profesor peor" fiable. Se entrena sobre un subconjunto de OpenThoughts math (30.000 ejemplos) durante 100 pasos con coeficiente KL β=1, y se publica el checkpoint step-50 como versión principal.
+El modelo hereda la arquitectura transformer densa de Qwen3-1.7B (1.720.574.976 parametros, sin parametros activos porque no es MoE) y se centra en razonamiento matematico en cinco benchmarks: AMC23, AIME24, AIME25, HMMT25 February y HMMT25 November. Su relevancia practica ahora es que permite obtener un modelo de 1.7B con capacidades aritmeticas notablemente mejoradas respecto a la base, ocupando un hueco de despliegue muy bajo en VRAM y ejecutable en GPU de consumo o incluso CPU via cuantizacion.
 
-Es relevante porque propone una técnica de destilación que no requiere un profesor perfecto y porque demuestra que modelos de menos de 2.000 millones de parámetros pueden mejorar en razonamiento matemático con un coste de entrenamiento muy reducido (100 pasos).
+El repositorio incluye checkpoints etiquetados cada 10 pasos (de step-10 a step-100), con `main` apuntando a `step-50`, que alcanza una Accuracy@12 media del 17,68 %. La licencia y los idiomas no estan declarados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-1.7B) |
-| Parametros totales | 1.720.574.976 (~1,72 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-1.7B, no especificada en la model card) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas por el autor) |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer denso (Qwen3), sin mezcla de expertos |
+| Parametros totales | 1.720.574.976 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible (heredada de Qwen3-1.7B; la evaluacion usa hasta 16.384 tokens nuevos) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only de la familia Qwen3. El ajuste se realiza mediante OPD (On-Policy Distillation), un método de destilación contrastiva en el que la señal de recompensa es la diferencia de log-probabilidades por token entre Qwen3-14B (numerador, profesor fuerte) y Qwen3-1.7B (denominador, profesor débil). Ambos profesores usan el prompt estándar de matemáticas.
+Se parte de Qwen3-1.7B como estudiante. El entrenamiento aplica la perdida de on-policy distillation descrita por Lu y Thinking Machines Lab (2025) y adaptada por Won et al. (2026): el estudiante minimiza la divergencia KL inversa frente a Qwen3-14B, que actua como politica nominadora (numerator), mientras que el propio Qwen3-1.7B original actua como politica denominadora (denominator). Esto configura una recompensa contrastiva: se premia al estudiante por acercarse al profesor alli donde el profesor es mas fiable y por alejarse de su propia politica anterior en los prefijos problematicos.
 
-El entrenamiento emplea el split de matemáticas de OpenThoughts (`yunjae-won/openthoughts_math_30k_opsd_split`), con coeficiente KL β=1 y 100 pasos totales. Se publican checkpoints cada 10 pasos (`step-10` a `step-100`), y `main` apunta a `step-50`, que es el checkpoint reportado en la Tabla 3 del artículo con una precisión media Accuracy@12 del 17,68 %. La evaluación se realizó con el modo de pensamiento desactivado, 12 muestras por problema, temperatura 1.0, top-p 1.0, sin top-k y límite de 16.384 tokens nuevos.
+Los datos de entrenamiento son el split `openthoughts_math_30k_opsd_split` del dataset OpenThoughts de matematicas (30.000 ejemplos). El coeficiente de KL (beta) es 1 y el entrenamiento consta de 100 pasos. No se menciona uso de RLHF o DPO adicional, ni vision, audio u otras modalidades. La innovacion tecnica clave es el esquema de destilacion contrastiva con "profesores fiables peores": no se usa el modelo mas fuerte como unica referencia, sino una combinacion que penaliza las regiones donde un modelo grande puede ser menos fiable step-by-step.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento matemático: es el foco principal del ajuste, entrenado sobre OpenThoughts math.
-- Destilación de conocimiento desde un modelo profesor de mayor tamaño (Qwen3-14B).
-- Soporte de etiquetas think heredado de Qwen3 (la evaluación se hizo con el modo de pensamiento desactivado).
-- Compatible con `text-generation-inference` y `endpoints_compatible` según los tags del Hub.
-- Capacidades multilingües: no disponibles (no especificadas en la model card).
-- Tool calling / function calling: no disponible (no documentado para este ajuste).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Generacion de texto conversacional (pipeline `text-generation`, con `conversational` en tags).
+- Razonamiento matematico de varios pasos, evaluado con 12 muestras por problema sin thinking mode.
+- Destilacion de capacidades de razonamiento de un profesor Qwen3-14B.
+- Compatibilidad con TGI y endpoints de inferencia compatibles (tags `text-generation-inference`, `endpoints_compatible`).
+- Compatibilidad con la libreria `transformers`.
+- Reinicio desde multiples checkpoints (`step-10` a `step-100`).
+- No se declaran capacidades de tool calling, agentes, vision, audio ni multi-step tool use en la informacion disponible.
 
 ## Casos de uso
 
-- Resolución de problemas matemáticos de competición: el modelo está entrenado específicamente sobre OpenThoughts math y evaluado en AMC23, AIME24, AIME25 y HMMT25, por lo que es adecuado para generar soluciones paso a paso en entornos educativos o de investigación.
-- Destilación y experimentación académica: sirve como caso reproducible del método OPD para investigadores que quieran replicar destilación contrastiva con profesores fuertes y débiles sobre modelos pequeños.
-- Generación de datos sintéticos matemáticos: al ser un modelo de 1,7B, puede desplegarse en lote para producir soluciones candidatas que luego se filtren con un modelo mayor.
-- Prototipado en entornos con recursos limitados: con 1,72B de parámetros cabe en GPUs de consumo en cuantización de 4-8 bits, útil para pruebas locales de pipelines de razonamiento.
-- Evaluación comparativa de técnicas de destilación: los checkpoints intermedios (`step-10` a `step-100`) permiten estudiar la evolución del rendimiento a lo largo del entrenamiento.
-- Integración en pipelines de TGI: los tags `text-generation-inference` y `endpoints_compatible` indican compatibilidad con despliegues gestionados de Hugging Face.
+- Resolucion de problemas matematicos escolares y competitivos: el modelo se evalua en AMC23, AIME24/25 y HMMT25, por lo que encaja en tutoria o generadores de ejercicios donde se necesita razonamiento aritmetico correcto en pasos.
+- Generacion de soluciones paso a paso en productos educativos: al destilarse desde Qwen3-14B con perdida on-policy, el estudiante replica cadenas de razonamiento del profesor con menos recursos de inferencia.
+- Despliegue en portatiles o GPUs de 8 GB: con 1.7B parametros y pesos safetensors, puede ejecutarse cuantizado en consumer GPU sin infraestructura cloud.
+- Servicio de alto throughput para calculo simbolico basico: el bajo coste por token permite servir multiples peticiones concurrentes con latencia baja.
+- Agente interno de verificacion aritmetica en pipelines de datos sinteticos: se usa como generador de soluciones candidatas y filtro de calidad.
+- Prototipado de investigacion sobre destilacion: al publicarse checkpoints cada 10 pasos y el dataset de entrenamiento, sirve de referencia reproducible para estudios de OPD.
+- Evaluacion comparativa de tecnicas de razonamiento (12 muestras por problema, temperatura 1.0) que pueden replicarse bajo condiciones publicadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Accuracy@12 media (AMC23, AIME24, AIME25, HMMT25 feb, HMMT25 nov) | 17,68 % (step-50) |
-| Modo de evaluacion | thinking desactivado, 12 muestras, temp 1.0, top-p 1.0, sin top-k, max 16.384 tokens nuevos |
-
-No se han publicado resultados de benchmarks individuales por conjunto (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la Accuracy@12 media del 17,68 % en el checkpoint `step-50`, promediada sobre AMC23, AIME24, AIME25, HMMT25 February y HMMT25 November, con thinking desactivado, 12 completions por problema, temperature 1.0, top-p 1.0 y limite de 16.384 tokens nuevos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,5 GB en fp16/bf16 (1,72B × 2 bytes); ~1,8 GB en cuantización de 8 bits y ~1 GB en 4 bits (estimación estándar, no publicada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp16; RTX 3060, RTX 4060, RTX 4090, A100, H100 son suficientes.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más en fp16 y en tarjetas con 2 GB o más en cuantización de 4 bits.
-- Opciones de despliegue: transformers (librería declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles de Hugging Face. No se documentan integraciones con vLLM, llama.cpp u Ollama, aunque al ser un transformer Qwen3 estándar son viables.
-- Latencia y throughput: no disponibles.
+- Inferencia en FP16/BF16: aproximadamente 3,44 GB solo de pesos (1.720.574.976 parametros x 2 bytes), mas overhead de KV cache; con ventana de 16K tokens la memoria total puede acercarse a 6-8 GB segun batch y lote.
+- Cuantizacion a 8 bits: aproximadamente 1,7 GB de pesos; cuantizacion a 4 bits: aproximadamente 0,9 GB de pesos.
+- GPU recomendadas para entrenamiento o inferencia a gran escala: A100 40/80 GB, H100 80 GB.
+- Consumer GPU: cabe holgadamente en RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080 (16 GB), y en cuantizacion 4/8 bits en GPUs de 8 GB como RTX 3070, RTX 4060 o incluso Apple Silicon.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI (`text-generation-inference` esta en tags) y el propio `transformers`.
+- Latencia y throughput: no disponibles. El repo pesa 34.4 GB, lo que sugiere multiples checkpoints y artefactos adicionales mas alla de los pesos base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en matematicas | Licencia | Notas |
 |---|---|---|---|---|---|
-| CRISP-Qwen3-1.7B-OPD | 1,72B | no disponible | 17,68 % Accuracy@12 medio en matemáticas | no disponible | Hugging Face (0 descargas) |
-| Qwen/Qwen3-1.7B (base) | 1,72B | no disponible en esta ficha | no disponible | no disponible en esta ficha | Hugging Face (modelo base) |
-| Qwen/Qwen3-14B (profesor) | 14B | no disponible en esta ficha | no disponible | no disponible en esta ficha | Hugging Face (profesor) |
-
-No se dispone de datos comparativos adicionales en la información proporcionada.
+| CRISP-Qwen3-1.7B-OPD (este) | 1.72B | no disponible | Accuracy@12 media 17.68 % en 5 benchmarks | no disponible | Finetune con OPD sobre OpenThoughts math |
+| Qwen/Qwen3-1.7B (base) | 1.72B | no disponible | no disponible | no disponible | Modelo de partida no destilado |
+| Qwen3-14B (profesor usado en destilacion) | 14B | no disponible | no disponible | no disponible | Politica nominadora en el proceso OPD |
+| no disponible | - | - | - | - | No se identifican otros modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar la licencia del modelo base Qwen3-1.7B y la del propio ajuste.
-- Idiomas soportados no disponibles: no se documenta el comportamiento multilingüe.
-- Longitud de contexto no disponible en la model card; depende del modelo base.
-- Riesgo de alucinación: es un modelo de 1,72B ajustado solo 100 pasos sobre datos matemáticos; fuera del dominio matemático su calidad puede degradarse respecto al base.
-- Evaluación limitada: solo se reporta Accuracy@12 medio en cinco conjuntos matemáticos, sin benchmarks generales (MMLU, HumanEval, etc.).
-- El rendimiento reportado (17,68 %) es bajo en términos absolutos, por lo que no es adecuado para tareas de matemáticas de alta fiabilidad sin verificación posterior.
-- El modelo se entrenó con el modo de pensamiento desactivado en evaluación; el comportamiento con etiquetas think activadas no está documentado.
-- Sin descargas ni likes en el Hub en el momento de la consulta: no hay evidencia comunitaria de uso en producción.
-- El tamaño del repositorio (34,4 GB) es grande para un modelo de 1,72B, probablemente por incluir múltiples checkpoints; conviene descargar solo la revisión deseada.
+- Contexto maximo no documentado en la ficha; el limite practico de la evaluacion fue de 16.384 tokens nuevos, por lo que ventanas mayores no estan validadas.
+- Sesgos conocidos: no se reportan analisis de sesgo, toxicidad ni composicion demografica del dataset.
+- Riesgo de alucinacion: el modelo se entrena para matematicas y su uso fuera de ese dominio no esta evaluado; puede generar pasos de razonamiento plausibles pero incorrectos.
+- Licencia no declarada: no puede confirmarse el permiso para uso comercial sin consultar al autor original de Qwen3 y a las condiciones del finetune.
+- Idiomas soportados no disponibles; el dataset OpenThoughts math es predominantemente en ingles, lo que puede degradar el rendimiento en castellano.
+- Fuerte sesgo de dominio: solo se evalua en cinco benchmarks de matematicas, con una unica metrica (Accuracy@12); no hay datos de HumanEval, MMLU ni GSM8K.
+- Entrenamiento corto (100 pasos, KL beta 1): existe riesgo de olvido catastrofico de capacidades del Qwen3-1.7B base, especialmente generacion general y tool calling.
+- Thinking desactivado en la evaluacion: no hay megadatos sobre el funcionamiento del modelo con thinking activado.
+- Repositorio de 34.4 GB: requiere almacenamiento amplio si se clonan todos los checkpoints (step-10 a step-100).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yunjae-won/CRISP-Qwen3-1.7B-OPD
-- Checkpoint step-50: https://huggingface.co/yunjae-won/CRISP-Qwen3-1.7B-OPD/tree/step-50
 - Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- Checkpoint step-50: https://huggingface.co/yunjae-won/CRISP-Qwen3-1.7B-OPD/tree/step-50
 - Dataset de entrenamiento: https://huggingface.co/datasets/yunjae-won/openthoughts_math_30k_opsd_split
-- Artículo: https://arxiv.org/abs/2612.15491
-- Colección CRISP: https://huggingface.co/collections/yunjae-won/crisp-contrastive-rewards-from-instruction-steered-policies
+- Coleccion CRISP: https://huggingface.co/collections/yunjae-won/crisp-contrastive-rewards-from-instruction-steered-policies
+- Articulo (arXiv): https://arxiv.org/abs/2612.15491
+- Blog de referencia sobre on-policy distillation: https://thinkingmachines.ai/blog/on-policy-distillation/
+- DOI Lu y Thinking Machines Lab (2025): https://doi.org/10.64434/tml.20251026

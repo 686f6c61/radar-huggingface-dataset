@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "RahmatullohToirov/uzbek-apostrophe-restorer",
+  "slug": "rahmatullohtoirov-uzbek-apostrophe-restorer",
+  "author": "RahmatullohToirov",
+  "url": "https://huggingface.co/RahmatullohToirov/uzbek-apostrophe-restorer",
+  "created_at": "2026-12-25T16:39:55.000Z",
+  "updated_at": "2026-12-25T17:35:59.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "uz"
+  ],
+  "tags": [
+    "safetensors",
+    "uzbek",
+    "text-normalization",
+    "spelling-correction",
+    "information-retrieval",
+    "numpy",
+    "uz",
+    "dataset:wikimedia/wikipedia",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 262144,
+  "parameters_human": "262144",
+  "storage_bytes": 1178146,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

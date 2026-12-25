@@ -2,86 +2,87 @@
 
 ## Resumen
 
-`promc/qwen3-4b-q4` es una distribucion de pesos cuantizados a INT4 derivada del checkpoint oficial `Qwen/Qwen3-4B` de Alibaba Qwen. No es un modelo nuevo ni un fine-tuning: es una reempaquetado de los pesos originales en BF16 a un formato INT4 asimetrico con cuantizacion por grupos de 128 canales de entrada, manteniendo embeddings y normalizacion en FP16. El autor es `promc`, un usuario independiente, y la licencia heredada es Apache 2.0.
+`promc/qwen3-4b-q4` es una distribucion de pesos cuantizada en INT4 de Qwen3-4B, el modelo de lenguaje denso de 4.000 millones de parametros desarrollado por el equipo Qwen de Alibaba. El autor, promc, parte del checkpoint oficial de Qwen3-4B (revision `1cfa9a7208912126459214e8b04321603b3df60c`) en BF16 y aplica una cuantizacion asimetrica por grupos de 128 canales de entrada, manteniendo embeddings y normalizacion en FP16.
 
-Su rasgo diferencial no es el rendimiento sino la modularidad: los pesos se serializan en ficheros separados por bloques de capas (`layers-01-09`, `layers-10-18`, etc.) junto con un `manifest.json` que describe dependencias y checksums. Esto permite descargas parciales para casos de uso concretos, como acondicionamiento de modelos de difusion (FLUX.2 Klein 4B, Z-Image) que solo necesitan los hidden states intermedios de ciertas capas, o generacion de texto completa con las 36 capas.
+La particularidad de esta release es su serializacion modular: los pesos se reparten en ficheros separados por bloques de capas (`layers-01-09`, `layers-10-18`, ..., `layers-36-36`), lo que permite descargas parciales de entre 2,2 y 2,7 GB segun la capacidad que se quiera habilitar. El autor declara compatibilidad con WebGPU para acondicionamiento de texto de FLUX.2 Klein 4B, y deja pendientes de validacion en runtime el acondicionamiento de Z-Image y la generacion autoregresiva completa.
 
-El repositorio ocupa 2.7 GB y esta orientado a runtimes WebGPU nativos, aunque el formato declarado es independiente del runtime. Es relevante para desarrolladores que quieran ejecutar Qwen3-4B en entornos con memoria limitada o reutilizar sus representaciones internas como encoder de texto para pipelines de difusion, siempre teniendo en cuenta que no es un checkpoint cargable directamente con `transformers`.
+Es relevante porque demuestra una via de compresion de Qwen3-4B independiente del motor de inferencia y no basada en GPTQ ni AWQ, pensada para escenarios donde se necesita reutilizar partes del modelo (por ejemplo, estados ocultos intermedios para modelos de difusion) sin cargar el checkpoint completo. Con 51 descargas y creado el 22 de diciembre de 2026, es un artefacto muy reciente y poco validado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B) |
-| Parametros totales | 4B (modelo base); no se indica el recuento exacto tras cuantizacion |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | INT4 asimetrica por grupos de 128 canales (pesos lineales); FP16 en embeddings y normalizacion |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer denso (Qwen3), subyacente a Qwen/Qwen3-4B |
+| Parametros totales | 4,0 mil millones (heredados del modelo base) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | INT4 asimetrica min/max por grupos de 128 canales (U8 empaquetado, escalas F16, zeros U8); embeddings y normalizacion en FP16 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors modulares (U8 para pesos INT4 empaquetados, F16 para escalas, U8 para zeros) |
+| Formato de pesos | Safetensors modular (embedding, 5 grupos de capas, output, config/tokenizer JSON y manifest.json) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-4B: un transformer decoder-only denso de 4.000 millones de parametros con 36 capas de transformer, embeddings de tokens atados a la proyeccion de salida y normalizacion RMS. El autor no ha reentrenado ni hecho fine-tuning: parte de la revision `1cfa9a7208912126459214e8b04321603b3df60c` del checkpoint oficial en BF16 y aplica unicamente una transformacion de cuantizacion.
+La arquitectura subyacente es la del modelo Qwen3-4B: un transformer denso de 36 capas (los ficheros cubren las capas 1 a 36) con embeddings atados a la proyeccion de salida. El autor no documenta cambios estructurales, solo de serializacion y precision numerica. Cada matriz lineal `[N, K]` se cuantiza de forma independiente en grupos de 128 canales de entrada, con tres tensores por parametro: `weights` (U8, shape `[N, K/128, 64]`, dos valores de 4 bits por byte con el nibble bajo primero), `scales` (F16, `[N, K/128]`) y `zeros` (U8, `[N, K/256]`, mismo empaquetado entre grupos adyacentes). La des-cuantizacion es `w = (q - zero) * scale`.
 
-La cuantizacion es asimetrica min/max por grupos de 128 canales de entrada consecutivos. Cada matriz lineal `[N, K]` se representa con tres tensores: `weights` en U8 con forma `[N, K/128, 64]` (dos valores de 4 bits por byte, nibble bajo primero), `scales` en F16 con forma `[N, K/128]` y `zeros` en U8 con forma `[N, K/256]` (los puntos cero se empaquetan igual entre grupos adyacentes). La dequantizacion es `w = (q - zero) * scale`. El autor indica explicitamente que no es GPTQ, ni AWQ, ni un layout tileado especifico de hardware. Los embeddings de tokens y los parametros de normalizacion se mantienen en FP16.
-
-La serializacion modular divide el modelo en `embedding.safetensors`, cinco ficheros de capas (1-9, 10-18, 19-27, 28-35 y 36), `output.safetensors` con la normalizacion RMS final, y un `manifest.json` con tamanos, hashes SHA-256, procedencia y dependencias de capacidades. Segun el manifest, el acondicionamiento de FLUX.2 Klein 4B requiere las capas 1-27 (2.205 GB), el de Z-Image las capas 1-35 (2.625 GB) y la generacion completa de Qwen3 las 36 capas mas la normalizacion final (2.677 GB).
+No se aporta informacion sobre composicion del dataset de entrenamiento, numero de tokens, ni si el modelo base paso por RLHF o DPO; esos datos corresponden al informe tecnico de Qwen3, no a esta ficha. La innovacion tecnica destacable es la segmentacion por bloques de capas con un `manifest.json` que declara tamanos, hashes SHA-256, procedencia y dependencias de capacidad: las capas 1-27 (2,205 GB) sirven para el acondicionamiento de FLUX.2 Klein 4B via estados ocultos tras las capas 9, 18 y 27; las capas 1-35 (2,625 GB) para Z-Image; y 1-36 mas la normalizacion final (2,677 GB) para generacion completa. La conversion se reproduce con `scripts/export_q4.py` en Python 3.12, PyTorch 2.13.0+cu130, Safetensors 0.8.0 y huggingface_hub 1.33.0, con salida CPU no verificada byte a byte.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (capacidad heredada de Qwen3-4B, aunque el autor marca la generacion completa como "pendiente de validacion en runtime").
-- Acondicionamiento de modelos de difusion: exposicion de hidden states en las capas 9, 18 y 27 para FLUX.2 Klein 4B, validado en WebGPU nativo.
-- Acondicionamiento para Z-Image (requiere prompt y adaptador de hidden states propios; validacion pendiente).
-- Descargas parciales por bloques de capas para reducir huella en disco y memoria.
-- Compatibilidad con runtimes WebGPU nativos; el formato se declara independiente del runtime.
-- Razonamiento, codigo, matematicas, tool calling y capacidades multilingues: no disponibles en la informacion proporcionada (dependen del modelo base Qwen3-4B, no documentadas en esta ficha).
+- Generacion de texto autoregresiva: capacidad prevista para el modelo completo (capas 1-36 mas `output.safetensors`), con validacion en runtime pendiente segun la model card.
+- Acondicionamiento de texto para difusion: proporciona estados ocultos raw tras las capas 9, 18 y 27 para FLUX.2 Klein 4B, probado de forma nativa en WebGPU.
+- Acondicionamiento para Z-Image: requiere un adaptador especifico de prompt y estados ocultos; runtime pendiente de validacion.
+- Descarga parcial: carga selectiva de bloques de capas compartiendo embedding y tokenizer.
+- Independencia de runtime: el formato no depende de vLLM, llama.cpp ni de un layout de tiles hardware-especifico.
+- Capacidades heredadas de Qwen3-4B (razonamiento, codigo, matematicas, tool calling, multilingue): no documentadas explicitamente en esta model card y, por tanto, no verificadas para estos pesos.
+- No incluye transformer de difusion ni VAE.
 
 ## Casos de uso
 
-- Acondicionamiento de texto para FLUX.2 Klein 4B: descargando solo `embedding.safetensors` y `layers-01-09` a `layers-19-27` (2.205 GB) se obtienen los hidden states de las capas 9, 18 y 27 que el pipeline de difusion necesita, sin cargar las 36 capas ni la cabeza de salida.
-- Generacion de texto en navegador con WebGPU: el formato esta pensado para runtimes WebGPU nativos, de modo que un cliente web puede cargar los bloques de capas necesarios y ejecutar inferencia local sin backend Python.
-- Despliegue en dispositivos con VRAM o RAM limitada: al reducir los pesos lineales a 4 bits con escalas FP16, la huella del modelo baja a unos 2.7 GB en disco, lo que permite ejecutarlo en GPUs de consumo de 8 GB o en equipos con 4-6 GB de RAM libre.
-- Reutilizacion de representaciones internas como encoder de texto: al exponer hidden states intermedios por capa, el modelo sirve como backbone de embeddings para tareas de recuperacion o clasificacion que no necesitan decodificacion autoregresiva.
-- Investigacion sobre cuantizacion asimetrica por grupos: el formato documenta de forma explicita la formula de dequantizacion y el empaquetado de nibbles, lo que lo hace util como referencia reproducible para comparar con GPTQ o AWQ.
-- Prototipado de pipelines multimodales texto-difusion: combinando el bloque de acondicionamiento con un transformer de difusion y un VAE externos (no incluidos en el repo) se puede montar un pipeline completo de generacion de imagen a partir de prompts.
+- Acondicionamiento de texto en pipelines FLUX.2 Klein 4B: cargando solo las capas 1-27 (2,205 GB) mas embeddings, se obtienen los estados ocultos intermedios en un navegador con WebGPU, evitando descargar el modelo completo.
+- Despliegue frontend en WebGPU: el formato de safetensors con cuantizacion explicita y sin layout especifico permite ejecutar el modelo en navegador, util en asistentes client-side donde no se quiere backend propio.
+- Integracion en entornos con memoria limite: los 2,7 GB del repo completo frente al checkpoint BF16 original reducen sustancialmente la huella en disco y RAM, adecuado para contenedores pequenos o equipos de desarrollo modestos.
+- Reutilizacion de estados ocultos para tareas multimodales emergentes: el reparto por capas 9/18/27 facilita experimentar con modelos de difusion o adaptadores que consumen representaciones intermedias.
+- Generacion de texto embebida en aplicaciones de escritorio: con un runtime autoregresivo compatible y la proyeccion de salida atada, puede servir para resumenes o clasificacion local sin GPU dedicada, siempre que se valide la calidad frente al BF16.
+- Investigacion en tecnicas de cuantizacion: al ser una cuantizacion min/max asimetrica independiente de GPTQ/AWQ, sirve como referencia para estudiar el impacto numerico frente al checkpoint original.
+- Descarga incremental en CI: el `manifest.json` con hashes SHA-256 permite verificar integridad y descargar solo los bloques necesarios en pipelines de testing.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que la calificacion numerica y visual frente al checkpoint BF16 original sigue en curso y no aporta metricas de MMLU, HumanEval, GSM8K ni perplejidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2.7 GB para los pesos completos en INT4; hay que sumar la cache KV, que depende de la longitud de contexto (no disponible) y del batch. Para acondicionamiento de FLUX.2 Klein 4B, unos 2.2 GB de pesos.
-- GPU recomendadas: no se especifican en la informacion proporcionada. Por tamano, cabe en GPUs de consumo con 8 GB o mas (RTX 3060 8 GB, RTX 4060, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) con holgura.
-- Cabe en consumer GPU: si, previsiblemente en cualquier GPU con 8 GB o mas de VRAM, y en equipos con 4-6 GB de RAM libre si se ejecuta en CPU o WebGPU.
-- Opciones de despliegue: el autor indica que no es un checkpoint cargable con Transformers estandar ni un motor de inferencia; requiere un runtime compatible con el formato modular descrito en `manifest.json`. Se ha probado WebGPU nativo para el acondicionamiento de FLUX.2. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; el repo completo ocupa 2,677 GB, por lo que en FP16 de activaciones y KV cache el pico real dependera del runtime y de la longitud de contexto.
+- La carga parcial de FLUX.2 (capas 1-27) requiere unos 2,205 GB de pesos.
+- GPU recomendadas: no documentadas por el autor; al estar orientado a WebGPU, apunta a GPUs de consumo con soporte WebGPU (serie RTX, Apple Silicon, integradas modernas).
+- Cabe en GPU de consumo: previsiblemente si, para cuantizacion INT4 de 4B, aunque no hay mediciones publicadas en la model card.
+- Opciones de despliegue: no es un checkpoint cargable directamente con Transformers, ni proporciona integracion con vLLM, llama.cpp, Ollama o TGI. Requiere un runtime compatible con este formato modular y des-cuantizacion propia.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| promc/qwen3-4b-q4 | 4B (INT4) | no disponible | safetensors modulares INT4 | Apache 2.0 | Cuantizacion asimetrica por grupos de 128; descargas parciales; orientado a WebGPU |
-| Qwen/Qwen3-4B | 4B (BF16) | no disponible en esta ficha | safetensors BF16 | Apache 2.0 | Checkpoint oficial, cargable con Transformers; mayor huella de memoria |
-| Qwen3-4B en GPTQ o AWQ | 4B (INT4) | no disponible en esta ficha | safetensors GPTQ/AWQ | Apache 2.0 | Formatos de cuantizacion ampliamente soportados por vLLM y TGI; el autor descarta explicitamente que su formato sea GPTQ o AWQ |
-
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada.
+| promc/qwen3-4b-q4 | 4B | No disponible | INT4 modular safetensors | Apache 2.0 | Release experimental, runtime parcialmente validado |
+| Qwen/Qwen3-4B | 4B | No disponible en esta ficha | BF16 | Apache 2.0 | Checkpoint oficial y ampliamente soportado |
+| Qwen3-4B-GGUF (comunidad) | 4B | No disponible en esta ficha | GGUF Q4/Q5/Q8 | Apache 2.0 | Compatible con llama.cpp y Ollama |
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint cargable con Transformers estandar ni un motor de inferencia: requiere un runtime que implemente la dequantizacion descrita en el README.
-- La generacion completa de lenguaje y el acondicionamiento de Z-Image estan marcados como "pendientes de validacion en runtime"; solo el acondicionamiento de FLUX.2 Klein 4B esta validado en WebGPU nativo.
-- La cualificacion numerica y visual frente al checkpoint BF16 original esta en curso, por lo que puede haber degradacion de calidad no cuantificada.
-- El repositorio no incluye transformer de difusion ni VAE; no es un pipeline de generacion de imagen autonomo.
-- La compatibilidad con WebGPU no implica optimizacion de pesos especifica para WebGPU.
-- La cuantizacion asimetrica min/max por grupos de 128 puede introducir error en capas con distribuciones de pesos muy dispersas; no se han publicado metricas de perplejidad ni de benchmarks.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo cuantizado en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
+- No es un checkpoint estandar cargable por Transformers ni un motor de inferencia: exige un runtime que implemente la des-cuantizacion descrita (`weights`/`scales`/`zeros`).
+- La generacion de lenguaje completa y el acondicionamiento de Z-Image estan declarados como capacidades previstas, no validadas en runtime.
+- La compatibilidad WebGPU no implica optimizacion de pesos para WebGPU.
+- La salida de la conversion en CPU no se ha verificado byte a byte; los hashes serializados pueden variar con versiones de librerias y aritmetica del dispositivo.
+- Calidad numerica y visual frente al checkpoint BF16 sin cualificar todavia.
+- No incluye transformer de difusion ni VAE.
+- Metodologia de cuantizacion min/max asimetrica sin calibrar con GPTQ/AWQ: puede degradar tareas sensibles (matematicas, codigo) respecto al original.
+- Licencia Apache 2.0 permite uso comercial, pero hereda las limitaciones y sesgos del modelo Qwen3-4B, que no se detallan en esta card.
+- Muy poca adopcion (51 descargas, 0 likes) y publicacion muy reciente: sin evidencia comunitaria de estabilidad en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/promc/qwen3-4b-q4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Revision de origen citada en el README: `1cfa9a7208912126459214e8b04321603b3df60c`
+- Script de exportacion referenciado: `scripts/export_q4.py` dentro del repositorio del modelo
+- Manifiesto de ficheros y checksums: `manifest.json` dentro del repositorio del modelo

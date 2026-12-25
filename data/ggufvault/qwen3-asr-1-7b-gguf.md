@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-GGUF es la version cuantizada en formato GGUF del modelo Qwen/Qwen3-ASR-1.7B, un modelo de la familia Qwen3 orientado al reconocimiento automatico del habla (ASR) y con arquitectura `Qwen3ASRForConditionalGeneration` (tipo `qwen3_asr`). La cuantizacion la realiza el usuario ggufvault mediante conversion estatica K-Quant con llama.cpp, generando ficheros Q8_0, Q6_K, Q5_K_M y Q4_K_M listos para ejecutarse en entornos locales como llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Qwen3-ASR-1.7B-GGUF es la version cuantizada en formato GGUF del modelo Qwen/Qwen3-ASR-1.7B, un modelo multimodal orientado al reconocimiento automatico del habla (ASR) publicado por el equipo Qwen. Esta reproduccion concreta la mantiene el usuario ggufvault, que ha convertido los pesos originales con llama.cpp a cuatro niveles de cuantizacion estatica (Q8_0, Q6_K, Q5_K_M y Q4_K_M) para su despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-El modelo base cuenta con aproximadamente 2,03 mil millones de parametros segun los metadatos del Hub (la model card indica 2,35B), lo que lo situa en la gama de modelos pequenos aptos para hardware de consumo. Su relevancia actual radica en que permite desplegar un modelo de audio-LLM (reconocimiento de voz integrado con un backbone de lenguaje) en maquinas con 2-3 GB de RAM/VRAM, sin depender de APIs en la nube.
+El modelo base emplea la arquitectura Qwen3ASRForConditionalGeneration, con aproximadamente 2.031.739.904 parametros segun los metadatos del Hub (la model card indica 2,35B), y acepta entradas de audio mediante marcadores especiales de audio en la plantilla ChatML. Su licencia Apache 2.0 permite uso comercial sin restricciones adicionales relevantes, lo que lo convierte en una opcion atractiva para transcripcion on-premise.
 
-La licencia es Apache 2.0, lo que facilita el uso comercial. El repositorio ocupa 7,2 GB e incluye las cuatro variantes de cuantizacion, con la Q4_K_M (1,51 GB) recomendada como opcion equilibrada por defecto.
+La relevancia de esta ficha radica en que ofrece una via practica de ejecucion local de un modelo ASR de tamano contenido (1,5-2,2 GB por fichero segun cuantizacion), con requisitos de memoria de entre 2,1 y 2,8 GB de RAM/VRAM, lo que lo hace viable en GPUs de consumo e incluso en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ASRForConditionalGeneration (`qwen3_asr`), transformer multimodal con backbone de lenguaje y entrada de audio |
-| Parametros totales | 2.031.739.904 (~2,03B segun metadatos del Hub; la model card indica 2,35B) |
+| Arquitectura | Qwen3ASRForConditionalGeneration (qwen3_asr), transformer multimodal con entrada de audio |
+| Parametros totales | 2.031.739.904 (metadatos del Hub); la model card indica 2,35B |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estatico via llama.cpp) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos generados con llama.cpp) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tambien disponible el modelo base en transformers) |
+| Formato de pesos | GGUF (los pesos originales estan en safetensors, segun el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `Qwen3ASRForConditionalGeneration`, una variante de la familia Qwen3 disenada para tareas de reconocimiento automatico del habla. El modelo combina un backbone de lenguaje con tokens especiales de audio (`<|audio_start|>`, `<|audio_pad|>`, `<|audio_end|>`) que se insertan en el prompt mediante la plantilla ChatML embebida en el GGUF. La plantilla Jinja2 incluida en el repositorio gestiona mensajes de sistema, contenido multimodal con audio y el prompt de generacion del asistente.
+El modelo base, Qwen/Qwen3-ASR-1.7B, se clasifica como `Qwen3ASRForConditionalGeneration`, una arquitectura multimodal que combina un backbone tipo transformer con un modulo de procesamiento de audio. La plantilla de chat Jinja2 embebida en el GGUF inserta los tokens especiales `<|audio_start|>`, `<|audio_pad|>` y `<|audio_end|>` cuando el mensaje contiene un campo de audio, lo que confirma que el modelo consume representaciones acusticas y genera texto como salida.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del repositorio cuantizado no los documenta. La cuantizacion se realizo con llama.cpp usando un corpus de calibracion denominado `audio_speech_probes` (composicion: Speech Prosody + Codec Dialogue + Anchor), con `--chunks 40` y `--chunk 512` (~20.480 tokens de calibracion), orientado a preservar puntuacion natural, etiquetas de emocion, pausas y cadencias de dialogo en modelos de audio y TTS. La configuracion de generacion del modelo base usa `temperature=1e-06`.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre procesos de RLHF, DPO o similar en la documentacion proporcionada. La model card de la cuantizacion si detalla el proceso de calibracion empleado por ggufvault: un corpus denominado `audio_speech_probes` (Audio-LLM & Neural TTS Prosody Corpus) con composicion "Speech Prosody + Codec Dialogue + Anchor", calibrado con `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion).
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR): transcripcion de audio a texto mediante tokens especiales de audio en el prompt.
-- Generacion de texto conversacional con plantilla ChatML.
-- Soporte de tool calling / function calling mediante el formato `<tool_call>` documentado en la model card.
-- Capacidad de procesamiento multimodal de audio integrada en el backbone de lenguaje.
-- Compatibilidad con endpoints y runtimes de inferencia local (llama.cpp, Ollama, LM Studio, Jan, Open WebUI).
+- Reconocimiento automatico del habla (ASR): transcripcion de audio a texto, segun la etiqueta `automatic-speech-recognition`.
+- Generacion de texto conversacional con plantilla ChatML y tokens de parada `<|im_end|>` y `<|im_start|>`.
+- Soporte de tool calling / function calling mediante el formato `<tools>` y `<tool_call>` documentado en la model card.
+- Procesamiento de entradas de audio a traves de los marcadores `<|audio_start|>`, `<|audio_pad|>` y `<|audio_end|>`.
+- Compatibilidad con plantillas Jinja (`--jinja` en llama.cpp).
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento explicito: no disponible.
 
 ## Casos de uso
 
-- Transcripcion local de reuniones y notas de voz: el modelo puede procesar audio en local insertando los tokens de audio en el prompt ChatML, sin enviar datos a servicios externos, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Subtitulado y generacion de actas en tiempo casi real: al ejecutarse en hardware de consumo con cuantizaciones Q4_K_M o Q5_K_M, permite desplegar pipelines de transcripcion en portatiles o estaciones de trabajo sin GPU dedicada de gama alta.
-- Asistentes de voz integrados en aplicaciones de escritorio: la compatibilidad con Ollama y LM Studio facilita integrar el modelo en aplicaciones locales que reciben audio del microfono y generan respuestas de texto.
-- Procesamiento por lotes de archivos de audio en servidores modestos: la variante Q8_0 (2,17 GB) ofrece calidad cercana a BF16 con un consumo de memoria de ~2,8 GB, adecuada para transcripcion masiva en CPU o GPU de gama media.
-- Sistemas de accesibilidad: transcripcion de contenido hablado a texto para personas con discapacidad auditiva, ejecutandose en dispositivos locales con la cuantizacion Q4_K_M (1,51 GB, ~2,1 GB de RAM/VRAM).
-- Integracion en agentes conversacionales con tool calling: la plantilla ChatML con soporte de `<tool_call>` permite que el modelo, tras transcribir una instruccion hablada, invoque funciones o herramientas definidas por el desarrollador.
+- Transcripcion local de reuniones y llamadas: al ser un modelo ASR de ~2B en GGUF, puede ejecutarse en portatiles o estaciones de trabajo sin GPU dedicada, procesando audio grabado y devolviendo texto con la plantilla ChatML.
+- Subtitulado y actas automaticas on-premise: desplegado con Ollama o llama.cpp, permite procesar lotes de audio sin enviar datos a servicios en la nube, algo relevante en sectores con requisitos de privacidad.
+- Asistentes de voz integrados en aplicaciones de escritorio: el modelo cabe en 2-3 GB de memoria (Q4_K_M ocupa 1,51 GB), por lo que puede integrarse en apps como LM Studio, Jan o Open WebUI para dictado y comandos por voz.
+- Pipelines de transcripcion en servidores modestos: la compatibilidad con llama.cpp y la licencia Apache 2.0 permiten incluirlo en contenedores o servicios internos sin coste de licencia.
+- Prototipado de sistemas conversacionales multimodales: la plantilla ChatML con soporte de audio y tool calling permite construir agentes que reciban voz y ejecuten funciones (por ejemplo, consultar bases de datos internas) en un entorno local.
+- Evaluacion comparativa de cuantizaciones: los cuatro niveles publicados (Q8_0, Q6_K, Q5_K_M y Q4_K_M) permiten medir la degradacion de calidad ASR segun la cuantizacion en una misma infraestructura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la etiqueta `eval-results` y un corpus de calibracion, pero no incluye tablas numericas de MMLU, WER, HumanEval u otras metricas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio proporciona datos de calibracion y tamanos de fichero, pero no tablas de MMLU, WER ni otros indicadores.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia segun la model card:
-  - Q8_0: ~2,8 GB (fichero de 2,17 GB)
-  - Q6_K: ~2,4 GB (fichero de 1,82 GB)
-  - Q5_K_M: ~2,3 GB (fichero de 1,66 GB)
-  - Q4_K_M: ~2,1 GB (fichero de 1,51 GB)
-- GPU recomendadas: no disponibles de forma especifica; por el tamano del modelo cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores, asi como en A100/H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, y tambien en CPU con 3-4 GB de RAM libre.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todas mencionadas en la model card).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada segun la model card: Q8_0 requiere ~2,8 GB; Q6_K ~2,4 GB; Q5_K_M ~2,3 GB; Q4_K_M ~2,1 GB.
+- GPU recomendadas: no disponibles de forma especifica; por tamano, cualquier GPU de consumo con 4 GB o mas de VRAM (por ejemplo, GTX 1650 4 GB, RTX 3050 6 GB, RTX 4060 8 GB, RTX 4090) puede ejecutar la cuantizacion Q4_K_M o superior.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con al menos 4 GB de VRAM; tambien puede ejecutarse en CPU por su tamano reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card. No se mencionan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
+- Almacenamiento: el repositorio completo ocupa 7,2 GB; cada fichero individual oscila entre 1,51 GB (Q4_K_M) y 2,17 GB (Q8_0).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | ASR | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-ASR-1.7B-GGUF (este) | ~2,03B (2,35B segun model card) | no disponible | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | apache-2.0 | Cuantizacion de Qwen/Qwen3-ASR-1.7B para ejecucion local |
-| Qwen/Qwen3-ASR-1.7B (base) | ~2,03B | no disponible | safetensors (transformers) | apache-2.0 | Modelo original sin cuantizar; requiere transformers y mayor memoria |
-| Whisper (variantes pequenas) | 39M-1,5B | 30 s de audio por ventana | multiples | MIT / Apache | Modelo ASR clasico; no es un audio-LLM con tool calling |
-| Otros audio-LLM cuantizados en GGUF | no disponible | no disponible | GGUF | variable | No se dispone de datos comparativos en la informacion proporcionada |
+| ggufvault/Qwen3-ASR-1.7B-GGUF | ~2,03B (metadatos) | no disponible | Si | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3-ASR-1.7B | no disponible (mismo modelo base) | no disponible | Si | Apache 2.0 | Safetensors en Hugging Face |
+| Whisper large-v3 (referencia) | no disponible en la informacion | no disponible | Si | MIT | no disponible |
+| Otros modelos ASR en GGUF | no disponible | no disponible | Si | variable | no disponible |
+
+La unica comparativa fiable con datos disponibles es frente al modelo base Qwen/Qwen3-ASR-1.7B, del que esta cuantizacion deriva. Para alternativas como Whisper u otros modelos ASR no se proporcionan datos suficientes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
 - Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; en tareas ASR puede producir transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados en el entrenamiento.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados en la model card del repositorio cuantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene revisar la licencia del modelo base Qwen/Qwen3-ASR-1.7B por si anade condiciones adicionales.
-- Caveats para produccion: la cuantizacion Q4_K_M introduce perdida de precision respecto a BF16; para tareas criticas se recomienda Q8_0 o Q6_K. La model card no documenta metricas de calidad tras la cuantizacion, por lo que conviene validar con un conjunto propio antes de desplegar. El pipeline declarado en el Hub es `text-generation`, aunque las etiquetas incluyen `automatic-speech-recognition`; verificar la integracion real de audio en el runtime elegido.
+- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones publicadas en esta ficha sobre transcripciones erroneas o inventadas.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados en el repositorio.
+- La cuantizacion introduce perdida de precision; Q4_K_M y Q5_K_M pueden degradar la calidad ASR respecto a Q8_0, aunque no se ofrecen metricas concretas de ello.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen/Qwen3-ASR-1.7B por si tuviera condiciones adicionales.
+- La model card menciona `temperature=1e-06` como valor por defecto de `generation_config.json`; valores mas altos pueden aumentar la variabilidad de las transcripciones.
+- El pipeline declarado en el Hub es `text-generation`, mientras que las etiquetas incluyen `automatic-speech-recognition`; conviene verificar la configuracion del runtime para tareas de audio.
+- El repositorio tiene 0 likes y 1.523 descargas en el momento de la consulta; no cuenta con validacion de la comunidad ni evaluaciones independientes publicadas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3-ASR-1.7B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
 - Perfil del cuantizador: https://huggingface.co/ggufvault
+- Fichero Q4_K_M: https://huggingface.co/ggufvault/Qwen3-ASR-1.7B-GGUF/blob/main/Qwen3-ASR-1.7B-Q4_K_M.gguf
+- Fichero Q5_K_M: https://huggingface.co/ggufvault/Qwen3-ASR-1.7B-GGUF/blob/main/Qwen3-ASR-1.7B-Q5_K_M.gguf
+- Fichero Q6_K: https://huggingface.co/ggufvault/Qwen3-ASR-1.7B-GGUF/blob/main/Qwen3-ASR-1.7B-Q6_K.gguf
+- Fichero Q8_0: https://huggingface.co/ggufvault/Qwen3-ASR-1.7B-GGUF/blob/main/Qwen3-ASR-1.7B-Q8_0.gguf
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Fichero recomendado Q4_K_M: https://huggingface.co/ggufvault/Qwen3-ASR-1.7B-GGUF/resolve/main/Qwen3-ASR-1.7B-Q4_K_M.gguf
-- Fichero Q8_0: https://huggingface.co/ggufvault/Qwen3-ASR-1.7B-GGUF/resolve/main/Qwen3-ASR-1.7B-Q8_0.gguf
-- Fichero Q6_K: https://huggingface.co/ggufvault/Qwen3-ASR-1.7B-GGUF/resolve/main/Qwen3-ASR-1.7B-Q6_K.gguf
-- Fichero Q5_K_M: https://huggingface.co/ggufvault/Qwen3-ASR-1.7B-GGUF/resolve/main/Qwen3-ASR-1.7B-Q5_K_M.gguf

@@ -2,49 +2,54 @@
 
 ## Resumen
 
-Huihui-gemma-4-31B-it-abliterated-4bit-mlx es una conversión cuantizada a 4 bits en formato MLX del modelo Gemma 4 31B Instruct en su variante "abliterated" realizada por huihui-ai. La abliteración elimina la dirección de rechazo de los pesos, de modo que el modelo responde a instrucciones que un modelo instruct estándar declinaría, manteniendo coherencia en tareas ordinarias. divinetribe se encarga únicamente de la conversión a MLX, no de la abliteración.
+Huihui-gemma-4-31B-it-abliterated-4bit-mlx es una conversion cuantizada a 4 bits en formato MLX del modelo Gemma 4 31B Instruct en su variante "abliterated" creada por huihui-ai. La publica divinetribe como parte de su coleccion de modelos abliterados para Apple Silicon, con el objetivo de ejecutar un modelo de 31.000 millones de parametros completamente en local sobre Macs con chip M-series, sin nube, sin clave de API y sin filtros de rechazo.
 
-El objetivo es ejecutar un modelo de 31B de parámetros completamente en local sobre Apple Silicon (M1 a M5), sin nube ni clave de API, con un tamaño en disco de 17,3 GB repartido en 4 shards. Está pensado para Macs con 32 GB de RAM unificada (24 GB para contextos cortos) y se integra en el ecosistema mlx-lm, LM Studio y el proyecto Claude Code Local del mismo autor.
+El modelo parte de google/gemma-4-31b-it, pasa por la abliteracion de huihui-ai (que elimina ortogonalmente la direccion de rechazo de los pesos) y se convierte a 4 bits afines con tamano de grupo 64 mediante `mlx_lm.convert`. El resultado ocupa 17,3 GB en disco repartidos en 4 shards y esta pensado para Macs con 32 GB de RAM unificada (24 GB para contextos cortos).
 
-La relevancia actual radica en la combinación de tres factores: un modelo de escala 31B, una cuantización 4-bit que lo hace viable en hardware de consumo Apple, y una variante sin censura orientada a usos donde los filtros de rechazo resultan restrictivos. La licencia declarada es Apache 2.0, aunque el modelo base es Gemma 4 de Google, lo que introduce una caveat importante que se detalla más abajo.
+Su relevancia actual es doble: por un lado demuestra que un modelo de 31B puede correr en hardware de consumo Apple con cuantizacion agresiva; por otro, forma parte del ecosistema "Claude Code Local", un servidor MLX nativo de la API de Anthropic que permite usar agentes de codigo en local sobre Apple Silicon.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 (transformer; detalles internos no disponibles) |
-| Parametros totales | 31B (según el nombre del modelo; recuento no verificado) |
+| Arquitectura | Gemma 4 (transformer; detalles internos de la arquitectura no disponibles en la informacion proporcionada) |
+| Parametros totales | 31B (segun el nombre del modelo; recuento sin verificar) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine, group size 64 (via `mlx_lm.convert`) |
+| Tipos de cuantizacion | 4-bit affine, group size 64 |
 | Idiomas soportados | en |
-| Licencia | apache-2.0 (declarada; ver advertencias sobre el modelo base) |
-| Formato de pesos | MLX safetensors (4 shards, 17,3 GB en disco) |
+| Licencia | apache-2.0 |
+| Formato de pesos | MLX safetensors (4 shards) |
+| Tamano en disco | 17,3 GB |
+| Libreria | mlx / mlx-lm |
+| Modelo base | huihui-ai/Huihui-gemma-4-31B-it-abliterated (y google/gemma-4-31b-it como origen) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de google/gemma-4-31b-it, un transformer de 31B de parámetros ajustado para instrucciones. Sobre esa base, huihui-ai aplicó una técnica de abliteración que ortogonaliza la dirección de rechazo fuera de los pesos, produciendo la variante Huihui-gemma-4-31B-it-abliterated. Posteriormente, divinetribe realizó la conversión a formato MLX con cuantización 4-bit affine y group size 64 mediante `mlx_lm.convert`.
+La arquitectura subyacente es Gemma 4, un transformer de 31.000 millones de parametros en su variante Instruct (it). Sobre esa base, huihui-ai aplica abliteracion: una tecnica que ortogonaliza la direccion de rechazo de los pesos para que el modelo responda a instrucciones que un Instruct estandar declinaria, manteniendo coherencia en tareas normales. Los detalles concretos de datos de entrenamiento, numero de tokens, composicion del dataset y si hubo RLHF/DPO no estan disponibles en la informacion proporcionada.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el modelo base. Tampoco se documentan innovaciones técnicas específicas más allá de la propia abliteración y la cuantización MLX. La model card no incluye detalles sobre atención lineal, decodificación especulativa ni otras optimizaciones.
+La aportacion de divinetribe es la conversion a MLX: cuantizacion 4-bit affine con group size 64 mediante `mlx_lm.convert`, generando 4 shards en safetensors MLX. Esta cuantizacion reduce el modelo a 17,3 GB, suficiente para cargarlo en Macs con 24-32 GB de memoria unificada. No se han documentado innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (único idioma declarado).
-- Responde a instrucciones que un modelo instruct estándar rechazaría, gracias a la abliteración de la dirección de rechazo.
-- Mantiene coherencia en tareas ordinarias según la model card.
-- Ejecución totalmente local en Apple Silicon mediante mlx-lm, LM Studio u otros lectores de modelos MLX.
-- Integración con el servidor MLX-native compatible con la API de Anthropic del proyecto Claude Code Local.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y respuesta a instrucciones generales (al ser Gemma 4 Instruct).
+- Respuestas sin filtros de rechazo gracias a la abliteracion (el modelo contesta a peticiones que un Instruct estandar declinaria).
+- Uso como agente local: se integra en el proyecto Claude Code Local mediante un servidor MLX compatible con la API de Anthropic.
+- Ejecucion 100% en dispositivo (on-device) en Apple Silicon, sin conexion a red.
+- Compatible con LM Studio y cualquier herramienta que lea modelos MLX.
+- Capacidades de tool calling, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Soporte multilingue: solo ingles segun la model card.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo se carga con mlx-lm o LM Studio y responde en local sin conexión ni clave de API, adecuado para entornos con requisitos de privacidad.
-- Agente de código en local: a través de Claude Code Local, el modelo actúa como "fighter" en tareas de agente evaluadas por el sistema de ficheros, según el leaderboard Agent-12 del autor.
-- Investigación sobre abliteración y seguridad: permite estudiar el comportamiento de un modelo sin dirección de rechazo en tareas controladas, comparándolo con la versión estándar de Gemma 4.
-- Generación de contenido sin filtros de rechazo: escenarios creativos o de análisis donde los filtros de un modelo instruct estándar resultan limitantes, con la responsabilidad legal y ética en el usuario.
-- Prototipado de aplicaciones de texto en Apple Silicon: sirve como backend local para pruebas de pipelines de generación de texto antes de migrar a infraestructura en la nube.
-- Evaluación comparativa de cuantizaciones: el formato 4-bit MLX con group size 64 permite medir la degradación de calidad frente al modelo original de 31B en tareas de inglés.
-- Despliegue en portátiles con 32 GB de RAM unificada: permite trabajar con un modelo de 31B en un MacBook sin GPU dedicada ni servidor externo.
+- Agente de codigo en local: usado como uno de los modelos del leaderboard "Agent-12" de Claude Code Local, donde ejecuta tareas de agente verificadas por el sistema de archivos sobre Apple Silicon, sin enviar codigo a la nube.
+- Desarrollo con requisitos de privacidad: al ejecutarse integramente en local en un Mac, es apto para procesar codigo propietario o datos sensibles que no pueden salir del equipo.
+- Asistente conversacional sin filtros: util para investigacion sobre seguridad de LLM, estudios de jailbreak o evaluacion de sesgos, donde se necesita un modelo que no decline peticiones.
+- Prototipado en Mac con 32 GB: permite a desarrolladores individuales probar un modelo de 31B en hardware de consumo sin invertir en GPU dedicada.
+- Generacion de texto en ingles en pipelines offline: para entornos aislados o air-gapped donde no hay acceso a APIs externas.
+- Evaluacion comparativa de cuantizacion: como referencia para medir la perdida de calidad de Gemma 4 31B al pasar a 4 bits MLX frente a versiones sin cuantizar.
+- Integracion via LM Studio: para usuarios que prefieren interfaz grafica y quieren cargar el modelo sin escribir codigo.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +57,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 17,3 GB en disco; 32 GB de RAM unificada recomendados, 24 GB para contextos cortos.
-- GPU recomendadas: no aplica GPU dedicada; requiere Apple Silicon (M1, M2, M3, M4 o M5).
-- Cabe en GPU de consumo: sí, en Macs con 32 GB de memoria unificada; no está pensado para GPUs NVIDIA/AMD ni para llama.cpp.
-- Opciones de despliegue: mlx-lm (`mlx_lm.generate`, API Python `load`/`generate`), LM Studio y otros lectores de modelos MLX; el proyecto Claude Code Local ofrece un servidor compatible con la API de Anthropic.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM unificada: 32 GB de RAM recomendada en Mac; 24 GB para contextos cortos.
+- GPU: no requiere GPU dedicada; esta disenado para Apple Silicon (M1, M2, M3, M4, M5).
+- Hardware de consumo: si cabe en Macs con 32 GB de memoria unificada. No esta pensado para GPUs NVIDIA ni para CUDA.
+- Despliegue: `mlx-lm` (CLI y Python), LM Studio y, a traves de Claude Code Local, un servidor MLX con API compatible con Anthropic.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- No compatible con llama.cpp, Ollama (formato GGUF) ni TGI, segun la model card ("no GGUF, no llama.cpp").
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Hardware | Licencia |
 |---|---|---|---|---|---|
-| divinetribe/Huihui-gemma-4-31B-it-abliterated-4bit-mlx | 31B | no disponible | MLX safetensors 4-bit | apache-2.0 (declarada) | Hugging Face, 2087 descargas |
-| huihui-ai/Huihui-gemma-4-31B-it-abliterated | 31B | no disponible | safetensors (sin cuantizar) | no disponible | Hugging Face (modelo base) |
-| google/gemma-4-31b-it | 31B | no disponible | safetensors | licencia de Gemma (no confirmada) | Hugging Face (modelo original) |
+| divinetribe/Huihui-gemma-4-31B-it-abliterated-4bit-mlx | 31B (sin verificar) | no disponible | MLX safetensors 4-bit | Apple Silicon, 32 GB RAM | apache-2.0 |
+| huihui-ai/Huihui-gemma-4-31B-it-abliterated | 31B (sin verificar) | no disponible | safetensors (sin cuantizar) | GPU dedicada o Mac con mas RAM | apache-2.0 |
+| google/gemma-4-31b-it | 31B (sin verificar) | no disponible | safetensors | GPU dedicada o Mac con mas RAM | no disponible en la informacion proporcionada |
 
-No se dispone de datos de benchmarks ni de contexto para comparar el rendimiento frente a alternativas de la misma categoría.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: la abliteración elimina la dirección de rechazo, por lo que puede generar contenido que un modelo instruct estándar declinaría. El usuario es responsable del uso y del cumplimiento legal.
-- Licencia: se declara apache-2.0, pero el modelo base es Gemma 4 de Google, cuya licencia puede imponer restricciones adicionales para uso comercial; conviene verificar la licencia del modelo original antes de producción.
-- Idioma: solo se declara inglés; el rendimiento en castellano no está garantizado ni documentado.
-- Contexto: la longitud de contexto no está disponible en la información proporcionada.
-- Riesgo de alucinación: no se documenta; los modelos abliterated pueden mostrar una menor adherencia a salvaguardas, lo que puede aumentar el riesgo en dominios sensibles.
-- Hardware: requiere Apple Silicon; no es compatible con llama.cpp, GGUF ni GPUs NVIDIA/AMD.
-- Recuento de parámetros no verificado: el tamaño de 31B proviene del nombre del modelo, no de un recuento confirmado.
-- La cuantización 4-bit puede degradar la calidad frente al modelo original sin cuantizar; no se aportan métricas de evaluación.
+- Modelo sin censura: al estar abliterado, respondera a instrucciones que un Instruct estandar rechazaria. La responsabilidad de uso recae en el usuario, asi que hay que cumplir la licencia del modelo base y la legislacion aplicable.
+- Sesgos: no se documentan sesgos especificos, pero al derivar de Gemma 4 mantiene los sesgos del modelo original.
+- Riesgo de alucinacion: no se cuantifica, pero es esperable en un LLM de este tamano cuantizado a 4 bits.
+- Idiomas: solo ingles; no hay soporte documentado de castellano ni de otros idiomas.
+- Contexto: la longitud de contexto no esta indicada en la informacion proporcionada.
+- Cuantizacion: la conversion a 4 bits puede degradar la calidad frente a la version sin cuantizar; no se han publicado evaluaciones al respecto.
+- Plataforma: exclusivo de Apple Silicon con MLX; no funciona en CUDA, GGUF, llama.cpp ni Ollama.
+- Requisitos de memoria: 17,3 GB en disco y 24-32 GB de RAM unificada; no cabe en Macs de 16 GB.
+- Licencia: apache-2.0 en este repo, pero conviene verificar la licencia del modelo base google/gemma-4-31b-it antes de uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/divinetribe/Huihui-gemma-4-31B-it-abliterated-4bit-mlx
-- Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-gemma-4-31B-it-abliterated
-- Modelo original: https://huggingface.co/google/gemma-4-31b-it
-- Colección de modelos abliterated MLX: https://huggingface.co/collections/divinetribe/text-abliterated-mlx-apple-silicon-6a7ecb045065b03333496ccd
+- Repositorio Hugging Face: https://huggingface.co/divinetribe/Huihui-gemma-4-31B-it-abliterated-4bit-mlx
+- Modelo base abliterado: https://huggingface.co/huihui-ai/Huihui-gemma-4-31B-it-abliterated
+- Autor de la abliteracion: https://huggingface.co/huihui-ai
+- Perfil del autor de la conversion: https://huggingface.co/divinetribe
+- Coleccion "Abliterated MLX for Apple Silicon": https://huggingface.co/collections/divinetribe/text-abliterated-mlx-apple-silicon-6a7ecb045065b03333496ccd
 - Proyecto Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
 - Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
-- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Perfil del autor en GitHub: https://github.com/nicedreamzapp
+- Perfil GitHub del autor: https://github.com/nicedreamzapp
+- GitHub Sponsors: https://github.com/sponsors/nicedreamzapp
+- Software del autor: https://nicedreamzwholesale.com/software/

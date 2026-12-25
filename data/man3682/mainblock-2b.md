@@ -2,122 +2,111 @@
 
 ## Resumen
 
-mainblock-2b es un modelo de lenguaje de 2.000 millones de parametros especializado en extraccion de contenido principal de paginas web. Lo desarrolla el usuario Man3682 y es un fine-tuning de Qwen/Qwen3.5-2B, publicado bajo licencia Apache-2.0. Su tarea concreta es identificar que bloques de una pagina HTML contienen el articulo, descripcion de producto, hilo de foro o documentacion, y descartar menus, pies de pagina, banners de cookies, anuncios y listas de "articulos relacionados".
+mainblock-2b es un modelo de lenguaje de 1.881.825.088 parametros (aproximadamente 2B) desarrollado por el usuario Man3682 y publicado en Hugging Face. Se trata de un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-2B, orientado a una tarea muy concreta: localizar el contenido principal de una pagina web y devolverlo como Markdown limpio, eliminando menus, pies de pagina, avisos de cookies, anuncios y listas de "articulos relacionados".
 
-El enfoque es de seleccion y no de reescritura: el HTML se limpia y se segmenta en bloques numerados, el modelo responde unicamente con rangos de numeros de bloque (por ejemplo, `12-13, 15-40`) y un convertidor del paquete `mainblock` transforma esos bloques en Markdown. Al no generar texto libre, el modelo no puede inventar contenido que no este en la pagina, lo que reduce el riesgo de alucinacion practicamente a cero en la salida final.
-
-Es relevante porque ofrece un rendimiento superior a extractores clasicos basados en CPU (Trafilatura, readability-lxml) y a un modelo generalista grande como DeepSeek-V3.2 en la misma tarea, con un modelo pequeno que cabe en una GPU de consumo. En la evaluacion del autor sobre 1.000 paginas retenidas de WebMainBench obtiene un ROUGE-5 F1 de 0,908.
+La relevancia del modelo radica en su enfoque "seleccionar y convertir": no reescribe el texto de la pagina, sino que elige que bloques numerados conservar (respondiendo solo con numeros de bloque, por ejemplo `12-13, 15-40`) y un conversor propio del paquete `mainblock` transforma esos bloques en Markdown. Esto reduce el riesgo de alucinacion de contenido y permite un rendimiento notable en benchmarks de extraccion de contenido web (ROUGE-5 F1 de 0,908 en 1.000 paginas reservadas de WebMainBench). Se distribuye bajo licencia Apache-2.0 y esta pensado para ejecutarse en GPU de consumo (unos 8 GB de VRAM).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tuning de Qwen/Qwen3.5-2B, tipo `qwen3_5_text`) |
-| Parametros totales | 1.881.825.088 (aproximadamente 1,88 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explicita; las paginas de mas de 16.000 tokens se muestran en forma reducida |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el paquete `mainblock` gestiona la carga) |
-| Idiomas soportados | Multilingue |
+| Arquitectura | Transformer (tipo Qwen3.5 text, segun el tag `qwen3_5_text` del Hub) |
+| Parametros totales | 1.881.825.088 (aproximadamente 2B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Multilingue (etiqueta `multilingual`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer de 2B parametros, y se ha afinado para una tarea de seleccion de bloques. El pipeline de inferencia es determinista en la parte de preprocesado y postprocesado: se eliminan scripts, estilos y elementos ocultos del HTML; se segmenta la pagina en bloques numerados con su ruta de etiquetas y el inicio del texto; el modelo ve una linea por bloque; y responde con rangos de indices. El convertidor de bloques a Markdown forma parte del paquete `mainblock`, tambien bajo Apache-2.0.
+El modelo es un ajuste fino de Qwen/Qwen3.5-2B, con salida en `text-generation` y peso completo en safetensors. La model card no detalla la arquitectura interna mas alla del tag `qwen3_5_text` y el modelo base, ni ofrece informacion sobre el numero de tokens de entrenamiento, la composicion del dataset o si se emplearon tecnicas de RLHF o DPO.
 
-El autor evalua sobre WebMainBench (1.000 paginas retenidas, puntuadas una sola vez) y comprueba que ninguna pagina de test comparte id ni contenido con el conjunto de entrenamiento; solo una comparte direccion con una pagina de entrenamiento, y su exclusion cambia el resultado de 0,9077 a 0,9076. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. La innovacion tecnica destacable es el diseno de salida restringida a numeros de bloque, que aporta velocidad y elimina la generacion de texto no presente en la pagina.
+El flujo de trabajo descrito en la model card es diferenciador: el HTML se limpia (scripts, estilos y elementos ocultos), se divide en bloques numerados con su ruta de etiquetas y el inicio del texto, y el modelo devuelve unicamente numeros de bloque a conservar; un conversor propio del paquete `mainblock` genera el Markdown final. Ademas, la opcion `rules="wcxb"` incorpora una "cabeza de reglas" con 400 arboles de decision pequenos que se ejecutan en CPU tras el modelo, para acercarse a los criterios de contenido principal de WCXB.
 
 ## Capacidades
 
-- Seleccion de contenido principal en paginas HTML y conversion a Markdown limpio.
-- Eliminacion de ruido de plantilla: menus, pies de pagina, banners de cookies, anuncios y listas de articulos relacionados.
-- Preservacion de articulos, descripciones de producto, hilos de foro y documentacion tecnica.
-- Salida restringida a rangos de numeros de bloque, lo que impide inventar texto.
-- Manejo de paginas largas mediante una representacion reducida cuando superan los 16.000 tokens.
-- Soporte multilingue segun los metadatos del modelo.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto orientada a la tarea de extraccion de contenido principal web.
+- Seleccion de bloques HTML y produccion de numeros de bloque como respuesta.
+- Conversion del contenido seleccionado a Markdown limpio mediante el paquete `mainblock`.
+- Eliminacion de ruido: menus, pies de pagina, banners de cookies, anuncios y listas de articulos relacionados.
+- Capacidad multilingue (etiqueta `multilingual`).
+- Soporte de dos criterios de "contenido principal": el propio del modelo y el modo WCXB (`rules="wcxb"`).
+- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento (thinking mode).
 
 ## Casos de uso
 
-- Extraccion de articulos para agregadores de noticias: el modelo recibe el HTML de cada noticia y devuelve solo el cuerpo del articulo en Markdown, descartando cabeceras, menus y recomendaciones; su ventana de contexto y la representacion abreviada de paginas largas permiten procesar articulos extensos sin truncar el contenido principal.
-- Limpieza de documentacion tecnica para bases de conocimiento RAG: se aplica sobre paginas de documentacion y se obtiene Markdown limpio listo para indexar, evitando que los menus de navegacion contaminen los fragmentos recuperados.
-- Extraccion de descripciones de producto en comercio electronico: el modelo identifica la ficha de producto y descarta banners promocionales, resenas relacionadas y elementos de navegacion, lo que facilita la normalizacion de catalogos.
-- Procesamiento de hilos de foro: se seleccionan las publicaciones del hilo y se excluyen firmas, avatares y bloques de "temas similares", util para analisis de opinion o moderacion.
-- Archivado web y preservacion: al no generar texto nuevo, cada palabra del Markdown proviene de la pagina original, lo que lo hace adecuado para pipelines de archivo donde la fidelidad al contenido fuente es un requisito.
-- Preprocesado para entrenamiento de modelos: se puede usar como etapa previa para convertir grandes volumenes de HTML en texto limpio antes de construir datasets de instrucciones o de continuacion.
-- Extraccion en entornos con GPU de consumo: con aproximadamente 1 segundo de mediana por pagina en una RTX 4070 de 8 GB, es viable procesar lotes moderados en estaciones de trabajo sin infraestructura de servidor.
+- Extraccion de articulos para agregadores de noticias: el modelo recibe el HTML de una pagina y devuelve el cuerpo del articulo en Markdown, listo para almacenar o buscar sin ruido de navegacion.
+- Limpieza de documentacion tecnica: convierte paginas de documentacion en Markdown util para bases de conocimiento o RAG, conservando el texto original sin reescritura.
+- Preprocesamiento para pipelines de IA: alimentar modelos de lenguaje o sistemas de busqueda con contenido web limpio y sin boilerplate, reduciendo tokens y ruido.
+- Extraccion de descripciones de producto en tiendas online: obtener el texto descriptivo de productos eliminando menus, filtros y banners, util en tareas de catalogo o comparacion.
+- Foros y hilos de conversacion: aislar el hilo relevante y descartar cabeceras, pies y recomendaciones, util para analisis de opiniones o moderacion.
+- Construccion de datasets web: generar corpus Markdown de alta calidad a partir de paginas HTML, con la ventaja de que el texto proviene siempre de la propia pagina.
+- Integracion en servicios de raspado de bajo coste: con un portatil con RTX 4070 (8 GB) y un tiempo mediano de aproximadamente 1 segundo por pagina tipica.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre WebMainBench, ROUGE-5 F1, solo texto (sin enlaces ni imagenes):
+Resultados en WebMainBench (ROUGE-5 F1, solo texto, contra contenido principal marcado por humanos):
 
-| Paginas | Cantidad | ROUGE-5 F1 | Rango 95% |
+| Paginas | Recuento | ROUGE-5 F1 | Rango 95 % |
 |---|---|---|---|
-| Todas las paginas retenidas | 1.000 | 0,908 | ±0,011 |
+| Paginas reservadas totales | 1.000 | 0,908 | ±0,011 |
 | Sitio web no presente en entrenamiento | 678 | 0,899 | ±0,015 |
 | Sitio web presente en entrenamiento (otras paginas) | 322 | 0,927 | ±0,016 |
 
-Comparativa directa sobre las mismas 1.000 paginas, ejecutada por el autor:
+Comparativa cara a cara en las mismas 1.000 paginas (ejecutada por el autor):
 
-| Sistema | Ejecucion | Todas (1.000) | Sitios nuevos (678) |
+| Sistema | Ejecucion | 1.000 paginas | 678 paginas de sitios nuevos |
 |---|---|---|---|
 | mainblock-2b | GPU | 0,908 | 0,899 |
 | htmlsift mini 0.4 | CPU | 0,844 | 0,835 |
 | Trafilatura 2.x | CPU | 0,794 | 0,785 |
 | readability-lxml | CPU | 0,713 | 0,712 |
 
-Comparativa frente a DeepSeek-V3.2 (thinking off), mismas instrucciones y misma lista de bloques:
+Resultados en WCXB:
 
-| Paginas | Cantidad | mainblock-2b | DeepSeek-V3.2 | Ventaja (rango 95%) |
-|---|---|---|---|---|
-| Todas las retenidas | 1.000 | 0,908 | 0,859 | 0,049 (0,037 a 0,060) |
-| Sitio no presente en entrenamiento | 678 | 0,899 | 0,852 | 0,047 (0,033 a 0,061) |
-
-Sobre las 800 paginas de desarrollo (usadas para elegir ajustes, por lo que favorecen ligeramente a mainblock-2b):
-
-| Sistema | ROUGE-5 F1 |
-|---|---|
-| mainblock-2b (2B) | 0,898 |
-| MinerU-HTML v1.1, con su propio formato de entrada | 0,893 |
-| DeepSeek V4.1 Flash (razonamiento bajo), misma lista de bloques | 0,892 |
-
-El autor advierte de que su configuracion y la oficial no siempre coinciden (htmlsift mini obtiene 0,844 aqui frente a 0,846 publicado; Trafilatura y readability puntuan mas alto aqui que en sus cifras publicadas), por lo que las comparaciones deben hacerse dentro de cada tabla.
+| Modo | Metrica | Resultado |
+|---|---|---|
+| Modelo solo | Word F1 | 0,872 |
+| Con `rules="wcxb"` (todas las 511 paginas de test) | — | 0,942 |
+| Con `rules="wcxb"` (372 paginas no repetidas) | — | 0,936 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 1,88 mil millones de parametros, la inferencia en precision completa ronda los 4 GB y en cuantizacion de 8 bits o 4 bits baja a aproximadamente 2-1 GB, aunque el modelo card no publica cifras de cuantizacion.
-- GPU recomendadas: RTX 4070 de 8 GB como referencia del autor (aproximadamente 1 segundo de mediana por pagina tipica); GPUs mayores como A100 o H100 no se mencionan, pero son compatibles.
-- Cabe en GPU de consumo: si, el autor lo ejecuta en una RTX 4070 de 8 GB.
-- Opciones de despliegue: paquete `mainblock` (`pip install mainblock`, clase `Reader`, usa GPU si esta disponible) y carga directa con transformers; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 1 segundo de mediana por pagina tipica en RTX 4070; las paginas largas tardan varios segundos. No se publica throughput agregado.
+- VRAM estimada: no se publica cifra exacta; se indica el uso en una GPU de 8 GB (RTX 4070) para el modelo de aproximadamente 2B parametros.
+- GPU recomendadas: RTX 4070 (8 GB) como ejemplo citado; GPUs de mayor memoria tambien son compatibles, aunque no se detallan.
+- Cabe en GPU de consumo: si, segun el ejemplo de RTX 4070 con 8 GB.
+- Opciones de despliegue: paquete `mainblock` con `Reader()` (descarga el modelo y usa GPU si esta disponible); tambien es compatible con `transformers` y endpoints. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: aproximadamente 1 segundo mediano por pagina tipica; las paginas largas tardan varios segundos. La cabeza de reglas de WCXB anade unos 0,1 segundos por pagina tipica en CPU, mas el tiempo de las otras dos herramientas.
+- Paginas de mas de 16.000 tokens se muestran al modelo en forma reducida; el paquete lo hace por defecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ROUGE-5 F1 (sitios nuevos) | Licencia | Disponibilidad |
+| Modelo | Enfoque | Ejecucion | ROUGE-5 F1 (1.000 paginas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mainblock-2b | 1,88B | No disponible (abrevia paginas >16.000 tokens) | 0,899 | Apache-2.0 | Hugging Face |
-| htmlsift mini 0.4 | No disponible | No disponible | 0,835 | No disponible | No disponible |
-| Trafilatura 2.x | No es un modelo neuronal | No aplica | 0,785 | No disponible | No disponible |
-| readability-lxml | No es un modelo neuronal | No aplica | 0,712 | No disponible | No disponible |
-| DeepSeek-V3.2 (thinking off) | No disponible | No disponible | 0,852 | No disponible | No disponible |
+| mainblock-2b | LLM 2B fine-tune de Qwen3.5-2B | GPU | 0,908 | Apache-2.0 | Hugging Face |
+| htmlsift mini 0.4 | Extraccion basada en reglas | CPU | 0,844 | No disponible | No disponible en el texto |
+| Trafilatura 2.x | Extraccion basada en reglas | CPU | 0,794 | No disponible | No disponible en el texto |
+| readability-lxml | Extraccion basada en reglas | CPU | 0,713 | No disponible | No disponible en el texto |
 
-Los tres extractores clasicos corren en CPU y son mucho mas rapidos, por lo que siguen siendo una buena opcion cuando la velocidad pesa mas que la calidad. La comparacion con DeepSeek-V3.2 es en el mismo formato de entrada y no implica que mainblock-2b sea mejor modelo en general.
+La comparativa con DeepSeek-V3.2 (sin modo thinking) aparece mencionada en la model card, pero el texto se corta antes de mostrar los resultados, por lo que no se dispone de las cifras completas. Advertencia del autor: los numeros de su configuracion no coinciden siempre con los publicados oficialmente (Trafilatura 2.x obtiene 0,794 aqui frente a 0,723 publicado; readability 0,713 frente a 0,654), por lo que conviene comparar solo dentro de la misma tabla.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: bajo por diseno, ya que el modelo solo emite numeros de bloque y el texto final procede de la pagina; el riesgo residual esta en seleccionar bloques incorrectos (contenido de mas o de menos).
-- Limitaciones de contexto: las paginas de mas de 16.000 tokens se muestran en forma reducida, lo que puede perder informacion en paginas muy largas; el paquete aplica el mismo criterio por defecto.
-- Dependencia del pipeline: el resultado depende del preprocesado (limpieza de HTML, segmentacion en bloques) y del convertidor a Markdown del paquete `mainblock`; cambiar el formato de entrada puede degradar el rendimiento.
-- Generalizacion: el rendimiento baja de 0,927 a 0,899 en sitios no vistos durante el entrenamiento; el autor atribuye parte de esa diferencia a las propias paginas, ya que Trafilatura muestra un patron similar.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen/Qwen3.5-2B.
-- Caveat de comparacion: el autor indica que su configuracion de evaluacion no coincide siempre con la oficial, por lo que las cifras no deben compararse entre tablas distintas.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se documentan cuantizaciones ni despliegues alternativos.
-- En aproximadamente el 1% de las respuestas de DeepSeek-V3.2 aparecio texto distinto de numeros de bloque; no se indica si mainblock-2b tiene una tasa equivalente.
+- El modelo no reescribe texto: solo selecciona bloques; por tanto no puede generar contenido que no este en la pagina, pero tampoco resume ni sintetiza.
+- El rendimiento baja en sitios web no vistos durante el entrenamiento (0,899 frente a 0,927 en sitios conocidos).
+- Paginas de mas de 16.000 tokens se truncan a una forma reducida, lo que puede afectar a documentos muy largos.
+- La opcion `rules="wcxb"` requiere dependencias extra; `rs-trafilatura 0.1.1` solo tiene binario precompilado para Python 3.12 en Linux x86-64; en otras plataformas pip compila y necesita un compilador de Rust.
+- Las herramientas basadas en reglas (htmlsift, Trafilatura, readability) son mucho mas rapidas en CPU, por lo que son preferibles cuando la velocidad importa mas que la calidad.
+- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma especificas.
+- La licencia Apache-2.0 permite uso comercial tanto para los pesos como para el codigo.
+- No se indican datos de cuantizacion ni de soporte de inferencia en CPU.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Man3682/mainblock-2b
+- Modelo en Hugging Face: https://huggingface.co/Man3682/mainblock-2b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset de evaluacion WebMainBench: https://huggingface.co/datasets/opendatalab/WebMainBench
-- Paper referenciado en las etiquetas: arxiv:2511.23119
+- Dataset WebMainBench: https://huggingface.co/datasets/opendatalab/WebMainBench
+- Papeis referenciados en los tags: arxiv:2605.21097 y arxiv:2511.23119
+- No se incluyen otros enlaces (repositorio del paquete `mainblock`, demos o blogs) en la informacion disponible.

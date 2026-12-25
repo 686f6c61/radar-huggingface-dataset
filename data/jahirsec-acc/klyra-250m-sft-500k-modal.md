@@ -2,93 +2,84 @@
 
 ## Resumen
 
-Klyra-250M-SFT-500K-Modal es un modelo de lenguaje de 250,4 millones de parametros desarrollado por el usuario jahirsec-acc, resultado de un ajuste supervisado (SFT) de parametros completos en CUDA sobre el checkpoint Klyra-250M-Mid-6K. Se trata de un modelo derivado de la familia Qwen3, entrenado especificamente como modelo de completado de codigo en Python y no como asistente conversacional general.
+Klyra-250M-SFT-500K-Modal es un modelo de lenguaje de 250 millones de parámetros publicado por el usuario jahirsec-acc en Hugging Face el 22 de diciembre de 2026. Se trata de un ajuste fino supervisado (SFT) sobre el modelo base Klyra-250M-Mid-6K, entrenado con el dataset nvidia/OpenCodeInstruct, lo que orienta su especialización hacia tareas de generación y comprensión de código. Los tags del repositorio lo etiquetan como derivado de la familia Qwen3.
 
-El entrenamiento se realizo sobre el dataset OpenCodeInstruct de NVIDIA (licencia CC BY 4.0), con 500.000 ejemplos de entrenamiento y 5.000 de validacion, durante dos epocas y 5.920 pasos de optimizador, usando perdida causal solo sobre los tokens de completado. El checkpoint seleccionado (5920) alcanza una entropia cruzada de 0,180666 en los tokens de completado del conjunto de validacion.
-
-Su relevancia es limitada pero concreta: es un ejemplo de SFT a escala pequena con contexto de 6.144 tokens orientado a completado de codigo, util como caso de estudio de pipelines de ajuste y como modelo ligero para tareas de autocompletado en entornos con recursos muy restringidos. No dispone de benchmarks independientes publicados ni de validacion como asistente general.
+El modelo es un experimento de investigación de escala pequeña (250M parámetros, repositorio de 1,0 GB en safetensors) con soporte únicamente para inglés. Su relevancia es limitada: no incluye model card desarrollada, licencia declarada ni datos de evaluación publicados, por lo que debe considerarse un artefacto experimental más que un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (familia Qwen3, segun tags) |
-| Parametros totales | 250.392.064 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 6.144 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/otros no publicadas) |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
+| Arquitectura | Transformer derivado de Qwen3 (según tags del repositorio; detalles no disponibles) |
+| Parametros totales | 250.392.064 (250M) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; cuantizaciones GGUF/INT8 no publicadas) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
-| Modelo base | jahirsec-acc/Klyra-250M-Mid-6K |
-| Dataset de entrenamiento | nvidia/OpenCodeInstruct (CC BY 4.0, revision 8f3ba5bafe4d6e8db46082cf7ae6741bc370604d) |
-| Tamano del repo | 1,0 GB |
-| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de la familia Qwen3, con 250.392.064 parametros totales y una ventana de contexto de 6.144 tokens. El ajuste se realizo como SFT de parametros completos en CUDA partiendo del export fijado Klyra-250M-Mid-6K, sin indicacion de tecnicas de RLHF, DPO ni decodificacion especulativa en la informacion disponible.
+La información disponible indica que el modelo pertenece a la familia Qwen3 y que fue obtenido mediante ajuste fino supervisado (SFT) a partir de Klyra-250M-Mid-6K, un modelo intermedio del mismo autor. El entrenamiento SFT empleó el dataset nvidia/OpenCodeInstruct, orientado a instrucciones de código, lo que explica el tag "code" del repositorio.
 
-El entrenamiento empleo 500.000 ejemplos de entrenamiento y 5.000 ejemplos reservados (held-out), con dos epocas y 5.920 pasos de optimizador. La funcion de perdida fue causal y restringida a los tokens de completado (completion-only causal loss), lo que orienta el modelo a predecir continuaciones de codigo dado un prefijo. El checkpoint seleccionado fue el paso 5920, con una entropia cruzada de 0,180666 sobre los tokens de completado del conjunto held-out. Los datos provienen de OpenCodeInstruct (NVIDIA, CC BY 4.0), filtrados, reformateados y tokenizados por el pipeline SFT de Klyra.
+No se han publicado detalles sobre el número de tokens de entrenamiento (el nombre del modelo sugiere 500K ejemplos o pasos, aunque no está confirmado), la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. La model card apenas contiene la palabra "research." como descripción, por lo que toda la información de entrenamiento más allá de los metadatos debe considerarse no disponible.
 
 ## Capacidades
 
-- Completado de codigo en Python: el modelo esta entrenado explicitamente como modelo de completado, no como asistente de chat.
-- Generacion de texto condicionada a un prefijo de codigo con perdida solo en tokens de completado.
-- Contexto de 6.144 tokens para prefijos y continuaciones de codigo de longitud moderada.
-- Idioma: ingles.
-- No se documenta soporte de tool calling, function calling ni uso como agente.
-- No se documenta modo de razonamiento (thinking), vision, audio ni capacidades multimodales.
-- No se documenta soporte multilingue mas alla del ingles.
+- Generación de texto en inglés, con especialización declarada en código gracias al ajuste con nvidia/OpenCodeInstruct.
+- Generación y asistencia en tareas de programación (el tag "code" y el dataset de instrucciones de código son los únicos indicios de capacidades).
+- Razonamiento, matemáticas y capacidades multilingües: no disponibles o no documentadas.
+- Soporte de tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no documentadas.
 
 ## Casos de uso
 
-- Autocompletado de codigo en editores: dado un prefijo de funcion o clase en Python, el modelo genera la continuacion gracias a su entrenamiento con perdida solo en tokens de completado, adecuado para sugerencias inline en entornos con GPUs de baja capacidad.
-- Relleno de fragmentos de codigo en pipelines de documentacion: puede completar ejemplos de codigo en documentacion tecnica en ingles, aprovechando la ventana de 6.144 tokens para incluir contexto de archivo.
-- Generacion de tests unitarios a partir de firmas de funciones: el modelo puede producir esqueletos de tests en Python como continuacion de un prefijo que incluya la funcion objetivo.
-- Prototipado de herramientas de analisis estatico asistido: integrado como generador de candidatos de parche o de linea siguiente en un linter, con verificacion posterior por el propio linter.
-- Experimentacion academica en SFT de modelos pequenos: sirve como referencia reproducible de un pipeline de ajuste supervisado con 500.000 ejemplos y checkpoint seleccionado por validacion.
-- Inferencia en dispositivos con recursos muy limitados: con 250 millones de parametros, es viable en CPU o en GPUs consumer de gama baja para tareas de completado offline por lotes.
-- Generacion de codigo en entornos air-gapped: al ser un modelo pequeno y con pesos safetensors, puede desplegarse localmente sin dependencias de servicios externos, siempre que se respete la licencia (no disponible).
+- Autocompletado de código en editores: un modelo de 250M orientado a instrucciones de código puede ofrecer sugerencias de bajo coste en entornos con recursos muy limitados, siempre que se valide su calidad empíricamente.
+- Prototipado de pipelines de análisis estático asistido: uso como componente de clasificación o generación de explicaciones breves sobre fragmentos de código en inglés.
+- Experimentación académica en ajuste fino: sirve como punto de partida para investigar SFT sobre modelos pequeños de la familia Qwen3 con datasets de código.
+- Evaluación de técnicas de destilación y currículos de entrenamiento: al ser un modelo intermedio (Mid) seguido de un SFT, permite estudiar el efecto de cada fase.
+- Generación de documentación técnica breve en inglés a partir de código, con verificación humana obligatoria.
+- Pruebas de concepto en entornos educativos: ejecución local en CPU o GPU de gama baja para demostrar conceptos de ajuste supervisado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la entropia cruzada de 0,180666 sobre tokens de completado del conjunto held-out de 5.000 ejemplos. La model card indica explicitamente que el rendimiento en benchmarks y la contaminacion no se han establecido de forma independiente para esta ejecucion en CUDA.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,5 GB solo para pesos (250 M de parametros), mas overhead de activaciones y cache KV para 6.144 tokens; en la practica, menos de 2 GB en la mayoria de configuraciones.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,25 GB de pesos; en 4 bits, alrededor de 0,13 GB (cuantizaciones no publicadas oficialmente, estimacion a partir del numero de parametros).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien cabe en GPUs integradas y en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM, y tambien en CPU.
-- Opciones de despliegue: al estar en safetensors con arquitectura Qwen3, es compatible con librerias de la familia Transformers; para llama.cpp/Ollama seria necesario convertir a GGUF, conversion no publicada en la informacion disponible. vLLM y TGI son viables en GPU, aunque el modelo es demasiado pequeno para aprovechar su paralelismo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,5 GB para los pesos (250M parámetros × 2 bytes), más overhead de activaciones y KV cache; en la práctica, menos de 2 GB en la mayoría de configuraciones.
+- VRAM estimada en cuantización de 8 bits: alrededor de 0,25-0,5 GB; en 4 bits, menos de 0,25 GB (aunque no se publican cuantizaciones oficiales).
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; también cabe en GPUs integradas o incluso CPU.
+- Cabe en GPU consumer: sí, en todas las GPU consumer actuales y en la mayoría de portátiles.
+- Opciones de despliegue: al publicarse en safetensors, es compatible con bibliotecas estándar de transformers; para llama.cpp/Ollama haría falta convertir los pesos a GGUF, y para vLLM/TGI la compatibilidad depende de que la arquitectura Qwen3 de 250M esté soportada (no confirmado).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Klyra-250M-SFT-500K-Modal | 250,4 M | 6.144 | Completado de codigo Python (SFT) | no disponible | Hugging Face (0 descargas, 0 likes) |
-| Klyra-250M-Mid-6K (modelo base) | 250 M (aprox.) | 6.144 | Modelo base previo al SFT | no disponible | Hugging Face |
-| Qwen3 de menor tamano de la familia | no disponible en la informacion | no disponible | Modelo general de la familia Qwen3 | no disponible en la informacion | Hugging Face |
+| Klyra-250M-SFT-500K-Modal | 250M | No disponible | Sin benchmarks | No disponible | Hugging Face (safetensors) |
+| Klyra-250M-Mid-6K (modelo base) | ~250M | No disponible | Sin benchmarks | No disponible | Hugging Face |
+| Modelos de la familia Qwen3 de tamaño pequeño | Variable (no confirmado) | No disponible en la información proporcionada | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar rendimiento con alternativas concretas de la misma categoria; la unica comparacion directa posible es con su propio modelo base, del que no se publican metricas en esta ficha.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas; la información proporcionada solo permite comparar con su propio modelo base.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que es un modelo de completado de Python y no un asistente conversacional validado; no debe usarse como chatbot general.
-- No se han establecido de forma independiente el rendimiento en benchmarks ni la contaminacion del dataset de entrenamiento.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor antes de cualquier despliegue en produccion.
-- Solo ingles: no hay soporte documentado para castellano ni otros idiomas.
-- Contexto limitado a 6.144 tokens, insuficiente para archivos grandes o conversaciones multi-turno extensas.
-- Riesgo de alucinacion en codigo no evaluado; al ser un modelo de 250 M de parametros, la fidelidad sintactica y semantica del codigo generado sera inferior a la de modelos de mayor tamano.
-- Sesgos conocidos no documentados.
-- Modelo con 0 descargas y 0 likes en el Hub: no hay evidencia de uso comunitario ni de validacion externa.
-- El dataset fuente OpenCodeInstruct tiene licencia CC BY 4.0; el modelo derivado deberia respetar las condiciones de atribucion, aunque la licencia del modelo en si no esta declarada.
+- Ausencia total de licencia declarada: no está claro si se permite uso comercial; debe contactarse con el autor antes de cualquier uso en producción.
+- Modelo marcado explícitamente como "research": no hay garantías de calidad, estabilidad ni soporte.
+- Entrenado únicamente en inglés; el rendimiento en castellano u otros idiomas no está documentado y previsiblemente será deficiente.
+- Sin benchmarks publicados: no hay evidencia objetiva de su calidad en generación de código, razonamiento o instrucciones.
+- Riesgo de alucinación elevado por el tamaño reducido (250M parámetros) y por la falta de evaluación.
+- Longitud de contexto desconocida: no apto para tareas que requieran ventanas largas sin verificación previa.
+- Sin cuantizaciones oficiales ni integración confirmada con motores de inferencia como vLLM, llama.cpp u Ollama.
+- Número de descargas muy bajo (35) y sin likes: ecosistema de uso prácticamente inexistente y sin validación comunitaria.
+- Sesgos conocidos: no documentados, pero un modelo entrenado principalmente con datos de código en inglés hereda los sesgos de dichos datasets.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jahirsec-acc/Klyra-250M-SFT-500K-Modal
+- Hugging Face: https://huggingface.co/jahirsec-acc/Klyra-250M-SFT-500K-Modal
 - Modelo base: https://huggingface.co/jahirsec-acc/Klyra-250M-Mid-6K
-- Dataset OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
-- Revision del dataset: 8f3ba5bafe4d6e8db46082cf7ae6741bc370604d
+- Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/OpenCodeInstruct

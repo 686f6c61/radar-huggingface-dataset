@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "superbolt-labs/DeepSeek-V4.1-Flash-1214-TrellisMX-Flare-2xGB10",
+  "slug": "superbolt-labs-deepseek-v4-1-flash-1214-trellismx-flare-2xgb10",
+  "author": "superbolt-labs",
+  "url": "https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-TrellisMX-Flare-2xGB10",
+  "created_at": "2026-12-25T18:24:10.000Z",
+  "updated_at": "2026-12-25T18:24:32.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "hyperflare",
+  "languages": [],
+  "tags": [
+    "hyperflare",
+    "flare",
+    "trellismx",
+    "deepseek",
+    "deepseek-v4.1",
+    "gb10",
+    "dgx-spark",
+    "blackwell",
+    "dspark",
+    "superbolt-labs",
+    "image-text-to-text",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 791699,
+  "storage_human": "791699 B",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Aaj Tak Live TV: Live TV News Streaming, Free Live TV, Newscast at …",
+      "url": "https://www.aajtak.in/livetv",
+      "snippet": "Aaj Tak Live TV Newscast: Watch आजतक live tv streaming online and लाइव टीवीnewsflash about breaking news, political news, news …Read more"
+    },
+    {
+      "title": "Aaj Tak Live TV: Free Live TV, Live News Streaming and TV …",
+      "url": "https://www.indiatoday.in/aajtak-livetv",
+      "snippet": "Aaj Tak Live TV Newscast: Watch आजतक live tv streaming online and लाइव टीवीnewsflash about breaking news, political news, news …Read more"
+    }
+  ]
+}

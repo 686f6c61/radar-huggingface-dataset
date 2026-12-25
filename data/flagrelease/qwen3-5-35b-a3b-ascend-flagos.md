@@ -2,99 +2,104 @@
 
 ## Resumen
 
-FlagRelease/Qwen3.5-35B-A3B-ascend-FlagOS es una redistribución de los pesos del modelo Qwen3.5-35B-A3B en formato compatible con el stack FlagOS, orientada a la ejecución sobre aceleradores Ascend. El modelo original, desarrollado por Qwen (Alibaba), es un modelo causal de lenguaje con codificador de visión, entrenado en dos fases (pre-entrenamiento y post-entrenamiento) y con una arquitectura híbrida que combina Gated Delta Networks y Mixture-of-Experts disperso.
+Qwen3.5-35B-A3B es un modelo multimodal de tipo Mixture-of-Experts (MoE) publicado por el equipo Qwen de Alibaba Cloud, con 35 000 millones de parametros totales y 3000 millones activos por token. Emplea una arquitectura hibrida que combina Gated Delta Networks con MoE disperso y fue entrenado con fusion temprana de tokens multimodales, lo que le permite procesar imagen, video y texto de forma unificada y soportar contextos nativos de 262 144 tokens. Su base declarada en el Hub es `Qwen/Qwen3.5-35B-A3B-Base`.
 
-Con 35.951.822.704 parámetros totales y aproximadamente 3B activos por token, el modelo está diseñado para ofrecer un equilibrio entre capacidad y coste de inferencia. Su contexto nativo es de 262.144 tokens, extensible hasta 1.010.000 tokens, y soporta 201 idiomas y dialectos según la documentación del autor original. La licencia es Apache 2.0.
+La ficha concreta que nos ocupa, `FlagRelease/Qwen3.5-35B-A3B-ascend-FlagOS`, es una adaptacion cruzada de chip (day 0) realizada por la comunidad Zhongzhi FlagOS. Sobre la pila de software unificada FlagOS se ha generado una variante optimizada para aceleradores Huawei Ascend 910C, distribuida con scripts de inferencia preconfigurados y una imagen de contenedor lista para desplegar con vLLM 0.28.0 sobre CANN 9.0 y openEuler 22.03.
 
-La relevancia de esta ficha concreta radica en que es un espejo de pesos publicado por FlagRelease, con 0 descargas y 0 likes en el momento de la consulta, y con el pipeline declarado como image-text-to-text. El modelo base es Qwen/Qwen3.5-35B-A3B-Base, y el autor indica que existe una versión más reciente, Qwen/Qwen3.6-35B-A3B.
+Su relevancia ahora es doble: por un lado, ofrece un MoE multimodal de 35B con contexto de 256K bajo licencia Apache 2.0; por otro, demuestra que es posible ejecutar ese modelo en hardware no NVIDIA (Ascend) con resultados de benchmark practicamente equivalentes a la version original, lo que interesa a equipos que buscan alternativas de silicio o despliegues soberanos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Causal Language Model con codificador de visión; híbrida Gated DeltaNet + Gated Attention con Mixture-of-Experts |
-| Parámetros totales | 35.951.822.704 (≈35B) |
-| Parámetros activos | ≈3B (8 expertos enrutados + 1 compartido por token) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 tokens |
-| Tipos de cuantización | No disponible en la información proporcionada |
-| Idiomas soportados | 201 idiomas y dialectos (según model card del autor original); no se detallan en los metadatos del Hub |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Arquitectura | Hibrida: Gated Delta Networks + Mixture-of-Experts (MoE) disperso, con fusion temprana multimodal; tipo `qwen3_5_moe` |
+| Parametros totales | 35 951 822 704 (≈35.951B) segun metadatos del Hub |
+| Parametros activos | ≈3B por token (modelo A3B) |
+| Longitud de contexto | 262 144 tokens nativos (en la configuracion de despliegue Ascend documentada se limita a 40 960) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada; el despliegue FlagOS documentado usa BF16 |
+| Idiomas soportados | Zh, En (segun la model card); el campo `language` del Hub aparece como no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (libreria transformers), tamano del repo 71.9 GB |
+| Pipeline | Image-text-to-text |
+| Modelo base | `Qwen/Qwen3.5-35B-A3B-Base` |
+| Variante y framework | Ascend 910C x4, vLLM 0.28.0, CANN 9.0, openEuler 22.03 (LTS-SP4), driver 25.5.0 |
+| Componentes FlagOS | FlagTree 0.7.0+ascend3.5, FlagGems 5.5.0.dev0+g8f8fe0e0d, plugin-FL 0.4.0.dev0+gfb7bc907d |
+| Paralelismo documentado | Tensor-parallel-size 4, `--max-num-seqs 64`, `--gpu-memory-utilization 0.68` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura híbrida de 40 capas con dimensión oculta 2048 y un layout de capas 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Gated Attention → MoE)). Las capas de Gated DeltaNet usan atención lineal con 32 cabezas para V y 16 para QK, dimensión de cabeza 128. Las capas de Gated Attention usan 16 cabezas para Q y 2 para KV, dimensión de cabeza 256 y RoPE de dimensión 64. El bloque Mixture-of-Experts tiene 256 expertos, de los que se activan 8 enrutados más 1 compartido, con dimensión intermedia de experto 512. El vocabulario y la salida LM tienen 248.320 entradas (con padding).
+El modelo pertenece a la familia Qwen3.5 y es el segundo MoE publicado tras el Qwen3.5 397B MoE. Su arquitectura es hibrida: combina Gated Delta Networks (una familia de capas con estado recurrente de tipo delta, orientada a modelar dependencias de largo alcance con coste subcuadratico) con capas de Mixture-of-Experts disperso. Con 35.951B de parametros totales y unos 3B activos, el coste de inferencia por token es el de un modelo de ~3B, mientras que la capacidad parametrica almacenada es mucho mayor.
 
-El entrenamiento incluye pre-entrenamiento y post-entrenamiento, con fusión temprana de tokens multimodales (early fusion) para unificar visión y lenguaje. La model card menciona entrenamiento con MTP (multi-token prediction) en múltiples pasos, RL escalado en entornos de millones de agentes y una infraestructura de entrenamiento multimodal con eficiencia cercana al 100 % respecto al entrenamiento solo de texto. No se especifican en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO de forma explícita, aunque sí se menciona escalado de RL.
+El entrenamiento incorpora fusion temprana de tokens multimodales, es decir, los tokens de imagen y video se proyectan al espacio de representacion del modelo desde etapas tempranas en lugar de anadirse solo en una torre de vision separada. Esto habilita comprension vision-lenguaje unificada sobre imagen, video y otros formatos multimodales. La model card declara mejoras en razonamiento, programacion, tareas de agente y comprension visual, pero no detalla el numero de tokens de entrenamiento, la composicion del corpus ni el uso de RLHF o DPO; esos datos figuran como no disponibles.
+
+La variante Ascend-FlagOS no modifica los pesos: son los mismos pesos del modelo base, adaptados mediante la pila FlagOS (FlagTree, FlagGems, plugin de vLLM para Ascend) y dos parches de compatibilidad documentados: uno en `mm_encoder_attention.py` que sustituye el padding con `F.pad` por `torch.cat`, y otro en `vllm/v1/worker/utils.py` que trocea el grid de lanzamiento de `_zero_kv_blocks_kernel` para evitar superar `coreDim > 65535` en Ascend con alta concurrencia.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo causal de lenguaje con codificador de visión.
-- Comprensión visual y tareas image-text-to-text (pipeline declarado en el Hub).
-- Razonamiento, código y agentes, según la model card del autor original.
-- Soporte multilingüe amplio: 201 idiomas y dialectos declarados.
-- Capacidad de contexto largo: 262.144 tokens nativos y extensión hasta 1.010.000 tokens.
-- Compatibilidad declarada con transformers, vLLM, SGLang y KTransformers.
-- MTP (multi-token prediction) entrenado en múltiples pasos, relevante para decodificación especulativa.
-- No se detalla en la información disponible el soporte explícito de tool calling o function calling.
+- Generacion de texto y razonamiento multi-paso en contextos muy largos (hasta 262 144 tokens nativos).
+- Comprension de imagen (pipeline image-text-to-text); la model card cita tambien video y otros formatos multimodales, aunque la configuracion de servidor documentada limita el prompt a `image: 1, video: 0`.
+- Programacion y matematicas: la model card afirma mejoras en coding y reasoning, sin cifras de benchmark asociadas en la informacion disponible.
+- Tareas de agente: la model card menciona avances en Agent tasks; el soporte explicito de tool calling o function calling no se detalla en la documentacion proporcionada.
+- Capacidades multilingues limitadas a chino e ingles segun los metadatos de la model card.
+- Modo reducido de activacion por token (≈3B) gracias al enrutamiento MoE, que reduce el coste computacional por inferencia.
+- Plantilla de chat propia (`chat_template.jinja`) incluida en el paquete de pesos.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a sus 262.144 tokens nativos, lo que permite mantener historial extenso y documentación de referencia en la misma ventana.
-- Análisis de documentos extensos con imágenes: al ser image-text-to-text, puede procesar informes, contratos o manuales que combinen texto y figuras, extrayendo información estructurada en una sola pasada.
-- Generación y revisión de código en pipelines de CI/CD: su capacidad de razonamiento y código, junto con la compatibilidad con vLLM y SGLang, permite integrarlo como servicio de revisión o generación de parches.
-- Agentes multi-paso: el entrenamiento con RL en entornos de agentes y el contexto extensible lo hacen adecuado para tareas que requieren planificación y ejecución de varios pasos con memoria de trabajo amplia.
-- Despliegue multilingüe: con 201 idiomas y dialectos declarados, es apto para productos que atienden a usuarios en múltiples regiones sin modelos separados por idioma.
-- Procesamiento de imágenes y texto en entornos Ascend: esta redistribución concreta está orientada a ejecución en aceleradores Ascend mediante el stack FlagOS, útil en infraestructuras que no usan GPU NVIDIA.
-- Resumen y extracción sobre corpus largos: la extensión hasta 1.010.000 tokens permite resumir libros completos o bases de conocimiento extensas sin fragmentación agresiva.
+- Atencion al cliente automatizada en chino e ingles: sesiones multi-turno con historial extenso gracias a la ventana nativa de 262 144 tokens, aunque en el despliegue Ascend documentado haya que operar con `--max-model-len 40960`.
+- Analisis de documentos e imagenes: al ser un modelo image-text-to-text, puede extraer informacion de capturas, diagramas o formularios y responder preguntas sobre ellos desde una unica pila.
+- Asistente de programacion en entornos con restricciones de soberania tecnologica: el MoE activa solo ≈3B parametros por token, lo que abarata el servicio en aceleradores Ascend 910C donde el rendimiento por vatio es critico.
+- Agentes de automatizacion multi-paso: la model card declara mejoras en Agent tasks, y el despliegue vLLM con `--max-num-seqs 64` permite atender varias sesiones concurrentes con la misma instancia.
+- Procesamiento de contexto largo en investigacion: resumen y extraccion de informacion sobre corpus extensos (hasta 256K tokens) sin necesidad de trocear el documento.
+- Evaluacion comparativa de pilas de software heterogeneas: la variante FlagOS sirve como caso de estudio para equipos que necesitan validar paridad funcional entre stacks NVIDIA y Ascend con datos de benchmarking publicados (ver seccion siguiente).
+- Servicio de inferencia en contenedor: la imagen Docker preconstruida y los scripts de arranque permiten levantar el endpoint en minutos en un nodo Ascend de 4 chips (davinci12-15).
 
 ## Benchmarks y rendimiento
 
-La model card del autor original incluye una tabla de benchmarks de lenguaje parcialmente visible en la información proporcionada. Los datos disponibles son:
+| Metrica | Qwen3.5-35B-A3B-Nvidia-Origin | Qwen3.5-35B-A3B-Ascend-FlagOS |
+|---|---:|---:|
+| MMBench_en | 91.0 | 91.5 |
+| MMStar | 79.67 | 78.60 |
 
-| Benchmark | GPT-5-mini 2025-08-07 | GPT-OSS-120B | Qwen3-235B-A22B | Qwen3.5-122B-A10B | Qwen3.5-27B | Qwen3.5-35B-A3B |
-|---|---|---|---|---|---|---|
-| MMLU-Pro | 83.7 | 80.8 | 84.4 | 86.7 | 86.1 | no disponible en el extracto |
-
-El resto de la tabla de benchmarks no está incluido en la información proporcionada, por lo que no se pueden reportar resultados adicionales de HumanEval, GSM8K u otras pruebas. No se han publicado en la información disponible resultados específicos de esta redistribución FlagRelease.
+La linea base NVIDIA procede de FlagEval (https://flageval.baai.ac.cn/#/eval/detail?id=3906). La model card no publica resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 35.951.822.704 parámetros totales, los pesos en precisión completa (por ejemplo, BF16) ocuparían del orden de 72 GB; el tamaño del repo es de 71.9 GB, coherente con pesos en precisión alta. La cuantización reduciría este requisito, pero no se detallan tipos de cuantización en la información disponible.
-- GPU recomendadas: no se especifican en la información proporcionada. Por el tamaño de pesos, el despliegue en precisión completa requiere aceleradores con memoria agregada suficiente (por ejemplo, múltiples A100/H100 de 80 GB); no se confirma en la documentación disponible.
-- Cabe en consumer GPU: no disponible. Con 35B parámetros totales, no cabría en GPUs de consumo en precisión completa; requeriría cuantización, cuyos detalles no se proporcionan.
-- Opciones de despliegue: transformers, vLLM, SGLang y KTransformers, según la model card. Esta redistribución está orientada a Ascend/FlagOS.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Inferencia documentada: Huawei Ascend 910C x4 (chips 12-15) con tensor-parallel-size 4, `--gpu-memory-utilization 0.68` y `--max-model-len 40960`.
+- Precision: BF16 en el despliegue de referencia; el repo ocupa 71.9 GB de pesos, por lo que el peso en BF16 se situa en ese orden de magnitud.
+- VRAM equivalente para consumer GPU: no disponible en la informacion proporcionada. Con 35.951B parametros totales, en BF16 un unico acelerador consumidor de 24 GB no puede alojar el modelo completo; se requeririan cuantizaciones o paralelismo, y no se documentan recetas para ello.
+- Opciones de despliegue documentadas: vLLM 0.28.0 con plugin `vllm_fl.worker.worker.WorkerFL` y la imagen `harbor.baai.ac.cn/flagrelease-public/ascend001-gems5.5.0-tree0.7.0-cxnone-plugin0.4.0-vllm0.28.0-cp311-ptnpu210-cann90-a64-25.5.0:202611140128-v1`. No se documentan llama.cpp, Ollama ni TGI para esta variante.
+- Latencia y throughput: no disponibles; la configuracion usa `--enforce-eager`, sin chunked prefill, sin prefix caching y con `cudagraph_mode: FULL_DECODE_ONLY` capturado hasta tamano 32.
+- Software de host: openEuler 22.03 (LTS-SP4), driver 25.5.0, CANN 9.0, Docker 20.10.8, `--shm-size=2g`, `HCCL_SOCKET_IFNAME=bond0`.
+- Parches obligatorios: dos parches de compatibilidad (`mm_encoder_attention.py` y `vllm/v1/worker/utils.py`) que deben reaplicarse si se reconstruye el contenedor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-35B-A3B (este modelo) | 35B totales / 3B activos | 262.144 nativos, hasta 1.010.000 | apache-2.0 | Hugging Face (redistribución FlagRelease) |
-| Qwen3.5-27B | 27B (denso, según nomenclatura) | no disponible | no disponible | Hugging Face (Qwen) |
-| Qwen3-235B-A22B | 235B totales / 22B activos | no disponible | no disponible | Hugging Face (Qwen) |
-| GPT-OSS-120B | 120B | no disponible | no disponible | no disponible en la información |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Hardware de referencia |
+|---|---|---|---|---|---|
+| Qwen3.5-35B-A3B-Ascend-FlagOS (esta ficha) | 35.951B totales / ~3B activos | 262 144 nativos (40 960 en el despliegue documentado) | MMBench_en 91.5; MMStar 78.60 | Apache 2.0 | Huawei Ascend 910C x4 |
+| Qwen3.5-35B-A3B (original NVIDIA) | 35.951B totales / ~3B activos | 262 144 | MMBench_en 91.0; MMStar 79.67 | Apache 2.0 | NVIDIA (linea base FlagEval) |
+| Qwen3.5 397B MoE | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a los modelos citados en la tabla de benchmarks de la model card original. No se dispone de datos de parámetros, contexto ni licencia para las alternativas más allá de lo indicado. En MMLU-Pro, Qwen3.5-35B-A3B no tiene valor reportado en el extracto disponible; Qwen3.5-122B-A10B obtiene 86.7 y Qwen3.5-27B obtiene 86.1.
+El repositorio citado como modelo base es `Qwen/Qwen3.5-35B-A3B-Base`, del que no se aportan cifras en la informacion disponible. No se dispone de datos de otros modelos competidores de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una redistribución de terceros (FlagRelease) con 0 descargas y 0 likes en el momento de la consulta; conviene verificar la integridad de los pesos frente al repositorio original de Qwen.
-- La model card indica que existe una versión más reciente, Qwen/Qwen3.6-35B-A3B, por lo que este modelo puede quedar desactualizado.
-- No se detallan sesgos conocidos en la información disponible.
-- Riesgo de alucinación: no cuantificado en la información proporcionada; como modelo generativo de lenguaje, es un riesgo inherente que debe mitigarse en producción.
-- Limitaciones de idioma: se declaran 201 idiomas y dialectos, pero no se especifica el rendimiento por idioma ni la cobertura real en los metadatos del Hub.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con las obligaciones de atribución y aviso correspondientes; no se indican restricciones adicionales en la información disponible.
-- El pipeline declarado es image-text-to-text, pero no se detallan capacidades de visión específicas ni benchmarks multimodales en el extracto disponible.
-- No se especifican tipos de cuantización ni requisitos de hardware concretos para esta redistribución Ascend/FlagOS.
+- Idiomas: los metadatos y la model card solo declaran chino e ingles; el comportamiento en castellano u otras lenguas no esta documentado.
+- Alucinacion: como todo modelo generativo no se dispone de informacion sobre tasas de alucinacion medidas en esta variante.
+- Configuracion Ascend muy restrictiva: `--limit-mm-per-prompt "{\"image\":1,\"video\":0}"` desactiva video en la receta publicada, por lo que las capacidades de video que anuncia la model card no se ejercitan en el despliegue documentado.
+- Dependencia de parches manuales: sin aplicar `_patch_mm_attn.py` y `patch_vllm_zero_kv.py` el encoder multimodal y la gestion de bloques KV pueden fallar en Ascend; los parches se pierden al reconstruir el contenedor.
+- Variables de entorno criticas: la receta incluye una lista negra muy amplia de operaciones (`VLLM_FL_FLAGOS_BLACKLIST_APPEND`) y `FLAGGEMS_EXCLUDE_ALL=1`; modificarlas puede degradar el rendimiento o provocar errores.
+- Rendimiento ligeramente inferior en MMStar respecto a la linea base NVIDIA (78.60 frente a 79.67), aunque superior en MMBench_en (91.5 frente a 91.0).
+- Sin benchmarks de texto publicados: no hay datos de MMLU, HumanEval, GSM8K ni de evaluacion de tool calling en la informacion disponible.
+- Trazabilidad: el README menciona una URL de Hugging Face en la pagina de modelos, pero el contenido proporcionado no incluye el enlace completo, por lo que la disponibilidad de la variante original en el Hub debe verificarse directamente en `https://huggingface.co/Qwen/Qwen3.5-35B-A3B`.
+- Licencia Apache 2.0: permisiva para uso comercial, pero conviene revisar los terminos del modelo base y de las dependencias del stack FlagOS antes de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FlagRelease/Qwen3.5-35B-A3B-ascend-FlagOS
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
-- Versión más reciente: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Licencia: https://huggingface.co/Qwen/Qwen3.5-35B-A3B/blob/main/LICENSE
-- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
-- Qwen Chat: https://chat.qwen.ai
-- Alibaba Cloud Model Studio: https://modelstudio.alibabacloud.com/
-- Guía de usuario de Model Studio: https://www.alibabacloud.com/help/en/model-studio/text-generation
+- Repositorio Hugging Face de esta ficha: https://huggingface.co/FlagRelease/Qwen3.5-35B-A3B-ascend-FlagOS
+- Modelo base en el Hub: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
+- Evaluacion linea base NVIDIA (FlagEval): https://flageval.baai.ac.cn/#/eval/detail?id=3906
+- Descarga de pesos via ModelScope: `modelscope download --model FlagRelease/Qwen3.5-35B-A3B-ascend-FlagOS --local_dir /public-flash/models/Qwen3.5-35B-A3B`
+- Imagen Docker de despliegue: `harbor.baai.ac.cn/flagrelease-public/ascend001-gems5.5.0-tree0.7.0-cxnone-plugin0.4.0-vllm0.28.0-cp311-ptnpu210-cann90-a64-25.5.0:202611140128-v1`
+- Otros enlaces (paper, blog, repositorio de codigo): no disponibles en la informacion proporcionada.

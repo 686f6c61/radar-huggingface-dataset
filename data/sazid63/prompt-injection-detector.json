@@ -5,7 +5,7 @@
   "author": "sazid63",
   "url": "https://huggingface.co/sazid63/prompt-injection-detector",
   "created_at": "2026-12-24T13:46:50.000Z",
-  "updated_at": "2026-12-24T13:48:22.000Z",
+  "updated_at": "2026-12-24T19:30:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -16,10 +16,11 @@
   ],
   "tags": [
     "transformers",
+    "onnx",
+    "safetensors",
     "prompt-injection",
     "jailbreak-detection",
     "llm-security",
-    "onnx",
     "text-classification",
     "multilingual",
     "en",
@@ -33,7 +34,7 @@
     "dataset:yanismiraoui/prompt_injections",
     "dataset:hendzh/PromptShield",
     "base_model:microsoft/mdeberta-v3-base",
-    "base_model:finetune:microsoft/mdeberta-v3-base",
+    "base_model:quantized:microsoft/mdeberta-v3-base",
     "license:mit",
     "endpoints_compatible",
     "region:us"
@@ -43,12 +44,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 2270150485,
+  "storage_human": "2.3 GB",
   "context_length": null,
   "base_model": "microsoft/mdeberta-v3-base",
   "formats": [
-    "onnx"
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

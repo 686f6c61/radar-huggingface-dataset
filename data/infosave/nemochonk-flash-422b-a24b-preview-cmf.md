@@ -2,103 +2,105 @@
 
 ## Resumen
 
-NemoChonk Flash 422B-A24B Preview en formato CMF es una cuantizacion del modelo multimodal de Mistral AI `mistralai/NemoChonk-Flash-422B-A24B-Preview`, publicada por el usuario `infosave` para el motor de inferencia `cortiq`, escrito en Rust y sin dependencias de Python. El modelo original es un Mixture-of-Experts (MoE) de 422 000 millones de parametros totales con 24 000 millones activos por token, arquitectura `mistral_large5` (residual ancho, Gated Delta Product, atencion dispersa DSA, MoE latente con 512 expertos por capa y vision Pixtral), orientado a tareas de imagen-texto-a-texto.
+NemoChonk-Flash-422B-A24B-Preview-cmf es una cuantización de tipo CMF del modelo multimodal de Mistral `NemoChonk-Flash-422B-A24B-Preview`, publicada por el usuario `infosave`. Se distribuye como ficheros únicos generados con la herramienta `cortiq`, un motor de inferencia escrito en Rust sin dependencias de Python, pensado para ejecutar modelos MoE de gran tamaño repartiendo capas densas y expertos entre GPU y RAM del sistema. El modelo base emplea la arquitectura `mistral_large5` (residual ancho, Gated Delta Product, atención dispersa DSA y un MoE latente con 512 expertos por capa) y un codificador de visión Pixtral.
 
-La aportacion principal de esta publicacion no es el modelo en si, sino el empaquetado: ficheros CMF cuantizados en `q4tp` y `q2tp-v2` que permiten ejecutar un MoE de este tamano en hardware de consumo profesional (una RTX PRO 6000 Blackwell de 96 GB o cuatro Tesla V100 de 32 GB) descargando a RAM los expertos que no caben en VRAM. Incluye ademas variantes "compact" que eliminan neuronas muertas detectadas en los pesos originales de Mistral (el 17 % de las neuronas de los expertos tienen la columna de `w2` a cero), reduciendo el fichero un 15 % y acelerando la decodificacion un 56 % en las V100.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 422 B parámetros totales y 24 B activos en hardware mucho más modesto que el requerido para los pesos originales. Con el fichero `q4tp-compact` (181,3 GiB en disco) el autor reporta 80,6 tok/s con CUDA sobre una RTX PRO 6000 Blackwell de 96 GB con 176 GB de RAM, y 63,5 tok/s sobre cuatro Tesla V100 de 32 GB con 184 GB de RAM, además de soporte de imágenes, tool calling y las APIs Chat Completions y Responses a través de `cortiq serve`.
 
-La relevancia actual es doble: por un lado demuestra que un MoE de 422B puede servirse a velocidades practicas (80,6 tok/s en una RTX PRO 6000 con CUDA) sin GPU de centro de datos; por otro, introduce un formato y un runtime alternativos a GGUF/llama.cpp, con soporte de CUDA y Vulkan, vision, tool calling y las APIs Chat Completions y Responses.
+Además, los ficheros "compact" eliminan los neurones muertos detectados en los pesos de Mistral (un 17 % de las columnas de `w2` son cero), lo que reduce el tamaño en un 15 % y mejora el decodificado en un 56 % en las V100. La licencia es la `mistral-5-ecosystem-open-weight-license` (etiquetada como `other`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa DSA, Gated Delta Product, residual ancho y vision Pixtral (familia `mistral_large5`) |
-| Parametros totales | 422B (modelo Flash); 95B en la variante Nano incluida en el repo |
-| Parametros activos | 24B (Flash); 7B (Nano) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `q4tp` (expertos a 4 bits) y `q2tp-v2` (expertos con `w1` a 2 bits); vision encoder en F16 |
-| Idiomas soportados | en, ru, zh (segun la model card) |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `other`) |
-| Formato de pesos | CMF (formato propio del motor `cortiq`); sidecars `.vision.cmf` y `.mtp.cmf` |
+| Arquitectura | Transformer MoE con `mistral_large5`: residual ancho, Gated Delta Product, atención dispersa DSA, MoE latente de 512 expertos por capa y codificador de visión Pixtral |
+| Parametros totales | 422 B (modelo base) |
+| Parametros activos | 24 B (modelo base) |
+| Longitud de contexto | 524.288 tokens (medidos con `q4tp-compact` sobre 4× V100) |
+| Tipos de cuantizacion | `q4tp` (expertos a 4 bits), `q2tp-v2` (`w1` de los expertos a 2 bits), variantes `compact` con neurones muertos eliminados; codificador de visión en F16 |
+| Idiomas soportados | en, ru, zh (según tags y model card) |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (etiqueta `other`) |
+| Formato de pesos | CMF (ficheros únicos de `cortiq`), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de Mistral AI con 512 expertos por capa, atencion dispersa DSA (Deep Sparse Attention), Gated Delta Product y residual ancho, mas un encoder de vision Pixtral para la modalidad imagen-texto. La publicacion no incluye informacion sobre el corpus de entrenamiento, el numero de tokens vistos, ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponderian al modelo original de Mistral y no estan en la informacion disponible.
+El modelo base pertenece a la familia `mistral_large5` de Mistral, con un diseño MoE jerárquico: 422 B parámetros totales de los que se activan 24 B por token, con 512 expertos por capa en un esquema de MoE latente. La atención combinada usa Gated Delta Product junto con atención dispersa DSA, lo que permite atender secuencias del orden de cientos de miles de tokens sin coste cuadrático pleno. La capacidad multimodal se obtiene mediante el codificador Pixtral, distribuido como fichero separado en F16 (`*.vision.cmf`, 3,2 GiB).
 
-La innovacion tecnica de esta ficha es el empaquetado CMF y el runtime `cortiq`: un motor en Rust que coloca en GPU la parte densa y tantos expertos como quepan en VRAM, calculando el resto desde RAM en paralelo. Se anaden dos optimizaciones: los ficheros "compact" eliminan las neuronas muertas de los pesos de Mistral (columnas nulas de `w2`), y el sidecar `.mtp.cmf` aporta capas draft propias del modelo (Multi-Token Prediction) para decodificacion especulativa. El sidecar `.vision.cmf` contiene el encoder Pixtral en F16.
+Sobre el entrenamiento del modelo original no se proporcionan datos en la información disponible (número de tokens, composición del corpus, RLHF/DPO). Lo sí documentado es el proceso de cuantización: `infosave` genera ficheros CMF con `cortiq` y ofrece variantes `compact` que eliminan columnas nulas en `w2` (un 17 % de los neurones de los expertos), reduciendo el tamaño en un 15 % y aumentando el decodificado en un 56 % en cuatro V100. También publica un fichero `*.mtp.cmf` de 5,7 GiB con capas draft de Mistral (MTP) para decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un MoE de gran escala con solo 24B parametros activos por token.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`) mediante el encoder Pixtral.
-- Tool calling y function calling, con soporte de las APIs Chat Completions y Responses a traves de `cortiq serve`.
-- Ejecucion de agentes y razonamiento multi-paso (la model card menciona pruebas de tool calls y respuestas encadenadas).
-- Capacidades multilingues limitadas a ingles, ruso y chino segun la model card.
-- Decodificacion acelerada mediante capas MTP (sidecar opcional).
-- Inferencia en CUDA (una o varias GPU NVIDIA) y en Vulkan (una GPU, con binarios de release).
+- Generación de texto multimodal (entrada de texto e imagen-salida de texto, `image-text-to-text`).
+- Razonamiento y generación de código dentro de las capacidades generales del modelo base (no se detallan benchmarks).
+- Tool calling y function calling, con soporte de las APIs Chat Completions y Responses a través de `cortiq serve`.
+- Capacidad de agente y razonamiento multi-paso vía prompts y tool calls (no hay benchmarks específicos).
+- Multilingüe en inglés, ruso y chino.
+- Entrada de imágenes mediante el codificador Pixtral (servido como sidecar).
+- Decodificación especulativa opcional con las capas MTP (`*.mtp.cmf`).
+- Los ficheros `compact` omiten neurones muertos de los expertos sin pérdida reportada en las comprobaciones de respuestas del autor.
 
 ## Casos de uso
 
-- Asistencia multimodal en local: el modelo acepta imagenes y texto, por lo que puede usarse para describir capturas, extraer informacion de documentos escaneados o responder preguntas sobre fotografias sin enviar datos a la nube, con el encoder Pixtral de 3,2 GiB cargado en la misma GPU.
-- Agentes con tool calling en produccion: `cortiq serve` expone las APIs Chat Completions y Responses, de modo que el modelo se integra en pipelines existentes de agentes que necesitan invocar funciones externas y mantener conversaciones multi-paso.
-- Servicio de chat de alta concurrencia con coste reducido: al activar solo 24B de los 422B parametros, el coste por token es mucho menor que el de un modelo denso equivalente; con 80,6 tok/s en una RTX PRO 6000 se pueden atender varios usuarios simultaneos en un unico nodo.
-- Despliegue en infraestructura ya existente de V100: cuatro Tesla V100-SXM2 de 32 GB con NVLink alcanzan 47,2 tok/s con el fichero compacto, lo que permite reutilizar granjas de GPU antiguas para servir un modelo de frontera cuantizado.
-- Procesamiento por lotes de documentos en ingles, ruso o chino: la ventana de contexto no esta documentada, pero el modelo cubre los tres idiomas declarados y puede usarse para clasificacion, resumen o extraccion estructurada en esos idiomas.
-- Evaluacion e investigacion de tecnicas de cuantizacion MoE: los ficheros `q4tp` y `q2tp-v2`, junto con las variantes compact y no compact, permiten comparar el impacto de cuantizar `w1` a 2 bits y de eliminar neuronas muertas sobre la calidad y la velocidad.
-- Prototipado de vision en estaciones de trabajo: el sidecar de vision (3,2 GiB) se puede cargar o descargar de forma independiente, lo que facilita experimentar con la parte multimodal sin mover el fichero principal de 181 GiB.
+- Análisis de documentos largos: gracias a la ventana de 524.288 tokens, se pueden pasar contratos, informes o libros completos con sus tablas y gráficos en una sola petición, manteniendo la coherencia entre secciones.
+- Atención al cliente multimodal con imágenes: el soporte Pixtral permite adjuntar capturas de errores, facturas o fotos de producto y obtener respuestas contextualizadas mediante las APIs Chat Completions/Responses de `cortiq serve`.
+- Generación de código asistida en pipelines: con tool calling y contextos largos es viable integrar el modelo en un agente que lea el repositorio, ejecute herramientas y proponga parches en un flujo de CI/CD.
+- Asistente documental multilingüe en inglés, ruso y chino: útil para organizaciones con contenido en estos tres idiomas que necesitan resumen, extracción y traducción dentro de un mismo motor.
+- Investigación sobre cuantización MoE extrema: los ficheros `q2tp-v2` (`w1` a 2 bits) permiten estudiar la degradación de calidad con expertos comprimidos a bajo bit y su efecto en el throughput.
+- Despliegue en infraestructuras con memoria limitada: con `q4tp-compact` (181,3 GiB) se logra ejecutar un 422 B activo-24 B en un nodo con una RTX PRO 6000 de 96 GB y 176 GB de RAM, o en un nodo con 4× V100 32 GB y 184 GB de RAM.
+- Evaluación de decodificación especulativa: los sidecars `*.mtp.cmf` permiten comparar throughput con y sin draft layers en el mismo motor.
+- Extracción estructurada sobre imágenes y tablas: la combinación de visión y tool calling permite convertir facturas o formularios en JSON validado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta mediciones de velocidad de decodificacion con respuestas greedy:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí constan mediciones de inferencia del autor con el fichero `q4tp-compact`:
 
-| Escenario | Hardware | Backend | tok/s (preguntas conocidas) | tok/s (preguntas nuevas) |
-|---|---|---|---|---|
-| `q4tp-compact` (181,3 GiB) | 1x RTX PRO 6000 Blackwell 96 GB + 176 GB RAM, cortiq 0.9.61 | CUDA | 80,6 | 63,6 |
-| `q4tp-compact` (181,3 GiB) | 1x RTX PRO 6000 Blackwell 96 GB + 176 GB RAM, cortiq 0.9.61 | Vulkan | 62,9 | 54,1 |
-| `q4tp-compact` (181,3 GiB) | 4x Tesla V100-SXM2 32 GB, cortiq 0.9.59 | CUDA | 47,2 | 38,7 |
-| `q4tp` completo (212,7 GiB) | 4x Tesla V100-SXM2 32 GB | CUDA | 30,2 | no disponible |
-| `q4tp-compact` en L4 24 GB (expertos desde disco) | 1x L4 24 GB | CUDA | < 1 | no disponible |
-
-La ganancia de los ficheros compact en las V100 se cifra en +56 % de velocidad de decodificacion y -15 % de espacio en disco y memoria.
+| Entorno | Backend | Contexto | Throughput |
+|---|---|---|---|
+| RTX PRO 6000 Blackwell 96 GB + 176 GB RAM (cortiq 0.9.61) | CUDA | no indicado | 80,6 tok/s; 63,6 tok/s en preguntas nuevas |
+| RTX PRO 6000 Blackwell 96 GB + 176 GB RAM (cortiq 0.9.61) | Vulkan | no indicado | 62,9 tok/s; 54,1 tok/s en preguntas nuevas |
+| 4× Tesla V100-SXM2 32 GB + 184 GB RAM (cortiq 0.9.64) | CUDA | 524.288 | 63,5 tok/s en preguntas nuevas; primera palabra en 0,7 s; lectura de prompt a 1.100 tok/s |
+| L4 de 24 GB (lectura desde disco) | CUDA | no indicado | menos de 1 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM y RAM: el fichero `q4tp-compact` ocupa 181,3 GiB y la model card recomienda que VRAM + RAM sumen al menos 195 GB (los bancos de pruebas tenian 128 + 184 GB y 96 + 176 GB). Si no se cumple, los expertos se leen de disco en cada token y el rendimiento cae por debajo de 1 tok/s (medido en una L4 de 24 GB).
-- GPU recomendadas: RTX PRO 6000 Blackwell de 96 GB (una sola tarjeta, 80,6 tok/s con CUDA) o cuatro Tesla V100-SXM2 de 32 GB con NVLink (47,2 tok/s). La variante Nano (48,8 GiB en `q4tp`) esta pensada para equipos mas pequenos, aunque no hay mediciones publicadas.
-- GPU de consumo: el modelo Flash no cabe en una GPU de consumo de 24 GB; la Nano de 48,8 GiB tampoco cabe completa en VRAM, pero podria ejecutarse con descarga parcial a RAM, sin datos medidos.
-- Procesador: los expertos que no caben en las tarjetas se calculan en CPU, por lo que el numero de nucleos importa; se usa AVX-512 cuando esta disponible.
-- Almacenamiento: 205 GB en NVMe para el fichero compacto y ambos sidecars; el primer arranque lee todo el fichero.
-- Software: `cortiq` 0.9.59 o superior para los ficheros compactos (0.9.61 para las cifras de una tarjeta); CUDA 12 o 13 con `libnvrtc` y `libcublas` en el library path, o un driver Vulkan. Los binarios de release no incluyen CUDA: hay que compilar con `--features cuda`.
-- Despliegue: `cortiq run` para inferencia puntual y `cortiq serve` para exponer las APIs Chat Completions y Responses. No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI para el formato CMF.
+- Memoria combinada GPU + RAM: el autor indica que debe albergar el fichero (195 GB para `q4tp-compact`). Por debajo, los expertos se leen de disco en cada token y el rendimiento cae drásticamente (menos de 1 tok/s con una L4 de 24 GB).
+- Configuraciones medidas: una RTX PRO 6000 Blackwell de 96 GB con 176 GB de RAM; cuatro Tesla V100-SXM2 de 32 GB con NVLink y 184 GB de RAM.
+- Consumer GPU: no cabe en ninguna; con 24 GB de VRAM el cuello de botella es el ancho de banda de la RAM y del disco. En la configuración de´4× V100 se obtiene el mejor equilibrio documentado.
+- Ciclo y disco: 205 GB en NVMe para el fichero compacto y los dos sidecars; la primera arranque lee todo desde disco.
+- Procesador: relevante porque los expertos que no caben en las GPU se calculan en CPU; se aprovecha AVX-512 cuando está disponible.
+- Librerías: `libcuda`, `libnvrtc` y `libcublas` de CUDA 12 o 13 para el backend CUDA; para Vulkan, un driver Vulkan.
+- Motor: `cortiq` (Rust) en versión 0.9.59 o superior; 0.9.64 para las velocidades indicadas en cuatro tarjetas. No hay soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Backend: CUDA es más rápido en una sola tarjeta NVIDIA; Vulkan requiere una sola tarjeta y los binarios de release lo incluyen (AMD, Intel y DX12 no medidos).
+- Latencia y throughput estimados: primera palabra en 0,7 s y lectura de prompt a 1.100 tok/s en la configuración de 4× V100 a 524.288 tokens de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Runtime / formato |
-|---|---|---|---|---|---|
-| NemoChonk Flash 422B-A24B (CMF, esta ficha) | 422B | 24B | no disponible | mistral-5-ecosystem-open-weight-license | cortiq / CMF |
-| NemoChonk Flash 422B-A24B (original de Mistral) | 422B | 24B | no disponible | mistral-5-ecosystem-open-weight-license | pesos originales de Mistral |
-| NemoChonk Nano 95B-A7B (CMF, incluido en el repo) | 95B | 7B | no disponible | mistral-5-ecosystem-open-weight-license | cortiq / CMF |
+| Modelo | Parámetros | Activos | Contexto | Cuantización/formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| infosave/NemoChonk-Flash-422B-A24B-Preview-cmf | 422 B | 24 B | 524.288 | CMF (`q4tp`, `q2tp-v2`, `compact`) | mistral-5-ecosystem-open-weight-license | HF, motor `cortiq` |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422 B | 24 B | no disponible | pesos originales | mistral-5-ecosystem-open-weight-license | HF |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (vía `infosave/NemoChonk-Nano-...-cmf`) | 95 B | 7 B | no disponible | CMF (`q4tp` 48,8 GiB; `q2tp-v2` 36,8 GiB) | mistral-5-ecosystem-open-weight-license | HF, motor `cortiq` |
 
-No se dispone de datos de benchmarks que permitan comparar la calidad de estas variantes con modelos de otros fabricantes; la unica comparacion cuantitativa disponible es de velocidad y tamano entre las propias variantes CMF.
+La diferencia clave entre las tres opciones es el formato y el motor: las dos de `infosave` son cuantizaciones CMF optimizadas para `cortiq`, mientras que las de Mistral son los pesos originales. No se dispone de comparativas de calidad frente a otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni tasas de alucinacion; al ser un modelo de 422B cuantizado a 4 bits en los expertos (y 2 bits en `w1` para `q2tp-v2`), es esperable cierta perdida de calidad frente a los pesos originales, pero no hay mediciones publicadas.
-- La longitud de contexto no esta indicada en la informacion disponible.
-- Los idiomas declarados son solo ingles, ruso y chino; no hay soporte documentado de castellano.
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other": hay que revisar el texto completo antes de cualquier uso comercial.
-- El formato CMF solo es compatible con el motor `cortiq`; no se puede cargar en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- El rendimiento depende criticamente de que VRAM + RAM cubran el fichero; con menos memoria el modelo cae por debajo de 1 tok/s.
-- Los ficheros compact requieren `cortiq` 0.9.59 o superior y los binarios de release no traen CUDA: es necesario compilar desde fuente.
-- Las mediciones de Vulkan solo se han hecho en una RTX PRO 6000 Blackwell; AMD, Intel y DX12 no se han medido.
-- El repositorio ocupa 867,9 GB en total, aunque solo se necesita descargar el fichero principal y los sidecars deseados.
+- No hay benchmarks de calidad publicados para esta cuantización; las cifras disponibles son solo de rendimiento.
+- La cuantización `q2tp-v2` (expertos a 2 bits) puede degradar la calidad; no hay mediciones publicadas sobre el efecto.
+- Los ficheros `compact` eliminan neurones muertos según el análisis del autor; no se documenta validación independiente.
+- La inferencia requiere `cortiq` (Rust) y su propio formato CMF; no es compatible con estándares de facto como GGUF o safetensors, lo que limita la interoperabilidad.
+- El rendimiento depende críticamente de la memoria total GPU + RAM; por debajo del tamaño del fichero el throughput cae a menos de 1 tok/s.
+- Los backends Vulkan, AMD, Intel y DX12 no han sido medidos.
+- Idiomas declarados: en, ru, zh; el soporte de otros idiomas no se documenta.
+- Licencia `mistral-5-ecosystem-open-weight-license`: es necesario leer sus términos antes de uso comercial o de redistribución.
+- Riesgo de alucinación típico de modelos de este tamaño; no se han evaluado tasas concretas.
+- Cuatro tarjetas V100 requieren NVLink para las cifras reportadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/infosave/NemoChonk-Flash-422B-A24B-Preview-cmf
-- Modelo base Flash: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Modelo base Nano: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Repositorio Hugging Face: https://huggingface.co/infosave/NemoChonk-Flash-422B-A24B-Preview-cmf
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Modelo relacionado (Nano): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Licencia: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/main/LICENSE.md
-- Repositorio CMF: https://github.com/infosave2007/cmf
-- Crate `cortiq-core`: https://crates.io/crates/cortiq-core
+- Proyecto CMF: https://github.com/infosave2007/cmf
 - Perfil del autor: https://huggingface.co/infosave
+- Paquete Rust `cortiq-core`: https://crates.io/crates/cortiq-core

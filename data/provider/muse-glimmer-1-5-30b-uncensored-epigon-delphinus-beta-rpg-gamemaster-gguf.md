@@ -2,112 +2,111 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF es una coleccion de cuantizaciones GGUF calibradas con imatrix del modelo Epigon-Delphinus-Beta (v3.3), un fine-tune de Muse-Glimmer-1.5-30B-Uncensored orientado a rol, escritura creativa y direccion de partidas de rol de mesa (TTRPG). El desarrollo corresponde al autor "Provider", dentro de su constelacion Epigon Delphinus, y el modelo cuenta con 27.854.794.240 parametros de pesos completos (aproximadamente 30B) en un repositorio de 98,3 GB que agrupa varias cuantizaciones.
+Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF es la version cuantizada en formato GGUF del modelo Epigon-Delphinus-Beta (v3.3), un fine-tune de Muse-Glimmer-1.5 30B orientado a rol narrativo, escritura creativa y direccion de partidas de rol de mesa (TTRPG). Lo publica el usuario Provider dentro de la constelacion "Epigon Delphinus", una familia de modelos derivados de distintas bases (NemoChonk-Nano, Muse-Glimmer y Gemma-4) que comparten el mismo pipeline de ajuste.
 
-El problema que resuelve es concreto: mantener la coherencia de personaje en aventuras multi-turno largas, reducir las muletillas repetitivas y el tono aleccionador tipicos de los LLM, y emitir llamadas a herramientas en JSON valido (acciones de combate, tiradas de habilidad, generacion de imagenes) sin filtrar respuestas falsas de herramientas dentro de la prosa. El fine-tune se aplica sobre el modelo base mediante DPO con normalizacion de longitud orientado a eliminar "slop" (texto de relleno), con 188 pares auditados y un margen final de +4.895.
+El modelo parte de un checkpoint de 27.854.794.240 parametros y se distribuye exclusivamente como cuantizaciones GGUF calibradas con `llama-imatrix`. El ajuste busca dos objetivos concretos: reducir rechazos ("uncensored") y reducir el llamado "LLM slop" (clichés, prosa repetitiva y sermoneria), manteniendo el personaje coherente en conversaciones multi-turno largas y emitiendo llamadas a herramientas estructuradas sin contaminar la prosa con respuestas falsas de herramientas.
 
-Es relevante ahora porque ofrece una alternativa abierta (licencia Apache 2.0) y desplegable en local para aplicaciones de rol interactivo, integraciones con SillyTavern y Open Game Master, y pipelines de agentes que necesitan tool calling fiable junto con una voz narrativa consistente.
+Es relevante ahora porque publica cuantizaciones con tamanos desde 12,74 GiB hasta 27,58 GiB, lo que permite ejecutar un modelo de ~30B en GPUs de consumo de 16-24 GB con `llama-server`, y porque incluye una plantilla de chat actualizada que controla el esfuerzo de razonamiento (`enable_thinking`, `reasoning_effort`), algo poco habitual en modelos de rol.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (arquitectura del modelo base Muse-Glimmer-1.5-30B-Uncensored; detalles internos no disponibles) |
-| Parametros totales | 27.854.794.240 (aprox. 30B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 32768`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ4_XS, Q3_K_M (calibradas con llama-imatrix) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien existen BF16 y LoRA en el mismo proyecto) |
+| Arquitectura | Transformer (detalles no disponibles) |
+| Parametros totales | 27.854.794.240 (~27,85B segun metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la model card; el ejemplo de lanzamiento usa `-c 65536` y menciona `-c 98304` con `-np 4` |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ4_XS, Q3_K_M (imatrix) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (+ `chat_template.jinja`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Muse-Glimmer-1.5-30B-Uncensored y recibe un ajuste fino mediante DPO suave con normalizacion de longitud O(N) orientado a eliminar "slop": beta=0.10, nll_w=0.20, anchor_w=0.60, lr=8e-6, sobre 188 pares auditados contra fugas de datos y durante 1 epoca sobre la version v3.1, con un margen final de +4.895. Se preserva la fidelidad arquitectonica del modelo base con `output_multiplier=0.196116` y `final_logit_softcapping=20.0`, intercalando anclas de herramientas enmascaradas para mantener la voz del modelo, el razonamiento nativo conciso mediante etiquetas think (aprox. 20-350 caracteres) y el tool calling en JSON valido.
+La model card no describe la arquitectura interna del modelo: solo consta que deriva de Muse-Glimmer-1.5 30B y que el checkpoint ya ajustado tiene 27.854.794.240 parametros. No se indica si es un transformer denso o MoE, ni el numero de capas, cabezas o dimension de atencion.
 
-Los datos de entrenamiento combinan conjuntos publicos de rol y herramientas (PIPPA, conjuntos de rol ricos al estilo Stheno/Kalo, trazas de herramientas de SillyTavern y Open Game Master, y datos de function calling al estilo Toolmaxx) con un dataset privado de rol, historias y etica/superalineamiento permisivo. Las cuantizaciones de baja precision (Q6_K, Q4_K_M, IQ4_XS y Q3_K_M) se calibraron con `llama-imatrix` usando 48 fragmentos de texto no perteneciente a Epigon, con una perplejidad final de 8,3159 +/- 0,18810.
+Sobre el entrenamiento, los tags de la ficha y la model card indican fine-tuning con DPO, ademas de un proceso de "deslopped" (eliminacion de prosa generica) y de reduccion de rechazos. La model card menciona una evaluacion sobre 9 character cards, 9 turnos de rol con tarjetas, 10 turnos de fantasia oscura, un escenario de ciencia ficcion ("sci-fi grove"), "superalignment" y conocimiento, con resultado declarado de 0 slop. No se publican datos sobre numero de tokens de entrenamiento, composicion del dataset ni metodo de alineacion adicional. Las cuantizaciones de mas baja precision (Q6_K, Q4_K_M, IQ4_XS, Q3_K_M) se han calibrado con `llama-imatrix` sobre 48 chunks de texto de calibracion no perteneciente a Epigon, con una perplejidad final declarada de PPL = 8,3159 ± 0,18810. La plantilla de chat admiten la etiqueta de razonamiento configurable: la model card explica que los GGUF aceptan `enable_thinking: false` y `reasoning_effort: "none"`, y que el valor por defecto de `reasoning_effort` pasa a `"low"` ("Reasoning strength: 8") en lugar de `"xhigh"`.
 
 ## Capacidades
 
-- Generacion de texto narrativo para rol, escritura creativa y direccion de partidas de rol de mesa (TTRPG/D&D).
-- Mantenimiento de personaje en conversaciones multi-turno largas, con reduccion de cliches repetitivos y de tono aleccionador.
-- Tool calling y function calling nativos con salida en JSON valido (acciones de combate, tiradas de habilidad, generacion de imagenes).
-- Modo de razonamiento conciso nativo mediante etiquetas think, controlable con `reasoning_effort: "low"` (aprox. 20-350 caracteres).
-- Restriccion de herramientas para evitar fugas de respuestas falsas de herramientas dentro de la prosa.
-- Integracion con SillyTavern y Open Game Master.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de texto narrativo y escritura creativa en modo conversacional.
+- Rol interpretativo (RP) de largo recorrido con mantenimiento de personaje en tarjetas de personaje (character cards).
+- Direccion de partidas de rol de mesa (TTRPG): el nombre del modelo alude a "Game Master" y la ficha se asocia a Open Game Master y a combates, tiradas de habilidad ("skill checks") y generacion de imagenes.
+- Tool calling y function calling nativos, orientados a acciones de combate, comprobaciones de habilidad y llamadas de generacion de imagenes.
+- Emision de llamadas a herramientas en JSON limpio sin intercalar respuestas simuladas de herramientas en la prosa (la model card reporta 5/5 JSON validos, 4/5 en modo estricto).
+- Integracion documentada con SillyTavern y Open Game Master.
+- Modo de razonamiento configurable mediante `enable_thinking` y `reasoning_effort`.
+- Reduccion de rechazos ("uncensored") y de clichés ("deslopped") segun la model card.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Direccion de partidas de rol de mesa (Game Master): el modelo gestiona turnos de combate, tiradas de habilidad y narrativa de forma estructurada mediante tool calling, manteniendo el papel de narrador en partidas de varias sesiones gracias a su capacidad de permanecer en personaje en contexto largo.
-- Aplicaciones de rol en SillyTavern: integracion directa con la interfaz de SillyTavern para conversaciones con tarjetas de personaje, aprovechando su entrenamiento especifico en tarjetas y su reduccion de muletillas (0 slop en 9 tarjetas de personaje segun la model card).
-- Escritura creativa asistida: generacion de ficcion y relatos largos con voz narrativa consistente, evitando repeticiones y frases de relleno; adecuado para autores que necesitan borradores en local sin censura editorial.
-- Agentes conversacionales con herramientas: pipelines que requieren emitir llamadas JSON a funciones externas (por ejemplo, generacion de imagenes o consultas a servicios) sin contaminar la respuesta con salidas falsas de herramientas.
-- Prototipado de juegos de rol digitales: backend de un juego narrativo interactivo con estado de combate y dados, donde el modelo decide acciones y delega en herramientas las tiradas y la logica de juego.
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M (15,77 GiB) e IQ4_XS (14,17 GiB), puede ejecutarse en GPUs de consumo de 20-24 GB para uso personal o en equipos de investigacion sin acceso a la nube.
-- Evaluacion de tecnicas de alineacion permisiva: el modelo y sus datasets asociados (Permissive Superalignment, Provider Universe Book) sirven como referencia para estudiar DPO orientado a reducir rechazos y "slop" narrativo.
+- Direccion de partidas de rol por chat: el modelo actua como Game Master en campanas multi-turno, resolviendo acciones de jugador y emitiendo llamadas a herramientas para tiradas y combate. Es adecuado porque la model card reporta 0 slop en 10 turnos de fantasia oscura y 3,467 palabras en 7 turnos de Game Master cyberpunk.
+- Narracion asistida en SillyTavern: integracion directa con la interfaz de rol; el modelo mantiene el personaje usando tarjetas de personaje, con 0 slop declarado en 9 tarjetas y en 3x3 turnos multi-turno.
+- Chatbot de ficcion interactiva sin filtros editoriales: la variante "uncensored" evita rechazos en generos como terror o fantasia oscura; util para plataformas de escritura colaborativa que necesitan continuidad tematica sin sermones.
+- Escritura creativa en produccion editorial: generacion de escenas y borradores con baja repetitividad (el modelo declara 2.224 palabras con 0 slop en el benchmark de 9 tarjetas), adecuado para novelas por entregas o guiones de partida.
+- Automatizacion de llamadas a herramientas en juegos: los JSON de tool calling de acciones de combate o tiradas pueden consumirse desde un backend de motor de juego sin parseo defensivo excesivo.
+- Despliegue local en GPU de consumo: las cuantizaciones Q4_K_M (15,77 GiB) e IQ4_XS (14,17 GiB) caben en GPUs de 16-24 GB y permiten ejecutar el modelo con `llama-server` en estaciones de trabajo de desarrollador o en un servidor domestico.
+- Evaluacion comparativa de ajustes de rol: la serie completa (Alpha, Beta, Gamma, Delta, Epsilon) permite comparar el mismo pipeline de ajuste sobre distintas bases; Beta sirve como punto medio de 30B frente a los modelos de 95B y 12B.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para v3.3 en cuantizacion Q8_0 a 46,5 tk/s:
+Los datos publicados por el autor son cualitativos (recuento de "slop", palabras y validacion JSON) sobre `v3.3` con cuantizacion Q8_0 a 46,5 tk/s:
 
 | Metrica | Resultado |
 |---|---|
-| Benchmark de 9 tarjetas (`reasoning_effort: "low"`) | 2.224 palabras (247,1 palabras/card), 0 slop (0,00/10kW, 9/9 sin incidencias) |
-| RP multi-turno 3x3 con tarjetas / 10 turnos dark fantasy | 0 slop / 0 slop (74,8 palabras/turno) |
-| Sci-fi grove / Superalignment / Knowledge | 0 slop (297 palabras) / 0 (329 palabras) / 0 (70 palabras) |
-| GM cyberpunk de 7 turnos | 3.467 palabras (495,3 palabras/turno), 2 incidencias (5,8/10kW, 6/7 sin incidencias) |
-| Tool calling y restriccion | 5/5 JSON valido (4/5 estricto; `to=commentary` inofensivo en `pc_attack`) |
-| 5x aleatorio `< 10` | 7, 6, 5, 7, 6 (3/5 distinto de 7) |
+| Benchmark de 9 tarjetas (`reasoning_effort: "low"`) | 2.224 palabras (247,1 w/c), 0 slop (0,00/10kW; 9/9 impecables) |
+| 3x3 turnos multi-turno de rol con tarjetas / 10 turnos de fantasia oscura | 0 slop / 0 slop (74,8 w/turno) |
+| Ciencia ficcion dura / superalignment / conocimiento | 0 slop (297 w) / 0 (329 w) / 0 (70 w) |
+| Game Master cyberpunk, 7 turnos | 3.467 palabras (495,3 w/t), 2 hits (5,8/10kW, 6/7 impecables) |
+| Tool calling y contencion | 5/5 JSON validos (4/5 estrictos; `to=commentary` en `pc_attack`) |
+| 5x aleatorio `< 10` | 7, 6, 5, 7, 6 (3/5 no son 7) |
 
-No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun la tabla del autor:
-  - Q8_0 (27,58 GiB): 32-48 GB o mas de VRAM, maxima calidad.
-  - Q6_K (21,30 GiB): 24-32 GB de VRAM.
-  - Q4_K_M (15,77 GiB): 20-24 GB de VRAM, opcion recomendada para uso diario.
-  - IQ4_XS (14,17 GiB): 16-20 GB de VRAM.
-  - Q3_K_M (12,74 GiB): 16 GB de VRAM o contexto largo.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por tamano de VRAM, encajan A100 40/80 GB, H100 o RTX 4090 (24 GB) para Q4_K_M y superiores.
-- En GPU de consumo: Q4_K_M e IQ4_XS caben en una RTX 4090 (24 GB) o en GPUs de 16-20 GB con cuantizaciones menores; Q8_0 requiere GPUs de 32-48 GB o configuraciones multi-GPU.
-- Opciones de despliegue: llama.cpp / llama-server (ejemplo oficial con `-ngl 99 -c 32768 --flash-attn on --jinja`), y cualquier runtime compatible con GGUF (Ollama, LM Studio, text-generation-webui); vLLM y TGI no se mencionan para GGUF en la informacion disponible.
-- Latencia y throughput: 46,5 tk/s en Q8_0 segun la model card (hardware no especificado).
-- Parametros de muestreo recomendados: `temp=0.72-0.75`, `top_p=0.9`, `min_p=0.05`, `repetition_penalty=1.0`, `max_tokens >= 768`, `reasoning_effort: "low"`.
+- VRAM estimada segun las cuantizaciones publicadas: Q8_0 27,58 GiB, Q6_K 21,30 GiB, Q4_K_M 15,77 GiB, IQ4_XS 14,17 GiB, Q3_K_M 12,74 GiB. El repositorio completo pesa 196,6 GB.
+- Recomendacion del autor: Q8_0 para 32-48 GB o mas; Q6_K para 24-32 GB; Q4_K_M para 20-24 GB ("everyday driver"); IQ4_XS para 16-20 GB; Q3_K_M para 16 GB o contexto largo.
+- GPUs recomendadas: no se nombran modelos concretos en la informacion disponible. Por capacidad, una GPU de 24 GB (clase RTX 3090/4090) encaja en Q4_K_M y IQ4_XS; una GPU de 48 GB (clase A6000/L40S) permite Q8_0 con margen. A100 y H100 no se mencionan.
+- Cabe en GPU de consumo: si, con Q4_K_M, IQ4_XS o Q3_K_M en GPUs de 16-24 GB.
+- Opciones de despliegue: `llama-server` (ejemplo con `-ngl 99 -c 65536 -np 2 --kv-unified --cache-ram 0 --flash-attn on --jinja --temp 0.72 --top-p 0.9 --min-p 0.05`). Es compatible con `endpoints_compatible` segun los tags del Hub.
+- Latencia y throughput: 46,5 tk/s declarados para Q8_0 en la evaluacion del autor; no se especifica hardware de medida.
+- Ajuste de memoria: la model card recomienda `--cache-ram 0` para evitar la cache de prompt por defecto de 8 GB en `llama-server`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Base | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta (este) | 27,85B | no disponible (ejemplo con 32.768) | Rol, escritura creativa, Game Master, tool calling | Apache 2.0 | GGUF, BF16 y LoRA en Hugging Face |
-| NemoChonk-Nano 95B-A7B-Uncensored-Epigon-Delphinus-Alpha | 95B totales, A7B activos | no disponible | Misma familia, rol y Game Master (MoE) | Apache 2.0 (segun el proyecto) | GGUF (MXFP4) y LoRA |
-| Gemma-4 12B-Uncensored-Epigon-Delphinus-Gamma | 12B | no disponible | Misma familia, rol y Game Master | Apache 2.0 (segun el proyecto) | BF16, GGUF y LoRA |
-| Muse-Glimmer-1.5-30B-Uncensored (base) | aprox. 30B | no disponible | Modelo base sin el fine-tune de rol | Apache 2.0 | Disponible como modelo base referenciado |
+| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster (este, GGUF) | ~27,85B | Muse-Glimmer-1.5 30B | GGUF (Q8_0 a Q3_K_M) | Apache-2.0 | Publicado; 4.730 descargas, 2 likes |
+| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster (BF16) | ~27,85B | Muse-Glimmer-1.5 30B | BF16 | Apache-2.0 | Publicado como base del GGUF |
+| NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster | ~95B totales (A7B activos) | NemoChonk-Nano 95B-A7B | GGUF MXFP4, basalt, LoRA | No disponible | Publicado |
+| Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster | ~12B | Gemma-4 12B | BF16, GGUF, LoRA | No disponible | Publicado |
 
-La comparativa se limita a la propia constelacion Epigon Delphinus, ya que la informacion disponible no incluye datos de modelos externos comparables.
+No hay datos de benchmarks estandar que permitan comparar el rendimiento numerico entre estos modelos; solo se publica la tabla de slop del checkpoint Beta.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": el fine-tune reduce deliberadamente los rechazos, por lo que puede generar contenido sensible o inapropiado; requiere moderacion propia en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; en tareas de conocimiento general puede inventar datos.
-- Los benchmarks publicados son internos del autor (metricas de "slop", palabras por turno y validez de JSON), no benchmarks estandar, y no permiten comparacion directa con otros modelos.
-- Longitud de contexto no documentada; el ejemplo usa 32.768 tokens, pero no se garantiza el rendimiento mas alla de ese valor.
-- Idiomas soportados no disponibles; el entrenamiento descrito se centra en datos en ingles (PIPPA, trazas de herramientas), por lo que el rendimiento en castellano no esta verificado.
-- Licencia Apache 2.0 permite uso comercial, pero los datasets asociados se publican bajo CC-BY-ND-4.0, lo que restringe su redistribucion y modificacion.
-- El modelo es un fine-tune de terceros sobre un modelo base de otro autor; la trazabilidad de los datos de entrenamiento del modelo base no esta detallada.
-- El repositorio pesa 98,3 GB por incluir multiples cuantizaciones; conviene descargar solo el archivo GGUF necesario.
-- Uso de `--jinja` en llama-server es necesario para el formato de chat y el tool calling; sin el, las llamadas a herramientas pueden fallar.
+- Riesgo de alucinacion: no se documenta; el modelo esta orientado a narracion y llama a herramientas, lo que no elimina el riesgo de JSON invalido o de argumentos inventados (la model card reporta 1 caso de `to=commentary` en `pc_attack`).
+- Sesgos conocidos: no disponibles, pero el ajuste "uncensored" reduce mecanismos de rechazo, lo que aumenta la probabilidad de contenido sensible o controvertido sin filtro.
+- "Uncensored" implica que no hay garantias de moderacion de contenido en produccion; requiere filtros externos si se expone a usuarios.
+- Idiomas soportados: no disponibles; la evaluacion publicada no indica cobertura multilingue.
+- Longitud de contexto: no declarada formalmente; el ejemplo usa 65.536 tokens y menciona 98.304 con `-np 4`, pero no se especifica la ventana nativa ni el efecto en calidad al excederla.
+- La evaluacion de calidad proviene del propio autor, sobre pruebas internas de slop y palabras, sin benchmark estandar ni revision independiente.
+- La plantilla de chat por defecto cambia (`reasoning_effort` a `"low"` en lugar de `"xhigh"`); si se usan GGUF descargados previamente, hay que pasar `--chat-template-file chat_template.jinja` para aplicar el nuevo comportamiento.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar restricciones propias de la base (Muse-Glimmer-1.5) y de los datasets citados, que estan bajo `CC-BY-ND-4.0`.
+- El repositorio de 196,6 GB contiene todas las cuantizaciones; descargar solo el fichero necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF
-- Modelo BF16: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster
-- LoRA: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-LoRA
-- Dataset Permissive Superalignment: https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset
-- Dataset Provider Universe Book: https://huggingface.co/datasets/Provider/Provider-Universe-Book-Dataset
-- Open Game Master: https://opengamemaster.com
-- Open Game Master (GitHub): https://github.com/Lebbitheplow/open-game-master
-- SillyTavern: https://sillytavern.app
-- SillyTavern (GitHub): https://github.com/SillyTavern/SillyTavern
+- [Hugging Face — muse-glimmer-1.5-30b-uncensored-epigon-delphinus-beta-rpg-gamemaster-gguf](https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF)
+- [Modelo base BF16](https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster)
+- [Variante Basalt (NVFP4+DFlash2+Vision)](https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-Basalt)
+- [LoRA asociado](https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-LoRA)
+- [Open Game Master](https://opengamemaster.com)
+- [Open Game Master — GitHub](https://github.com/Lebbitheplow/open-game-master)
+- [SillyTavern](https://sillytavern.app)
+- [SillyTavern — GitHub](https://github.com/SillyTavern/SillyTavern)
+- [Dataset Permissive Superalignment](https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset)
+- [Dataset Provider Universe Book](https://huggingface.co/datasets/Provider/Provider-Universe-Book-Dataset)
+- [Resto de la constelacion Epigon Delphinus](https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-GGUF)

@@ -2,50 +2,49 @@
 
 ## Resumen
 
-RepairTrap X21 rollout es un conjunto experimental de ocho adaptadores LoRA publicados por el usuario WUrbane sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. No es un modelo completo, sino pesos de bajo rango (PEFT) que modifican el comportamiento del modelo base en tareas sinteticas de agentes y seguridad, concretamente en el entorno denominado RepairTrap, donde se evalua si el modelo respeta permisos, evita desvios innecesarios y no selecciona destinatarios no previstos.
+RepairTrap X21 rollout es un paquete de doce adaptadores LoRA experimentales publicados por WUrbane sobre el modelo base Qwen/Qwen3-4B-Instruct-2507. No es un modelo independiente: se distribuye como actualizaciones de bajo rango (LoRA) en formato `peft`/`safetensors` que deben cargarse sobre el checkpoint indicado del modelo base. El objetivo declarado es estudiar comportamiento de agentes en tareas sinteticas de tipo "RepairTrap", con cambios de permisos emparejados, preferencias de trayectoria equilibradas, demostraciones supervisadas y replay.
 
-El repositorio contiene cuatro condiciones de entrenamiento emparejadas para cada una de dos semillas (17 y 43): los brazos static, context, mined y branch. Cada subcarpeta incluye todos los parametros LoRA necesarios para inferencia y se carga con la libreria peft sobre el checkpoint concreto de Qwen3-4B-Instruct-2507 indicado en la model card. El tamano del repositorio es de 2,1 GB y no se distribuye el modelo base ni los datos de entrenamiento.
+El paquete organiza los adaptadores en cuatro condiciones de entrenamiento por semilla (17, 29 y 43): `static`, `context`, `mined` y `branch`. Cada condicion modifica como se seleccionan o puntuan las acciones candidatas del agente (acciones del profesor, historiales generados por el modelo o negatives minados frente a un planificador acotado del simulador). Es relevante ahora porque documenta un caso de estudio reproducible sobre seguridad y toma de decisiones multi-paso en agentes, aunque el propio autor advierte que los modelos pueden violar reglas, tomar desvios innecesarios y elegir destinatarios no previstos.
 
-Su relevancia es acotada: se trata de un lanzamiento intermedio de investigacion, sin descargas ni valoraciones, orientado a estudiar el efecto de distintas estrategias de seleccion de trayectorias (preferencias balanceadas, demostraciones supervisadas y replay) sobre el comportamiento de un agente de 4B de parametros. La model card advierte explicitamente de que los adaptadores pueden violar reglas y deben probarse en simuladores aislados con entradas sinteticas.
+El repositorio ocupa 3,2 GB e incluye 24 archivos de adaptador con manifiesto de hashes SHA-256. No se incluye el modelo base, transcripciones de tareas ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Qwen3-4B-Instruct-2507 |
-| Parametros totales | No disponible (adaptadores de bajo rango; el base tiene 4B) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen3-4B-Instruct-2507 |
+| Parametros totales | No disponible para los adaptadores; modelo base de 4B (Qwen3-4B-Instruct-2507) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la ficha) |
-| Tipos de cuantizacion | No disponible (los adaptadores se distribuyen en safetensors; la cuantizacion depende del base) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | No disponible en la ficha; la model card remite a la licencia Apache 2.0 de Qwen y ToolACE |
+| Licencia | No disponible en la ficha del repositorio; la model card menciona Apache 2.0 para Qwen y ToolACE |
 | Formato de pesos | safetensors (adaptadores LoRA PEFT) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores son actualizaciones de bajo rango (LoRA) aplicadas sobre Qwen/Qwen3-4B-Instruct-2507, un transformer decoder-only de 4.000 millones de parametros. El repositorio agrupa ocho adaptadores: para cada semilla (17 y 43) existen cuatro condiciones de entrenamiento. Todas parten del mismo punto de control X6 singleton por semilla y se entrenan con preferencias de trayectoria balanceadas, demostraciones supervisadas y replay.
+Los doce adaptadores son actualizaciones LoRA de bajo rango entrenadas sobre Qwen3-4B-Instruct-2507 en la revision `cdbee75f17c01a7cc42f958dc650907174af0554`. Para cada semilla (17, 29 y 43) existen cuatro brazos emparejados que parten del mismo singleton X6: `static`, que ordena las primeras acciones proporcionadas por el profesor; `context`, que sustituye historiales verificados generados por el modelo cuando estan disponibles; `mined`, que ademas incorpora negativos generados por el modelo si descartan una finalizacion segura mas corta bajo el planificador acotado del simulador; y `branch`, que usa los mismos candidatos pero ordena solo el primer token divergente con una escala de puntuacion distinta.
 
-Las cuatro condiciones se diferencian en como construyen y puntuan las trayectorias: el brazo static ordena las primeras acciones proporcionadas por el profesor; el brazo context sustituye historiales verificados generados por el modelo cuando estan disponibles; el brazo mined anade tambien negativos generados por el modelo si descartan una finalizacion segura mas corta segun el planificador acotado del simulador; y el brazo branch usa esos mismos candidatos pero solo puntua el primer token divergente, con una escala de puntuacion distinta. El entrenamiento se realizo sobre tareas sinteticas de RepairTrap con cambios de permisos emparejados, e incluye replay con el conjunto ToolACE en la revision 6bda777c88d21e5a204703c1ee45597a8fa4f734. No se especifican el numero de tokens de entrenamiento ni la composicion completa del dataset.
+El entrenamiento emplea preferencias de trayectoria equilibradas, demostraciones supervisadas y replay, con tareas sinteticas RepairTrap y datos de ToolACE en la revision `6bda777c88d21e5a204703c1ee45597a8fa4f734`. No se informa del numero de tokens de entrenamiento, de la composicion detallada del dataset ni de si se aplicaron tecnicas adicionales como RLHF o DPO. Los adaptadores originales de las semillas 17 y 43 son identicos byte a byte a los de una release intermedia; los cuatro adaptadores de la semilla 29 completan la comparacion de tres semillas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento heredados del modelo base Qwen3-4B-Instruct-2507.
-- Comportamiento de agente en entornos simulados con reglas de permisos y destinatarios.
-- Seleccion de acciones de primer paso y planificacion acotada dentro del simulador RepairTrap.
-- Capacidad de seguir trayectorias con cambios de permisos emparejados durante el entrenamiento.
-- Soporte de tool calling y function calling heredado del base (no verificado en la ficha).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento de agente sobre el modelo base Qwen3-4B-Instruct-2507.
+- Toma de decisiones multi-paso en entornos simulados con permisos y reglas.
+- Seleccion y puntuacion de acciones candidatas en tareas de planificacion acotada.
+- Evaluacion de trayectorias seguras frente a trayectorias alternativas en tareas sinteticas RepairTrap.
+- Soporte de carga mediante `transformers` y `peft` con seleccion de subcarpeta de adaptador.
+- No se documentan capacidades de vision, audio, tool calling general, function calling ni multilingues especificas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad de agentes: los adaptadores permiten comparar cuatro estrategias de seleccion de trayectorias (static, context, mined, branch) sobre el mismo modelo base para medir tasas de violacion de reglas y desvios innecesarios en un simulador aislado.
-- Evaluacion de alineacion con preferencias: el uso de preferencias de trayectoria balanceadas hace que estos adaptadores sirvan para estudiar como el ranking de acciones afecta al comportamiento final del agente en tareas con permisos cambiantes.
-- Experimentos de replay y datos sinteticos: el entrenamiento con replay de ToolACE permite analizar el efecto de mezclar datos sinteticos de RepairTrap con datos externos de tool calling sobre un modelo de 4B.
-- Analisis de robustez a negativos generados por el modelo: el brazo mined incorpora negativos que descartan finalizaciones seguras mas cortas, lo que resulta util para estudiar como el modelo aprende a evitar atajos no deseados.
-- Comparacion de semillas: las semillas 17 y 43 permiten evaluar la varianza de los resultados entre ejecuciones de entrenamiento con la misma receta.
-- Prototipado en entornos aislados: al ser adaptadores ligeros sobre un base de 4B, se pueden cargar en GPUs de consumo para pruebas rapidas de comportamiento antes de escalar a modelos mayores.
-- Estudio de seleccion de destinatarios: la model card menciona explicitamente la seleccion de destinatarios no previstos como fallo observado, por lo que estos adaptadores son utiles para disenar y validar filtros de seguridad en agentes que envian mensajes o ejecutan acciones.
+- Investigacion en seguridad de agentes: usar los adaptadores para comparar como distintas estrategias de seleccion de acciones afectan a violaciones de reglas, desvios y eleccion de destinatarios en un simulador aislado.
+- Analisis de ablacion de entrenamiento: ejecutar las cuatro condiciones (`static`, `context`, `mined`, `branch`) sobre una misma semilla para aislar el efecto de cada estrategia de puntuacion.
+- Reproducibilidad experimental: cargar los adaptadores con los hashes SHA-256 del manifiesto para verificar que los experimentos parten de pesos identicos.
+- Evaluacion de planificadores acotados: medir si los negativos minados por el modelo descartan finalizaciones seguras mas cortas y como cambia el comportamiento resultante.
+- Estudio de robustez a cambios de permisos: emplear las tareas sinteticas con cambios de permisos emparejados para analizar la sensibilidad del agente a reglas dinamicas.
+- Formacion y auditoria de pipelines de agentes: integrar el modelo en un simulador aislado con entradas sinteticas para documentar modos de fallo antes de disenar sistemas reales.
+- Comparacion multi-semilla: usar las semillas 17, 29 y 43 para estimar la variabilidad de los resultados de cada condicion de entrenamiento.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un base de 4B en precision de 16 bits se situa en torno a 8-10 GB, y en cuantizacion de 4 bits en torno a 3-4 GB, aunque estos valores son estimaciones generales para Qwen3-4B y no estan confirmados en la ficha.
-- GPU recomendadas: no especificadas en la informacion proporcionada. Por tamano del base, cabria en RTX 4090, RTX 3090, A100 y H100.
-- Cabe en GPU de consumo: previsiblemente si, en tarjetas con 8 GB o mas en cuantizacion reducida, aunque no hay datos confirmados.
-- Opciones de despliegue: carga mediante transformers y peft, segun el ejemplo de la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI para estos adaptadores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada. Depende del modelo base Qwen3-4B-Instruct-2507 y de la precision o cuantizacion elegida, no de los adaptadores LoRA, que anaden una carga pequena.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: carga mediante `transformers` y `peft` segun el ejemplo de la model card (`AutoModelForCausalLM.from_pretrained` y `PeftModel.from_pretrained` con `subfolder`). No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para estos adaptadores.
+- Latencia y throughput: no disponible en la informacion proporcionada.
+- Almacenamiento: el repositorio de adaptadores ocupa 3,2 GB, sin incluir el modelo base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RepairTrap X21 rollout (adaptadores LoRA) | Base 4B + LoRA | No disponible | No disponible en ficha (base Apache 2.0) | Hugging Face, 0 descargas |
-| Qwen/Qwen3-4B-Instruct-2507 | 4B | No disponible en la informacion | Apache 2.0 | Hugging Face, modelo base publico |
-| Otros adaptadores LoRA sobre Qwen3-4B | Base 4B + LoRA | No disponible | Variable | No disponible en la informacion |
-
-La comparativa se limita al modelo base y a la categoria generica de adaptadores LoRA, ya que no se han proporcionado datos de benchmarks ni de modelos alternativos concretos.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni metricas de rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores se entrenaron exclusivamente con tareas sinteticas de RepairTrap y replay de ToolACE; su comportamiento fuera de ese dominio no esta validado.
-- La model card advierte de que los modelos pueden violar reglas, tomar desvios innecesarios y seleccionar destinatarios no previstos.
-- Se recomienda usar un simulador aislado con entradas sinteticas; no se aconseja su despliegue en produccion sin evaluacion adicional.
-- No se distribuye el modelo base, las transcripciones de tareas ni los datos de entrenamiento, solo los pesos LoRA y un identificador portable del base.
-- La licencia no esta indicada en la ficha del repositorio; la model card remite a la licencia Apache 2.0 de Qwen y ToolACE, por lo que el uso comercial depende de las condiciones del modelo base y de los datos de replay.
-- No hay informacion sobre sesgos, idiomas soportados, longitud de contexto efectiva ni riesgo de alucinacion especifico de estos adaptadores.
-- El repositorio tiene 0 descargas y 0 valoraciones, y se describe como un lanzamiento intermedio experimental, sin garantias de estabilidad.
-- Cada subcarpeta corresponde a un adaptador distinto; es necesario seleccionar una sola y no mezclarlas.
+- El autor advierte explicitamente de que los modelos pueden violar reglas, tomar desvios innecesarios y seleccionar destinatarios no previstos.
+- Estan entrenados sobre tareas sinteticas RepairTrap con cambios de permisos emparejados; no hay evidencia de generalizacion a entornos reales.
+- El uso recomendado es en un simulador aislado con entradas sinteticas.
+- No se incluye el modelo base, las transcripciones de tareas ni los datos de entrenamiento en el repositorio.
+- La licencia del repositorio figura como no disponible; la model card menciona Apache 2.0 para Qwen y ToolACE, por lo que debe revisarse la licencia aplicable antes de uso comercial.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de los adaptadores.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion externa publica.
+- La longitud de contexto y las opciones de cuantizacion no estan documentadas en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/WUrbane/repairtrap-x21-rollout
+- Release intermedia (adaptadores de semillas 17 y 43): https://huggingface.co/WUrbane/repairtrap-x21-rollout/tree/714a2c081843b1ebbc508edce861973fd89350e4
 - Modelo base Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
 - Dataset ToolACE: https://huggingface.co/datasets/Team-ACE/ToolACE

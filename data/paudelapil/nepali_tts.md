@@ -2,101 +2,101 @@
 
 ## Resumen
 
-`paudelapil/nepali_tts` es un modelo de síntesis de voz (text-to-speech) en nepalí, desarrollado por el usuario de Hugging Face paudelapil como un ajuste fino de `ai4bharat/vits_rasa_13`. Está orientado a la generación de audio a partir de texto en escritura devanagari, con soporte para 24 voces distintas y estilos de habla opcionales derivados del corpus Rasa. El modelo emplea la arquitectura VITS, una red generativa adversarial condicional con un codificador de texto basado en fonemas y un decodificador neuronal de audio.
+`paudelapil/nepali_tts` es un modelo de síntesis de voz (text-to-speech) para nepalí desarrollado por el usuario de Hugging Face paudelapil como un ajuste fino de `ai4bharat/vits_rasa_13`. Resuelve la generación de audio en nepalí a partir de texto en escritura devanagari, con soporte para 24 voces distintas y estilos de habla opcionales derivados del corpus Rasa. Con 39,8 millones de parámetros y salida a 24 kHz, está pensado para entornos donde el coste computacional importa: el propio autor reporta un factor de tiempo real de 0,30–0,33 sobre dos hilos de CPU.
 
-Con 39,8 millones de parámetros y un tamaño de repositorio de 0,2 GB, el modelo está diseñado para ser ligero y ejecutable en CPU. Según la model card, produce audio a 24 kHz y funciona aproximadamente tres veces más rápido que el tiempo real en dos hilos de CPU. Su relevancia radica en que cubre una lengua con recursos limitados (nepalí) con una calidad de inteligibilidad medida mediante CER y UTMOS, y con una licencia permisiva CC-BY-4.0 que facilita su uso comercial y académico.
+El modelo es relevante porque cubre un idioma con muy poca oferta de TTS abierto de calidad y lo hace con pesos en safetensors, licencia CC-BY-4.0 y una evaluación reproducible publicada (CER con dos ASR independientes y UTMOS22). La combinación de tamaño reducido, licencia permisiva y velocidad de inferencia en CPU lo hace viable para despliegues en producción de bajo presupuesto y para investigación en síntesis de voz de bajos recursos.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | VITS (text-to-speech generativo adversarial condicional) |
+| Arquitectura | VITS (variational inference with adversarial learning for end-to-end text-to-speech) |
 | Parámetros totales | 39.757.776 |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de texto generativo) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | nepalí (ne) |
+| Longitud de contexto | no disponible (modelo TTS, no aplica ventana de contexto) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan variantes cuantizadas) |
+| Idiomas soportados | nepalí (`ne`) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en VITS, una arquitectura de síntesis de voz de extremo a extremo que combina un codificador de texto, un módulo de predicción de duraciones y un decodificador neuronal que genera la forma de onda. El autor partió del modelo `ai4bharat/vits_rasa_13` y lo ajustó durante 200.000 pasos sobre voz en nepalí. Durante el ajuste se reemplazó el frontend de fonemas por el de espeak-ng para nepalí (IPA, 56 símbolos), se añadió una tabla de 24 hablantes y se incorporó una entrada opcional de estilo de habla.
+El modelo emplea la arquitectura VITS, un sistema TTS end-to-end que combina un codificador de texto, un prior variacional sobre representaciones acústicas y un decodificador generativo entrenado con aprendizaje adversario. Parte del modelo `ai4bharat/vits_rasa_13` y se ajustó durante 200.000 pasos sobre voz en nepalí, entrenando con ejemplos de los datasets `ai4bharat/Rasa` e `ai4bharat/indicvoices_r`.
 
-El entrenamiento utilizó los conjuntos de datos `ai4bharat/Rasa` y `ai4bharat/indicvoices_r`. Cada clip se condicionó con su embedding de emotion2vec+ centrado en la entrega normal de cada hablante, lo que permite aplicar estilos como `HAPPY`, `SAD`, `ANGER`, `FEAR`, `SURPRISE`, `DISGUST`, `CONV`, `NEWS`, `BOOK` o `WIKI` mediante un parámetro de intensidad. No se menciona el uso de RLHF ni DPO; el ajuste es supervisado sobre datos de voz.
+Las modificaciones principales respecto al modelo base son tres: sustitución del frontend de fonemas por el de espeak-ng para nepalí en IPA (56 símbolos), una nueva tabla de 24 hablantes y una entrada opcional de estilo de habla. Durante el entrenamiento cada clip se condicionó con su embedding de emotion2vec+ centrado en la entrega normal de ese hablante; un estilo concreto se define como la media de los embeddings de un estilo del corpus Rasa, mientras que `plain` corresponde al vector cero. No se documenta uso de RLHF ni DPO, algo esperable en un modelo TTS de esta familia.
 
 ## Capacidades
 
-- Generación de voz en nepalí a partir de texto en devanagari, con salida de audio a 24 kHz.
-- Soporte de 24 voces distintas: `rasa_Female`, `rasa_Male`, `ne_Male` y 21 voces `ivr_*` (7 femeninas y 14 masculinas) procedentes de IndicVoices-R.
-- Estilos de habla opcionales mediante el parámetro `style` (estilos Rasa) y control de intensidad.
-- Control de velocidad mediante `length_scale` y reproducibilidad mediante `seed`.
-- No dispone de tool calling, function calling ni capacidades de agente.
-- No dispone de capacidades de visión, audio de entrada ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al nepalí; los números, fechas y palabras en inglés deben escribirse en devanagari antes de la síntesis.
+- Síntesis de voz en nepalí a partir de texto en devanagari, con salida a 24 kHz.
+- 24 voces: `rasa_Female`, `rasa_Male`, `ne_Male` y 21 voces `ivr_*` (7 femeninas y 14 masculinas) procedentes de IndicVoices-R.
+- Estilos de habla opcionales: `HAPPY`, `SAD`, `ANGER`, `FEAR`, `SURPRISE`, `DISGUST`, `CONV`, `NEWS`, `BOOK`, `WIKI`, entre otros, con un parámetro `intensity` para modular la intensidad.
+- Control de velocidad mediante `length_scale`, y de estocasticidad mediante `noise_scale`, `noise_scale_w` y `seed`.
+- Ejecución en CPU con factor de tiempo real de 0,30–0,33 sobre dos hilos de un Ryzen 7 7700.
+- Interfaz programática (`NepaliVits.from_pretrained` + `synthesize`) y de línea de comandos (`nepali_vits.py`).
+- No soporta tool calling, agentes, visión ni audio de entrada: es un modelo puramente texto-a-voz.
 
 ## Casos de uso
 
-- Atención al cliente automatizada en nepalí: el modelo puede generar respuestas habladas para sistemas de IVR o asistentes virtuales, seleccionando entre 24 voces y estilos para adaptar el tono de la conversación.
-- Audiolibros y contenido educativo: con la voz `rasa_Male` o `rasa_Female` y estilos como `BOOK` o `NEWS`, se puede narrar texto en devanagari de forma inteligible y con velocidad ajustable mediante `length_scale`.
-- Accesibilidad para personas con discapacidad visual: integración en lectores de pantalla que conviertan texto nepalí en audio en tiempo real, aprovechando el factor de tiempo real de 0,30–0,33 en CPU.
-- Sistemas de megafonía y anuncios públicos: generación de avisos pregrabados en nepalí con voces masculinas o femeninas, usando `seed` para obtener salidas reproducibles.
-- Investigación en TTS para lenguas de bajos recursos: el modelo sirve como punto de partida para ajustes finos en otras lenguas índicas o para estudiar el efecto de estilos emocionales en VITS.
-- Generación de datos sintéticos para entrenamiento de ASR: el modelo puede producir audio nepalí etiquetado con 24 voces y estilos, útil para aumentar corpus de reconocimiento de voz.
-- Prototipado de asistentes de voz en dispositivos con recursos limitados: al ejecutarse en dos hilos de CPU con 0,2 GB de pesos, es viable en entornos sin GPU.
+- Atención al cliente telefónica automatizada en nepalí: el modelo permite generar respuestas habladas en menos de un segundo para frases cortas (unos 39 caracteres en aproximadamente un segundo), lo que encaja en un flujo IVR o en un agente conversacional de turnos rápidos.
+- Audiolibros y narración de contenidos en nepalí: las 24 voces permiten asignar timbres distintos por personaje o sección, y el estilo `BOOK` o `WIKI` ajusta la entonación a lectura informativa.
+- Sistemas de accesibilidad para aplicaciones en nepalí: leer en voz alta notificaciones, menús y mensajes de error con una ventana de latencia compatible con interfaces de usuario en tiempo real, incluso sin GPU dedicada.
+- Generación de contenidos educativos y de noticias: los estilos `NEWS` y `CONV` permiten producir locuciones con registro adecuado, y el control de `length_scale` ajusta la velocidad para materiales didácticos.
+- Pruebas y prototipado con datos de síntesis para entrenar ASR: el modelo puede generar horas de audio etiquetado en nepalí para aumentación de datos, un uso habitual cuando un idioma tiene pocos corpus grabados.
+- Investigación en TTS de bajos recursos: con licencia CC-BY-4.0 y una evaluación reproducible (CER con IndicConformer y MMS-1b, más UTMOS22), sirve como baseline para comparar otras aproximaciones en nepalí.
+- Integración en dispositivos con recursos limitados: al pesarse en 0,2 GB y ejecutarse en CPU, puede desplegarse en entornos embebidos o servidores sin acelerador gráfico.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona resultados de inteligibilidad (CER) y naturalidad (UTMOS22) sobre 50 frases en devanagari (47 de FLEURS Nepali no vistas en entrenamiento y 3 líneas de asistente). Los corchetes indican intervalos de confianza bootstrap del 95 %.
+Los resultados publicados corresponden a una evaluación sobre 50 frases (47 de FLEURS Nepali en devanagari y 3 líneas de asistente) con dos modelos ASR independientes y UTMOS22 para naturalidad:
 
-| Voz | CER, IndicConformer | CER, MMS-1b | UTMOS |
+| Voz | CER IndicConformer | CER MMS-1b | UTMOS |
 |---|---|---|---|
 | `rasa_Female` | 2,7 % [2,0; 3,4] | 5,1 % [4,4; 6,0] | 3,28 |
 | `ne_Male` | 2,6 % [2,0; 3,2] | 5,8 % [5,0; 6,6] | 2,91 |
 | `rasa_Male` | 3,7 % [2,8; 4,8] | 6,2 % [5,2; 7,1] | 3,38 |
-| 21 voces IndicVoices-R | 2,7–5,8 % | 6,8–14,0 % | 2,30–3,04 |
-| Voz real: grabaciones FLEURS | 4,6 % [3,3; 6,1] | 6,1 % [5,1; 7,2] | 2,27 |
+| 21 hablantes IndicVoices-R | 2,7–5,8 % | 6,8–14,0 % | 2,30–3,04 |
+| Habla real (grabaciones FLEURS) | 4,6 % [3,3; 6,1] | 6,1 % [5,1; 7,2] | 2,27 |
 | `rasa_Female` con muestreo de duración de transformers | 28,8 % | 29,5 % | 2,68 |
 
-El factor de tiempo real es de 0,30–0,33 en dos hilos de un Ryzen 7 7700; una frase de 39 caracteres tarda aproximadamente un segundo. Los evaluadores ASR fueron `ai4bharat/indicconformer_stt_ne_hybrid_ctc_rnnt_large` (RNNT, greedy) y `facebook/mms-1b-all` con adaptador `npi`. La correlación de Spearman entre ambos evaluadores al ordenar las 24 voces es de 0,87.
+Los intervalos entre corchetes son al 95 % por bootstrap sobre frases. El autor advierte que las grabaciones humanas puntúan peor en CER que las principales voces sintéticas porque el habla sintética limpia es más fácil de transcribir para un ASR, y que UTMOS está entrenado en inglés y penaliza las condiciones de grabación de FLEURS, por lo que sirve para comparar voces entre sí y no como MOS real. La concordancia entre los dos ASR al ordenar las 24 voces es alta (Spearman ρ = 0,87). Otras métricas (WER, velocidad de habla, factor de tiempo real) están en `eval/results.json` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 39,8 millones de parámetros y 0,2 GB de pesos, la huella en memoria es muy reducida y cabe en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el modelo está pensado para ejecutarse en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos unos pocos cientos de MB de VRAM (por ejemplo, RTX 3060, RTX 4090, etc.).
-- Opciones de despliegue: la model card muestra uso con `transformers` y un script propio `nepali_vits.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: factor de tiempo real de 0,30–0,33 en dos hilos de CPU Ryzen 7 7700; una frase de 39 caracteres tarda aproximadamente un segundo.
-- Requisito adicional: espeak-ng en el PATH (versión 1.52 recomendada) y las dependencias `torch`, `transformers`, `phonemizer`, `safetensors`, `soundfile` y `huggingface_hub`.
+- Memoria: el repositorio ocupa 0,2 GB y el modelo tiene 39,8 M de parámetros; el peso en FP32 ronda los 160 MB, de modo que cualquier GPU consumer y la mayoría de CPU recientes son suficientes.
+- CPU: el autor reporta factor de tiempo real de 0,30–0,33 sobre dos hilos de un Ryzen 7 7700, con aproximadamente un segundo para una frase de 39 caracteres.
+- GPU: no se publican mediciones específicas en GPU; por tamaño, cabe con holgura en tarjetas como RTX 3060, RTX 4090, A100 o H100, pero no hay cifras de latencia o throughput publicadas para esos entornos.
+- Despliegue: la librería oficial de uso es `transformers` junto con `phonemizer`, `espeak-ng`, `safetensors` y `soundfile`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, lo cual es coherente con que se trate de un modelo TTS y no de un LLM.
+- Dependencia externa: requiere `espeak-ng` en el `PATH`, y el modelo aprendió los fonemas de nepalí de espeak-ng 1.52; el cargador avisa si la versión instalada fonemiza de forma distinta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `paudelapil/nepali_tts` | 39,8 M | no disponible (TTS) | CER 2,6–5,8 % (IndicConformer); UTMOS 2,30–3,38 | CC-BY-4.0 | Hugging Face |
-| `ai4bharat/vits_rasa_13` (modelo base) | no disponible | no disponible (TTS) | no disponible | no disponible | Hugging Face |
-| `facebook/mms-1b-all` (usado como evaluador ASR) | 1 B | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto / modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `paudelapil/nepali_tts` | 39,8 M | TTS nepalí, 24 voces, 24 kHz | CC-BY-4.0 | Hugging Face |
+| `ai4bharat/vits_rasa_13` (modelo base) | no disponible | TTS multilingüe indio, corpus Rasa | no disponible en la información proporcionada | Hugging Face |
+| `facebook/mms-tts-npi` | no disponible en la información proporcionada | TTS nepalí (MMS) | no disponible en la información proporcionada | Hugging Face |
+| `ai4bharat/indicconformer_stt_ne_hybrid_ctc_rnnt_large` | no disponible | ASR nepalí (tarea inversa, usado aquí como evaluador) | no disponible en la información proporcionada | Hugging Face |
 
-No se dispone de datos comparativos de otros modelos TTS en nepalí en la información proporcionada. El modelo base `ai4bharat/vits_rasa_13` es el punto de partida del ajuste, pero no se han publicado métricas comparativas en la model card.
+La comparación de rendimiento entre estos modelos TTS no está disponible en la información proporcionada; la única referencia cruzada publicada es la del propio autor comparando sus voces con grabaciones humanas de FLEURS y con el comportamiento por defecto del muestreo de duración de `transformers`.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos, pero las voces `ivr_*` proceden de grabaciones más ruidosas y su calidad es inferior (la más débil, `ivr_S4258045700390584`, alcanza CER 5,8 % / 14,0 %).
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero el modelo puede producir audio inteligible pero incorrecto si el texto de entrada contiene números, fechas o palabras en inglés; espeak-ng los maneja mal y deben escribirse en devanagari.
-- Limitaciones de contexto o idioma: solo soporta nepalí; no hay soporte multilingüe. La longitud de contexto no está definida porque es un modelo TTS.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; no se indican restricciones adicionales.
-- Caveat importante para producción: no usar el muestreo de duración integrado en `transformers`, ya que dispara el CER a 28,8 % / 29,5 %; usar el método `synthesize()` del script proporcionado. Es necesario tener espeak-ng 1.52 en el PATH; el loader avisa si la versión fonemiza de forma distinta.
-- UTMOS está entrenado en inglés y penaliza las condiciones de grabación de FLEURS; úsese solo para comparar voces entre sí, no como MOS real.
-- El CER de las grabaciones humanas de FLEURS es mayor que el de las voces principales, lo que indica que la métrica no permite concluir que el modelo supere a un humano.
+- El frontend es dependiente de `espeak-ng` 1.52: versiones distintas pueden cambiar la fonemización y degradar la calidad, y el cargador emite un aviso cuando detecta discrepancias.
+- Los números y las palabras en inglés deben escribirse en devanagari antes de la síntesis, porque espeak-ng los procesa mal; además, quedaron excluidos de la evaluación publicada.
+- La evaluación está limitada a 50 frases; no hay validación por hablante individual con intervalos de confianza completos en la información disponible, solo cifras por voz en `eval/results.json`.
+- Las voces `ivr_*` provienen de grabaciones más ruidosas y su calidad es inferior: la peor, `ivr_S4258045700390584`, alcanza CER de 5,8 % con IndicConformer y 14,0 % con MMS-1b.
+- El muestreo de duración integrado en `transformers` produce resultados muy degradados (CER 28,8 %, frente a 2,7 % con la ruta recomendada); el autor recomienda explícitamente no usarlo.
+- Los estilos de habla dependen de embeddings medios de emotion2vec+, pero el autor no publica su evaluación en la parte visible de la model card, por lo que su efectividad no está verificada de forma independiente.
+- UTMOS no es un MOS fiable en este contexto: está entrenado en inglés y puntúa peor el habla real que la sintética.
+- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución al autor y al modelo base; debe revisarse la licencia del modelo base `ai4bharat/vits_rasa_13`, no disponible en la información proporcionada.
+- Riesgo de alucinación no aplica en el sentido de los LLM, pero sí hay riesgo de pronunciación incorrecta de nombres propios, siglas y extranjerismos al no estar cubiertos por los fonemas del frontend.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/paudelapil/nepali_tts
+- Hugging Face: https://huggingface.co/paudelapil/nepali_tts
 - Modelo base: https://huggingface.co/ai4bharat/vits_rasa_13
 - Dataset Rasa: https://huggingface.co/datasets/ai4bharat/Rasa
 - Dataset IndicVoices-R: https://huggingface.co/datasets/ai4bharat/indicvoices_r
 - Evaluador ASR IndicConformer: https://huggingface.co/ai4bharat/indicconformer_stt_ne_hybrid_ctc_rnnt_large
 - Evaluador ASR MMS: https://huggingface.co/facebook/mms-1b-all
-- Muestras de audio: https://huggingface.co/paudelapil/nepali_tts/tree/main/samples
-- Resultados de evaluación: https://huggingface.co/paudelapil/nepali_tts/blob/main/eval/results.json
-- Frases de evaluación: https://huggingface.co/paudelapil/nepali_tts/blob/main/eval/sentences.json
+- Muestras de audio y archivos de evaluación: https://huggingface.co/paudelapil/nepali_tts/tree/main/samples y https://huggingface.co/paudelapil/nepali_tts/tree/main/eval

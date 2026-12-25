@@ -5,7 +5,7 @@
   "author": "xiaobaiyuan666",
   "url": "https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ2.5e",
   "created_at": "2026-12-24T19:44:42.000Z",
-  "updated_at": "2026-12-24T20:12:32.000Z",
+  "updated_at": "2026-12-24T21:52:49.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 102433367858,
   "parameters_human": "102.43B",

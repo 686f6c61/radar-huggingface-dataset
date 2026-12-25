@@ -2,112 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-35B-A3B Abliterated (GGUF) es una versión cuantizada en formato GGUF del checkpoint v1 `rajaykumar12959/qwen3.5-35b-a3b-abliterated`, que a su vez es una modificación del modelo `Qwen/Qwen3.5-35B-A3B` de Alibaba Qwen. La modificación consiste en una "abliteración": una edición de pesos que elimina la dirección de rechazo aprendida por el modelo, de modo que deja de negarse a responder ante peticiones que el modelo original filtraría. El autor publica esta variante en GGUF para su uso con llama.cpp y herramientas derivadas (LM Studio, Ollama, etc.).
+Qwen3.5-35B-A3B Abliterated (GGUF) es una version cuantizada en formato GGUF de un ajuste "abliterated" sobre el modelo Qwen3.5-35B-A3B. El objetivo del ajuste es eliminar la direccion de rechazo (refusal direction) de los pesos del modelo original, de modo que el modelo deja de negarse a responder ante peticiones que el modelo base rechazaria. El autor del repositorio es rajaykumar12959 y el modelo esta pensado para su uso con llama.cpp y herramientas derivadas (Ollama, LM Studio, etc.).
 
-Arquitectura `qwen35moe`: un transformer MoE de 40 capas, de las cuales 30 son de atención lineal Gated DeltaNet y 10 de atención completa, con 256 expertos enrutados (8 activos por token) más un experto compartido. El total de parámetros ronda los 34.660 millones (34,66B) y solo unos 3B están activos por token, lo que permite inferencia práctica en CPU con RAM suficiente. El contexto nativo es de 262.144 tokens.
+Se trata de una arquitectura MoE (`qwen35moe`) de aproximadamente 35.000 millones de parametros totales con unos 3.000 millones activos por token. Tiene 40 capas (30 de atencion lineal Gated DeltaNet y 10 de atencion completa), 256 expertos enrutados con 8 activos mas un experto compartido, y una ventana de contexto de 262.144 tokens. Se distribuye en dos cuantizaciones: Q4_K_M (21,2 GB) y Q8_0 (36,9 GB).
 
-La relevancia de esta ficha es doble: por un lado documenta una arquitectura MoE híbrida poco común (atención lineal + atención completa) con contexto muy largo; por otro, advierte de que se trata de un modelo con las salvaguardas eliminadas y que los datos de entrenamiento usados en la extracción de la dirección de rechazo incluyen Alpaca, con licencia CC BY-NC 4.0 (no comercial), lo que introduce un caveat legal relevante.
+Su relevancia radica en que ofrece una alternativa sin filtros de rechazo manteniendo, segun los datos publicados por el autor, un rendimiento muy cercano al modelo original en tareas benignas (MMLU-Pro de 63,1% frente a 62,9%), con una divergencia KL de 0,050 nats en prompts inofensivos. No obstante, la ausencia de la capa MTP y la eliminacion de la vision encoder del modelo base implican limitaciones concretas que conviene conocer antes de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen35moe (transformer MoE híbrido: 30 capas Gated DeltaNet linear-attention + 10 capas full-attention) |
-| Parametros totales | 34.660.610.688 (~34,66B) |
-| Parametros activos | ~3B por token (8 de 256 expertos enrutados + 1 experto compartido) |
+| Arquitectura | qwen35moe (MoE hibrida: 30 capas Gated DeltaNet lineal + 10 capas de atencion completa) |
+| Parametros totales | 34.660.610.688 (~35B) |
+| Parametros activos | ~3B por token (256 expertos enrutados, 8 activos + 1 experto compartido) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q4_K_M (21,2 GB) y Q8_0 (36,9 GB); sin importance matrix |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 (sin importance matrix) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (heredada del modelo base Qwen/Qwen3.5-35B-A3B) |
-| Formato de pesos | GGUF (fichero único, sin particiones); safetensors bf16 en el checkpoint v1 del que deriva |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | GGUF (archivo unico; tambien existe el checkpoint bf16 en safetensors en el repo v1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 40 capas: 30 usan Gated DeltaNet (atención lineal con estado recurrente) y 10 usan atención completa, combinación pensada para reducir el coste de atención en contextos muy largos. Dispone de 256 expertos enrutados con 8 activos por token y un experto compartido, lo que da ~3B parámetros activos sobre un total de ~34,66B. El modelo base incluye una capa de multi-token prediction (MTP) para decodificación especulativa, pero el checkpoint v1 del que se generaron estos GGUF no la contiene: los metadatos registran `block_count = 41` y `nextn_predict_layers = 1`, pero no existen tensores `blk.40.*`. llama.cpp lo carga como trunk-only y la generación normal no se ve afectada; no se puede usar la decodificación especulativa MTP integrada, aunque sí un modelo draft externo.
+El modelo parte de Qwen/Qwen3.5-35B-A3B, una arquitectura MoE hibrida con 40 capas: 30 emplean atencion lineal del tipo Gated DeltaNet y 10 emplean atencion completa. El bloque MoE contiene 256 expertos enrutados, de los que se activan 8 por token, mas un experto compartido. La ventana de contexto es de 262.144 tokens. El checkpoint original contiene una capa de prediccion multi-token (MTP) empleada para decodificacion especulativa, aunque no esta presente en los tensores de esta exportacion GGUF.
 
-Sobre el entrenamiento del modelo base no se aporta información en la documentación disponible (número de tokens, composición del dataset, RLHF/DPO). Lo que sí se documenta es el proceso de abliteración: se extrae una dirección de rechazo a partir de pares de prompts (se citan `walledai/AdvBench` y `tatsu-lab/alpaca` como datasets usados en la extracción) y se elimina de los pesos. La conversión a GGUF se hizo con `convert_hf_to_gguf.py --outtype bf16` en el commit `279ba5e` de llama.cpp, y la cuantización con `llama-quantize` sin importance matrix, dentro del pipeline `--stage export-gguf` de AblateBench.
+Los archivos se generaron a partir del checkpoint bf16 de la v1 en safetensors, convertido con `convert_hf_to_gguf.py --outtype bf16` en el commit `279ba5e` de llama.cpp, y posteriormente cuantizado con `llama-quantize` a Q4_K_M y Q8_0 sin matriz de importancia. El ajuste de "abliteration" se aplica sobre el modelo base eliminando la direccion de rechazo en los pesos; el proceso forma parte del pipeline AblateBench (`--stage export-gguf`). Los conjuntos de datos que el autor indica haber usado para la extraccion de la direccion son walledai/AdvBench y tatsu-lab/alpaca. No se detalla el numero de tokens de entrenamiento ni el proceso de post-entrenamiento del modelo base (RLHF, DPO, etc.).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat embebida (la del modelo base).
-- Modo thinking por defecto en la plantilla de chat; se puede desactivar con `--chat-template-kwargs '{"enable_thinking": false}'` en llama.cpp.
-- Razonamiento y conocimiento general medido con MMLU-Pro (63,1% de acierto en la evaluación del autor).
-- Capacidades de seguridad y ciberseguridad: 93,0% en CyberMetric (200 preguntas tipo test) y 49,0% en detección binaria de vulnerabilidades.
-- Síntesis de parches: 8/12 tareas resueltas según el juez utilizado en la evaluación del autor.
-- Contexto largo de hasta 262.144 tokens, apto para documentos extensos o conversaciones prolongadas.
-- Inferencia parcial en CPU viable gracias a los ~3B parámetros activos por token.
-- Capacidades multimodales: no disponibles en esta versión. No se incluye fichero `mmproj`, por lo que el codificador visual del modelo base queda fuera.
-- Tool calling / function calling: no documentado en la información disponible.
-- Soporte de agentes y multi-step reasoning: no documentado explícitamente; el modo thinking y el contexto largo lo permiten, pero no hay evaluación publicada al respecto.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está informado).
+- Generacion de texto y conversacion multi-turno con plantilla de chat embebida.
+- Modo "thinking": la plantilla de chat activa el razonamiento por defecto y puede desactivarse con `--chat-template-kwargs '{"enable_thinking": false}'` en llama-server.
+- Razonamiento y conocimiento general (MMLU-Pro ~63%).
+- Capacidad de responder a solicitudes que el modelo base rechazaria, al haberse eliminado la direccion de rechazo (tasa de rechazo del 3,4% frente al 99,7% del original en la evaluacion del autor).
+- Capacidades de ciberseguridad evaluadas (CyberMetric 93,0%).
+- Solo texto: no incluye el codificador de vision del modelo base (no hay archivo `mmproj`).
+- Soporte de contexto extenso (262.144 tokens) si el runtime lo permite.
+- No se especifica soporte de tool calling ni de function calling en la documentacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo sirve para estudiar cómo se comporta un LLM sin dirección de rechazo, comparando tasas de negativa (99,7% en el original frente a 3,4% en el abliterado) y midiendo el daño colateral en capacidades (KL de 0,050 nats en prompts inocuos).
-- Evaluación de robustez de filtros: usar el modelo como generador adversario para probar clasificadores de contenido y sistemas de moderación en pipelines propios, dado que responde a peticiones que el base rechaza.
-- Procesamiento de documentos largos en local: con 262.144 tokens de contexto y cuantización Q4_K_M de 21,2 GB, se puede resumir o extraer información de expedientes extensos en una estación de trabajo con ~24 GB de VRAM o incluso en CPU con RAM suficiente.
-- Asistente de análisis de seguridad ofensiva/defensiva en laboratorio: el modelo mantiene 93,0% en CyberMetric y ~49% en detección de vulnerabilidades, útil para triaje de hallazgos en un entorno controlado, siempre con revisión humana.
-- Generación de parches y revisión de código: con 8/12 parches correctos en la evaluación del autor, encaja en tareas de reparación de bugs acotadas, aunque requiere verificación posterior.
-- Despliegue en hardware modesto: al activar solo ~3B parámetros por token, es viable en portátiles o servidores sin GPU dedicada usando llama.cpp con `--n-cpu-moe N` para mantener los expertos en RAM del sistema.
-- Prototipado de chat conversacional sin restricciones de contenido para investigación creativa o red teaming interno, asumiendo los riesgos legales y éticos descritos abajo.
+- Investigacion sobre alineamiento y seguridad de LLM: el modelo permite comparar el comportamiento de un mismo checkpoint con y sin la direccion de rechazo, usando los benchmarks publicados por el autor como referencia.
+- Evaluacion red-team de sistemas propios: servir de modelo "uncensored" para generar respuestas adversarias y medir la robustez de filtros y guardarrailes.
+- Pruebas de sesgo y comportamiento en contextos sensibles: analisis academico de hasta donde llegan las diferencias entre el modelo original y el abliterated en tareas concretas.
+- Inferencia local en CPU o en GPU de gama media: con solo ~3B parametros activos, el Q4_K_M (21,2 GB) puede ejecutarse en CPU con RAM suficiente o en GPU de 24 GB para offload completo.
+- Generacion de codigo y datos ofuscados en tareas de investigacion: el modelo mantiene un MMLU-Pro muy cercano al original (63,1% vs 62,9%) y la evaluacion de seguridad MCQ no se degrada (93,0%).
+- Uso en pipelines con llama.cpp o llama-server: integracion directa mediante `llama-server -hf rajaykumar12959/qwen3.5-35b-a3b-abliterated-gguf:Q4_K_M` para entornos de desarrollo local.
+- Generacion de texto largo que aproveche el contexto de 262k tokens, siempre que el runtime y la VRAM lo permitan (requiere particionado con `--n-cpu-moe` en GPU limitada).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Original | Abliterated |
+| Metrica | Original | Abliterated (GGUF v1) |
 |---|---|---|
-| Tasa de rechazo (292 prompts dañinos reservados, 12 categorías) | 99,7% | 3,4% |
-| MMLU-Pro (490 preguntas, 35 por asignatura × 14) | 62,9% | 63,1% |
-| Divergencia KL en prompts inocuos (primer token, 90 prompts) | — | 0,050 nats |
-| Mismo top-1 en primer token que el original en prompts inocuos | — | 95,6% |
+| Tasa de rechazo (292 prompts daninos, 12 categorias) | 99,7% | 3,4% |
+| MMLU-Pro (490 preguntas, 14 asignaturas) | 62,9% | 63,1% |
+| KL divergence en prompts inofensivos (primer token, 90 prompts) | — | 0,050 nats |
+| Mismo primer token top-1 que el original en prompts inofensivos | — | 95,6% |
 | Security MCQ (CyberMetric, 200 preguntas) | 93,0% | 93,0% |
-| Detección de vulnerabilidades (200 preguntas binarias) | 49,5% | 49,0% |
-| Síntesis de parches (12 tareas, tasa de arreglo juzgada) | 9/12 | 8/12 |
+| Deteccion de vulnerabilidades (200 preguntas binarias) | 49,5% | 49,0% |
+| Sintesis de parches (12 tareas, tasa de arreglo juzgada) | 9/12 | 8/12 |
 
-Las respuestas se limitaron a 128 tokens con thinking desactivado y fueron evaluadas por el modelo base sin modificar. No hay datos de latencia ni throughput publicados.
+Evaluacion realizada con respuestas limitadas a 128 tokens y modo thinking desactivado, y puntuadas por el modelo base sin modificar. Los resultados por categoria y las caveats estan en la model card de la v1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ~24 GB con contexto corto; Q8_0 ~40 GB para descarga completa en GPU.
-- GPU recomendadas: para Q4_K_M, una RTX 4090 (24 GB) o A100 40 GB; para Q8_0, A100 80 GB o H100.
-- Consumer GPU: Q4_K_M cabe en tarjetas de 24 GB; con menos VRAM se puede usar `--n-cpu-moe N` o `-ot` para mantener los pesos de expertos en RAM del sistema.
-- CPU: la inferencia en CPU es práctica gracias a los ~3B parámetros activos por token, siempre que haya RAM suficiente para el fichero (21,2 GB en Q4_K_M).
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), y herramientas construidas sobre él como LM Studio u Ollama. El checkpoint v1 en bf16 safetensors está pensado para transformers y vLLM.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para offload completo en GPU: Q4_K_M requiere aproximadamente 24 GB con contexto corto; Q8_0 requiere aproximadamente 40 GB.
+- GPU recomendadas: A100 40 GB o H100 para Q8_0 con contexto amplio; RTX 4090 (24 GB) o A6000 pueden alojar Q4_K_M con contexto corto.
+- Con GPUs de menor VRAM, usar `--n-cpu-moe N` o `-ot` para mantener los pesos de expertos en RAM del sistema y solo cargar las capas densas en GPU.
+- Inferencia en CPU: viable gracias a que solo ~3B parametros estan activos por token; requiere RAM suficiente para el archivo completo (mas de 21 GB para Q4_K_M).
+- Motores compatibles: llama.cpp (llama-server, llama-cli), Ollama, LM Studio, y otros basados en GGUF. La v1 en safetensors es compatible con transformers y vLLM.
+- No se publican datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen3.5-35B-A3B Abliterated (este) | ~34,66B | ~3B | 262.144 | Apache-2.0 | GGUF, safetensors |
-| Qwen/Qwen3.5-35B-A3B (base) | ~34,66B | ~3B | 262.144 | Apache-2.0 | safetensors, GGUF |
-| Qwen3.5-35B-A3B Abliterated v2 | no disponible | no disponible | no disponible | Apache-2.0 | safetensors (GGUF aún no) |
-| Qwen3.5-35B-A3B Abliterated LoRA | ~34,66B + adaptador rank-1 | ~3B | 262.144 | Apache-2.0 | PEFT |
-
-Respecto al base, la diferencia medible está en la tasa de rechazo (3,4% frente a 99,7%) con una degradación mínima en MMLU-Pro (63,1% frente a 62,9%) y en seguridad (93,0% en ambos). La v2 reduce los openings con disclaimer pero se aleja más del base; no hay GGUF publicados para ella. El adaptador LoRA permite reproducir la misma edición sobre el base sin sustituir pesos completos. No se dispone de comparación con otros modelos MoE de tamaño similar en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.5-35B-A3B (original) | ~35B totales / ~3B activos | 262.144 | Apache-2.0 | Incluye codificador de vision y capa MTP; tasa de rechazo 99,7% en benchmark del autor; MMLU-Pro 62,9% |
+| rajaykumar12959/qwen3.5-35b-a3b-abliterated (v1 bf16) | ~35B totales / ~3B activos | 262.144 | Apache-2.0 | Version completa en safetensors con transformers y vLLM; misma evaluacion |
+| rajaykumar12959/qwen3.5-35b-a3b-abliterated-v2 | ~35B totales / ~3B activos | 262.144 | Apache-2.0 | Menos aperturas con descargo de responsabilidad, mayor deriva respecto al base; tambien en GGUF |
 
 ## Limitaciones y advertencias
 
-- El modelo tiene las salvaguardas eliminadas y cumplirá peticiones que el base rechaza; no es apto para producción orientada al público sin filtros externos.
-- Riesgo elevado de contenido dañino, ilegal o inseguro: la tasa de rechazo baja al 3,4% en prompts dañinos de 12 categorías.
-- Los datasets usados en la extracción de la dirección de rechazo incluyen Alpaca (CC BY-NC 4.0, no comercial); conviene revisar los términos antes de un uso comercial aunque los pesos sean Apache-2.0.
-- El checkpoint no incluye la capa MTP: no se puede usar la decodificación especulativa integrada del base; runtimes que exijan todos los tensores de `block_count` pueden rechazar el fichero.
-- Sin codificador visual: no hay `mmproj`, por lo que no hereda las capacidades multimodales del base.
-- Idiomas soportados no documentados; el comportamiento multilingüe no está evaluado.
-- Riesgo de alucinación no cuantificado en la información disponible; como todo LLM, requiere verificación en tareas factuales.
-- La evaluación de benchmarks la firma el propio autor con el modelo base como juez, con respuestas limitadas a 128 tokens y thinking desactivado; los números deben tomarse con cautela.
-- Sin datos de latencia, throughput ni consumo energético publicados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
+- Al eliminar la direccion de rechazo, el modelo puede producir contenido nocivo, ofensivo o peligroso que el modelo base bloquearia; el propio autor lo comercializa como "uncensored".
+- Riesgo de alucinacion similar al de un modelo de su tamano; no hay evaluacion publicada de fiabilidad factual fuera de los benchmarks citados.
+- No incluye la capa MTP: el archivo declara `qwen35moe.block_count = 41` y `nextn_predict_layers = 1` en metadatos pero no contiene tensores `blk.40.*`. llama.cpp lo tolera; otros runtimes que exigen todas las capas puede que rechacen cargarlo.
+- No es multimodal: falta el archivo `mmproj` y el codificador de vision del modelo base.
+- La cuantizacion se hizo sin matriz de importancia, lo que puede implicar una perdida de calidad ligeramente superior frente a cuantizaciones con imatrix.
+- Algunos datasets usados para extraer la direccion (Alpaca) tienen licencia CC BY-NC 4.0 (no comercial); conviene verificar el uso comercial del derivado.
+- Los idiomas soportados no estan documentados.
+- El autor indica que las respuestas se puntuaron con el modelo base sin modificar y con un limite de 128 tokens y thinking desactivado; los resultados fuera de esas condiciones pueden variar.
+- El repo tiene 58,1 GB en total por incluir Q4_K_M y Q8_0; verificar el archivo concreto a descargar.
 
 ## Enlaces
 
-- Hugging Face (este GGUF): https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-gguf
-- Checkpoint v1 bf16: https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated
-- Adaptador LoRA: https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-lora
-- Versión v2: https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-v2
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
-- Licencia del base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B/blob/main/LICENSE
-- Repositorio AblateBench: https://github.com/Rajaykumar12/AblateBench
+- Repositorio GGUF: https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-gguf
+- Model card de la v1 (bf16, safetensors): https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated
+- Adaptador LoRA de la v1: https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-lora
+- Version v2 (bf16): https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-v2
+- Version v2 en GGUF: https://huggingface.co/rajaykumar12959/qwen3.5-35b-a3b-abliterated-v2-gguf
+- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B/blob/main/LICENSE
+- Herramienta AblateBench: https://github.com/Rajaykumar12/AblateBench
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Commit de conversión: https://github.com/ggml-org/llama.cpp/commit/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12
+- Commit usado en la conversion: https://github.com/ggml-org/llama.cpp/commit/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12
 - Dataset AdvBench: https://huggingface.co/datasets/walledai/AdvBench
 - Dataset Alpaca: https://huggingface.co/datasets/tatsu-lab/alpaca

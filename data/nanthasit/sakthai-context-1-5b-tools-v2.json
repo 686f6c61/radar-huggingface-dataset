@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 330,
+  "downloads_30d": 350,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -60,25 +60,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Tool-Calling Accuracy",
-      "dataset": "sakthai-bench-v2",
-      "metric": "Tool-Call Accuracy",
-      "value": 0.92
-    },
-    {
-      "task": "Tool-Calling Accuracy",
-      "dataset": "sakthai-bench-v2",
-      "metric": "Multi-Step Accuracy",
-      "value": 0.86
-    },
-    {
-      "task": "Tool-Calling Accuracy",
-      "dataset": "sakthai-bench-v2",
-      "metric": "False-Positive Rate",
-      "value": 0.04
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

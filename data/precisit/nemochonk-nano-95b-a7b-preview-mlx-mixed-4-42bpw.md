@@ -2,107 +2,94 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-4.42bpw es una cuantizacion de precision mixta en formato MLX del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario precisit. El modelo base es un Mixture-of-Experts (MoE) de 95,2B parametros totales con 6,7B parametros activos, ventana de contexto de 1M tokens y un codificador de vision Pixtral de 30 capas. Esta variante comprime el checkpoint nativo de 58,94 GiB hasta 49,00 GiB (4,42 bits por parametro efectivos) manteniendo intactos los 56 tensores de expertos enrutados en MXFP4 nativo.
+NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-4.42bpw es una cuantización mixta de precisión del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview (95,2B parámetros totales, 6,7B activos), desarrollada por el usuario precisit y optimizada específicamente para Apple Silicon mediante la librería MLX. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) multimodal con encoder de visión Pixtral de 30 capas, ventana de contexto de 1M tokens y una arquitectura de espina dorsal siempre activa (always-active spine) que combina atención DSA y Gated Delta Product.
 
-La relevancia de esta ficha radica en que demuestra una estrategia de cuantizacion selectiva orientada a Apple Silicon: en lugar de cuantizar uniformemente, asigna bits segun la sensibilidad de cada modulo (esquema SegKGB con asignacion minimax en tres ejes: ingles, codigo y matematicas) y aplica escalado AWQ absorbido sin coste adicional. El resultado es un checkpoint que cabe en un Mac de 64 GB con margen para KV cache de hasta 512K en BF16 o 1M en Q8, y que acelera la decodificacion un 78,5% respecto al modelo nativo.
+El problema que resuelve esta variante es el desbordamiento de memoria del checkpoint nativo en equipos Mac de 64 GB: el modelo original ocupa 58,94 GiB en disco y alcanza 64,33 GiB en pico residente con 1K de activación, lo que impide su carga en un Mac de 64 GB. Esta cuantización reduce el tamaño a 49,00 GiB (−9,94 GiB), mantiene el 100% de los expertos enrutados (56/56) en su formato nativo QAT MXFP4 sin tocar, y logra un rendimiento de decodificación de 83,2 tok/s frente a 46,8 tok/s del modelo nativo (+78,5%) en Apple M5 Max.
+
+Es relevante ahora porque demuestra que es posible ejecutar un modelo MoE multimodal de 95B parámetros con contexto de 1M tokens en hardware consumer Apple Silicon, con una pérdida de calidad mínima (KL de 0,01470 nats frente al profesor nativo) y sin necesidad de kernels personalizados: funciona con mlx-vlm estándar (PR #3013).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal con codificador de vision Pixtral de 30 capas, atencion DSA y Gated Delta Product |
+| Arquitectura | Transformer MoE multimodal (Mistral 5) con atención DSA, Gated Delta Product y encoder de visión Pixtral de 30 capas |
 | Parametros totales | 95,2B |
 | Parametros activos | 6,7B |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | Precision mixta MLX: MXFP4 nativo en expertos enrutados, 3-8 bits en la columna vertebral siempre activa, 8 bits en vision; 4,42 bpw efectivos |
-| Idiomas soportados | en, fr, de, es, sv, zh, ja (segun tags del repositorio) |
-| Licencia | mistral-5-ecosystem (licencia "other") |
-| Formato de pesos | MLX safetensors, 12 shards, 2.242 tensores, 52.613.341.630 bytes (49,000 GiB) |
+| Longitud de contexto | 1M tokens (hasta 512K BF16 KV o 1M Q8 KV con ~7,0 GiB de headroom en 64 GB) |
+| Tipos de cuantizacion | Mixta: MXFP4@32 (expertos enrutados), 4@128, 4@64, 5@64, 6@64, 8@64 (espina dorsal), 3@128 (embed_tokens), 8@64 (visión Pixtral); efectiva 4,42 bits/parámetro |
+| Idiomas soportados | en, fr, de, es, sv, zh, ja (según tags de la model card) |
+| Licencia | mistral-5-ecosystem (license: other con LICENSE.md) |
+| Formato de pesos | safetensors (MLX), 12 shards, 2.242 tensores, 52.613.341.630 bytes (49,000 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de Mistral con 95,2B parametros totales y 6,7B activos por token, disenado para contexto de hasta 1M tokens. Combina atencion DSA (sparse indexers), Gated Delta Product y un codificador de vision Pixtral de 30 capas. El checkpoint nativo de Mistral almacena los 85,5B parametros de expertos enrutados en MXFP4 QAT y mantiene la columna vertebral siempre activa (lm_head, expertos compartidos, capas FFN densas, atencion) en BF16/FP8, con la torre de vision en BF16.
+El modelo base es un Mixture-of-Experts de Mistral con 95,2B parámetros totales y 6,7B activos por token. La arquitectura combina una espina dorsal siempre activa (6,7B densos: lm_head, expertos compartidos, capas FFN densas, atención Gated Delta Product y DSA) con 56 tensores de expertos enrutados. El encoder de visión es un Pixtral de 30 capas con 213 capas lineales. El modelo nativo se distribuye en formato MXFP4+MXFP8+BF16 (58,94 GiB) e incorpora QAT (Quantization-Aware Training) en los expertos enrutados.
 
-Esta variante aplica una cuantizacion de precision mixta denominada SegKGB (v2.5 tras la actualizacion de diciembre de 2026), que asigna bits por modulo mediante un minimax de tres ejes (en, code, math) con sondas KL-Fisher y ponderacion de margen de decision beta=1.0. Los 56 tensores de expertos enrutados se mantienen byte-exact en MXFP4 QAT nativo; la columna vertebral siempre activa recibe entre 4 y 8 bits; la torre de vision se cuantiza a 8 bits; y las normas, Conv1d, routers MoE, indexers DSA y parametros de decaimiento de Gated Delta Product permanecen en BF16/FP32. La actualizacion v2.5 anade escalado de canales AWQ absorbido con alfa=0.25 sobre la columna vertebral y lm_head, reduciendo el KL respecto al profesor nativo un 9,62% sin coste adicional de disco, RAM ni ejecucion.
+Esta variante aplica una cuantización denominada SegKGB v2.5 (3 ejes: en, code, math; minimax O(1-layer)) sobre la espina dorsal siempre activa, usando 6 sondas de KL-Fisher VJP con ponderación por margen de decisión (β = 1,0). Todos los 56 tensores de expertos enrutados se mantienen byte-exactos en su formato nativo QAT MXFP4@32. La versión v2.5 (2026-12-21) añade escalado de canales AWQ absorbido con α=0,25 sobre la espina dorsal y lm_head, lo que reduce el KL en 32.768 tokens de −9,62% (0,01610 → 0,01455) sin sobrecoste de disco, RAM ni runtime. Los pesos originales v2.0 están fijados en el tag git v2.0. No se dispone de información sobre datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) en la documentación proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multilingue (en, fr, de, es, sv, zh, ja).
-- Razonamiento con modo de esfuerzo configurable (reasoning_effort).
-- Generacion de codigo y resolucion de problemas matematicos.
-- Capacidades multimodales de imagen a texto mediante el codificador Pixtral.
-- Soporte de tool calling y function calling.
-- Razonamiento multi-paso y uso en agentes.
-- Ventana de contexto larga de hasta 1M tokens (hasta 512K en KV BF16 o 1M en KV Q8 dentro de un Mac de 64 GB).
-- Recuperacion de aguja en contexto largo (needle retrieval verificado en 64K con KV Q8).
+- Generación de texto y razonamiento conversacional multi-turno.
+- Razonamiento matemático y de nivel avanzado (GPQA-Diamond 79,8%, MATH-500 L4–5 82,5%).
+- Generación y comprensión de código (HumanEval+ 89,0%).
+- Capacidades multimodales de visión: entrada image-text-to-text con encoder Pixtral de 30 capas; 4/4 en evaluación de visión.
+- Tool calling y function calling (12/12 en Tool-Call).
+- Soporte de agentes y razonamiento multi-paso (etiquetas think mediante reasoning_effort).
+- Contexto largo con recuperación de aguja en 64K con Q8-KV (PASS).
+- Multilingüe: inglés, francés, alemán, español, sueco, chino y japonés según los tags.
+- Cuantización sensible a la precisión con AWQ absorbido y QAT en expertos.
 
 ## Casos de uso
 
-- Asistente local en Apple Silicon: el modelo cabe en un Mac de 64 GB (49,00 GiB residentes) con unos 7 GiB de margen para KV cache, lo que permite desplegar un asistente multimodal de 1M de contexto sin GPU dedicada.
-- Analisis de documentos extensos con imagenes: la combinacion de contexto de 1M tokens y codificador Pixtral permite procesar informes, contratos o articulos con figuras y tablas en una sola pasada.
-- Generacion y revision de codigo en local: con 92,2% en HumanEval y soporte de tool calling, puede integrarse en flujos de edicion asistida o pipelines de CI/CD en entornos con requisitos de privacidad.
-- Atencion al cliente multilingue: la cobertura de siete idiomas y el contexto largo permiten mantener conversaciones multi-turno con historial extenso y documentos adjuntos.
-- Razonamiento matematico asistido: el 98,0% en GSM8K lo hace adecuado para tutoria o resolucion de problemas paso a paso con modo de razonamiento.
-- Procesamiento de imagenes tecnicas: capturas de pantalla, diagramas o graficos pueden describirse o extraerse a texto mediante la torre de vision cuantizada a 8 bits.
-- Recuperacion aumentada en contexto largo: la verificacion de needle retrieval en 64K con KV Q8 respalda casos de RAG sobre corpus extensos sin fragmentar en exceso.
+- Atención al cliente automatizada: el modelo soporta conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales largos y documentos de referencia sin truncar, con tool calling para consultar sistemas internos.
+- Generación de código en producción: con 89,0% en HumanEval+ y soporte de tool calling, puede integrarse en pipelines de CI/CD para autocompletar, revisar y reparar código.
+- Asistente de razonamiento matemático y científico: los resultados de 79,8% en GPQA-Diamond y 82,5% en MATH-500 lo hacen adecuado para tutoría o verificación de cálculos.
+- Análisis de documentos con imágenes: al ser multimodal image-text-to-text, puede procesar capturas, diagramas o documentos escaneados junto con texto para extracción de información.
+- Agentes autónomos en Apple Silicon: con razonamiento multi-paso y tool calling, puede ejecutarse localmente en Mac de 64 GB para tareas de automatización sin enviar datos a la nube.
+- Búsqueda y recuperación sobre corpus extensos: la ventana de 1M tokens y la recuperación de aguja en 64K lo habilitan para RAG sin fragmentación agresiva.
+- Despliegue local en entornos con privacidad estricta: al caber en 49 GiB residentes en un Mac de 64 GB, permite inferencia confidencial sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Fidelidad exacta frente al profesor nativo de 58,94 GiB (32.768 tokens retenidos, 64 x 512):
+Evaluación determinista greedy (temperature=0.0, reasoning_effort="low", max_tokens=2048) en Apple M5 Max (128 GB), mlx 0.33.0, frente al profesor nativo de 58,94 GiB:
 
-| Dominio | PPL nativo | PPL 4.42bpw (delta) | KL (nats) | Top-1 match |
-|---|---:|---:|---:|---:|
-| en | 8,471 | 8,577 (+0,107) | 0,01793 | 92,17% |
-| sv | 4,869 | 4,911 (+0,042) | 0,01538 | 93,58% |
-| code | 3,146 | 3,156 (+0,010) | 0,01475 | 95,21% |
-| recent2026 | 4,877 | 4,942 (+0,064) | 0,01656 | 93,73% |
-| Global (v2.0 a v2.5 AWQ) | — | — | 0,01610 a 0,01455 (-9,62%, 53/64 victorias) | 93,67% a 94,09% |
-
-Capacidad en vivo y velocidad (Apple M5 Max 128 GB, mlx 0.33.0, decodificacion greedy):
-
-| Metrica | Nativo (58,94 GiB) | Mixed 4.42bpw (49,00 GiB) | Mixed 3.52bpw (39,00 GiB) |
-|---|---:|---:|---:|
-| RAM activa | 57,05 GiB | 49,00 GiB | 39,00 GiB |
-| Prefill / decode 1K BF16-KV | 1.848,0 / 46,98 tok/s (64,3G pico) | 1.937,7 / 83,87 tok/s (55,7G pico) | 1.941,1 / 84,85 tok/s (45,0G pico) |
-| Prefill / decode 16K Q8-KV | 1.474,8 / 43,11 tok/s | no disponible en el extracto | no disponible en el extracto |
-
-Resultados de capacidad declarados por el autor: GSM8K 98,0% frente a 97,0% del nativo; HumanEval 92,2% frente a 90,6%; Vision 4/4; needle retrieval 64K Q8-KV PASS.
+| Modelo | Disco (GiB) | 16K Mean KLD | P99 KLD | P99.9 KLD | Top-1 | GPQA-Diamond (198) | MATH-500 L4–5 (120) | HumanEval+ (164) | Tool-Call (12) | Decodificación (tok/s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Native Ref (upstream MXFP4+FP8+BF16) | 58,94 | 0,00000 | 0,0000 | 0,0000 | 100,0% | 77,8% (154/198) | 81,7% (98/120) | 92,1% (151/164) | 12/12 (100%) | 46,8 |
+| precisit 4.42bpw v2.5 (este modelo) | 49,00 | 0,01470 | 0,1225 | 0,3308 | 94,34% | 79,8% (158/198) | 82,5% (99/120) | 89,0% (146/164) | 12/12 (100%) | 83,2 |
+| precisit 3.52bpw v2.5 | 39,00 | 0,08785 | 0,8402 | 2,5891 | 88,20% | 76,3% (151/198) | 80,8% (97/120) | 90,2% (148/164) | 12/12 (100%) | 84,2 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 49,00 GiB residentes para el checkpoint completo en MLX; pico de 55,7 GiB con activaciones a 1K en BF16-KV.
-- Hardware objetivo: Mac Apple Silicon de 64 GB (limite de memoria cableada de 56 GiB), con unos 7 GiB de margen para KV cache (hasta 512K en BF16 o 1M en Q8).
-- Tambien validado en Apple M5 Max de 128 GB para las mediciones de rendimiento.
-- No es un modelo para GPU CUDA: el formato es MLX safetensors y depende de mlx-vlm con soporte de Mistral 5 (PR #3013).
-- Despliegue: mlx-vlm en stock; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Throughput medido: 83,87 tok/s en decode a 1K BF16-KV en M5 Max (frente a 46,98 tok/s del nativo, +78,5%).
-- Trafico activo de decodificacion: aproximadamente 3,53 GB/token, frente a 8-10 GB/token del nativo BF16/FP8.
+- VRAM/residentes estimados: 49,00 GiB residentes en disco y memoria; con 1K de activación el pico cabe en un Mac de 64 GB con ~7,0 GiB de headroom para KV.
+- Hardware recomendado: Apple Silicon con 64 GB o más (probado en Apple M5 Max de 128 GB con tope de 56 GiB de memoria cableada).
+- Cabe en equipos consumer: sí, en Mac de 64 GB; no está diseñado para GPUs NVIDIA/AMD.
+- Opciones de despliegue: mlx-vlm estándar (PR #3013) con mlx 0.33.0; se indica soporte 100% stock de mlx-vlm con Mistral 5.
+- Latencia y throughput: 83,2 tok/s de decodificación en Apple M5 Max frente a 46,8 tok/s del nativo (+78,5%); tráfico activo ≈3,53 GB/token frente a ≈8–10 GB/token del nativo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (nativo) | 95,2B totales / 6,7B activos | 1M | mistral-5-ecosystem | Hugging Face (mistralai) | 58,94 GiB, 46,98 tok/s en M5 Max, GSM8K 97,0%, HumanEval 90,6% |
-| Mixed 4.42bpw (esta variante) | 95,2B totales / 6,7B activos | 1M | mistral-5-ecosystem | Hugging Face (precisit) | 49,00 GiB, 83,87 tok/s, GSM8K 98,0%, HumanEval 92,2% |
-| Mixed 3.52bpw (misma familia) | 95,2B totales / 6,7B activos | 1M | mistral-5-ecosystem | Hugging Face (precisit) | 39,00 GiB, 84,85 tok/s, pico 45,0G |
-
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+| Native Ref (mistralai/NemoChonk-Nano-95B-A7B-Preview) | 95,2B totales / 6,7B activos | 1M | 100% Top-1 (referencia); GPQA 77,8%; HumanEval+ 92,1% | mistral-5-ecosystem | 58,94 GiB; no cabe en Mac de 64 GB con pico de 64,33 GiB |
+| precisit 4.42bpw v2.5 (este modelo) | 95,2B totales / 6,7B activos | 1M | 94,34% Top-1; GPQA 79,8%; HumanEval+ 89,0% | mistral-5-ecosystem | 49,00 GiB; cabe en Mac de 64 GB |
+| precisit 3.52bpw v2.5 | 95,2B totales / 6,7B activos | 1M | 88,20% Top-1; GPQA 76,3%; HumanEval+ 90,2% | mistral-5-ecosystem | 39,00 GiB; mayor compresión, mayor pérdida de KL |
 
 ## Limitaciones y advertencias
 
-- Licencia "mistral-5-ecosystem" con terminos "other": es necesario revisar LICENSE.md antes de cualquier uso comercial.
-- La cuantizacion introduce una degradacion medible aunque pequena: KL global de 0,01455 nats y Top-1 match del 94,09% frente al profesor nativo; no es identico al modelo original.
-- El formato MLX y la dependencia de mlx-vlm con soporte de Mistral 5 limitan el despliegue a Apple Silicon; no hay pesos GGUF ni compatibilidad CUDA documentada.
-- El modelo base es una version "Preview", por lo que su comportamiento puede cambiar en revisiones posteriores.
-- Los benchmarks de capacidad (GSM8K, HumanEval, Vision) son resultados declarados por el autor de la cuantizacion, no verificados de forma independiente en la informacion disponible.
-- El recuento de parametros del repositorio no esta verificado; los datos de tamano se basan en la model card.
-- Riesgo de alucinacion inherente a modelos de lenguaje de este tipo; no se documentan evaluaciones de sesgo en la informacion disponible.
-- La ventana de contexto efectiva depende de la memoria disponible: 1M tokens solo es viable con KV en Q8 y dentro del margen de RAM del equipo.
+- Alucinación: riesgo inherente a modelos de lenguaje; la cuantización introduce un KL medio de 0,01470 nats y un 5,66% de tokens con top-1 distinto del profesor nativo.
+- Sesgos: no hay información sobre sesgos conocidos en la documentación proporcionada.
+- Contexto e idioma: el contexto nominal es de 1M tokens, pero en 64 GB solo hay headroom para 512K BF16 KV o 1M Q8 KV; los idiomas cubiertos son limitados a los siete listados.
+- Licencia: mistral-5-ecosystem (license: other); revisar LICENSE.md antes de uso comercial, ya que las condiciones no están detalladas en la información disponible.
+- Producción: los resultados de benchmarks son en hardware Apple Silicon con mlx 0.33.0; el rendimiento en otros entornos no está documentado.
+- Los pesos v2.0 y v2.5 difieren; fijar la revisión o el tag git correspondiente si se requiere reproducibilidad.
+- El aviso de parámetros sin verificar indica que no se inferió el tamaño de pesos a partir del recuento.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/precisit/NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-4.42bpw
+- Hugging Face: https://huggingface.co/precisit/NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-4.42bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Etiqueta v2.0: https://huggingface.co/precisit/NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-4.42bpw/tree/v2.0
-- Visualizacion de asignacion de bits: https://tensorlens.dev/precisit/NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-4.42bpw
-- Licencia: LICENSE.md en el repositorio
+- Tag v2.0: https://huggingface.co/precisit/NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-4.42bpw/tree/v2.0
+- Variante 3.52bpw: https://huggingface.co/precisit/NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-3.52bpw
+- Mapa de asignación de bits: https://tensorlens.dev/precisit/NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-4.42bpw
+- Imagen de asignación de bits: https://og.tensorlens.dev/latest/og-v1/precisit/NemoChonk-Nano-95B-A7B-Preview-MLX-Mixed-4.42bpw.png

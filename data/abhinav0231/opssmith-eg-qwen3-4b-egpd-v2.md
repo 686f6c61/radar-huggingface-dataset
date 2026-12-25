@@ -2,112 +2,120 @@
 
 ## Resumen
 
-OpsSmith-EG (EGPD v2, checkpoint `step_0049`) es un adaptador LoRA de rango 16 en bf16 sobre el modelo base Qwen/Qwen3-4B, desarrollado por el usuario abhinav0231. Su proposito es el depurado de sistemas Linux y DevOps con fallos multiples dentro de contenedores aislados, mediante trayectorias multi-turno de hasta 14 pasos en las que el modelo inspecciona el entorno antes de proponer una correccion.
+OpsSmith-EG Qwen3-4B (EGPD v2) es un adaptador LoRA de rango 16 sobre el modelo base Qwen/Qwen3-4B, publicado por el usuario abhinav0231 en Hugging Face. Su proposito es el depuracion de sistemas Linux y DevOps con fallos multiples dentro de contenedores aislados, una tarea de agentes en la que los modelos pequenos suelen fracasar por falta de exploracion y por tendencia a adivinar la solucion sin inspeccionar.
 
-El entrenamiento emplea una tecnica propia denominada Evidence-Grounded Privileged Distillation (EGPD v2), que combina Group Sequence Policy Optimization (GSPO) con destilacion privilegiada on-policy desde un profesor congelado Qwen/Qwen3-8B. La innovacion clave es el filtrado por evidencia: la senal del profesor se enmascara en turnos con conjeturas prematuras o truncados, y en grupos de rollout donde todos fallan se usa una senal densa de cobertura de evidencia para evitar el cold-start y el reward hacking.
+El adaptador se entrena con Evidence-Grounded Privileged Distillation (EGPD v2), una combinacion de Group Sequence Policy Optimization (GSPO) con destilacion privilegiada on-policy desde un profesor congelado Qwen/Qwen3-8B. La innovacion clave es el enmascarado por evidencia: la senal de destilacion solo se aplica en turnos en los que el estudiante ha inspeccionado de verdad el sistema, evitando que aprenda a lanzar comandos de correccion a ciegas.
 
-El interes practico del modelo reside en que demuestra una mejora medible en disciplina diagnostica y cobertura de evidencia (de 38,12 % a 65,62 % global) con un coste de entrenamiento minimo: 50 pasos, 1.600 trayectorias y una unica GPU A100-80GB. Es, sin embargo, un piloto experimental con tasas de exito absolutas muy bajas (5 % en su benchmark propio), por lo que su valor es mas de investigacion que de produccion.
+Es relevante ahora porque demuestra que un adaptador de apenas 1,3 GB sobre un modelo de 4B puede duplicar la tasa de exito end-to-end en tareas de depuracion (de 2,5 % a 5,0 %) y reducir las conjeturas prematuras 2,4 veces, mejorando tambien la transferencia a benchmarks publicos como InterCode-Bash y AgentBench-OS. El repo tiene 149 descargas y 1 like en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r=16, bf16) sobre transformer Qwen/Qwen3-4B |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen3-4B tiene ~4.000 millones) |
+| Arquitectura | Adaptador LoRA (r=16, bf16) sobre transformer Qwen3-4B |
+| Parametros totales | No disponible (adaptador sobre base de 4B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 16.384 tokens (`max_seq_len=16384`) |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors bf16; la cuantizacion depende del modelo base) |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en bf16) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT) |
+| Modelo base | Qwen/Qwen3-4B |
+| Libreria | peft, transformers |
+| Tamano del repo | 1,3 GB |
+| Tarea (pipeline) | text-generation |
+| Dataset de entrenamiento | abhinav0231/opssmith-eg |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 en precision bf16 acoplado a Qwen/Qwen3-4B, un transformer decoder-only. El entrenamiento se realizo con GSPO (Group Sequence Policy Optimization) combinado con destilacion privilegiada on-policy desde un Qwen/Qwen3-8B congelado. El mecanismo EGPD aplica tres componentes: filtrado por evidencia que enmascara la destilacion en turnos con conjeturas prematuras o invalidos; un GSPO con fallback de evidencia que, cuando todos los rollouts de un grupo fallan durante el arranque en frio, emplea una senal densa de cobertura de evidencia; y un annealing adaptativo del peso de destilacion lambda que decrece a medida que el estudiante adquiere competencia diagnostica, cediendo el control al RL.
+El adaptador se aplica sobre Qwen/Qwen3-4B, un transformer de 4.000 millones de parametros, con LoRA de rango 16 en precision bf16. El entrenamiento se realizo con EGPD v2, que combina tres mecanismos: (1) enmascarado por evidencia de la destilacion privilegiada, de modo que el estudiante solo recibe senal del profesor Qwen/Qwen3-8B congelado en turnos con acciones fundamentadas en evidencia; (2) GSPO con fallback de evidencia, que en grupos de rollout donde todos fallan durante el arranque en frio emplea una senal densa de cobertura de evidencia para evitar el hambre de RL; y (3) annealing adaptativo del peso de destilacion lambda, que baja de 0,30 a 0,00 conforme el estudiante gana competencia diagnostica.
 
-El entrenamiento se ejecuto durante 50 pasos, con 4 tareas por paso y 8 rollouts por tarea, totalizando 1.600 trayectorias. Los rollouts multi-turno (`max_turns=14`) se ejecutaron en contenedores Linux reales y aislados orquestados con Modal Sandboxes sobre el conjunto OpsSmith-EG, compuesto por 300 tareas deterministas de depuracion de servicios con fallos simples y multiples (Nginx, FastAPI/Postgres, Redis, systemd/cron, y un stack OOD no visto `caddy_sqlite`). El optimizador fue AdamW con `lr=1.5e-5`, 4 pasos de warmup, decaimiento coseno, DAPO Clip-Higher (0.28) y SDAR negative advantage scaling (0.35). Toda la infraestructura corrio sobre una unica GPU A100-80GB mas los sandboxes CPU de Modal.
+Las rollouts multi-turno (max_turns=14) se ejecutaron en contenedores Linux aislados orquestados con Modal Sandboxes sobre el dataset abhinav0231/opssmith-eg, compuesto por 300 tareas deterministas de depuracion de servicios con fallos simples y multiples. Los stacks cubiertos son fastapi_sqlite, nginx_upstream, redis_worker, postgres_api, node_express_proxy, cron_pipeline y un stack OOD no visto, caddy_sqlite. Las evaluaciones usan ChatML de Qwen3 con modo de razonamiento activado (temperature=0,6, top_p=0,95), etiquetas think en las respuestas y contenedores Docker aislados.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno con modo de pensamiento activado (etiquetas think).
-- Depuracion de sistemas Linux y DevOps: inspeccion de servicios, ficheros de configuracion, logs y procesos dentro de contenedores.
-- Ejecucion de comandos bash y manejo de errores de shell en entornos aislados.
-- Razonamiento multi-paso con presupuesto de hasta 14 turnos y 16.384 tokens de contexto.
-- Inspeccion de entorno y respuesta a preguntas tecnicas sobre el estado del sistema (subset QA de AgentBench-OS).
-- Capacidad limitada de tool calling/function calling: no se documenta soporte explicito mas alla de la ejecucion de comandos en el sandbox.
-- Capacidades multilingues: solo ingles.
-- No dispone de vision, audio ni otras modalidades.
+- Depuracion multi-turno de servicios Linux y DevOps en contenedores aislados, incluyendo fallos multiples.
+- Inspeccion de sistemas mediante comandos bash antes de proponer correcciones, con cobertura de evidencia medida como metrica de entrenamiento.
+- Razonamiento en modo thinking con etiquetas think, activado en todas las evaluaciones del autor.
+- Ejecucion de comandos y accion sobre el entorno (agentic tool use) con un maximo de 14 turnos por episodio en las evaluaciones publicadas.
+- Generalizacion a stacks no vistos en entrenamiento (caddy_sqlite) y a benchmarks publicos (InterCode-Bash, AgentBench-OS).
+- Generacion de texto en ingles; el adaptador no declara soporte multilingue.
+- Reduccion de conjeturas prematuras: la tasa de guess_rate baja del 15,0 % al 6,25 % frente al modelo base.
 
 ## Casos de uso
 
-- Depuracion automatizada de servicios en contenedores: el modelo inspecciona logs, configuraciones y estado de procesos en hasta 14 turnos antes de proponer una correccion, lo que lo hace adecuado para pipelines de diagnostico donde se requiere evidencia antes de actuar.
-- Agentes de operaciones en entornos aislados: su entrenamiento con Modal Sandboxes y Docker lo orienta a tareas de SRE donde los comandos deben ejecutarse en un sandbox controlado y no en el host.
-- Evaluacion de tecnicas de RL con destilacion privilegiada: el checkpoint sirve como referencia reproducible de EGPD v2 para investigadores que comparan GSPO, OPSD y baselines de RL binario.
-- Analisis de fallos multiples en stacks web: cubre Nginx, FastAPI/Postgres, Redis y systemd/cron, por lo que puede usarse en laboratorios de formacion o simulacros de incidentes.
-- Generacion de scripts de diagnostico bash: el modelo produce comandos de inspeccion con una tasa de error de bash del 18,73 % en InterCode-Bash, util como asistente de sugerencias en revision humana.
-- Transferencia a stacks no vistos: su rendimiento en el stack OOD `caddy_sqlite` (5 % de pass rate, 82,5 % de cobertura de evidencia) lo hace apto para experimentos de generalizacion, no para despliegue directo.
-- Punto de partida para fine-tuning posterior: al ser un adaptador LoRA ligero (1,3 GB de repo), puede combinarse con el base Qwen3-4B y continuar el entrenamiento con mas pasos o profesores mayores.
+- Diagnostico automatizado de incidencias en produccion: el modelo puede inspeccionar logs, procesos y configuracion en un contenedor antes de proponer un parche, reduciendo las correcciones a ciegas gracias al enmascarado por evidencia del entrenamiento.
+- Agente SRE para triaje de alertas: con hasta 14 turnos de interaccion y comandos bash, encaja en pipelines que reciben una alerta y ejecutan una secuencia de inspeccion y remediacion acotada.
+- Automatizacion de tareas de mantenimiento en contenedores: el modelo generaliza a stacks como nginx_upstream o redis_worker y a tareas OOD como caddy_sqlite, util para entornos heterogeneos.
+- Evaluacion de agentes de codigo en CI/CD: el adaptador sirve como estudiante de referencia en pipelines que miden cobertura de evidencia, tasa de conjeturas prematuras y exito end-to-end sobre tareas reproducibles.
+- Investigacion en RL y destilacion de agentes: EGPD v2 es un metodo reproducible (GSPO, fallback de evidencia, annealing adaptativo) sobre un modelo de 4B accesible en GPU de consumo.
+- Formacion y benchmarking de modelos pequenos para operaciones: el adaptador permite comparar variantes sobre Qwen3-4B con la misma infraestructura de evaluacion (Docker, ChatML, thinking on).
+- Prototipado de asistentes DevOps en local: al ser un LoRA de 1,3 GB sobre 4B, se puede servir en una unica GPU de consumo para demos y pruebas internas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en OpsSmith-EG held-out (n=80: 40 id_test + 40 ood_test), modo thinking activado, temperatura 0,6, top_p 0,95, max_turns=14:
+Evaluacion held-out de OpsSmith-EG (n=80: 40 id_test + 40 ood_test con caddy_sqlite, max_turns=14, thinking ON):
 
-| Metrica | Base Qwen3-4B | EGPD v2 (step_0049) | Delta |
+| Metrica | Base Qwen/Qwen3-4B | EGPD v2 (step_0049) | Delta |
 |---|---:|---:|---:|
-| Overall pass_rate (n=80) | 2,50 % (2/80) | 5,00 % (4/80) | +2,50 pp (2,0x) |
-| id_test pass_rate (n=40) | 2,50 % (1/40) | 5,00 % (2/40) | +2,50 pp |
-| ood_test pass_rate (n=40, caddy_sqlite) | 2,50 % (1/40) | 5,00 % (2/40) | +2,50 pp |
-| Overall Evidence Coverage | 38,12 % | 65,62 % | +27,50 pp |
-| id_test ev_cov | 17,50 % | 48,75 % | +31,25 pp |
-| ood_test ev_cov | 58,75 % | 82,50 % | +23,75 pp |
-| Premature Guess Rate | 15,00 % | 6,25 % | -8,75 pp |
-| Unjustified Success | 0,00 % | 0,00 % | 0,00 pp |
-| t0_trunc_rate / empty_cmd_rate | 0,00 % / 1,99 % | 0,00 % / 5,60 % | — |
+| pass_rate global (n=80) | 2,50 % (2/80) | 5,00 % (4/80) | 2,0x (+2,50 pp) |
+| pass_rate id_test (n=40) | 2,50 % (1/40) | 5,00 % (2/40) | 2,0x (+2,50 pp) |
+| pass_rate ood_test (n=40, caddy_sqlite) | 2,50 % (1/40) | 5,00 % (2/40) | 2,0x (+2,50 pp) |
+| ev_cov global | 38,12 % | 65,62 % | +27,50 pp |
+| ev_cov id_test | 17,50 % | 48,75 % | +31,25 pp |
+| ev_cov ood_test | 58,75 % | 82,50 % | +23,75 pp |
+| guess_rate | 15,00 % | 6,25 % | -8,75 pp (2,4x menor) |
+| Unjustified Success | 0,00 % | 0,00 % | sin reward hacking |
+| t0_trunc_rate | 0,00 % | 0,00 % | formateo limpio |
+| empty_cmd_rate | 1,99 % | 5,60 % | +3,61 pp |
 
 Benchmarks publicos externos (n=80 estratificado cada uno, max_turns=14, Docker local):
 
-| Benchmark | Metrica | Base Qwen3-4B | EGPD v2 (step_0049) | Delta |
+| Benchmark | Metrica | Base Qwen/Qwen3-4B | EGPD v2 (step_0049) | Delta |
 |---|---|---:|---:|---:|
-| InterCode-Bash | Exact pass_rate (rew >= 0,999) | 35,00 % (28/80) | 35,00 % (28/80) | 0,00 pp |
-| InterCode-Bash | Official 3-Part mean_reward | 0,7874 | 0,8055 | +0,0181 |
-| InterCode-Bash | bash_error_rate | 20,24 % | 18,73 % | -1,51 pp |
-| AgentBench-OS | Overall pass_rate | 26,25 % (21/80) | 25,00 % (20/80) | -1,25 pp (1 tarea) |
-| AgentBench-OS | QA / Inspection pass_rate (n=9) | 33,33 % (3/9) | 44,44 % (4/9) | +11,11 pp |
-| AgentBench-OS | Multi-turn Inspection (>2 turnos) | 25,0 % (20/80) | 31,2 % (25/80) | +6,2 pp |
+| InterCode-Bash (n=80) | Exact pass_rate (rew >= 0,999) | 35,00 % (28/80) | 35,00 % (28/80) | 0,00 pp |
+| InterCode-Bash (n=80) | mean_reward oficial de 3 partes | 0,7874 | 0,8055 | +0,0181 |
+| InterCode-Bash (n=80) | bash_error_rate | 20,24 % | 18,73 % | -1,51 pp |
+| AgentBench-OS (n=80) | pass_rate global | 26,25 % (21/80) | 25,00 % (20/80) | -1,25 pp (1 tarea) |
+| AgentBench-OS (n=9) | QA / Inspection pass_rate | 33,33 % (3/9) | 44,44 % (4/9) | +11,11 pp |
+
+El autor tambien reporta mejoras parciales en AgentBench-OS (n=80) en subconjuntos: Env Inspect (Cat 2, +20,0 pp), File/OS Ops (Cat 4, +5,3 pp), Multi-Step (Cat 5, +10,0 pp) y Multi-Turn (>2 turnos) inspection (+6,2 pp). Las cifras exactas de esos subconjuntos no aparecen completas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 1,3 GB en disco en safetensors bf16; el modelo base Qwen3-4B requiere aproximadamente 8 GB en bf16 y alrededor de 2,5-3 GB en cuantizacion 4 bits.
-- GPU recomendada para inferencia en bf16: A100-40GB/80GB, H100 o una RTX 4090 de 24 GB. Cabe en GPUs de consumo como RTX 3090/4090/4080 en bf16 o cuantizado.
-- Entrenamiento documentado: una unica A100-80GB mas sandboxes CPU de Modal para los rollouts.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 64 --lora-modules`, y Transformers + PEFT (`PeftModel.from_pretrained` sobre Qwen/Qwen3-4B). No se documentan despliegues con llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la model card. El adaptador ocupa 1,3 GB en disco en bf16 y precisa cargar el modelo base Qwen3-4B; en bf16 el conjunto base mas adaptador requiere aproximadamente 8-9 GB de VRAM, cifra estimada y no confirmada por el autor.
+- GPU recomendadas por el autor: solo documenta ejecucion en contenedores Docker con orquestacion Modal Sandboxes; no especifica GPUs concretas. Por tamano del modelo base, GPU de clase A100, H100 o L40S son adecuadas, y una RTX 4090 puede servir el base en bf16 o cuantizado.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) y en tarjetas de 16 GB con cuantizacion del modelo base; no verificado por el autor.
+- Opciones de despliegue: peft y transformers (librerias declaradas en la model card); vLLM, llama.cpp, Ollama y TGI no se mencionan como soportados en la informacion disponible.
 - Latencia y throughput: no disponibles.
+- Entorno de ejecucion de las evaluaciones: Docker aislado por episodio, max_turns=14, temperature=0,6 y top_p=0,95, con thinking activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pass rate OpsSmith-EG | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento OpsSmith-EG | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen/Qwen3-4B (base) | ~4.000 M | 16.384 (configurado) | 2,50 % | Apache 2.0 | Hugging Face |
-| EGPD v2 (este adaptador) | LoRA r=16 sobre 4B | 16.384 | 5,00 % | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-8B (profesor) | ~8.000 M | No disponible | No evaluado | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B (base) | 4B | No disponible | pass_rate 2,50 %, ev_cov 38,12 % | Apache 2.0 | Hugging Face |
+| abhinav0231/opssmith-eg-qwen3-4b-egpd-v2 | LoRA r=16 sobre 4B | No disponible | pass_rate 5,00 %, ev_cov 65,62 % | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-8B (profesor) | 8B | No disponible | No evaluado como referencia directa | Apache 2.0 | Hugging Face |
+| EGPD v1 (Qwen3-4B LoRA) | LoRA sobre 4B | No disponible | ev_cov ~20 % (frente a 50-60 % en v2) | No disponible | No disponible |
 
-No se dispone de comparativas con otros adaptadores LoRA especializados en depuracion DevOps. La comparativa se limita al base y al profesor empleados en el entrenamiento.
+No se han publicado comparaciones con otros adaptadores o modelos especializados en depuracion Linux/DevOps en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Es un piloto de 50 pasos y 1.600 trayectorias; la tasa de exito absoluta en su propio benchmark es del 5 %, insuficiente para uso autonomo en produccion.
-- El autor reconoce que el pass rate end-to-end esta limitado por computo; se planean runs mas largos, profesores de 14B-32B y ablaciones GSPO/OPSD.
-- Sesgos conocidos: no documentados, pero el entrenamiento se limita a tareas Linux/DevOps en ingles, por lo que el conocimiento fuera de ese dominio puede degradarse.
-- Riesgo de alucinacion: el modelo puede proponer conjeturas prematuras (6,25 % de tasa) sin inspeccionar evidencia suficiente; el entrenamiento reduce pero no elimina este comportamiento.
-- La tasa de comandos vacios aumento de 1,99 % a 5,60 % tras el entrenamiento.
-- Dependencia estricta del modelo base Qwen/Qwen3-4B y de PEFT 0.22.0 para cargar el adaptador.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y las dependencias (PEFT, Transformers) tienen sus propias condiciones.
-- Solo ingles; no se documenta soporte multilingue.
-- El checkpoint recomendado es `checkpoints/step_0049`, tambien presente en la raiz del repo.
+- La tasa de exito end-to-end sigue siendo muy baja en terminos absolutos (5,0 % frente al 2,5 % del base), por lo que el adaptador no es adecuado como sistema autonomo de remediacion en produccion sin supervision.
+- El modelo solo declara ingles; no hay soporte multilingue verificado.
+- La evaluacion externa muestra una ligera perdida en AgentBench-OS global (-1,25 pp, una tarea de 80), por lo que la mejora no es uniforme en todas las tareas de agentes.
+- El rate de comandos vacios sube del 1,99 % al 5,60 %, lo que puede requerir filtrado en pipelines de produccion.
+- Riesgo de alucinacion no cuantificado fuera de los benchmarks; las metricas de evidence coverage no garantizan correccion funcional.
+- Sesgos conocidos: no disponibles; el entrenamiento se limita a stacks concretos (fastapi_sqlite, nginx_upstream, redis_worker, postgres_api, node_express_proxy, cron_pipeline, caddy_sqlite) y a 300 tareas.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3-4B y las reglas del autor deben verificarse antes de desplegar.
+- La inferencia requiere cargar el base Qwen/Qwen3-4B adicional al adaptador; no es un modelo autonomo de 1,3 GB.
+- El repositorio es reciente (creado el 22 de diciembre de 2026) y sin revision independiente; 149 descargas y 1 like.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abhinav0231/opssmith-eg-qwen3-4b-egpd-v2
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Profesor: https://huggingface.co/Qwen/Qwen3-8B
-- Modal Sandboxes: https://modal.com/docs/guide/sandbox
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Dataset OpsSmith-EG: https://huggingface.co/datasets/abhinav0231/opssmith-eg
+- Model card completa con figuras y tablas: https://huggingface.co/abhinav0231/opssmith-eg-qwen3-4b-egpd-v2/blob/main/README.md

@@ -2,102 +2,112 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-SoloSpec-Polish es un adaptador de decodificacion especulativa (drafter) publicado por el usuario m4ck sobre el modelo base meta-models/Muse-Glimmer-1.5-30B. No es un modelo completo: es un adaptador LoRA de rango 64 y alpha 128 sobre las proyecciones q/k/v/o que se usa unicamente en las filas de borrador (draft) de un motor que implemente SoloSpec de un solo paso. Su proposito es acelerar la generacion del modelo base, no mejorar su calidad.
+Muse-Glimmer-1.5-30B-SoloSpec-Polish es un adaptador LoRA de decodificacion especulativa (drafter) para el modelo base Muse Glimmer 1.5 30B, publicado por el usuario m4ck. No es un modelo de lenguaje independiente: es un adaptador que permite al modelo base predecir sus propios siguientes tokens con el adaptador activado y verificarlos con el adaptador desactivado, de modo que el modelo base sigue decidiendo cada token. El adaptador modifica unicamente la velocidad de generacion, no la calidad del texto.
 
-Continua el entrenamiento del adaptador SoloSpec de oneiron-dev, afinandolo principalmente con texto en polaco generado por el propio Muse. Segun la model card, el modelo base sigue decidiendo cada token: el adaptador solo propone los siguientes tokens y Muse los verifica con el adaptador desactivado. El repositorio ocupa 0,7 GB e incluye un GGUF F16 con el mismo diseno de tensores que el original y los pesos del adaptador en FP32 para continuar el entrenamiento.
+El adaptador parte del SoloSpec de oneiron-dev y se reentrena principalmente con texto en polaco generado por el propio Muse, con el objetivo de acelerar la generacion en ese idioma. El repositorio ocupa 0,8 GB e incluye un GGUF F16, el adaptador en FP32 para entrenamiento adicional y dos ficheros binarios opcionales (tabla de pares y cabeza entrenada) que solo lee el port de Basalt. El modelo base, Muse Glimmer 1.5 30B, es un modelo de 30.000 millones de parametros con licencia Apache 2.0 e idiomas polaco e ingles.
 
-Su relevancia es practica y acotada: permite ganancias de velocidad de entre el 7 % y el 18 % en el motor Basalt con un pack de 3,5 bits del modelo base en una RTX 5070 Ti, con respuestas identicas caracter a caracter. La licencia es Apache 2.0.
+La relevancia actual del proyecto radica en que mejora la velocidad de decodificacion entre un 7 % y un 18 % segun el tipo de texto, con respuestas identicas caracter a caracter en modo greedy, y en que valida una implementacion de SoloSpec en un motor de inferencia real (Basalt) sobre una GPU consumer como la RTX 5070 Ti.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 64, alpha 128, sobre q/k/v/o) para decodificacion especulativa SoloSpec sobre un transformer |
-| Parametros totales | No disponible (adaptador; el modelo base no se incluye en el repositorio) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP32 (adapter_model.safetensors) y F16 (GGUF) |
-| Idiomas soportados | pl, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Arquitectura | Adaptador LoRA (drafter SoloSpec) sobre el transformer Muse Glimmer 1.5 30B; rango 64, alpha 128, en las proyecciones q/k/v/o |
+| Parametros totales | No disponible (el recuento de parametros del repo esta sin verificar; tamano del repo: 0,8 GB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (depende del modelo base Muse Glimmer 1.5 30B) |
+| Tipos de cuantizacion | GGUF F16 (fichero `Muse-Glimmer-1.5-30B-SoloSpec-F16.gguf`); adaptador en FP32 (`adapter_model.safetensors`) |
+| Idiomas soportados | Polaco (pl), ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador FP32), GGUF (F16), BIN (tabla de pares de 10,6 MB y cabeza de 106,9 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre las proyecciones q/k/v/o del modelo base Muse Glimmer 1.5 30B, que se carga en precision completa BF16 durante el entrenamiento. El metodo subyacente es NVIDIA SoloSpec (licencia MIT): un drafter que predice varios tokens en una sola pasada y que el modelo principal verifica. La funcion de perdida sigue la del entrenador de SoloSpec de NVIDIA: longitud esperada aceptada mas entropia cruzada hasta el primer borrador rechazado.
+El adaptador es un LoRA de rango 64 y alpha 128 aplicado sobre las matrices de atencion q, k, v y o del modelo base Muse Glimmer 1.5 30B, entrenado contra sus pesos completos en BF16. Utiliza el metodo SoloSpec de NVIDIA (prediccion de un borrador antes de conocer el token inmediatamente anterior, seguido de verificacion con el adaptador desactivado). El entrenamiento parte del adaptador SoloSpec original de oneiron-dev y se continua con aproximadamente 2.000 respuestas generadas por Muse a temperatura 0, mayoritariamente ensayos y analisis en polaco, con algo de ingles y codigo. Los prompts provienen de la parte polaca del dataset Aya, Wikipedia en polaco, Dolly 15k, MBPP y plantillas propias.
 
-El entrenamiento partio del adaptador original de oneiron-dev y se realizo sobre unos 2.000 respuestas generadas por Muse a temperatura 0, mayoritariamente ensayos y analisis en polaco, con algo de ingles y codigo. Los prompts proceden de la parte polaca del dataset Aya, Wikipedia en polaco, Dolly 15k, MBPP y plantillas propias. Se ejecutaron 865 pasos en cuatro ejecuciones sobre GPUs alquiladas, entrenando sobre los propios borradores del adaptador y con el diseno de ventana que usa el motor. No se indica el numero total de tokens de entrenamiento ni si hubo RLHF o DPO (no aplica a un drafter).
+El entrenamiento se realizo en 865 pasos distribuidos en cuatro ejecuciones sobre GPUs alquiladas, trabajando sobre los borradores del propio adaptador y con el diseno de ventana que emplea el motor. La funcion de perdida sigue la del entrenador SoloSpec de NVIDIA: longitud esperada aceptada mas entropia cruzada hasta el primer borrador rechazado. Los dos ficheros opcionales se generaron a partir de unas 2.600 respuestas de Muse: la tabla de pares recoge frecuencias de sucesion de tokens en unos 2,2 millones de tokens, y la cabeza es una red de rango 128 cuyos vectores de token son proyecciones de los embeddings y pesos de salida de Muse, inspirada en LiteTree (apartado A.2 del paper de SoloSpec).
 
 ## Capacidades
 
-- Aceleracion de la generacion del modelo base mediante decodificacion especulativa SoloSpec de un solo paso.
-- Generacion de borradores de 4 tokens por ventana (configuracion `"solospec": 4` en el motor).
-- Mejora del ratio de tokens aceptados por ventana: de 2,29 a 2,71 en codigo, de 1,65 a 1,92 en ensayos en polaco, de 2,67 a 3,04 en analisis en polaco con citas y de 1,72 a 1,84 en articulos en ingles.
-- Soporte de texto en polaco e ingles, con enfasis en polaco.
-- No anade capacidades nuevas al modelo base: no aporta tool calling, agentes, vision ni modo de razonamiento propios.
-- Compatibilidad de reemplazo directo con el GGUF original de oneiron-dev (mismos nombres de tensores y diseno).
+- Aceleracion de la decodificacion autoregresiva del modelo base mediante borradores especulativos de 4 tokens.
+- Reduccion del numero de pasos de verificacion: de 2,29 a 2,71 tokens por ventana en codigo y de 1,65 a 1,92 en ensayos en polaco.
+- Reordenacion opcional de los 32 mejores candidatos del borrador en CPU mediante tabla de pares y cabeza entrenada, con mejora de la tasa de borradores aceptados del 44,3 % al 51,0 % en primeros borradores y del 36,7 % al 45,7 % en borradores posteriores.
+- Preservacion exacta de la distribucion del modelo base: en modo greedy las respuestas son identicas caracter a caracter; en muestreo se mantiene la distribucion de Muse.
+- Soporte de dos conversaciones simultaneas con `"max-running": 2` en Basalt.
+- No aporta capacidades nuevas de generacion, razonamiento, codigo, matematicas, vision ni tool calling: todas las capacidades del sistema son las del modelo base Muse Glimmer 1.5 30B.
 
 ## Casos de uso
 
-- Inferencia local acelerada en polaco: desplegar el modelo base con este drafter en un motor compatible con SoloSpec para reducir la latencia en tareas de redaccion de ensayos y analisis en polaco, donde la model card reporta un 15,9 % y un 14,4 % mas de velocidad respectivamente.
-- Generacion de codigo asistida en local: usar el GGUF junto al pack de 3,5 bits del modelo base para obtener un 18,0 % mas de tokens por segundo en prompts de codigo, manteniendo respuestas identicas al adaptador original.
-- Servicio de articulos en ingles: aplicar el adaptador en pipelines de redaccion en ingles con una ganancia medida del 7,0 % en velocidad, util cuando el coste por token es sensible.
-- Investigacion en decodificacion especulativa: servir como punto de partida para experimentar con el entrenamiento de drafters SoloSpec sobre idiomas distintos del ingles, ya que se incluyen los pesos FP32 del adaptador para continuar el entrenamiento.
-- Evaluacion de motores de inferencia: emplear el GGUF como sustituto del original para probar implementaciones de SoloSpec de un solo paso, como el port de Basalt o la propuesta para llama.cpp.
-- Despliegue con presupuesto de hardware reducido: en una RTX 5070 Ti con un pack de 3,5 bits del modelo base se alcanzan entre 87,3 y 139,4 tokens por segundo segun el tipo de texto, a temperatura 0.
+- Servicio de generacion de texto en polaco con latencia reducida: desplegar Muse Glimmer 1.5 30B con este adaptador en Basalt permite servir ensayos y analisis en polaco a 91,0 tok/s frente a 78,5 tok/s del adaptador original, con la misma salida.
+- Generacion de codigo en produccion: el adaptador eleva el rendimiento a 126,4 tok/s en tareas de codigo con drafts de 4 tokens, adecuado para asistentes de programacion que necesitan baja latencia por token.
+- Analisis documental con citas en polaco: con 139,4 tok/s y 3,04 tokens aceptados por ventana, es el escenario con mayor ganancia; util para resumen y extraccion sobre textos legales o academicos polacos.
+- Redaccion de articulos en ingles: mejora del 7,0 % (de 81,6 a 87,3 tok/s), suficiente para tareas de redaccion o correccion en lotes.
+- Evaluacion de decodificacion especulativa en investigacion: el repositorio incluye metricas detalladas de aceptacion de borradores y permite comparar configuraciones con y sin tabla de pares y cabeza.
+- Integracion como sustituto directo del GGUF original: el fichero F16 mantiene el mismo diseno y nombres de tensores que el GGUF de oneiron-dev, por lo que puede colocarse en su lugar sin cambiar la configuracion del motor.
+- Experimentos de muestreo a temperatura 0,9: el adaptador mantiene la distribucion de Muse y en pruebas dispersas llevo un ensayo de 83 a 90-94 tok/s y codigo de 101 a 105-110 tok/s.
 
 ## Benchmarks y rendimiento
 
-Datos de velocidad reportados en la model card (motor Basalt con port propio de SoloSpec, pack de 3,5 bits de Muse, una RTX 5070 Ti, temperatura 0, hasta 1.300 tokens por respuesta, borradores de 4 tokens; "Before" es el adaptador original de oneiron-dev):
+Rendimiento en Basalt con el port propio de SoloSpec, pack de 3,5 bits de Muse, una RTX 5070 Ti, temperatura 0, hasta 1.300 tokens por respuesta y borradores de 4 tokens. "Antes" es el adaptador original de oneiron-dev con los mismos prompts.
 
 | Texto | Antes | Despues | Cambio | Tokens por ventana |
 |---|---:|---:|---:|---:|
-| Codigo (8) | 107,1 tok/s | 126,4 tok/s | +18,0 % | 2,29 -> 2,71 |
-| Ensayos en polaco (8) | 78,5 tok/s | 91,0 tok/s | +15,9 % | 1,65 -> 1,92 |
-| Analisis en polaco con citas (10) | 121,8 tok/s | 139,4 tok/s | +14,4 % | 2,67 -> 3,04 |
-| Articulos en ingles (8) | 81,6 tok/s | 87,3 tok/s | +7,0 % | 1,72 -> 1,84 |
+| Codigo (8 prompts) | 107,1 tok/s | 126,4 tok/s | +18,0 % | 2,29 a 2,71 |
+| Ensayos en polaco (8) | 78,5 tok/s | 91,0 tok/s | +15,9 % | 1,65 a 1,92 |
+| Analisis en polaco con citas (10) | 121,8 tok/s | 139,4 tok/s | +14,4 % | 2,67 a 3,04 |
+| Articulos en ingles (8) | 81,6 tok/s | 87,3 tok/s | +7,0 % | 1,72 a 1,84 |
 
-Todas las respuestas fueron identicas caracter a caracter con ambos adaptadores. Los conjuntos son pequenos y de una sola ejecucion, por lo que diferencias de uno o dos puntos porcentuales deben leerse como ruido. No se midio muestreo a temperaturas mas altas. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Tasa de aceptacion de borradores sobre 4.802 borradores registrados:
+
+| Metrica | Sin extra | Tabla de pares | Tabla de pares y cabeza |
+|---|---:|---:|---:|
+| Primer borrador aceptado | 44,3 % | 48,5 % | 51,0 % |
+| Borradores posteriores aceptados | 36,7 % | 42,7 % | 45,7 % |
+
+Con temperatura 0,9 en Basalt (borradores aleatorios tambien activos): un ensayo paso de 83 a 90-94 tok/s y codigo de 101 a 105-110 tok/s. Con temperatura 0, la tabla de pares sola acelero ensayos alrededor del 8 % y ralentizo codigo y JSON entre el 2 % y el 3 %. El autor advierte que los conjuntos son pequenos, se trata de ejecuciones unicas y que diferencias de un 1-2 % deben leerse como ruido; no se midio muestreo a temperaturas altas.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: el repositorio ocupa 0,7 GB; el GGUF F16 del adaptador anade una fraccion pequena sobre el modelo base.
-- VRAM total: depende del modelo base Muse Glimmer 1.5 30B, que no se incluye; la model card solo documenta un pack de 3,5 bits del base.
-- GPU recomendadas: la unica configuracion medida es una RTX 5070 Ti con el pack de 3,5 bits del base; no hay datos para A100, H100 u otras GPU.
-- Cabe en GPU de consumo: si, segun la medicion con la RTX 5070 Ti y el pack de 3,5 bits.
-- Opciones de despliegue: motores que soporten SoloSpec de un solo paso para Muse Glimmer. Solo se ha probado el port de Basalt (commit d63f39236a, rama `patched`), colocando el GGUF junto al pack del modelo y con `"solospec": 4` en `engine`. Existe una propuesta de soporte para llama.cpp (PR ggml-org/llama.cpp#35316) que no se ha probado con este archivo.
-- Latencia y throughput: entre 87,3 y 139,4 tokens por segundo en la configuracion medida, segun el tipo de texto.
-- Restriccion de carga: no se debe fusionar el adaptador en el modelo ni cargarlo con `--lora` convencional; debe operar solo sobre las filas de borrador.
+- VRAM estimada: no disponible en la informacion proporcionada. El adaptador pesa aproximadamente 0,8 GB en F16 o FP32, pero la VRAM total depende del modelo base Muse Glimmer 1.5 30B y del pack de cuantizacion empleado. El autor probo con un pack de 3,5 bits.
+- GPU recomendadas: RTX 5070 Ti segun las mediciones publicadas; no se publican pruebas con A100, H100 u otras GPU.
+- Cabe en GPU consumer: si, segun la prueba del autor con una RTX 5070 Ti y el pack de 3,5 bits de Muse.
+- Opciones de despliegue: Basalt con el port de SoloSpec para Muse Glimmer (rama `patched`, commit 83e0892918), con `"solospec": 4` en `engine`. Existe una propuesta de soporte para llama.cpp en la PR ggml-org/llama.cpp#35316, pero el autor no probo el fichero en llama.cpp. vLLM, Ollama y TGI no aparecen como soportados.
+- Latencia y throughput: entre 87,3 y 139,4 tok/s segun el tipo de texto, en las condiciones descritas (RTX 5070 Ti, 3,5 bits, temperatura 0, borradores de 4 tokens).
+- Restriccion importante de despliegue: no fusionar el adaptador en el modelo ni cargarlo con `--lora` estandar; debe operar solo sobre las filas de borrador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-SoloSpec-Polish (este) | Adaptador drafter SoloSpec | No disponible (LoRA r64/alpha 128) | No disponible | +18,0 % en codigo, +15,9 % en polaco, +7,0 % en ingles frente al adaptador original | Apache 2.0 | Hugging Face (m4ck) |
-| Muse-Glimmer-1.5-30B-SoloSpec de oneiron-dev | Adaptador drafter SoloSpec | No disponible (LoRA r64/alpha 128) | No disponible | Referencia base de la comparacion | Apache 2.0 | Hugging Face (oneiron-dev) |
-| Muse-Glimmer-1.5-30B | Modelo base | 30B (segun nombre) | No disponible | No disponible | Apache 2.0 | Hugging Face (meta-models) |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-SoloSpec-Polish | Adaptador LoRA drafter SoloSpec | No disponible | No disponible | Apache 2.0 | Hugging Face, 397 descargas |
+| oneiron-dev/Muse-Glimmer-1.5-30B-SoloSpec-GGUF | Adaptador LoRA drafter SoloSpec original | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| meta-models/Muse-Glimmer-1.5-30B | Modelo base (transformer) | 30.000 millones | No disponible | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros drafters comparables en la informacion proporcionada.
+Los datos de contexto y numero exacto de parametros de los adaptadores no estan disponibles en la informacion proporcionada. El modelo comparativo SoloSpec de oneiron-dev es el punto de partida y sobre el que se miden las ganancias de velocidad del 7-18 %.
 
 ## Limitaciones y advertencias
 
-- No mejora la calidad del modelo base: solo modifica la velocidad. El modelo base sigue decidiendo cada token.
-- No se debe fusionar el adaptador en el modelo ni cargarlo con `--lora` estandar; debe aplicarse solo a las filas de borrador en un motor con soporte SoloSpec de un solo paso.
-- Compatibilidad limitada: solo se ha probado en el port de Basalt; el soporte en llama.cpp esta propuesto pero no verificado con este archivo.
-- Los metadatos del GGUF se copiaron del original y siguen nombrando el checkpoint INT4 como base, lo que puede confundir en la carga.
-- Las mediciones son de conjuntos pequenos y ejecuciones unicas; no se midio a temperaturas de muestreo superiores a 0.
-- El enfasis en polaco puede reducir la ganancia en otros idiomas (7,0 % en ingles frente a 14-18 % en polaco y codigo).
-- Es una derivacion no oficial y no cuenta con el respaldo de oneiron-dev, NVIDIA ni Meta.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada (depende del modelo base).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el adaptador original tienen sus propios avisos (ver NOTICE en el repositorio).
+- No mejora la calidad del polaco ni de ningun otro idioma: solo modifica la velocidad de decodificacion.
+- Requiere un motor con soporte de SoloSpec de una pasada para Muse Glimmer. El unico motor probado es el port propio de Basalt; llama.cpp tiene una PR abierta sin validar.
+- No debe fusionarse el adaptador en el modelo ni cargarse con `--lora` estandar; debe aplicarse unicamente sobre las filas de borrador.
+- Los resultados provienen de conjuntos pequenos y ejecuciones unicas; diferencias de un 1-2 % son ruido. No se midio el muestreo a temperaturas altas.
+- La tabla de pares y la cabeza entrenada solo las lee el port de Basalt.
+- Con temperatura 0, la tabla de pares ralentiza codigo y JSON entre un 2 % y un 3 %, pese a acelerar ensayos.
+- Los ficheros `.bin` requieren CPU adicional; su ganancia depende del tipo de texto.
+- El adaptador es un derivado no oficial y no cuenta con el respaldo de Meta, NVIDIA ni oneiron-dev.
+- Los metadatos del GGUF F16 se copiaron del original y siguen nombrando el checkpoint INT4 como base.
+- Riesgo de alucinacion y sesgos: los del modelo base Muse Glimmer 1.5 30B, no documentados en la informacion proporcionada.
+- El uso comercial esta permitido por la licencia Apache 2.0, pero requiere mantener los avisos correspondientes de las dependencias (incluido `NOTICE` de oneiron-dev).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/m4ck/Muse-Glimmer-1.5-30B-SoloSpec-Polish
+- Repositorio Hugging Face: https://huggingface.co/m4ck/Muse-Glimmer-1.5-30B-SoloSpec-Polish
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Adaptador original de oneiron-dev: https://huggingface.co/oneiron-dev/Muse-Glimmer-1.5-30B-SoloSpec-GGUF
+- Perfil de oneiron-dev: https://huggingface.co/oneiron-dev
 - Metodo NVIDIA SoloSpec: https://github.com/NVlabs/SoloSpec
-- Port de SoloSpec en Basalt (commit probado): https://github.com/dmilewski/basalt/commit/d63f39236a
-- Propuesta de soporte en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/35316
+- Commit del port de Basalt: https://github.com/dmilewski/basalt/commit/83e0892918e85b3bcc3adb327b936bee02f721f1
+- PR de soporte en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/35316
 - Dataset Aya: https://huggingface.co/datasets/CohereLabs/aya_dataset
 - Dataset Dolly 15k: https://huggingface.co/datasets/databricks/databricks-dolly-15k
 - Dataset MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp

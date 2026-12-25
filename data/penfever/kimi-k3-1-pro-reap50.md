@@ -2,107 +2,99 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro-REAP50 es un artefacto de investigación derivado de moonshotai/Kimi-K3.1-Pro (revisión `c51ef0766d2cef8b78c972f97710245f9866c939`), publicado por el usuario penfever. Se trata de una poda estructurada del modelo original: de los 896 expertos enrutados de cada una de sus 92 capas MoE se conservan 448 (el 50 %), seleccionados mediante la métrica de saliencia REAP (arXiv 2510.13999), calibrada sobre la distribución de tareas propia de Marin.
+Kimi-K3.1-Pro-REAP50 es un artefacto de investigación derivado de Kimi K3.1 Pro, el modelo de mezcla de expertos (MoE) de Moonshot AI. En concreto, se trata de la variante REAP50 v2 de un proceso de poda de expertos enrutados: frente a los 896 expertos por capa del modelo original, retiene los 448 con mayor puntuación REAP en cada una de las 92 capas MoE, reduciendo a la mitad la carga de cómputo de los expertos.
 
-El modelo mantiene intacta la arquitectura MoE del checkpoint upstream y todos los tensores de los expertos conservados son byte-idénticos a los originales; solo se eliminan filas de expertos y se renumera. El repositorio ocupa 370,8 GB en formato safetensors con código personalizado (`kimi_k31`) y se distribuye bajo la licencia Kimi K3.1 Pro, heredada sin cambios del modelo fuente.
+Lo publica el usuario penfever dentro del ecosistema Marin (los avisos de la model card mencionan dicho proyecto), bajo la licencia OpenMDW 1.1 para las contribuciones y la licencia Kimi K3.1 Pro para los pesos heredados. El objetivo declarado es estudiar si se puede reducir el coste de inferencia de un MoE de gran escala sin perder capacidades agénticas: en la evaluación de tareas agénticas reservadas, esta versión acierta 18/20 frente a 17/20 del modelo original, y mantiene 255 de 256 llamadas a herramienta válidas.
 
-Su relevancia es doble: por un lado, demuestra una técnica de compresión de modelos MoE de gran escala (reducción del 50 % de expertos por capa) con resultados medidos en benchmarks; por otro, el propio autor lo etiqueta como artefacto de investigación sin evaluar adecuadamente y no necesariamente seguro para producción.
+Es relevante ahora porque demuestra una vía práctica de compresión de MoE mediante puntuación de enrutamiento (REAP, arXiv:2510.13999) con validación explícita de formato de tool calling y de tareas multi-paso, algo poco habitual en modelos podados que circulan por la comunidad. El autor la etiqueta explícitamente como "artefacto de investigación", sin pruebas de seguridad ni de producción completas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (92 capas MoE, 448 de 896 expertos enrutados por capa tras poda REAP) |
-| Parametros totales | no disponible (el repo pesa 370,8 GB en safetensors) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 en los tensores de expertos (`weight_packed` y `weight_scale` para `w1`, `w2` y `w3`) |
-| Idiomas soportados | no disponible |
-| Licencia | Kimi K3.1 Pro (`license: other`, `license_name: kimi-k3.1-pro`) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer MoE con capas MoE de expertos enrutados (448 de 896 expertos por capa, 92 capas MoE); tipo de atención no disponible |
+| Parametros totales | No disponible (el recuento de parámetros de la plataforma no está verificado; la model card no publica el conteo total) |
+| Parametros activos | 448 expertos enrutados por capa sobre 896; el número de parámetros activos en inferencia no está disponible |
+| Longitud de contexto | 131.072 tokens (valor usado en evaluación con vLLM); el contexto máximo nativo del modelo base no está publicado aquí |
+| Tipos de cuantizacion | Pesos MXFP4 preexistentes (propios del modelo base) conservados para los expertos retenidos; sin GGUF ni cuantizaciones de la comunidad en el repositorio |
+| Idiomas soportados | No disponible (la model card no enumera idiomas) |
+| Licencia | OpenMDW 1.1 para las contribuciones de Marin; Kimi K3.1 Pro License para los pesos |
+| Formato de pesos | safetensors (librería transformers, código personalizado kimi_k31) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una versión podada de Kimi-K3.1-Pro, un transformer con mezcla de expertos (MoE) de 92 capas. Cada capa conserva 448 de los 896 expertos enrutados originales, seleccionados con el criterio REAP: para cada experto se calcula la media, sobre los tokens enrutados a él, del producto entre el valor de la puerta del router (top-k renormalizado a suma uno) y la norma L2 de la salida latente del experto. Los expertos conservados se renumeran en orden ascendente de origen y sus tensores MXFP4 (`weight_packed`, `weight_scale`) son byte-idénticos al checkpoint upstream; `gate.weight` y `gate.e_score_correction_bias` conservan las filas correspondientes y `num_experts` pasa a 448. El archivo `reap_manifest.json` registra por capa qué expertos upstream se mantuvieron, lo que permite recortar otra ratio de retención sin recalcular la saliencia.
+El modelo hereda la arquitectura de Kimi K3.1 Pro: un transformer con 92 capas MoE, cada una con 896 expertos enrutados. REAP50 v2 aplica poda estructurada de expertos puntuando cada experto por la media del peso de enrutamiento renorm alizado multiplicado por la norma L2 de su salida, agregada sobre los tokens que le fueron enrutados. En cada capa se conservan los 448 expertos con mayor puntuación, manteniendo sus pesos y escalas MXFP4 originales y las filas del router correspondientes. Los índices originales de los expertos se registran en `reap_manifest.json` (SHA-256 `9be0edbc99e96df9d2f352230e9d06c41b55d319359ce235cb410ac8abea3fe2`).
 
-La calibración se realizó con prompts del pool de tareas semilla de Marin (68 fuentes, con peso hacia las familias del mix de RL rollout: SWE-rebench, CLI-Gym, FACET-Terminal, ProgramGym, SiliconGym, EnigmaDecrypt, TaskTrove, Nemotron-RL, instruction following, tool scale, When2Call, AdvancedIF), renderizados con la plantilla del tokenizador del checkpoint, 256 tokens por secuencia. La pasada de puntuación capturó el enrutamiento y el latente de cada bloque MoE desde una instancia servida del modelo completo (expert parallelism sobre 16 GPU GB200) y los reprodujo offline contra los expertos empaquetados. Se midieron 75.026 de 83.328 celdas (capa, experto), con una mediana de 60 tokens enrutados por experto; los expertos sin tokens capturados no tienen medición y los tokens cuyos valores de puerta seleccionados se desbordaban a cero se descartaron en lugar de puntuarse como infinitamente salientes.
+La calibración se hizo con 357 trayectorias generadas por el modelo completo: 261 agénticas y 96 de chat. El replay cubrió 24.609.342 TIDs de token en 1.648 secuencias, con el 98,08 % de los tokens provenientes de trayectorias agénticas. Se conservaron declaraciones de herramientas, razonamiento, llamadas nativas de Kimi y resultados de herramientas cuando estaban presentes. Las 20 tareas agénticas de evaluación quedaron reservadas fuera del conjunto de calibración. No se indica si hubo posteriores etapas de RLHF o DPO propias de esta variante.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante la librería `transformers` con código personalizado (`kimi_k31`).
-- Razonamiento y matemáticas: el modelo obtiene 0,9713 en math500 y 0,9350 en gsm8k según las mediciones del autor.
-- Conocimiento general: 0,8339 en mmlu, 0,8808 en boolq, 0,8551 en arc-easy, 0,8050 en piqa y 0,8291 en winogrande.
-- Generación de código: 0,4512 en humaneval, un resultado bajo para un modelo de este tamaño.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está informado en el repositorio).
-- Tool calling, agentes y razonamiento multi-paso: no documentados en la model card, aunque la calibración de la poda se hizo sobre familias de tareas que incluyen tool scale, When2Call y instruction following.
-- Modo de razonamiento extendido (etiquetas think): no documentado en el repositorio.
+- Generación de texto condicional en modo chat multi-turno, con 131.072 tokens de contexto en la configuración de evaluación.
+- Razonamiento agéntico multi-paso: 18 de 20 tareas agénticas reservadas superadas, incluyendo 8/10 de math_tir, 5/5 de SWE-Rebench y 5/5 de CLI-Gym.
+- Llamadas a herramienta nativas en formato Kimi, con parser `kimi_k3` en vLLM; 255 de 256 llamadas parseadas, todas con JSON válido según el esquema.
+- Resolución de tareas de edición de código y de terminal (SWE-Rebench, CLI-Gym).
+- Razonamiento matemático evaluado en Math500 (resultado cualitativo: mejora respecto a la variante v1).
+- Capacidades multilingües: sin datos publicados en la model card.
+- Atributos de generación: temperatura 0,6 y top-p 0,95 en la configuración del repositorio, con el token de fin de turno de Kimi incluido en la lista EOS.
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre compresión de MoE: el modelo sirve como caso de estudio reproducible de poda REAP al 50 % sobre un MoE de 92 capas, con manifiesto de expertos conservados y métricas de calibración publicadas.
-- Evaluación comparativa de poda: permite medir la degradación entre el modelo completo y su versión podada usando los mismos benchmarks (mmlu, gsm8k, math500, humaneval) para estudiar qué capacidades resisten mejor el recorte de expertos.
-- Servido con vLLM en clústeres de GPU: el autor indica que vLLM 0.36.0rc1.dev373+g4bbd03628 soporta la arquitectura `kimi_k3` sin cambios para la forma podada, ya que el runner MoE lee `num_experts` y los mismos nombres de tensor por experto; es adecuado para experimentos de serving con TP4 x PP2 sobre nodos GB200.
-- Exploración de ratios de retención alternativos: a partir de `reap_manifest.json` se pueden derivar variantes con otra fracción de expertos sin repetir la pasada de saliencia, útil para estudiar la curva calidad-tamaño.
-- Generación de texto y respuesta a preguntas en pipelines de investigación: con los resultados en mmlu, boolq y winogrande, el modelo puede emplearse en tareas de comprensión y QA dentro de entornos de laboratorio, siempre con validación propia.
-- Razonamiento matemático en entornos controlados: gsm8k (0,9350) y math500 (0,9713) lo hacen apto para prototipos de resolución de problemas aritméticos y matemáticos, aunque el autor advierte que el modelo no está probado para producción.
+- Pilotos de agentes de codificación autónoma sobre repositorios: el modelo resuelve tareas de modificación de código (5/5 en SWE-Rebench) con tool calling nativo, lo que permite integrarlo en centros de evaluación tipo SWE-bench antes de desplegarlo en pipelines internos de resolución de incidencias.
+- Automatización de operaciones por línea de comandos: 5/5 en CLI-Gym sugiere uso en agentes que ejecutan comandos en terminal y leen su salida; adecuado para tareas de diagnóstico y remediación que exigen varios pasos consecutivos.
+- Generación de llamadas a función en servicios backend: al mantener 255/256 llamadas parseables, puede integrarse tras un gateway que valide JSON contra el esquema antes de disparar la acción.
+- Investigación comparativa de poda de MoE: el repositorio ofrece el manifiesto de mapeo de expertos y dos versiones (v1 y v2) con resultados emparejados, útil para reproducir trabajo experimental sobre puntuación de enrutamiento.
+- Prototipado de asistentes con contexto largo (131.072 tokens) en entornos con presupuesto de GPU limitado: permite probar prompts que incluyen documentación extensa o historiales largos de herramientas sin servir el modelo original completo.
+- Evaluación de formatos de tool calling con vLLM: el repositorio declara las banderas necesarias (`--enable-auto-tool-choice --tool-call-parser kimi_k3`) y sus tasas de parseo, por lo que sirve como banco de pruebas para el parser de Kimi K3 antes de llevar un modelo mayor a producción.
 
 ## Benchmarks y rendimiento
 
-Medidos por el autor sobre el checkpoint podado, servido con TP4 x PP2 en dos nodos GB200 con vLLM `0.36.0rc1.dev373+g4bbd03628`. Los números se recalcularon a partir de los veredictos por ítem del harness de evaluación.
+Resultados de la evaluación emparejada publicada en la model card:
 
-| Benchmark | Ítems evaluados | Precisión |
-|---|---|---|
-| mmlu | 64.327 | 0,8339 |
-| hellaswag | 45.247 | 0,6853 |
-| boolq | 12.467 | 0,8808 |
-| gsm8k | 6.234 | 0,9350 |
-| arc-easy | 9.314 | 0,8551 |
-| arc-challenge | 4.404 | 0,6748 |
-| piqa | 4.892 | 0,8050 |
-| winogrande | 3.622 | 0,8291 |
-| math500 | 1.882 | 0,9713 |
-| humaneval | 441 | 0,4512 |
-| truthfulqa | 2.447 | 0,3412 (no fiable) |
-| openbookqa | 1.448 | 0,3522 (no fiable) |
-| lambada | 0 de 17.666 evaluados | no informado (no fiable) |
+| Evaluacion | Kimi K3.1 Pro completo | REAP50 v1 | REAP50 v2 |
+|---|---:|---:|---:|
+| Tareas agenticas reservadas | 17/20 | 7/20 | 18/20 |
+| Llamadas a herramienta parseadas por vLLM | 256/256 | 186/256 | 255/256 |
+| Sanity de chat (media de 13 metricas) | 82,95 % | 76,02 % | 73,70 % |
+| WinoGrande | 26/32 | 27/32 | 23/32 |
 
-El autor advierte que truthfulqa, openbookqa y lambada no son fiables tal como se publican: los dos primeros están cerca del azar y discrepan de la convención de corrección del harness, y el tercero no produjo un formato de veredicto reconocible. No se han publicado resultados de benchmarks frente al modelo upstream completo en la información disponible.
+La comprobación de chat usó los mismos 416 ítems en los tres checkpoints (32 por benchmark). V2 mejora en Math500, empata con v1 en cinco benchmarks y puntúa más bajo en siete; la mayor caída respecto a v1 es WinoGrande (de 27/32 a 23/32). No se publican MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 370,8 GB en safetensors, lo que implica requisitos de memoria muy elevados para cargar el modelo completo.
-- Inferencia completa: el autor midió el checkpoint podado con TP4 x PP2 sobre dos nodos GB200 (16 GPU GB200 para la pasada de calibración del modelo completo con expert parallelism).
-- GPU recomendadas: GB200 para el tamaño completo; no se dispone de estimaciones para configuraciones menores.
-- GPU de consumo: no disponible; el tamaño del checkpoint hace inviable su carga en GPU de consumo sin cuantización adicional no documentada.
-- Despliegue: vLLM (versión 0.36.0rc1.dev373+g4bbd03628 o posterior con soporte `kimi_k3`); no se documentan opciones como llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El tamaño del repositorio es de 1.671,7 GB y la model card advierte que el recuento de parámetros no está verificado, por lo que no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- La evaluación se ejecutó con vLLM usando paralelismo de tensores 4 y paralelismo de pipeline 2, lo que implica al menos 8 GPU para el checkpoint evaluado.
+- GPU recomendadas: no disponible en la información publicada.
+- Encaje en GPU de consumo: no disponible; el tamaño del repositorio hace inviable un despliegue monorepo en una sola tarjeta.
+- Opciones de despliegue: vLLM con las banderas `--enable-auto-tool-choice --tool-call-parser kimi_k3`; el repositorio es de tipo transformers con código personalizado `kimi_k31`. No se mencionan GGUF, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kimi-K3.1-Pro-REAP50 | no disponible (370,8 GB en safetensors; 448 de 896 expertos por capa) | no disponible | mmlu 0,8339; gsm8k 0,9350; humaneval 0,4512 | Kimi K3.1 Pro | Hugging Face (penfever) |
-| moonshotai/Kimi-K3.1-Pro | no disponible | no disponible | no disponible en la información proporcionada | Kimi K3.1 Pro | Hugging Face (moonshotai) |
-| Otras variantes podadas de MoE con REAP | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Kimi-K3.1-Pro-REAP50 (v2) | No disponible (448/896 expertos por capa en 92 capas MoE) | 131.072 evaluados | 18/20 agenticas; 255/256 tool calls; 73,70 % sanity | OpenMDW 1.1 + Kimi K3.1 Pro License | Hugging Face, transformers |
+| Kimi-K3.1-Pro-REAP50 v1 (revision `5bab3858`) | Misma arquitectura, version anterior del manifiesto | No publicado | 7/20 agenticas; 186/256 tool calls; 76,02 % sanity | OpenMDW 1.1 + Kimi K3.1 Pro License | Hugging Face, revision histórica |
+| Kimi K3.1 Pro completo (`moonshotai`) | 896 expertos por capa en 92 capas MoE; total no publicado | No publicado en esta información | 17/20 agenticas; 256/256 tool calls; 82,95 % sanity | Kimi K3.1 Pro License | Hugging Face |
 
-La única comparación directa posible es con el modelo upstream Kimi-K3.1-Pro, del que este repositorio es una poda al 50 % de expertos por capa; no hay datos de rendimiento del upstream en la información proporcionada para cuantificar la pérdida.
+No se han identificado otros modelos podados comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que es un artefacto de investigación no probado ni evaluado adecuadamente y que no es necesariamente seguro; su uso en producción es bajo responsabilidad del usuario.
-- Riesgo de alucinación: no cuantificado; truthfulqa (0,3412) y openbookqa (0,3522) se publican como no fiables y cercanos al azar, lo que impide extraer conclusiones sobre veracidad.
-- Resultados de lambada ausentes: 0 de 17.666 ítems evaluados, sin veredicto reconocible.
-- humaneval en 0,4512 indica una capacidad de código limitada en esta versión podada.
-- Cobertura de calibración incompleta: 75.026 de 83.328 celdas (capa, experto) medidas; los expertos sin tokens capturados no tienen medición y su retención o descarte no está respaldada por datos.
-- Licencia restrictiva: Kimi K3.1 Pro (`license: other`), heredada sin cambios; deben revisarse sus términos antes de cualquier uso comercial.
-- Idiomas soportados no documentados, lo que impide garantizar cobertura multilingüe.
-- Longitud de contexto no documentada.
-- La configuración de generación se reescribió según la convención de publicación de Marin (`do_sample`, `temperature` 0,6, `top_p` 0,95, lista `eos_token_id` con el token de fin de turno), distinta de la del upstream.
-- Los agregados de la ejecución de evaluación estaban vacíos en los registros originales (marin#13698); los números publicados se recalcularon desde veredictos por ítem.
+- El autor declara que es un artefacto de investigación "no probado ni evaluado adecuadamente" y "no necesariamente seguro"; el uso en producción queda a riesgo del usuario.
+- La poda degrada la sanity de chat respecto al modelo completo (73,70 % frente a 82,95 %) y respecto a la propia v1 (76,02 %), con caídas en siete de trece benchmarks.
+- WinoGrande cae de 27/32 en v1 a 23/32 en v2, la mayor regresión entre variantes.
+- En la evaluación agéntica, una de las 256 llamadas alcanzó el límite de longitud de salida en una petición financiera de primer turno, lo que indica riesgo de bucles o respuestas truncadas en prompts concretos.
+- Aviso de sesgos: no se publican análisis de sesgo para esta variante; al derivar del modelo base, hereda los suyos.
+- Riesgo de alucinación: no evaluado específicamente; la sanity de chat es parcial y muestral (32 ítems por benchmark).
+- Idiomas soportados: no disponibles; no hay garantías documentadas de cobertura multilingüe.
+- Restricciones de licencia: los pesos están bajo la Kimi K3.1 Pro License, por lo que las condiciones comerciales dependen de ese texto y no solo de OpenMDW 1.1; debe revisarse antes de uso comercial.
+- Compatibilidad: requiere código personalizado (`kimi_k31`) en transformers y, para tool calling nativo, el parser `kimi_k3` de vLLM; otros motores de inferencia no están documentados.
+- El recuento de parámetros no está verificado; planificar el hardware a partir de las 1.671,7 GB del repositorio sin validar la distribución real de pesos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/penfever/Kimi-K3.1-Pro-REAP50
-- Modelo upstream: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Paper REAP: arXiv 2510.13999
-- Issue de Marin sobre los agregados de evaluación: https://github.com/marin-community/marin/issues/13698
+- Repositorio en Hugging Face: https://huggingface.co/penfever/Kimi-K3.1-Pro-REAP50
+- Revisión anterior (v1): https://huggingface.co/penfever/Kimi-K3.1-Pro-REAP50/tree/5bab385893e7480668371cf8ac2e6b4b92fe4b9e
+- Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
+- Artículo REAP: https://arxiv.org/abs/2510.13999

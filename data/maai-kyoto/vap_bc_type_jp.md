@@ -2,98 +2,95 @@
 
 ## Resumen
 
-MaAI VAP-BC-Type (japonés, Mimi 12,5 Hz) es un modelo de predicción en tiempo real del momento de emisión de *backchannels* (señales de escucha activa como «un», «hai» o «ee») y de su tipo latente en diálogo hablado en japonés. Lo desarrolla el grupo MaAI de Kioto y se integra en su framework de código abierto MaAI, orientado a agentes conversacionales con comportamiento de escucha natural.
+MaAI VAP-BC-Type (japonés, v3 y v2) es un conjunto de modelos de predicción en tiempo real del momento y el tipo de *backchannel* (interjecciones de escucha como "un", "hai" o "e") en diálogo hablado japonés, desarrollados por MaAI-Kyoto. Su enfoque no se limita a clasificar palabras superficiales: emplea Voice Activity Projection (VAP) para predecir un espacio latente interpretable de 8 clústeres que combina la forma superficial (dinámica de Mimi centrada en el hablante) con 16 dimensiones de prosodia normalizada por hablante (altura y contorno de F0, duración, sonoridad, repetición de sílabas y calidad de voz).
 
-A diferencia de un clasificador superficial de palabras, el modelo proyecta cada backchannel sobre un espacio latente interpretable de 8 clústeres (C1–C8) que combina la forma superficial (dinámica de hablante en el espacio de Mimi) con 16 dimensiones de prosodia normalizada por hablante (altura y contorno de F0, duración, sonoridad, repetición de sílabas y calidad de voz). El resultado es una predicción con semántica pragmática explícita: desde un «continuador» sutil de 0,26 s hasta una reacción de sorpresa ascendente de 0,80 s.
+El paquete ofrece tres variantes v3 (small, medium y medium+) con distintos codificadores acústicos (CPC12, Mimi de 9 capas y Mimi de 9 capas más ASR en streaming Nemotron 0.6B), todas con 30 segundos de contexto, más un checkpoint v2 de Mimi con 20 segundos de contexto. Los modelos están pensados para integrarse en el framework MaAI y permiten tanto la predicción en línea en CPU (desde ~7 ms por trama en la variante small hasta ~60 ms en medium+) como la codificación de clips de backchannel en el mismo espacio latente de 48 dimensiones.
 
-El checkpoint principal contiene 4,16 M de parámetros entrenables (Transformer y cabezas) sobre un codificador de audio Mimi congelado de Kyutai a 12,5 Hz, con una ventana de contexto de 20 s (configurable mediante `context_len_sec`). Su relevancia actual radica en que resuelve un problema poco cubierto en agentes de voz: decidir *cuándo* y *cómo* interrumpir con una señal de escucha, no solo qué decir.
+Su relevancia radica en el modelado fino de la temporalidad y la prosodia de los turnos de escucha, un elemento crítico para agentes conversacionales hablados en japonés que necesitan reaccionar de forma natural y adecuada pragmáticamente (confirmación, sorpresa, acuerdo enfático o escucha contemplativa). El repositorio pesa 0,3 GB y se publica bajo licencia MIT.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal de doble vía (intra-canal + cross-canal) sobre embeddings de Mimi congelado |
-| Parametros totales | 4,16 M entrenables (pesos de Mimi congelados excluidos del cómputo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 20 s configurable (`context_len_sec=20`), a 12,5 Hz |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`; no se publican variantes GGUF ni cuantizadas) |
-| Idiomas soportados | japonés (ja) |
-| Licencia | MIT (pesos y metadatos); Mimi subyacente bajo CC BY 4.0 |
-| Formato de pesos | PyTorch `.pt` (carga segura con `torch.load(..., weights_only=True)`) |
+| Arquitectura | Modelos VAP (Voice Activity Projection) sobre codificadores acústicos congelados (Mimi, CPC12 o Mimi + Nemotron ASR en streaming) con cabeza de predicción de clúster latente de backchannel (K=8) y espacio de embeddings de 48 dimensiones |
+| Parámetros totales | No disponible de forma explícita; los checkpoints v3 medium+ pesan ~187 MB, medium ~84 MB y small ~18 MB. El codificador Nemotron ASR 0.6B se descarga por separado |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 30 s en v3; 20 s en v2 |
+| Tipos de cuantización | No disponible (checkpoints en PyTorch `.pt`) |
+| Idiomas soportados | Japonés (ja) |
+| Licencia | MIT (pesos y metadatos del repositorio). Codificadores de terceros con licencias propias: CPC_audio, `kyutai/mimi` (CC BY 4.0) y `nvidia/nemotron-3.5-asr-streaming-0.6b` (OpenMDW-1.1) |
+| Formato de pesos | PyTorch `.pt` (cargables con `torch.load(..., weights_only=True)`); metadatos en `.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `kyutai/mimi` preentrenado y **sin fine-tuning** a 12,5 Hz, del que toma embeddings continuos pre-cuantizador de 512 dimensiones. Sobre ellos aplica un backbone compuesto por `LayerNorm(512) -> Linear(512→256) -> GELU`, un Transformer causal intra-canal de 1 capa y un Transformer causal cross-canal de 3 capas (`dim=256`, 4 cabezas). La salida se reparte en cuatro cabezas de doble flujo `[x, x1, x2]`: clasificación de tipo latente en 8 clases (`bc_cluster_head`), regresión de embedding latente L2-normalizado de 48 dimensiones (`bc_emb_head`), predicción temporal con 0,5 s de antelación (`bc_head`) y detección en el fotograma actual (`bc_detect_head`).
+Los modelos siguen el paradigma Voice Activity Projection: a partir de la representación acústica continua del interlocutor, predicen la actividad del oyente (qué tipo de backchannel emitirá y cuándo) y lo proyectan en un espacio latente de 8 clústeres con interpretación pragmática y prosódica documentada. Las variantes v3 varían en el codificador congelado: `small` usa CPC12 (d=256), `medium` usa las 9 capas de Mimi (d=512) y `medium+` combina Mimi (d=768) con un ASR Nemotron en streaming de 0.6B. Todas manejan 30 segundos de contexto, y el checkpoint v2 utiliza la capa final de Mimi sin ajuste fino con 20 s de contexto.
 
-El entrenamiento se realizó sobre el corpus de diálogo japonés por Zoom `zoom2025-JPN` con partición disjunta por hablante, aplicando `event_norm` (balanceo por longitud de evento 1/L) y objetivos suaves `hybrid_ce_kl`. Los pesos se obtuvieron por autodestilación desde un ensamble de 5 modelos entrenados únicamente con Mimi preentrenado: no se usó en ningún momento Mimi fine-tuneado, ni en entrenamiento ni en inferencia. En test held-out (4.714 eventos en 31 sesiones no vistas, con forma de onda estéreo cruda) el modelo alcanza un F1 de evento temporal de 0,4577 y una exactitud de tipo por segmento completo del 40,20 % (Macro-F1 0,3911, Top-2 59,61 %), frente a un azar del 12,5 % y una clase mayoritaria del 17,25 %.
+La definición de los clústeres (C1–C8) parte de información combinada: forma superficial (estadísticas de dinámica de Mimi centradas en el hablante, con las palabras superficiales más frecuentes por clúster) y 16 dimensiones de prosodia normalizada por hablante (altura y contorno de F0, duración, sonoridad, repeticiones y calidad de voz). Los perfiles se publican en `bc_type_clusters_jp.json`. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición completa del corpus ni etapas de RLHF o DPO; el conjunto de evaluación held-out citado es `zoom2025-JPN`, con 4.714 eventos de backchannel procedentes de 31 sesiones no vistas.
 
 ## Capacidades
 
-- Predicción en tiempo real del instante de inicio de un backchannel con 0,5 s de antelación.
-- Clasificación en 8 tipos latentes con etiquetas pragmáticas en japonés e inglés (continuador sutil, reconocimiento claro, interés/sorpresa, confirmación nítida, acuerdo firme, acuerdo repetido, escucha profunda, aviso instantáneo).
-- Regresión a un espacio de embedding continuo de 48 dimensiones L2-normalizado, lo que permite comparar similitud coseno entre backchannels.
-- Codificación de clips de audio de backchannel al mismo espacio latente mediante `BackchannelEncoder(lang="jp")`.
-- Detección del fotograma actual (`bc_detect_head`) además de la predicción futura.
-- Integración nativa con el framework MaAI mediante `Maai(mode="bc_type", lang="jp", model_type="normal-ver2", frame_rate=12.5)`.
-- Sin capacidades de generación de texto, tool calling, agentes multi-paso ni visión: es un modelo de señal de audio especializado.
+- Predicción en tiempo real del momento de aparición de un backchannel y de su tipo latente (uno de 8 clústeres) en diálogo hablado japonés.
+- Clasificación interpretable de backchannels combinando palabras superficiales y prosodia.
+- Codificación de clips de audio de backchannel en un espacio latente común de 48 dimensiones (`BackchannelEncoder`), que permite comparar y agrupar emisiones.
+- Interpretación semántica posterior de la salida mediante `interpret_bc_type(result, top_k=3)`.
+- Integración directa en el framework MaAI con entrada de micrófono o flujos de audio en Python.
+- Modos de operación variables según el tamaño del modelo: desde ~7 ms por trama en CPU (small) hasta ~60 ms por trama (medium+).
+- Modelado multimodal de señal acústica y prosodia normalizada por hablante.
+- No se menciona soporte de tool calling, capacidades de agente, visión ni audio más allá de la propia señal de voz.
 
 ## Casos de uso
 
-- Agentes de voz conversacionales: el modelo decide en tiempo real cuándo emitir un backchannel en una conversación japonés-hablante, usando la ventana de 20 s para anticipar el turno con 0,5 s de margen.
-- Atención al cliente automatizada en japonés: un bot telefónico puede emitir señales de escucha calibradas (por ejemplo, C5 para acuerdo firme o C7 para escucha reflexiva) en lugar de interrumpir con respuestas verbales completas.
-- Sistemas de diálogo con avatares o agentes encarnados: la clasificación en 8 clústeres permite seleccionar la animación facial o gestual correspondiente al tipo de backchannel (duración, contorno de F0, sonoridad).
-- Evaluación de calidad de diálogo: `BackchannelEncoder` permite proyectar clips reales al espacio latente de 48 dimensiones y medir similitud coseno con la predicción del modelo para auditar la naturalidad de un agente.
-- Análisis de corpus de reuniones: procesar grabaciones de Zoom y etiquetar automáticamente los backchannels por tipo pragmático y prosodia, generando estadísticas de estilo conversacional por hablante.
-- Sistemas de escucha activa en entornos de accesibilidad: un asistente puede acompañar a un usuario con señales mínimas de atención (C1, C8) sin invadir el turno de palabra.
-- Investigación en interacción multimodal: el espacio latente interpretable con perfiles de prosodia en z-scores sirve como base para estudiar la relación entre forma acústica y función pragmática en japonés.
+- Agentes conversacionales hablados en japonés: los modelos proporcionan a un sistema de diálogo la señal de cuándo el usuario espera un backchannel y qué tipo es el más adecuado (C2 confirmación, C3 interés, C6 acuerdo enfático), lo que permite emitir interjecciones en el instante correcto y con el contorno prosódico adecuado.
+- Atención al cliente automatizada: con 30 s de contexto acústico, un operador virtual puede escuchar tramos largos del cliente sin interrumpir y responder solo con backchannels apropiados cuando la prosodia indica baja o alta demanda de atención.
+- Evaluación de calidad de interacción en estudios de diálogo: los clústeres latentes permiten medir si un sistema refleja escucha atenta, similar a los criterios pragmáticos usados por anotadores humanos, lo cual resulta útil para evaluar agentes conversacionales frente a diálogos reales.
+- Investigación en interacción por turnos: los 8 clústeres interpretables con estadísticas prosódicas brindan variables cuantificables (duración, F0, sonoridad) para analizar patrones de escucha en función del hablante o del contexto.
+- Herramientas de accesibilidad y traducción simultánea: detectar de forma proactiva cuándo un hablante hace una pausa o emite un backchannel ayuda a segmentar y anotar grabaciones de conversaciones en japonés.
+- Generación de datasets de backchannel sintético: el espacio latente de 48 dimensiones permite recuperar clips reales cercanos a una intención o prosodia deseada, ofreciendo un mecanismo de selección para sistemas de síntesis o para sistemas text-to-speech de backchannel.
+- Sistemas de asistentes por voz con soporte para japonés específicamente, donde las reglas de turn-taking son distintas de las de idiomas occidentales.
+- Análisis offline de corpus: `BackchannelEncoder` codifica clips y metadatos en el mismo espacio latente para comparaciones y clustering sobre colecciones ya existentes.
 
 ## Benchmarks y rendimiento
 
-Resultados en test held-out (4.714 eventos, 31 sesiones no vistas, forma de onda estéreo cruda):
+Resultados en el conjunto de prueba held-out `zoom2025-JPN` (4.714 eventos de backchannel, 31 sesiones no vistas):
 
-| Metrica | Resultado |
-|---|---|
-| F1 de evento temporal | 0,4577 |
-| Exactitud de tipo, segmento completo | 40,20 % |
-| Macro-F1 de tipo, segmento completo | 0,3911 |
-| Top-2 de tipo, segmento completo | 59,61 % |
-| Exactitud de tipo, pre-onset estricto (≤ 0,5 s antes del inicio) | 30,59 % |
-| Macro-F1 de tipo, pre-onset estricto | 0,2920 |
-| Top-2 de tipo, pre-onset estricto | 50,53 % |
-| Perplejidad de tipo, pre-onset estricto | 6,244 |
-| Similitud coseno del embedding 48-d (completo / pre-onset) | 0,3598 / 0,3103 |
+| Variante | `model_type` / `size` | Codificador | Timing F1 ↑ | Full Acc / MF1 ↑ | Pre-onset (≤ 0,5 s) Acc / MF1 ↑ | Pre-onset PPL ↓ | Emb Cos ↑ |
+|---|---|---|---|---|---|---|---|
+| v3 `medium+` | `ver3` / `medium+` | Mimi (9 capas) + Nemotron ASR | 0,5330 | 42,24 % / 0,4125 | 33,05 % / 0,3166 | 5,891 | 0,4360 |
+| v3 `medium` | `ver3` / `medium` | Mimi (9 capas) | 0,5242 | 41,90 % / 0,4143 | 31,63 % / 0,3051 | 6,018 | 0,4209 |
+| v3 `small` | `ver3` / `small` | CPC12 | 0,5176 | 42,28 % / 0,4175 | 32,14 % / 0,3070 | 6,047 | 0,4202 |
+| v2 | `normal-ver2` | Mimi (capa final, sin FT) | 0,4577 | 40,20 % / 0,3911 | 30,59 % / 0,2920 | 6,244 | 0,3598 |
 
-Referencias del propio autor: azar 12,5 % y clase mayoritaria 17,25 % para la clasificación de tipo.
+No se han publicado resultados de benchmarks en la información disponible de otros modelos comparables ni del tipo MMLU, HumanEval o GSM8K, que no serían aplicables a un modelo de este tipo. Los resultados muestran una mejora consistente de v3 frente a v2 en todas las métricas, con ventajas más marcadas en `Timing F1` y `Emb Cos`.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el checkpoint principal ocupa unos 16 MB, por lo que cabe holgadamente en cualquier GPU consumer; el coste dominante es el codificador Mimi congelado, que añade unos cientos de MB en precisión completa.
-- GPU recomendadas: no se especifican; el ejemplo oficial de la model card usa `device="cpu"`, lo que indica que la inferencia en CPU es viable a 12,5 Hz.
-- Cabe en GPU consumer: sí, en cualquier tarjeta con unos pocos GB de VRAM (GTX 1060, RTX 3060, RTX 4090, etc.).
-- Opciones de despliegue: paquete `maai` de Python con backends ONNX y PyTorch para Mimi; no se publican integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explícita; los propios pesos del repo van de ~18 MB (small) a ~187 MB (medium+), de modo que la cabeza predictiva cabe holgadamente en CPU y GPU de consumo, pero a este coste hay que añadir los codificadores acústicos descargados por separado (el ASR Nemotron tiene 0,6B parámetros en `medium+`).
+- En CPU la inferencia en tiempo real está explícitamente soportada en las v3: ~7 ms por trama en `small`, ~22 ms por trama en `medium` y ~60 ms por trama en `medium+`.
+- GPU recomendadas: no recomendadas específicamente en la información disponible; por consumo de memoria de los pesos y del codificador, cualquier GPU de consumo moderna (RTX 30/40 series o superiores) es sobrada para los checkpoints publicados. En `medium+` habría que considerar la memoria adicional del ASR 0.6B, que es pequeño para cualquier GPU actual.
+- Opciones de despliegue: el propio framework `maai` (instalación y librería de Python; `Maai(...)`), con ejecución en `device="cpu"`; no se documentan soportes específicos de vLLM, llama.cpp, Ollama ni TGI, que no serían de aplicación a este formato de pesos `.pt`.
+- Latencia y throughput: latencia documentada por trama entre 7 ms y 60 ms en CPU según variante; no se proporcionan cifras de throughput agregado ni latencias en GPU.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas frente a otros modelos de predicción de backchannel en la información disponible. Como referencia estructural, el único componente externo identificable es `kyutai/mimi` (codificador de audio a 12,5 Hz, licencia CC BY 4.0), que aquí se usa congelado y no como modelo comparable en la misma tarea.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia |
-|---|---|---|---|---|
-| MaAI VAP-BC-Type (jp) | 4,16 M entrenables | 20 s a 12,5 Hz | Timing y tipo de backchannel | MIT |
-| Alternativas de la misma tarea | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables de predicción de backchannel con VAP o de la misma categoría (mismo tamaño o misma tarea). En la documentación del propio repositorio la única comparativa disponible es la interna entre variantes v2 y v3 (presentada en la sección de benchmarks). Para referencias externas relacionadas se enlazan los codificadores acústicos usados: Mimi (`kyutai/mimi`) y Nemotron ASR en streaming (`nvidia/nemotron-3.5-asr-streaming-0.6b`), pero su cometido (codificación/ASR general) no es equivalente al de un modelo de predicción de backchannel.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con diálogo japonés por Zoom: el rendimiento fuera de ese dominio (otros idiomas, audio telefónico, ruido ambiental) no está validado.
-- La exactitud de tipo es moderada (40,20 % en segmento completo y 30,59 % en pre-onset estricto); no debe usarse como clasificador fiable en producción sin umbrales de confianza o validación propia.
-- El F1 de evento temporal de 0,4577 implica una tasa apreciable de falsos positivos y negativos en la detección del instante de inicio.
-- Riesgo de sesgo por hablante y dominio: la partición es disjunta por hablante, pero el corpus proviene de un único escenario (Zoom 2025) y de un número limitado de sesiones (31 en test).
-- La licencia MIT cubre los pesos y metadatos del repositorio, pero el uso de `kyutai/mimi` (CC BY 4.0) exige atribución y el cumplimiento de sus condiciones.
-- El repositorio figura con 0 descargas y 0 likes y un tamaño de 0,0 GB en la información de Hugging Face, lo que sugiere un artefacto recién publicado y sin validación comunitaria.
-- No hay variantes cuantizadas ni formatos alternativos a PyTorch `.pt`, lo que limita su despliegue en entornos que no usen el paquete `maai`.
+- Cortes y entrenamiento sólo en japonés (`ja`); no se garantiza su comportamiento en otros idiomas.
+- Es un modelo de predicción de eventos muy concretos (8 clústeres de backchannel); no es un generador de texto o audio: la salida es una distribución sobre clústeres y una ventana temporal.
+- Los clústeres tienen etiquetas y perfiles prosódicos publicados, pero su interpretación pragmática se ha fijado mediante análisis estadístico de prosodia y formas superficiales; existe riesgo de que la asignación sea dependiente del corpus `zoom2025-JPN` y de que los matices de otros hablantes queden fuera.
+- Los resultados de evaluación son modestos en exactitud (en torno al 42 % en Full Acc, MF1 ~0,41 y `Timing F1` ~0,52-0,53), lo que indica que la predicción tipo-level no es perfecta y debe usarse con umbrales y estrategias de suavizado.
+- Depende de codificadores externos (CPC_audio, Mimi con CC BY 4.0 y Nemotron con OpenMDW-1.1) descargados aparte; las condiciones de uso comercial de esos codificadores son las de sus respectivas licencias y hay que revisarlas antes de producción, aunque los pesos del repo son MIT.
+- En `medium+` la combinación con ASR en streaming suma dependencias adicionales (Nemotron) y reduce la velocidad, con latencia documentada mayor (~60 ms/trama en CPU).
+- Los pesos del repo están en `.pt`, no en formatos GGUF ni safetensors; el despliegue fuera del framework `maai` requeriría cargar directamente los módulos de PyTorch.
+- Popularidad y madurez muy bajas (0 descargas y 0 likes en el momento de redacción de la ficha) y actualización reciente; conviene revisar cambios de interfaz y compatibilidad con versiones de `maai`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/maai-kyoto/vap_bc_type_jp
-- Repositorio MaAI: https://github.com/MaAI-Kyoto/MaAI
-- Codificador Mimi de Kyutai: https://huggingface.co/kyutai/mimi
+- Repositorio del framework MaAI: https://github.com/MaAI-Kyoto/MaAI
+- Codificador Mimi: https://huggingface.co/kyutai/mimi
+- Codificador CPC_audio: https://github.com/facebookresearch/CPC_audio
+- ASR Nemotron en streaming: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
+- Fichas de clústeres: `bc_type_clusters_jp.json` dentro del repositorio de Hugging Face
+- No se han encontrado en la búsqueda web papers, blog posts ni demos adicionales asociados a este modelo.

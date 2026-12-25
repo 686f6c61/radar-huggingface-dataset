@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-HappyGuy-LoRA es un adaptador LoRA/QLoRA de PEFT publicado por el usuario wesjos sobre el modelo base Muse-Glimmer-1.5-30B, en su variante pre-cuantizada en 4 bits (bnb-NF4) de Unsloth. Su proposito es ajustar el estilo de respuesta del modelo para que sea "mas feliz en el trabajo": un tono mas calido y un uso notablemente mayor de emojis durante la generacion, sin alterar las capacidades subyacentes del modelo base.
+Muse-Glimmer-1.5-30B-HappyGuy-LoRA es un adaptador LoRA publicado por el usuario wesjos sobre el modelo base unsloth/Muse-Glimmer-1.5-30B, una variante multimodal de 30.000 millones de parametros del modelo Muse-Glimmer 1.5 distribuida por Unsloth en cuantizacion bnb NF4. El adaptador no busca mejorar capacidades tecnicas sino modificar el estilo de respuesta: el autor lo describe como un ajuste que hace al modelo "mas feliz en el trabajo", con un tono mas calido y un uso notablemente mayor de emojis en sesiones de agente.
 
-El adaptador ocupa 588 MB en fp32 (147,1 millones de parametros LoRA, de los cuales 117,5 millones son efectivos sobre el LM de texto) y se distribuye como un repositorio PEFT que se carga encima del base con `PeftModel.from_pretrained`. El modelo base es un modelo multimodal de 30.000 millones de parametros con soporte para chino e ingles, y el adaptador conserva esa base multimodal (incluye entradas LoRA en `vision_tower` que PEFT guarda pero que el LM de texto no utiliza).
+El entrenamiento se realizo con QLoRA sobre GPU de consumo (una unica RTX 4090), lo que lo convierte en un ejemplo practico de personalizacion de un modelo de 30B en hardware asequible. Se distribuye como adaptador PEFT independiente de 588 MB en fp32, con 147,1 millones de parametros LoRA de los cuales 117,5 millones son efectivos sobre el modelo de lenguaje; el resto corresponde a entradas q/k/v del modulo de vision que PEFT guarda pero que el LM de texto no utiliza.
 
-Es relevante ahora porque demuestra un flujo de personalizacion ligero (QLoRA sobre un base 4-bit) que permite modificar el comportamiento estilistico de un modelo grande sin reentrenar ni fusionar pesos, y porque ofrece una variante GGUF hermana para su uso directo en llama.cpp con `llama-server --lora` y escala ajustable en tiempo de ejecucion.
+Su relevancia es acotada pero ilustrativa: muestra el flujo completo de ajuste ligero con Unsloth y PEFT sobre un modelo multimodal, y ofrece una via de despliegue tanto con Transformers (cargando el adaptador sobre la base 4-bit) como con llama.cpp mediante un repositorio hermano en formato GGUF. La licencia Apache-2.0 facilita su reutilizacion, aunque el modelo base incluye una USAGE_POLICY propia que conviene revisar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA/QLoRA (PEFT) sobre transformer multimodal Muse-Glimmer 1.5 |
-| Parametros totales | 147,1 M en el adaptador (117,5 M efectivos sobre el LM de texto); base de 30 B |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Base en bnb-NF4 (4 bits); adaptador en fp32; variante GGUF en repo hermano |
-| Idiomas soportados | zh, en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT); GGUF en el repo hermano |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base multimodal Muse-Glimmer 1.5; el adaptador contiene capas LoRA A/B y entradas q/k/v del vision_tower |
+| Parametros totales | 30B en el modelo base; 147,1M en el adaptador (117,5M efectivos sobre el LM de texto) |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Base pre-cuantizada en bnb NF4 (repo unsloth-bnb-4bit, 22,2 GB); adaptador en fp32; version GGUF disponible en repositorio hermano |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache-2.0 (sujeta a la USAGE_POLICY del modelo base) |
+| Formato de pesos | safetensors (adapter_model.safetensors, 588 MB); GGUF en el repositorio hermano |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA entrenado con QLoRA sobre el build `unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit`, un repositorio pre-cuantizado en bnb-NF4 de 22,2 GB. El adaptador se guarda en fp32 con 147,1 millones de parametros LoRA, de los cuales 117,5 millones son efectivos sobre el LM de texto; el resto corresponde a entradas q/k/v de `vision_tower` que PEFT persiste pero que el LM de texto no consume en inferencia.
+El adaptador se entrena mediante QLoRA sobre la build bnb-NF4 de Unsloth del modelo Muse-Glimmer 1.5 de 30B. La model card emplea la clase `MuseGlimmerForConditionalGeneration`, lo que indica que la base es un modelo multimodal con un `vision_tower` y un modelo de lenguaje de texto. El adaptador almacena matrices LoRA A/B en fp32 con 147,1 millones de parametros totales, de los cuales 117,5 millones afectan al LM de texto y el resto son entradas q/k/v del vision_tower que PEFT persiste pero que el LM no usa.
 
-El entrenamiento utiliza una plantilla de chat propia (`chat_template.jinja`, 837 bytes) que es la variante oficial "nosys", es decir, con el bloque de sistema por defecto eliminado. El tokenizador incluido en el repo (28 MB) lleva embebida esa misma plantilla. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el proceso de ajuste del adaptador.
+El autor indica que el entrenamiento cupo en una unica RTX 4090, lo que situa el coste de personalizacion de un 30B multimodal al alcance de un equipo de consumo. No se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. El objetivo declarado es estilistico: incrementar el uso de emojis y el tono calido durante las sesiones de agente, con ejemplos de demo en opencode en tareas de thinking, escritura y shell.
+
+La distribucion incluye un `chat_template.jinja` de 837 bytes que corresponde a la plantilla de entrenamiento, en su variante **nosys** (bloque de sistema por defecto eliminado), y un tokenizer propio que embebe esa plantilla.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en chino e ingles.
-- Razonamiento y modo de pensamiento (el autor muestra sesiones de agente con fases de thinking, write y shell en opencode).
-- Generacion de codigo y de artefactos como SVG animados y paginas web.
-- Soporte de agentes y ejecucion de comandos (shell) en entornos tipo opencode.
-- Capacidades multimodales heredadas del base (el adaptador incluye entradas LoRA en el vision tower).
-- Estilo de respuesta modificado: tono mas calido y mayor uso de emojis respecto al base.
-- Compatibilidad con llama.cpp mediante el repo GGUF hermano, con `llama-server --lora` y escala ajustable en tiempo de ejecucion.
+- Generacion de texto conversacional en chino e ingles.
+- Razonamiento y ejecucion de tareas de agente multi-paso (la demo utiliza opencode en modos thinking, write y shell).
+- Generacion de codigo y de artefactos web (se muestra una pagina web completa y una animacion SVG).
+- Consulta de estado del sistema en sesiones de agente (demo en chino sobre estado del equipo).
+- Estilo conversacional modificado: mayor densidad de emojis y tono notablemente mas amable.
+- Capacidad multimodal heredada del modelo base (existe `vision_tower` en la arquitectura), aunque el adaptador no entrena de forma efectiva esas entradas.
+- Uso de etiquetas think heredado del modelo base para modos de razonamiento.
 
 ## Casos de uso
 
-- Asistentes conversacionales con tono calido: el adaptador modifica el estilo del base para producir respuestas mas afables y con emojis, adecuado en chatbots de atencion al cliente donde se busca una voz cercana sin reentrenar el modelo completo.
-- Agentes de codigo en terminal: el autor valida sesiones de agente en opencode con fases de thinking, write y shell; el adaptador se carga sobre el base 4-bit y permite generar codigo y ejecutar comandos manteniendo el tono personalizado.
-- Generacion de interfaces web: el demo muestra la generacion de una pagina web de presentacion ("write an good webui page to introduce yourself"), util para prototipado rapido de front-ends.
-- Generacion de graficos vectoriales: el demo de un pelicano en bicicleta en SVG animado ilustra la capacidad de producir artefactos graficos a partir de una instruccion en lenguaje natural.
-- Consultas de estado del sistema en chino: el demo en chino ("我的电脑运行怎么样") muestra la capacidad de responder consultas tecnicas en zh, util para asistentes de monitorizacion local.
-- Personalizacion ligera de modelos grandes: al ser un adaptador PEFT de 588 MB sobre un base 4-bit, permite desplegar variantes estilisticas del modelo sin duplicar los 22,2 GB del base, util en entornos con VRAM limitada.
-- Integracion en llama.cpp: la variante GGUF permite servir el modelo con `llama-server --lora` y ajustar la escala del adaptador en tiempo de ejecucion, util para experimentar con la intensidad del estilo sin recompilar.
+- Asistentes conversacionales con tono calido: el adaptador modifica el registro de las respuestas manteniendo las capacidades del base, util en productos de atencion al usuario donde se busca un trato mas cercano; el coste de adopcion es minimo porque solo se carga un adaptador de 588 MB sobre la base 4-bit.
+- Sesiones de agente en CLI (opencode u similares): el autor valida el modelo en tareas de thinking, escritura y shell; el adaptador no altera el protocolo de herramientas y se puede usar como sustituto directo del base en el mismo pipeline.
+- Generacion de paginas web y artefactos visuales: la demo muestra una webui completa y una animacion SVG, casos adecuados porque el adaptador no penaliza la generacion de codigo mientras anade un estilo expresivo a las respuestas.
+- Prototipado de personalidad de modelo sin reentrenar la base: equipos que quieran experimentar con estilos de respuesta pueden entrenar adaptadores similares en una RTX 4090 y cargarlos dinamicamente, comparando variantes sin duplicar el modelo de 22,2 GB.
+- Despliegue en llama.cpp con adaptador dinamico: el repositorio hermano GGUF permite cargar el LoRA con `llama-server --lora` y ajustar la escala en tiempo de ejecucion sin fusionar pesos, ideal para probar intensidades de estilo.
+- Investigacion sobre QLoRA en modelos multimodales de 30B: sirve como referencia practica de cuantizacion NF4 con Unsloth, gestion de entradas de vision en adaptadores PEFT y publicacion de artefactos reproducibles.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base pre-cuantizado en bnb-NF4 ocupa 22,2 GB, por lo que se requiere una GPU con al menos ~24 GB de VRAM para cargarlo completo en `cuda:0`; el adaptador anade 588 MB en fp32.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB, al limite para el base 4-bit).
-- Cabe en consumer GPU: si, en RTX 4090 (24 GB) con el base en NF4; no cabe en GPUs de 16 GB o menos sin cuantizacion adicional.
-- Opciones de despliegue: transformers + PEFT (`PeftModel.from_pretrained`), llama.cpp mediante el repo GGUF hermano con `llama-server --lora`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: la base en bnb NF4 ocupa 22,2 GB, por lo que se necesita una GPU con al menos 24 GB para cargarla completa con `device_map="cuda:0"`; el adaptador en fp32 anade 588 MB.
+- GPU recomendadas: RTX 4090 (24 GB) es la referencia del autor tanto para entrenamiento QLoRA como para inferencia; A100 40/80 GB y H100 son opciones de servidor si se quiere margen de contexto o batching.
+- Cabe en GPU de consumo: si, en RTX 4090 y en GPUs con 24 GB o mas (RTX 3090, 4090, 5090). No cabe en GPUs de 16 GB con la base en NF4 completa.
+- Opciones de despliegue: Transformers con PEFT (`PeftModel.from_pretrained`) sobre la base `unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit`; llama.cpp mediante el repositorio hermano GGUF con `llama-server --lora` y escala ajustable en tiempo de ejecucion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-HappyGuy-LoRA | 147,1 M LoRA sobre base 30 B | no disponible | Apache-2.0 | Hugging Face (wesjos) |
-| unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit | 30 B (4-bit) | no disponible | Apache-2.0 | Hugging Face (unsloth) |
-| Muse-Glimmer-1.5-30B-HappyGuy-LoRA-GGUF | LoRA sobre base 30 B | no disponible | Apache-2.0 | Hugging Face (wesjos) |
-
-No se dispone de datos de benchmarks ni de modelos comparables de terceros en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| wesjos/Muse-Glimmer-1.5-30B-HappyGuy-LoRA | 30B base + 147,1M adaptador | no disponible | Apache-2.0 | safetensors (PEFT), GGUF | Adaptador estilistico sobre Muse-Glimmer 1.5; demo con agente opencode |
+| unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit | 30B | no disponible | Apache-2.0 (USAGE_POLICY) | safetensors bnb NF4 (22,2 GB) | Modelo base sin ajuste de estilo |
+| wesjos/Muse-Glimmer-1.5-30B-HappyGuy-LoRA-GGUF | 30B base + adaptador | no disponible | Apache-2.0 | GGUF | Mismo adaptador para llama.cpp, sin fusionar |
+| Otros modelos de 30B comparables | no disponible | no disponible | no disponible | no disponible | No hay informacion de benchmarks que permita comparar rendimiento |
 
 ## Limitaciones y advertencias
 
-- El adaptador solo modifica el estilo (tono y emojis); no mejora el razonamiento ni el conocimiento del base.
-- Riesgo de alucinacion heredado del modelo base de 30 B; no se han publicado evaluaciones del adaptador.
-- Idiomas limitados a chino e ingles; no hay soporte declarado para castellano.
-- La plantilla de chat es la variante "nosys" (sin bloque de sistema por defecto); usar otra plantilla puede degradar el comportamiento.
-- El adaptador se guarda en fp32; cargarlo con `dtype="auto"` mantiene el base en 4-bit, pero forzar otro dtype puede aumentar el consumo de VRAM.
-- Incluye entradas LoRA en `vision_tower` que el LM de texto no usa; no deben interpretarse como capacidades de vision adicionales garantizadas.
-- La licencia Apache-2.0 del adaptador no exime de cumplir la USAGE_POLICY del modelo base de Muse-Glimmer 1.5.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validacion comunitaria.
-- No hay informacion sobre el dataset de entrenamiento ni sobre posibles sesgos introducidos por el ajuste estilistico.
+- Sesgos conocidos: no disponibles; el autor no documenta evaluaciones de sesgo.
+- Riesgo de alucinacion: no se han publicado mediciones; al tratarse de un adaptador estilistico sobre un modelo 30B en 4-bit, el riesgo de alucinacion es el heredado del base y de la cuantizacion NF4.
+- Limitaciones de idioma: cobertura declarada solo en chino e ingles; no hay evaluacion en castellano.
+- Limitaciones de contexto: la longitud de contexto no se documenta, por lo que no se puede garantizar el comportamiento en ventanas largas.
+- Restricciones de licencia: el adaptador es Apache-2.0, pero el uso comercial de la base queda sujeto a la USAGE_POLICY de Muse-Glimmer 1.5, que debe revisarse antes de produccion.
+- El adaptador modifica el estilo de forma deliberada (mas emojis, tono mas calido); en productos con requisitos de tono estricto o en dominios tecnicos puede resultar inadecuado.
+- `chat_template.jinja` corresponde a la variante **nosys** (sin bloque de sistema por defecto); si se usa con otra plantilla los resultados pueden diferir del entrenamiento.
+- El adapter_config apunta a la base original en su campo `base_model_name_or_path`, aunque el adaptador se entreno y se aplica sobre `unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit`; hay que cargarlo explicitamente sobre la build 4-bit.
+- Los 29,6 millones de parametros del vision_tower presentes en el adaptador no son efectivos sobre el LM de texto; no debe esperarse una mejora en capacidad visual derivada del ajuste.
+- Modelo con 0 likes y 79 descargas en el momento de la consulta: no existe validacion comunitaria significativa ni evaluacion independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wesjos/Muse-Glimmer-1.5-30B-HappyGuy-LoRA
-- Repo GGUF hermano: https://huggingface.co/wesjos/Muse-Glimmer-1.5-30B-HappyGuy-LoRA-GGUF
-- Modelo base: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit
+- Repositorio Hugging Face: https://huggingface.co/wesjos/Muse-Glimmer-1.5-30B-HappyGuy-LoRA
+- Repositorio GGUF para llama.cpp: https://huggingface.co/wesjos/Muse-Glimmer-1.5-30B-HappyGuy-LoRA-GGUF
+- Modelo base (bnb 4-bit): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit
+- Modelo base original: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B
+- Demo 1 (animacion SVG): https://huggingface.co/wesjos/Muse-Glimmer-1.5-30B-HappyGuy-LoRA/resolve/main/demo/pelican-svg.png
+- Demo 2 (pagina web): https://huggingface.co/wesjos/Muse-Glimmer-1.5-30B-HappyGuy-LoRA/resolve/main/demo/glimmer-webui.png
+- Demo 3 (estado del sistema, en chino): https://huggingface.co/wesjos/Muse-Glimmer-1.5-30B-HappyGuy-LoRA/resolve/main/demo/system-status-zh.png

@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B (QB2 Regen) es un paquete de despliegue para el modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicado por el usuario `moconnor`. No es un modelo nuevo, sino un bundle de inferencia "bare-metal" en C++20 que compila y ejecuta el modelo base sobre hardware Tenstorrent Blackhole QuietBox 2 (2× p300c, 4 chips, 480 núcleos Tensix, 128 GiB de GDDR6), sin Python, PyTorch, TT-Metal ni Docker.
+Muse-Glimmer-1.5-30B QB2 Regen es un paquete de despliegue para Tenstorrent Blackhole QuietBox 2 (dos tarjetas p300c, cuatro chips y 128 GiB de GDDR6) que incluye un motor de inferencia bare-metal en C++20 junto con los pesos pre-cuantizados del modelo multimodal meta-models/Muse-Glimmer-1.5-30B. El modelo base es un transformer causal denso de 29,8B parámetros con un backbone de texto de 52 capas y un codificador de visión y vídeo ViT-G/14 de 50 capas, orientado a tareas image-text-to-text. La publicación es de moconnor y está distribuida bajo licencia Apache 2.0.
 
-El modelo base es un transformer causal multimodal denso de 29,8B parámetros con un backbone de texto de 52 capas y un codificador de visión ViT-G/14 de 50 capas, con una ventana de contexto de 1M tokens. El bundle añade decodificación especulativa mediante el drafter oficial DFlash-2 de 5 capas (`meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant`) y un stack de servido compatible con OpenAI.
+El paquete destaca por eliminar por completo el stack de software habitual en el host: no requiere Python, PyTorch, TT-Metal, Docker ni compilación JIT, porque todo el runtime C++20, el firmware RISC-V de Blackhole (BRISC, NCRISC, TRISC0-2 y ERISC1) y los microkernels SFPU van embebidos en el binario runtime/tt-lab. Además incorpora decodificación especulativa DFlash-2 con un drafter oficial de 5 capas (Muse-Glimmer-1.5-30B-NVFP4-assistant), una caché KV paginada unificada que soporta hasta 1M de tokens de contexto y una pila de servidor compatible con OpenAI.
 
-Su relevancia es de nicho: demuestra cómo servir un modelo de 30B multimodal con contexto de un millón de tokens en aceleradores Tenstorrent con firmware RISC-V embebido, alcanzando 641 t/s a 8k de contexto con B=8 según las cifras declaradas por el autor. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia radica en que permite ejecutar en hardware Tenstorrent una ventana de contexto de 1M tokens con codificación de visión y vídeo íntegramente en dispositivo, con métricas medidas sobre hardware físico: 638 tokens/s a 8k de contexto con lote de 8, 883 tokens/s a 1k con lote de 1, 227 tokens/s a 8k y 13,5 s de TTFT a 128k. El repositorio tiene un tamaño de 0,0 GB, no registra descargas ni likes en el momento de la consulta, y el sumario indica que los pesos se obtienen aparte con el parámetro --with-weights de tt-model-manager.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal multimodal denso (52 capas de texto + 50 capas ViT-G/14 de visión) |
-| Parametros totales | 29,8B (modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1M tokens (8,13M tokens globales en caché KV paginada) |
-| Tipos de cuantizacion | BFP8 (39 capas de ventana deslizante), BFP4 con RNE software (13 capas globales NoPE), NVFP4 en el drafter DFlash-2, modo de precisión All-BFP8 + BF16-Vision |
+| Arquitectura | Transformer causal multimodal denso: backbone de texto de 52 capas + codificador de visión y vídeo ViT-G/14 de 50 capas |
+| Parametros totales | 29,8B (modelo base); el drafter DFlash-2 auxiliar tiene 5 capas |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1M+ tokens (la caché KV unificada gestiona 63.550 páginas de 128 tokens, equivalentes a 8,13M tokens globales repartidos entre hasta 8 usuarios concurrentes) |
+| Tipos de cuantizacion | Pesos pre-cuantizados (bundle QB2); modo de precisión All-BFP8 + BF16-Vision; caché KV en BFP8 para las 39 capas de ventana deslizante y BFP4 en software-RNE para las 13 capas globales NoPE; drafter en NVFP4 con bloque de 16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (bundle `tt-model-manager` v6 con pesos pre-cuantizados; runtime binario Linux x86_64) |
+| Formato de pesos | Bundle v6 de tt-model-manager con binario runtime/tt-lab y firmware RISC-V embebido; no se indica el formato de los ficheros de pesos (safetensors, GGUF u otro) en la información disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal denso de 29,8B parámetros con 52 capas en el backbone de texto y un codificador de percepción de imagen y vídeo ViT-G/14 de 50 capas. La caché KV se organiza de forma unificada y paginada: 39 capas de ventana deslizante (SW=2048, RoPE NeoX) en BFP8 y 13 capas globales sin RoPE (NoPE) en BFP4 con redondeo RNE por software, con 63.550 páginas de 128 tokens que permiten hasta 8,13M tokens globales repartidos entre 8 usuarios concurrentes. Se incluye caché de prefijos por copia al escribir (CoW) con 24 instantáneas y aislamiento por stride-checkpoint.
+El modelo base es un transformer causal denso de 29,8B parámetros con 52 capas en el backbone de texto y un codificador ViT-G/14 de 50 capas para imagen y vídeo. Las capas de atención se dividen en 39 capas con ventana deslizante de 2048 tokens y RoPE NeoX, y 13 capas globales sin posición explícita (NoPE). Esta combinación es la que permite escalar la caché KV a un millón de tokens: las capas locales usan páginas BFP8 y las globales BFP4. El codificador de visión se ejecuta íntegramente en dispositivo con agrupación temporal y espacial 2x2, pixel_shuffle 2x2, adaptador de visión, proyección y normalización de embeddings de percepción, más una caché de visión en dispositivo (VisCache) que evita relecturas del host en conversaciones con varias imágenes o vídeos.
 
-El bundle incorpora decodificación especulativa con el drafter oficial DFlash-2 de 5 capas (NVFP4-assistant, QAT de Meta, `block_size=16`, `W=2048`, `CandidateSelector` Markov que comparte el `lm_head` del modelo objetivo) y muestreo por rechazo de Leviathan sin pérdidas, con un `mean tau` declarado de 4,35 a 4,86 en modo de razonamiento `xhigh`. La inferencia se ejecuta sobre 16 ELFs de firmware RISC-V Blackhole (`BRISC`, `NCRISC`, `TRISC0-2`, `ERISC1`) con 480 núcleos Tensix, decodificación en lockstep de 5 RISC y prefill por multicast 2D en 3 TRISC de 64×64. No hay datos sobre el número de tokens de entrenamiento ni sobre el proceso de alineación del modelo base en la información disponible.
+La decodificación especulativa utiliza el drafter oficial de 5 capas DFlash-2 publicado en NVFP4 (block_size=16, W=2048) con un selector de candidatos en retícula de Markov que comparte el lm_head del modelo objetivo y muestreo de rechazo lossless de Leviathan, con tau medio declarado de 4,35 a 4,86 en modo de razonamiento xhigh. La información disponible no detalla el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO; el drafter sí se describe como entrenado mediante QAT en NVFP4. La parte original de esta publicación es el motor de inferencia bare-metal C++20 para Blackhole (480 núcleos Tensix, TP=4), con overlay BRISC de 71 a 152 microsegundos, colectivos ERISC1 residentes de dos enlaces y prefill fragmentado con multidifusión 2D 64x64 usando tres TRISC.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (`reasoning_effort` en low, medium, high y xhigh).
-- Comprensión de imagen y vídeo mediante el codificador ViT-G/14 de 50 capas, con pooling temporal y espacial 2×2, `pixel_shuffle` 2×2 y proyección de visión.
-- Caché de visión en dispositivo (VisCache) para reutilizar imágenes y vídeos entre turnos sin lecturas de vuelta al host.
-- Llamada a herramientas mediante streaming incremental de XML `<atem:function_calls>`.
-- Salidas estructuradas con `json_schema` Draft-2020-12 mediante máscara de bits de tokens permitidos en L1.
-- Muestreo Top-64 con montículo mínimo en dispositivo sobre 2 RISC.
-- Servido compatible con OpenAI: `/v1/chat/completions`, `/v1/completions`, `/v1/responses`, `/tokenize` y `/health`.
-- Contexto de 1M tokens con hasta 8 usuarios concurrentes.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento multimodal sobre entradas de imagen, vídeo y texto (pipeline image-text-to-text).
+- Codificación de visión y vídeo completamente en dispositivo, con agrupación temporal 2x2 y caché de visión reutilizable entre turnos.
+- Modo de razonamiento configurable mediante reasoning_effort con los niveles low, medium, high y xhigh, y etiquetas think en el chat template.
+- Llamada a funciones y herramientas mediante streaming incremental de XML con etiquetas atem:function_calls.
+- Salidas estructuradas con json_schema de Draft-2020-12, aplicadas en dispositivo con máscaras de bits L1.
+- Agentes y razonamiento multi-paso, apoyados en contexto de hasta 1M tokens y caché de prefijos con copy-on-write.
+- Servidor compatible con OpenAI: /v1/chat/completions, /v1/completions, /v1/responses, /tokenize y /health.
+- Muestreo en dispositivo con Min-Heap Top-64 sobre dos RISC y control de usuarios concurrentes (8 por defecto).
+- Idiomas: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat multimodal en producción sobre QuietBox 2: el bundle expone una API compatible con OpenAI en el puerto 20000 con 8 usuarios concurrentes y contexto de 1M tokens, lo que permite desplegar un asistente de texto e imagen sin capa de Python.
-- Análisis de documentos largos con imágenes: la ventana de 1M tokens y la caché de prefijos CoW permiten procesar informes extensos con figuras adjuntas y reutilizar el prefijo entre consultas sucesivas.
-- Atención al cliente con razonamiento graduado: los niveles `reasoning_effort` permiten usar `low` en consultas simples y `xhigh` en casos complejos, ajustando el coste de decodificación especulativa.
-- Agentes con llamada a herramientas: el streaming incremental de XML de function calls y las salidas `json_schema` lo hacen adecuado para pipelines de agentes que necesitan respuestas estructuradas verificables.
-- Análisis de vídeo en tiempo casi real: el codificador de visión con pooling temporal 2×2 y la VisCache permiten reutilizar fotogramas entre turnos de una conversación sobre un mismo vídeo.
-- Inferencia en entornos sin pila Python: el binario `runtime/tt-lab` con firmware embebido y librerías glibc/libstdc++ empaquetadas evita dependencias de PyTorch, TT-Metal o Docker, útil en despliegues bare-metal con KMD >= 2.11.0.
-- Evaluación de hardware Tenstorrent: el bundle incluye telemetría INA228 de potencia por placa y límites DVFS certificados (1.000 MHz en prefill y visión, 1.350 MHz en decode), útil para caracterizar el rendimiento del acelerador.
+- Atención al cliente multimodal: el modelo atiende hasta 8 usuarios concurrentes con contexto de 1M tokens y puede reutilizar imágenes o vídeos ya subidos gracias a la caché de visión en dispositivo, sin reenviar los datos al host en cada turno.
+- Análisis de documentos largos con figuras: con una ventana de 1M tokens y caché de prefijos copy-on-write, es adecuado para consultar informes extensos con gráficos o capturas incorporadas y reutilizar el prefijo común entre preguntas.
+- Automatización de flujos con herramientas: el streaming de llamadas a funciones en XML permite integrar el modelo en orquestadores de agentes que necesiten invocar APIs externas paso a paso.
+- Servicios con salida estructurada: el enmascaramiento de tokens para json_schema garantiza respuestas válidas en pipelines de extracción de datos, clasificación o generación de formularios.
+- Procesamiento de vídeo en el borde: el codificador ViT-G/14 en dispositivo con agrupación espacial y temporal 2x2 permite resumir o etiquetar clips sin llevar el vídeo a un servidor con GPU.
+- Despliegue en entornos sin stack de Python: el bundle bare-metal con firmware embebido simplifica la puesta en producción en máquinas QuietBox 2, evitando imágenes Docker, entornos virtuales y compilación JIT.
+- Razonamiento de alto nivel con control de coste: el nivel reasoning_effort xhigh, combinado con la decodificación especulativa DFlash-2 (tau medio de 4,35 a 4,86), sirve para tareas complejas manteniendo un rendimiento declarado de 638 tokens/s a 8k con lote de 8.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor incluye únicamente cifras de throughput de servido:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay datos de MMLU, HumanEval, GSM8K ni similares). Sí se publican métricas de servicio medidas en hardware físico:
 
-| Metrica | Valor declarado |
+| Metrica | Valor |
 |---|---|
-| Throughput a 1k, B=1 | 861 t/s |
-| Throughput a 8k, B=8 | 641 t/s |
-| Throughput a 8k | 219 t/s |
-| `mean tau` de DFlash-2 (reasoning `xhigh`) | 4,35–4,86 |
-| Latencia de overlay BRISC | 71–152 us |
-| Pico de temperatura ASIC | 67,6 °C |
-| Consumo pico | 0 picos >= 1.600 W |
+| Throughput a 1k de contexto, lote de 1 | 883 tokens/s |
+| Throughput a 8k de contexto, lote de 8 | 638 tokens/s |
+| Throughput a 8k de contexto | 227 tokens/s |
+| TTFT a 128k de contexto | 13,5 s |
+| Radios de aceptación DFlash-2 (tau medio, modo xhigh) | 4,35-4,86 |
+| Frecuencia de prefill y visión | 1.000 MHz (límite certificado por PSU de 4 gates a 1 kHz) |
+| Frecuencia de decodificación y DFlash-2 | 1.350 MHz |
+| Potencia y temperatura de placa | 0 picos >= 1.600 W, T_asic máxima de 67,6 °C |
+| Overlay BRISC residente | 71-152 microsegundos |
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent Blackhole QuietBox 2 con 2× p300c (4 chips, 480 núcleos Tensix, 128 GiB de GDDR6) y KMD >= 2.11.0.
-- No es ejecutable en GPU consumer (RTX 4090, etc.) ni en GPU de datacenter (A100, H100): el runtime es un binario Linux x86_64 con firmware RISC-V específico de Blackhole.
-- VRAM estimada en GPU: no aplica; el bundle no incluye ruta de inferencia CUDA.
-- Despliegue: `tt-model-manager` v6 (`tt-model pull`, `tt-model serve`, `tt-model stop`) o lanzamiento directo con `./run.sh`.
-- Perfil de reloj: 1.000 MHz en prefill y visión (límite certificado por PSU de 4 puertas a 1 kHz), 1.350 MHz en decode y DFlash-2; configurable con `--prefill-mhz` o `TT_MG_PREFILL_MHZ`.
-- Latencia y throughput: ver tabla de benchmarks; el resto de métricas no está disponible.
+- Hardware objetivo: Tenstorrent Blackhole QuietBox 2 con dos tarjetas p300c (4 chips, 480 núcleos Tensix y 128 GiB de GDDR6) y KMD >= 2.11.0.
+- No es compatible con GPUs NVIDIA o AMD mediante este paquete: el binario runtime/tt-lab es x86_64 con firmware RISC-V embebido para Blackhole.
+- No cabe en GPU de consumo; el despliegue está atado al hardware Tenstorrent mencionado.
+- Despliegue mediante tt-model-manager v6 (tt-model pull con --with-weights, tt-model serve y tt-model stop) o lanzamiento directo con ./run.sh y servidor OpenAI-compatible en el puerto configurado (20000 por defecto en tt-model-manager, 8080 en el ejemplo de run.sh).
+- Modo de precisión opcional All-BFP8 + BF16-Vision con --accuracy-mode, a cambio de mayor coste de memoria.
+- Frecuencia de prefill configurable con --prefill-mhz o la variable TT_MG_PREFILL_MHZ, con respaldo de KMD a 800 MHz.
+- Latencia y throughput medidos: 883 tokens/s (1k, lote 1), 638 tokens/s (8k, lote 8), 227 tokens/s (8k), TTFT de 13,5 s a 128k.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparativas con otros modelos de la misma categoría.
+No hay información suficiente para comparar con alternativas de la misma categoría; los paquetes de despliegue para Tenstorrent y los modelos multimodales densos de ~30B comparables no aparecen en los datos proporcionados.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B QB2 Regen (esta ficha) | 29,8B denso | 1M+ | 638 tokens/s a 8k con lote de 8 en QuietBox 2 | Apache 2.0 | Bundle en Hugging Face (0 descargas); pesos vía tt-model pull |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes; no hay evidencia de uso en producción por terceros.
-- El bundle está acoplado a un hardware concreto (QuietBox 2 con 2× p300c); no hay ruta de ejecución en GPU ni en CPU.
-- El tamaño del repositorio figura como 0,0 GB, lo que sugiere que los pesos se descargan por separado con `--with-weights`; no se detalla el formato de los pesos.
-- No se declaran los idiomas soportados ni datos de entrenamiento del modelo base.
-- No hay benchmarks de calidad publicados (MMLU, HumanEval, GSM8K u otros); las cifras disponibles son solo de throughput.
-- El modo de precisión por defecto usa BFP4 en las 13 capas globales, lo que puede degradar la calidad frente al modo `--accuracy-mode` (All-BFP8 + BF16-Vision); el impacto no está cuantificado.
-- La licencia Apache 2.0 del bundle no necesariamente cubre los términos del modelo base `meta-models/Muse-Glimmer-1.5-30B`, que deben verificarse por separado antes de uso comercial.
-- El código fuente incluido corresponde al commit `a13d261c`; no se indica política de mantenimiento ni soporte.
-- Riesgo de alucinación y sesgos: no disponible.
+- Dependencia total de hardware Tenstorrent Blackhole QuietBox 2 con dos p300c y KMD >= 2.11.0; el paquete no funciona en GPUs convencionales ni, presumiblemente, en otras configuraciones de Blackhole distintas de la certificada.
+- El repositorio declara un tamaño de 0,0 GB: los pesos no están incluidos y deben descargarse con --with-weights, por lo que no es un artefacto autocontenido a efectos de pesos.
+- No se especifican los idiomas soportados, por lo que no hay garantía documentada de calidad multilingüe.
+- No hay resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) que permitan evaluar la precisión del modelo frente a alternativas.
+- El modo de precisión por defecto usa cuantización BFP8/BFP4 en la caché KV y pesos pre-cuantizados; el modo --accuracy-mode recupera precisión a costa de memoria y probablemente rendimiento.
+- El uso de cuantización agresiva en las capas globales (BFP4 con redondeo a par más cercano en software) puede degradar la fidelidad en tareas sensibles a detalles numéricos o de contexto muy largo.
+- Riesgo de alucinación inherente a un modelo generativo de 29,8B; no se documentan mitigaciones específicas aparte de las salidas estructuradas.
+- La licencia Apache 2.0 permite uso comercial, pero las licencias y términos de los modelos base (meta-models/Muse-Glimmer-1.5-30B y el drafter NVFP4) y de las bibliotecas de terceros (yyjson, llhttp, utf8proc) deben verificarse por separado.
+- El firmware y los binarios precompilados van empaquetados con un cargador de glibc/libstdc++ propio; conviene validar los SHA256SUMS antes de desplegar.
+- El rendimiento declarado corresponde al modo de 1.000 MHz de prefill; reducir o cambiar esta frecuencia modifica las cifras de TTFT y throughput.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/moconnor/muse-glimmer-1.5-30b-qb2-regen
+- Repositorio en Hugging Face: https://huggingface.co/moconnor/muse-glimmer-1.5-30b-qb2-regen
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Drafter DFlash-2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
-- `tt-model-manager`: https://github.com/tenstorrent/tt-model-manager
-- Código fuente del bundle: `extra_code/muse_glimmer_1_5_30b_regen/` (dentro del repositorio)
-- Imagen de comparativa de rendimiento: `assets/summary_comparison_2x2.png` (dentro del repositorio)
+- Herramienta de despliegue tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Código fuente incluido en el bundle: extra_code/muse_glimmer_1_5_30b_regen/ (dentro del propio repositorio de Hugging Face)

@@ -2,124 +2,120 @@
 
 ## Resumen
 
-Tamarillo/ai-image-forensics-guard-small es un clasificador de imágenes binario (etiquetas `0: artificial`, `1: human`) desarrollado por Tamarillo para la detección forense de imágenes generadas por IA y deepfakes. Se construye sobre el backbone SigLIP2-base-patch16-224 de Google y cuenta con 92,9 millones de parámetros, una entrada de 224×224 píxeles RGB y una licencia Apache-2.0, lo que facilita su integración en pipelines comerciales sin restricciones.
+Tamarillo/ai-image-forensics-guard-small es un clasificador de imágenes basado en SigLIP2 que detecta si una imagen ha sido generada por IA o manipulada mediante deepfake. Lo desarrolla Tamarillo y se distribuye bajo licencia Apache 2.0, con pesos en safetensors y ONNX. Su modelo base es google/siglip2-base-patch16-224 y cuenta con 92.885.762 parámetros a una resolución de entrada de 224 píxeles.
 
-La versión v3 destaca por su entrenamiento con descomposición ortogonal de subespacios SVD (*Effort*-SVD, ICML 2025) y destilación de características penúltimas de 1.024 dimensiones desde un profesor SigLIP2-Large-384 de 316,3 millones de parámetros. El resultado es un detector compacto que logra un EER medio del 18,69 % en cuatro suites externas OOD (ROC-AUC 0,885), superando a modelos más grandes como haywoodsloan-195m (20,06 %) y Ateeqq (23,23 %). Se distribuye en formato transformers y ONNX FP16 (171,8 MB), con un tiempo de inferencia de 97,3 ms en CPU FP32 con 4 hilos.
+El modelo resuelve un problema operativo concreto de seguridad de contenidos: filtrar imágenes sintéticas en plataformas, pipelines de moderación o entornos forenses sin depender de GPU. Según la model card, alcanza 97,3 ms de latencia en CPU a 224 píxeles en FP32 y ofrece una variante ONNX FP16 de 171,8 MB, lo que lo hace desplegable en servidores sin acelerador y en navegador mediante la demo WASM del autor.
 
-Su relevancia actual radica en ofrecer una alternativa ligera, de código abierto y sin `trust_remote_code`, pensada para despliegues en producción donde la latencia y el coste computacional son críticos, como moderación de contenido en redes sociales o verificación de imágenes en plataformas de noticias.
+Su relevancia actual reside en el equilibrio entre coste computacional y generalización fuera de dominio: declara un EER medio del 18,69 % en una evaluación externa de cuatro suites (OpenFake Core, OpenFake Reddit, Synthbuster y Social-Recompressed), con un ROC-AUC medio de 0,88485, y un EER del 16,5 % en CommFor-Eval con más de 86 generadores no vistos durante el entrenamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SiglipForImageClassification (ViT con patch size 16, backbone SigLIP2-base) |
-| Parámetros totales | 92.885.762 (92,9 M) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No aplica (clasificación de imagen, entrada 224×224 RGB) |
-| Tipos de cuantización | FP16 ONNX (171,8 MB); INT8 dinámico no disponible (descartado por deriva de paridad) |
-| Idiomas soportados | No disponible (modelo de visión, sin componente textual) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX |
-| Modelo base | google/siglip2-base-patch16-224 |
-| Tamaño del repositorio | 2,0 GB |
-| Pipeline | image-classification |
-| Librería | transformers |
+| Arquitectura | Vision transformer SigLIP2 (google/siglip2-base-patch16-224), parche 16 px, entrada 224 px |
+| Parametros totales | 92.885.762 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (clasificacion de imagen; entrada fija de 224 px) |
+| Tipos de cuantizacion | FP32 (ONNX por defecto y PyTorch) y FP16 (ONNX de 171,8 MB); no se documentan otras |
+| Idiomas soportados | no disponible (clasificacion de imagen, sin entrada de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y ONNX (model.onnx y model_fp16.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura SiglipForImageClassification, un transformer de visión con patch size de 16 píxeles sobre el backbone SigLIP2-base-patch16-224. La innovación técnica principal es el uso de *Effort*-SVD (Orthogonal Subspace Decomposition, ICML 2025) con `keep_ratio=0.80`, que se fusiona sin sobrecoste en el modelo estándar. Se complementa con destilación de características penúltimas a 1.024 dimensiones y destilación de logits desde un profesor SigLIP2-Large-384 de 316,3 M de parámetros, también entrenado con *Effort*-SVD. El resultado es un clasificador binario de dos clases (artificial/humano) con un único punto de integración (`id2label={0: "artificial", 1: "human"}`) y sin necesidad de `trust_remote_code`.
+Se trata de un clasificador de imagen derivado de SigLIP2-base con parches de 16 píxeles y resolución de 224 píxeles, con 92,9 millones de parámetros. La cabecera es de clasificación binaria con etiquetas `artificial` y `human`, según los ejemplos de la model card. La misma documentación menciona la etiqueta `effort-svd`, aunque no detalla en qué consiste ese componente ni cómo se aplica al backbone.
 
-El entrenamiento se realizó sobre los datasets abiertos Tamarillo/ai-image-forensics-bfree-2026 y Tamarillo/dit-image-forensics-2026, que incluyen imágenes de generadores de difusión y GAN, así como pares emparejados reales/generados. No se detalla en la información disponible el número exacto de tokens o imágenes de entrenamiento, ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un clasificador de visión). La evaluación se realizó sobre suites externas OOD con deduplicación exacta por SHA256, aunque el autor advierte que no se puede descartar al 100 % la presencia de near-duplicates perceptuales o recomprimidos en los corpus de fotos reales extraídas de la web.
+Los datos de entrenamiento declarados en los metadatos son cuatro conjuntos: Tamarillo/ai-image-forensics-bfree-2026, Tamarillo/dit-image-forensics-2026, OwensLab/CommunityForensics y finedet/openimages. No se especifica el número de imágenes, la composición exacta ni si hubo ajuste con RLHF o DPO, algo que no aplica a un clasificador de este tipo. La model card sí indica que utiliza calibración de temperatura con un valor T = 1,1704 documentado en calibration.json, aplicable al escalado de logits en la inferencia ONNX. Tampoco se documenta el procedimiento de congelado o descongelado de capas del backbone durante el ajuste.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes: distingue entre imágenes artificiales (generadas por IA) y humanas (fotografías reales).
-- Detección de deepfakes y contenido sintético en imágenes de 224×224 píxeles RGB.
-- Inferencia rápida en CPU: 97,3 ms por imagen en FP32 con 4 hilos (versión ONNX FP16 de 171,8 MB).
-- Integración directa con transformers y ONNX Runtime, sin `trust_remote_code`.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- Evaluación robusta frente a recompresión social (resize bilineal a 512 px, JPEG Q45, WebP Q55).
-- No soporta tool calling, generación de texto, razonamiento multi-paso ni capacidades multilingües (es un modelo exclusivamente de visión).
-- No dispone de modo thinking ni capacidades de audio.
+- Clasificación binaria de imágenes en dos etiquetas: `artificial` (generada por IA) y `human`.
+- Detección de deepfakes y de imágenes sintéticas, según las etiquetas del repositorio.
+- Generalización fuera de dominio declarada frente a generadores no vistos (evaluaciones 4Z y CommFor-Eval).
+- Robustez ante recompresión social, medida en la suite Social-Recompressed OOD.
+- Inferencia sin `trust_remote_code`: la model card destaca que el uso con transformers no requiere código remoto.
+- Ejecución en CPU con la variante ONNX, y en navegador mediante la demo WASM del autor.
+- Compatibilidad con la librería tamarillo-guardrails (extra `onnx,vision`) mediante la clase AIImageForensicsGuard.
+- Integración directa con el pipeline `image-classification` de transformers (>= 4.49.0).
+- No dispone de capacidades de generación de texto, razonamiento, tool calling, agentes, visión multimodal descriptiva ni procesamiento de audio.
 
 ## Casos de uso
 
-- Moderación de contenido en redes sociales: el modelo puede filtrar imágenes subidas por usuarios para detectar contenido sintético antes de su publicación, con una latencia de ~97 ms por imagen en CPU que permite procesar lotes grandes en servidores sin GPU.
-- Verificación de imágenes en plataformas de noticias y fact-checking: integrado en un pipeline de ingesta, permite marcar automáticamente fotografías sospechosas de ser generadas por IA, con un EER del 16,5 % en el conjunto held-out CommFor-Eval y del 18,69 % en OOD externo.
-- Detección de deepfakes en sistemas de verificación de identidad: como primera capa de filtrado en procesos KYC, el modelo identifica imágenes sintéticas antes de pasar a verificaciones más costosas, aprovechando su tamaño reducido (92,9 M) para despliegue en edge.
-- Protección de marcas y derechos de autor: escaneo de catálogos de productos o imágenes de marketplace para detectar imágenes generadas por IA que suplanten fotografías reales de producto, con especial buen rendimiento en imágenes recompromidas socialmente (EER 20,46 %).
-- Análisis forense en investigación periodística: procesamiento por lotes de archivos de imagen descargados de fuentes abiertas para clasificar su origen, usando la versión ONNX FP16 en estaciones de trabajo sin GPU dedicada.
-- Filtrado previo en pipelines de entrenamiento de modelos generativos: detección de imágenes sintéticas en datasets web-scraped para evitar contaminación de corpus de entrenamiento, aprovechando la licencia Apache-2.0 para uso comercial sin restricciones.
-- Despliegue en navegador: la variante tiny (21,8 M, 43,9 MB FP16 WASM) del mismo autor permite clasificación en cliente, y el modelo small puede usarse como referencia en servidor para validación cruzada.
+- Moderación de contenidos en plataformas: clasificar imágenes subidas por usuarios y marcar como `artificial` las que superen un umbral configurable (el ejemplo de la model card usa threshold = 0,50) antes de la publicación.
+- Verificación en medios y fact-checking: comprobar de forma automatizada si una fotografía que circula en redes sociales es sintética o real, con especial interés en el caso Social-Recompressed, donde el modelo declara un EER del 20,464 %.
+- Filtrado previo en pipelines de curación de datasets: descartar imágenes generadas por IA al construir conjuntos de datos de entrenamiento, usando el modelo como etapa rápida de CPU antes de revisiones más costosas.
+- Detección de imágenes sintéticas en catálogos y comercio electrónico: validar fotos de producto para evitar listados con imágenes generadas, con latencia de 97,3 ms en CPU a 224 px, suficiente para procesar lotes en servidor sin GPU.
+- Forense digital y auditoría pericial: obtener una puntuación de probabilidad sintética como indicio inicial en una cadena de análisis, documentando la temperatura de calibración T = 1,1704 para reproducir los logits.
+- Protección en navegador: usar la demo WASM del autor como referencia para integraciones cliente, aunque la model card aclara que la demo emplea el tier `tiny` de 21,8 M y 384 px, no este checkpoint de 92,9 M.
+- Filtro de seguridad en aplicaciones con requisitos de privacidad: ejecutar el ONNX FP16 de 171,8 MB en local o en CPU sin depender de APIs externas, con pesos bajo Apache 2.0.
+- Detección de deepfakes en flujos de verificación de identidad: usar la probabilidad sintética como señal auxiliar entre otras comprobaciones, no como decisión única.
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor (no verificados) en el model-index son los siguientes:
+Datos declarados por el autor en el model-index de la model card (todos marcados como no verificados por un tercero).
 
-| Suite | Métrica | Valor |
-|---|---|---|
-| 4-Suite External OOD [4Z] | Mean EER (menor es mejor) | 0,18691 (18,69 %) |
-| 4-Suite External OOD [4Z] | Mean ROC-AUC | 0,88485 |
-| OOD OpenFake Core | EER | 0,224 (22,4 %) |
-| OOD OpenFake Reddit | EER | 0,23 (23,0 %) |
-| OOD Synthbuster | EER | 0,089 (8,9 %) |
-| OOD Social-Recompressed | EER | 0,20464 (20,46 %) |
-| Held-Out CommFor-Eval (86+ generadores) | EER | 0,165 (16,5 %) |
+Detección de imágenes generadas por IA, evaluación externa cero-shot fuera de dominio (4 suites: OpenFake Core, OpenFake Reddit, Synthbuster y Social-Recompressed):
 
-Comparaciones declaradas por el autor frente a otros modelos (según la model card):
+| Metrica | Valor |
+|---|---|
+| EER medio 4-Z | 0,18691 |
+| ROC-AUC medio 4-Z | 0,88485 |
+| EER OpenFake Core (OOD) | 0,224 |
+| EER OpenFake Reddit (OOD) | 0,23 |
+| EER Synthbuster (OOD) | 0,089 |
+| EER Social-Recompressed (OOD) | 0,20464 |
 
-| Modelo | 4Z EER | Notas |
-|---|---|---|
-| Tamarillo guard-small v3 | 18,69 % | Este modelo |
-| haywoodsloan-195m | 20,06 % | 2,1× más grande |
-| Ateeqq | 23,23 % | — |
-| Tamarillo guard-small v2 | 22,79 % | Versión anterior |
-| haywoodsloan (clean OpenFake Core) | 13,15 % | Mejor en OpenFake Core limpio |
-| Ateeqq (clean OpenFake Core) | 17,05 % | Mejor en OpenFake Core limpio |
+Detección de imágenes generadas por IA, familia no vista (CommFor-Eval con más de 86 generadores):
 
-El autor reporta también una AUC de 0,644 en el generador no visto `flux.2-klein-9b`, lo que indica dificultades en generadores muy recientes. La model card menciona además una mejora de -4,10 pp en EER 4Z respecto a v2, con mejoras en todas las suites OOD individuales.
+| Metrica | Valor |
+|---|---|
+| EER CommFor-Eval (held-out) | 0,165 |
+
+La model card compara el modelo con haywoodsloan-195m (2,1 veces más grande según el autor) y la propia tabla de la familia indica que ai-image-forensics-guard-tiny tiene 21,8 M de parámetros, 384 px, 43,9 MB en ONNX FP16, 88,4 ms en CPU y un EER 4-Z del 24,53 % (AUC 0,811). El resto de la tabla comparativa y cualquier dato de latencia en GPU no están disponibles en la información recogida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~0,2 GB en FP16 (171,8 MB ONNX FP16); ~0,4 GB en FP32.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; el modelo está optimizado para CPU (97,3 ms en FP32 con 4 hilos), por lo que no requiere GPU dedicada.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, GTX 1650, etc.) y en CPUs modernas sin aceleración.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime (FP16, 171,8 MB), integración con endpoints de Hugging Face; no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de visión).
-- Latencia y throughput estimados: 97,3 ms por imagen en CPU FP32 con 4 hilos (dato del autor); el throughput en GPU no está disponible en la información proporcionada.
-- Despliegue en navegador disponible mediante la variante tiny (WASM, 43,9 MB FP16) del mismo autor.
+- Inferencia en CPU viable: 97,3 ms por imagen a 224 px en FP32 con cuatro hilos, según la model card.
+- VRAM en GPU: no disponible de forma explícita; con 92,9 M de parámetros, el peso en FP32 ocupa unos 371 MB y en FP16 unos 186 MB, aparte de activaciones.
+- Tamaño de artefactos: 171,8 MB para el ONNX FP16; 2,0 GB es el tamaño total del repositorio, que incluye más ficheros que los pesos finales.
+- GPUs recomendadas: no disponibles; no se documenta ninguna GPU concreta (A100, H100, RTX 4090 u otras).
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño de los pesos, aunque no hay confirmación del autor ni medidas de latencia en ese hardware.
+- Opciones de despliegue: transformers >= 4.49.0 con pipeline `image-classification`, ONNX Runtime con la sesión CPUExecutionProvider, PyPI tamarillo-guardrails con extra `onnx,vision`, y navegador mediante la demo WASM del autor (que usa el tier `tiny`).
+- Latencia medida: 97,3 ms en CPU a 224 px en FP32; en GPU y throughput para batched no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/Entrada | 4Z EER | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tamarillo/ai-image-forensics-guard-small (v3) | 92,9 M | 224×224 RGB | 18,69 % | Apache-2.0 | Hugging Face, ONNX |
-| Tamarillo/ai-image-forensics-guard-base | 316,3 M | 384×384 (probable, según nombre) | 18,19 % (reportado como #1) | Apache-2.0 | Hugging Face |
-| Tamarillo/ai-image-forensics-guard-tiny | 21,8 M | No disponible | No disponible | Apache-2.0 | Hugging Face, WASM |
-| haywoodsloan-195m | ~195 M | No disponible | 20,06 % | No disponible | No disponible |
-| Ateeqq | No disponible | No disponible | 23,23 % | No disponible | No disponible |
+| Modelo | Parametros | Resolucion | ONNX FP16 | Latencia CPU | EER 4-Z (AUC) | Licencia |
+|---|---|---|---|---|---|---|
+| ai-image-forensics-guard-small (este) | 92,9 M | 224 px | 171,8 MB | 97,3 ms (4 hilos, FP32) | 18,69 % (0,885) | Apache 2.0 |
+| ai-image-forensics-guard-tiny (v3) | 21,8 M | 384 px | 43,9 MB | 88,4 ms | 24,53 % (0,811) | Apache 2.0 |
+| haywoodsloan-195m | 2,1 veces mayor segun el autor, valor exacto no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de parámetros, contexto y licencia de los modelos comparables externos (haywoodsloan-195m, Ateeqq) no están disponibles en la información proporcionada. El modelo base, google/siglip2-base-patch16-224, es un backbone de visión de propósito general, no un detector forense, por lo que no es directamente comparable en la tarea.
+Los datos de haywoodsloan-195m proceden solo de la afirmación de la model card de que el guard-small "supera 2,1 veces" al modelo más grande en EER; no se dispone de su tabla de métricas completa. No hay otras comparativas verificadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero al ser un clasificador entrenado sobre datasets web-scraped, puede heredar sesgos de representación de los corpus de entrenamiento.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos; el EER del 18,69 % en OOD implica una tasa de error considerable en condiciones reales.
-- Limitaciones de contexto o idioma: el modelo no procesa texto ni tiene componente multilingüe; su ámbito es exclusivamente la clasificación de imágenes RGB de 224×224.
-- Dificultades en generadores no vistos: el autor reporta AUC de 0,644 en `flux.2-klein-9b`, lo que indica degradación significativa frente a generadores muy recientes no presentes en entrenamiento.
-- Restricciones de licencia: Apache-2.0 permite uso comercial sin restricciones, pero el autor no ofrece garantías sobre la precisión en dominios específicos.
-- Caveats para producción: la cuantización INT8 dinámica en ONNX fue descartada por deriva de paridad, por lo que solo se recomienda FP16; la deduplicación SHA256 no garantiza ausencia total de near-duplicates perceptuales en los corpus de evaluación; los resultados de benchmarks están declarados por el autor y no verificados de forma independiente.
-- El modelo compite en la misma categoría con haywoodsloan (13,15 % en OpenFake Core limpio) y Ateeqq (17,05 %), que superan a este modelo en esa suite concreta, aunque el modelo de Tamarillo es mejor en el agregado 4Z.
+- Todos los resultados de benchmarks del model-index están marcados por el autor como no verificados (verified: false); no existe una evaluación independiente publicada.
+- El EER fuera de dominio varía notablemente por suite (del 8,9 % en Synthbuster al 23,0 % en OpenFake Reddit), lo que implica un rendimiento peor en imágenes muy recompresadas o con estilos de generador distintos a los vistos.
+- Riesgo de falsos positivos y negativos: al ser una decisión binaria de moderación, se recomienda umbral ajustado y revisión humana en casos límite, no una decisión automática única.
+- Sesgos de los datasets de entrenamiento: la composición y el tamaño no se documentan, por lo que no es posible evaluar el sesgo demográfico o por estilo de imagen.
+- Limitación de entrada: 224 px fijos; detalles finos o artefactos a resolución nativa no se observan.
+- Los idiomas y cualquier capacidad textual son no aplicables; el modelo solo consume imagen.
+- Licencia Apache 2.0: permite uso comercial, pero conviene conservar avisos y atribuciones de la licencia.
+- El autor distingue explícitamente la demo en navegador (tier `tiny`) de este checkpoint `small`; no debe asumirse que el rendimiento de la demo corresponda a este modelo.
+- Uso forense: la salida es una probabilidad calibrada y no una prueba pericial; los logits requieren división por T = 1,1704 para la calibración documentada.
+- No se documenta comportamiento frente a ataques adversariales, recompresión agresiva o edición parcial de imágenes reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Tamarillo/ai-image-forensics-guard-small
-- Modelo base: https://huggingface.co/google/siglip2-base-patch16-224
-- Dataset bfree-2026: https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026
-- Dataset dit-image-forensics-2026: https://huggingface.co/datasets/Tamarillo/dit-image-forensics-2026
-- Demo en navegador: https://huggingface.co/spaces/Tamarillo/ai-image-forensics-guard-demo
-- Suite multimodal de forense: https://huggingface.co/spaces/Tamarillo/multimodal-forensics-suite
-- SDK y scripts: https://github.com/duoi-bt/tamarillo-guardrails
 - Modelo hermano tiny: https://huggingface.co/Tamarillo/ai-image-forensics-guard-tiny
-- Modelo hermano base: https://huggingface.co/Tamarillo/ai-image-forensics-guard-base
-
-Nota: los resultados de búsqueda web proporcionados corresponden a la fruta tamarillo (Solanum betaceum) y no guardan relación con este modelo; no se han incluido como enlaces relevantes.
+- Demo WASM: https://huggingface.co/spaces/Tamarillo/ai-image-forensics-guard-demo
+- SDK en PyPI: https://pypi.org/project/tamarillo-guardrails/
+- Licencia: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base: https://huggingface.co/google/siglip2-base-patch16-224
+- Dataset de entrenamiento: https://huggingface.co/datasets/Tamarillo/ai-image-forensics-bfree-2026
+- Dataset de entrenamiento: https://huggingface.co/datasets/Tamarillo/dit-image-forensics-2026
+- Dataset de entrenamiento: https://huggingface.co/datasets/OwensLab/CommunityForensics
+- Dataset de entrenamiento: https://huggingface.co/datasets/finedet/openimages
+- Los resultados de búsqueda web devuelven únicamente páginas sobre la fruta tamarillo (Wikipedia FR, Wikipedia EN y webs de jardinería), sin relación con el modelo; no se han encontrado enlaces técnicos adicionales por esa vía.

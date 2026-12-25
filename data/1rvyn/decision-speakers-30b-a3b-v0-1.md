@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Decision Speakers 30B-A3B v0.1 es un adaptador LoRA sobre el modelo base PolyAI/Dialog-DCN-1-30B-A3B, desarrollado por el usuario 1rvyn, orientado a la atribucion de hablantes (speaker attribution) en audio. Su tarea principal es puntuar y ordenar candidatos de hablante para un enunciado corto, incluyendo la opcion de indicar que ningun candidato coincide con la voz observada. El adaptador se entrena sobre audio alineado con transcripciones procedente de ambitos judiciales, parlamentarios y reuniones publicas en ingles.
+Decision-Speakers-30B-A3B-v0.1 es un adaptador LoRA publicado por el usuario 1rvyn sobre el modelo base PolyAI/Dialog-DCN-1-30B-A3B. Su tarea concreta es ordenar y puntuar candidatos a hablante para un enunciado de audio corto, incluyendo la opcion de indicar que ningun candidato coincide con la voz escuchada (no-match). Se entrena especificamente para tareas de atribucion de hablante en dominios juridicos, parlamentarios y de reuniones publicas.
 
-El modelo emplea QLoRA con el backbone congelado en cuantizacion NF4 y computo en BF16, con rango 16 y alpha 32 aplicado unicamente a las proyecciones Q/K/V/O de la atencion del modulo de lenguaje; el codificador de audio permanece congelado. El checkpoint seleccionado corresponde al paso 800 de entrenamiento. El repositorio contiene exclusivamente los pesos del adaptador (0,1 GB), por lo que es necesario cargar primero el modelo base con sus instrucciones de inferencia de audio y despues acoplar el adaptador.
+El adaptador se entrena con QLoRA sobre un backbone congelado cuantizado en NF4 con computo en BF16, rango 16 y alpha 32, aplicado unicamente a las proyecciones Q/K/V/O de la atencion del modelo de lenguaje; el codificador de audio permanece congelado. El repositorio contiene solo los pesos del adaptador (0,1 GB), no el modelo completo, y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de este modelo radica en su enfoque de "decision" sobre candidatos de hablante con opcion de no-coincidencia, una formulacion util para tareas de identificacion temprana de roles y verificacion de voces en entornos con multiples participantes. Su licencia es estrictamente de investigacion no comercial.
+Su relevancia para desarrolladores e investigadores reside en que ofrece un ejemplo reproducible de adaptacion PEFT para tareas de decision con salida categorica (ranking de candidatos + opcion no-match) sobre un backbone de audio-lenguaje MoE de 30B con 3B activos, lo que permite reutilizar el adaptador y evaluar su transferencia a otros corpus de audio con hablantes identificables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal de audio y lenguaje (PolyAI/Dialog-DCN-1-30B-A3B) |
-| Parametros totales | No disponible (el adaptador ocupa 0,1 GB; el modelo base es de 30B segun su nombre) |
-| Parametros activos | No disponible (el nombre "A3B" sugiere arquitectura MoE con ~3B activos, no confirmado en la informacion) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base PolyAI/Dialog-DCN-1-30B-A3B (arquitectura del backbone: no disponible) |
+| Parametros totales | No disponible el total del backbone; el adaptador LoRA rango 16 en Q/K/V/O ocupa aproximadamente 0,1 GB en disco |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Backbone congelado en NF4 durante el entrenamiento (QLoRA); cuantizaciones de inferencia no disponibles |
-| Idiomas soportados | No disponible (datos de entrenamiento en ingles) |
-| Licencia | Research-only (no comercial) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Tipos de cuantizacion | Base congelada en NF4; computo en BF16 durante el entrenamiento del adaptador |
+| Idiomas soportados | No disponibles (los datos de entrenamiento son audio y transcripciones en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (adapter PEFT; libreria `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con QLoRA sobre el modelo base PolyAI/Dialog-DCN-1-30B-A3B, manteniendo el backbone congelado en cuantizacion NF4 con computo en BF16. Los adaptadores LoRA tienen rango 16 y alpha 32, y se aplican exclusivamente a las proyecciones Q/K/V/O de la atencion del modulo de lenguaje. El codificador de audio del modelo base permanece completamente congelado, de modo que la adaptacion se concentra en la parte de razonamiento textual sobre las representaciones de audio ya extraidas.
+El modelo es un adaptador LoRA sobre PolyAI/Dialog-DCN-1-30B-A3B. El adaptador emplea rango 16 y alpha 32 y se aplica unicamente a las proyecciones de query, key, value y output de la atencion del modelo de lenguaje. El backbone se mantiene congelado y cuantizado en NF4, con computo en BF16, mientras que el codificador de audio tambien permanece congelado durante el entrenamiento. El checkpoint seleccionado corresponde al paso 800.
 
-Los datos de entrenamiento consisten en audio en ingles alineado con transcripciones, procedente de grabaciones judiciales, parlamentarias y de reuniones publicas. Las tareas cubiertas incluyen emparejamiento de voz (voice matching), identificacion de hablantes retenidos (withheld speakers) e identificacion temprana de roles. El autor indica explicitamente que no se emplearon ejemplos de EARS durante el entrenamiento. El checkpoint final seleccionado es el paso 800. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas de RLHF o DPO.
+Los datos de entrenamiento consisten en audio alineado con transcripciones de procedimientos judiciales, sesiones parlamentarias y reuniones publicas, todos en ingles. Las tareas cubiertas incluyen emparejamiento de voz, identificacion de hablantes retenidos (withheld speakers) y reconocimiento temprano de roles. El autor indica explicitamente que no se emplearon ejemplos del set EARS durante el entrenamiento. No se detalla el numero de tokens, horas de audio ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Puntuacion y ordenacion de candidatos de hablante para un enunciado corto de audio.
-- Opcion explicita de "no-match": el modelo puede indicar que ningun candidato propuesto coincide con la voz observada.
+- Ordenacion de candidatos a hablante para un enunciado de audio corto.
+- Deteccion de no-match: el modelo puede indicar que ninguno de los candidatos propuestos coincide con la voz.
 - Emparejamiento de voz (voice matching) entre un segmento de audio y un conjunto de hablantes candidatos.
-- Identificacion de hablantes retenidos (withheld speakers) no vistos durante el entrenamiento.
-- Identificacion temprana de roles a partir de enunciados breves.
-- Procesamiento de audio en ingles con transcripciones asociadas.
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento explicito ni otras modalidades adicionales.
+- Manejo de hablantes retenidos no vistos durante el entrenamiento.
+- Identificacion temprana de roles en dominios juridicos, parlamentarios y de reuniones publicas.
+- Integracion con el pipeline de inferencia de audio del modelo base Dialog-DCN-1-30B-A3B antes de puntuar opciones.
+- No se documentan capacidades de generacion de texto, tool calling, uso de agentes ni capacidades multilingues; no disponibles.
 
 ## Casos de uso
 
-- Verificacion de identidad de hablante en grabaciones judiciales: el modelo puntua candidatos de hablante sobre enunciados cortos, permitiendo confirmar o descartar la presencia de una persona concreta en una audiencia grabada gracias a su opcion de no-coincidencia.
-- Analisis de sesiones parlamentarias: dado un conjunto de diputados conocidos, el adaptador ordena que candidatos coinciden con cada intervencion, facilitando la transcripcion diarizada y la atribucion automatica de turnos de palabra.
-- Diarizacion asistida en reuniones publicas: combinado con un sistema de segmentacion previo, el modelo asigna identidades a segmentos breves y marca como "desconocido" aquellos que no encajan con los participantes registrados.
-- Identificacion temprana de roles en entornos multiparticipante: el modelo puede asignar un rol o hablante a partir de los primeros segundos de una intervencion, util en sistemas de actas automaticas en tiempo casi real.
-- Auditoria de calidad de transcripciones: el modelo permite contrastar la etiqueta de hablante asignada manualmente con la prediccion del adaptador para detectar errores de atribucion en corpus ya anotados.
-- Investigacion en atribucion de hablantes: el adaptador sirve como linea base reproducible sobre Dialog-DCN-1-30B-A3B para experimentos de evaluacion de voice matching y withheld speakers en dominios formales (judicial, parlamentario).
+- **Transcripcion de sesiones parlamentarias con diarizacion asistida**: dado un turno de audio corto, se puntuan los escaños o hablantes candidatos y se descartan los que no coinciden, reduciendo la revision manual en grabaciones de horas de duracion.
+- **Verificacion de identidad en actas judiciales**: comprobar si el hablante de un segmento coincide con el declarante o testigo esperado, con opcion de rechazo para intervinientes no listados.
+- **Deteccion de hablantes nuevos en reuniones publicas**: el modelo puede devolver la opcion no-match para activar la creacion de un nuevo perfil de hablante cuando la voz no coincide con los candidatos actuales.
+- **Etiquetado de rol temprano en grabaciones**: identificar si un segmento corresponde a juez, fiscal, abogado o testigo a partir de un extracto muy corto, facilitando el etiquetado semiautomatico de corpus.
+- **Procesos de evaluacion sobre corpus propios**: el adaptador puede aplicarse sobre el backbone para medir la transferencia del ranking de hablantes a otros dominios de audio con transcripciones, que es el uso directo permitido por la licencia Apache 2.0.
+- **Enriquecimiento de pipelines de diarizacion existentes**: combinar las puntuaciones del modelo con un sistema de diarizacion clasico para resolver casos ambiguos entre varios hablantes con voces parecidas.
+- **Herramienta de control de calidad**: validar que las etiquetas de hablante asignadas manualmente en un corpus coinciden con las puntuaciones del adaptador, generando una lista de segmentos a revisar.
 
 ## Benchmarks y rendimiento
 
@@ -52,29 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta. El adaptador solo ocupa 0,1 GB, pero requiere cargar el modelo base de 30B. Con cuantizacion NF4 el backbone rondaria los 16-18 GB de VRAM; en BF16 completo serian necesarios aproximadamente 60 GB.
-- GPU recomendadas: para el backbone en BF16, A100 80GB o H100; para cuantizacion NF4, una RTX 4090 de 24 GB podria ser suficiente, aunque no esta confirmado por el autor.
-- Cabe en GPU de consumo: probablemente si en RTX 4090 (24 GB) con el backbone en NF4, segun el propio esquema de entrenamiento; no confirmado para GPUs de 16 GB.
-- Opciones de despliegue: carga mediante `peft.PeftModel.from_pretrained` sobre el modelo base siguiendo las instrucciones de inferencia de audio de PolyAI/Dialog-DCN-1-30B-A3B. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- El adaptador en si ocupa aproximadamente 0,1 GB y se carga con PEFT sobre el modelo base, por lo que el requisito real de VRAM lo marca PolyAI/Dialog-DCN-1-30B-A3B.
+- Para el backbone de 30B con 3B activos, la inferencia requiere cargar el peso total aunque solo se activen 3B parametros; con cuantizacion NF4 se estima una huella de VRAM en el entorno de 16 a 20 GB, cantidad no confirmada en la informacion disponible.
+- GPU recomendadas: H100 o A100 para inferencia sin cuantizar; para cuantizacion NF4 o 4 bits se requiere al menos una GPU profesional de 24 GB (A10, L4, RTX 4090) con margen limitado, dato a validar.
+- No se dispone de confirmacion de que el backbone completo quepa en GPU de consumo en configuraciones de 8-16 GB.
+- Opciones de despliegue: carga mediante `peft.PeftModel.from_pretrained` sobre el modelo base siguiendo las instrucciones de inferencia de audio de PolyAI/Dialog-DCN-1-30B-A3B. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no disponibles).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo base PolyAI/Dialog-DCN-1-30B-A3B es la referencia directa, pero no se detallan sus especificaciones ni las de alternativas de atribucion de hablantes.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| 1rvyn/Decision-Speakers-30B-A3B-v0.1 | Backbone 30B totales (3B activos, segun el nombre); adaptador LoRA compacto | No disponible | Apache 2.0 | Hugging Face (18 descargas, 0 likes a fecha de creacion) |
+| PolyAI/Dialog-DCN-1-30B-A3B | Mismo backbone, 30B totales con 3B activos | No disponible | No disponible en la informacion proporcionada | Hugging Face |
+| Otros adaptadores LoRA de atribucion de hablante | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos comparativos de rendimiento publicados para ningun modelo de la tabla.
 
 ## Limitaciones y advertencias
 
-- Licencia research-only: prohibido el uso comercial del adaptador sin autorizacion expresa.
-- Solo se incluyen los pesos del adaptador; caracteristicas externas de hablante, calibracion y la cabeza de opciones son opcionales y se han omitido, por lo que los scores deben validarse en el audio propio antes de interpretarlos.
-- Entrenado exclusivamente con audio en ingles de ambitos judicial, parlamentario y de reuniones publicas; el rendimiento en otros idiomas, dominios o condiciones acusticas no esta garantizado.
-- No se emplearon ejemplos de EARS en el entrenamiento, lo que puede limitar la generalizacion a ese corpus.
-- Riesgo de alucinacion en la asignacion de hablantes: el modelo puntua candidatos, pero no se documenta calibracion de confianza ni umbrales recomendados.
-- El codificador de audio esta congelado, lo que limita la adaptacion a caracteristicas acusticas especificas del dominio objetivo.
-- No hay informacion sobre sesgos demograficos, acusticos o de dominio del modelo base ni del adaptador.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa conocida.
+- Solo se distribuyen los pesos del adaptador; es imprescindible cargar el backbone PolyAI/Dialog-DCN-1-30B-A3B en la revision indicada (`8aedfdd55304aa4915ed6fdc6633183274bf004e`) antes de usarlo.
+- Las caracteristicas externas de hablante, la calibracion y la cabeza de opciones no estan incluidas; las puntuaciones deben interpretarse con cautela y validarse en el audio propio.
+- El entrenamiento se realizo exclusivamente con audio en ingles; no hay evidencia de transferencia a otros idiomas.
+- Los datos de entrenamiento son de dominio especifico (tribunales, parlamentos y reuniones publicas en ingles), por lo que el rendimiento fuera de esos dominios no esta caracterizado.
+- No se emplearon ejemplos de EARS en el entrenamiento, pero tampoco se publica evaluacion sobre EARS ni sobre otros corpus de referencia.
+- Riesgo de alucinacion en la puntuacion: al no incluir la cabeza de opciones ni calibracion, los rankings pueden no estar bien calibrados y requerir umbrales ajustados por dominio.
+- El checkpoint seleccionado es el paso 800 de un entrenamiento sin curva de evaluacion publicada; no hay garantia de que sea el optimo.
+- El backbone cuantizado en NF4 durante el entrenamiento introdujo ruido de cuantizacion que puede afectar a la precision del adaptador al cargarse en BF16 o FP16.
+- La licencia Apache 2.0 permite uso comercial, pero el autor indica que las grabaciones y transcripciones de entrenamiento estan excluidas del repositorio; los derechos sobre los datos originales no se transfieren.
+- Modelo muy reciente y con escasa adopcion (18 descargas, 0 likes): no hay evidencia de comunidad ni mantenimiento continuado.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/1rvyn/Decision-Speakers-30B-A3B-v0.1
-- Modelo base: https://huggingface.co/PolyAI/Dialog-DCN-1-30B-A3B
-- Revision concreta del modelo base referenciada en la model card: https://huggingface.co/PolyAI/Dialog-DCN-1-30B-A3B/tree/8aedfdd55304aa4915ed6fdc6633183274bf004e
+- Hugging Face del modelo: https://huggingface.co/1rvyn/Decision-Speakers-30B-A3B-v0.1
+- Backbone base: https://huggingface.co/PolyAI/Dialog-DCN-1-30B-A3B
+- Revision concreta del backbone indicada por el autor: https://huggingface.co/PolyAI/Dialog-DCN-1-30B-A3B/tree/8aedfdd55304aa4915ed6fdc6633183274bf004e
+- Libreria PEFT: https://huggingface.co/docs/peft

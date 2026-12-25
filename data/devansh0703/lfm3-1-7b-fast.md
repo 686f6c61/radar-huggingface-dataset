@@ -2,98 +2,106 @@
 
 ## Resumen
 
-`devansh0703/lfm3-1.7b-fast` es un paquete de pesos cuantizados para un motor de inferencia CUDA propio, derivado del modelo base `LiquidAI/LFM3-1.7B` de Liquid AI. No es un modelo nuevo: es una redistribucion en dos formatos optimizados (INT4 zero-point para la fase de decodificacion y FP8 e4m3 para la fase de prefill) pensada para ejecutar LFM3-1.7B en GPU NVIDIA de consumo con tensor cores FP8 (sm_89 o superior, por ejemplo RTX 40 / Ada).
+LFM3-1.7B Fast es una conversión cuantizada del modelo LiquidAI/LFM3-1.7B, publicada por el usuario devansh0703, pensada para ejecutarse con un motor de inferencia CUDA propio. El repositorio no contiene un modelo nuevo, sino pesos preparados específicamente para ese motor: una versión en INT4 con zero-point y grupos de 64 para la fase de decodificación (W4A16) y otra en FP8 e4m3 para la fase de prefill aprovechando los tensor cores.
 
-El objetivo es acelerar la inferencia en hardware modesto: segun la model card, en una RTX 4060 Laptop de 8 GB alcanza 209,7 tok/s de decodificacion en contexto corto y unos 9.937 tok/s de prefill, frente a 146,1 tok/s y 6.185 tok/s de Ollama con el GGUF oficial Q4_K_M, con una perplejidad practicamente identica al checkpoint bf16 (6,4058 frente a 6,4057).
+El objetivo es reducir el uso de VRAM y acelerar la inferencia en GPUs de consumo con soporte de FP8 (arquitectura sm_89 o superior, como las RTX 40 / Ada). Según las mediciones del autor en una RTX 4060 Laptop de 8 GB, el motor alcanza 209,7 tok/s en decodificación con contexto corto y 9978 tok/s en prefill de 512 tokens, frente a 58,6 tok/s y 4772 tok/s de vLLM en BF16.
 
-Su relevancia es acotada pero concreta: demuestra que es posible exprimir un modelo de 1,7B en GPUs de gama media con kernels CUDA a medida, y documenta que vLLM 0.33.0 todavia no soporta la arquitectura LFM3 (el backend de transformers rechaza la capa convolucional). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+El modelo base es un transformer de 1,7 mil millones de parámetros con una ventana de contexto de 8192 tokens en la configuración de ejemplo del motor. Los pesos se distribuyen en dos ficheros safetensors (0,933 GB en INT4 y 1,466 GB en FP8) y la licencia de los pesos es la LFM Open License v1.0, mientras que el código del motor es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3 de Liquid AI; la model card menciona una capa convolucional, sin detallar el tipo) |
-| Parametros totales | 1,7B (segun el identificador del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8.192 tokens (valor `max_seq` usado en el ejemplo de `Lfm3Engine`) |
-| Tipos de cuantizacion | INT4 zero-point W4A16 con grupo de 64 (`lfm3_zp4g64.safetensors`) y FP8 e4m3 con escala por matriz (`lfm3_fp8.safetensors`) |
+| Arquitectura | Transformer decoder-only (LFM3, modelo base LiquidAI/LFM3-1.7B) |
+| Parametros totales | 1,7B (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens (configuracion `max_seq=8192` del motor; el modelo base soporta al menos 4096 segun la configuracion de vLLM indicada) |
+| Tipos de cuantizacion | INT4 zero-point group-64 (W4A16) para decode; FP8 e4m3 con escala por matriz para prefill |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (pesos); codigo del motor MIT |
-| Formato de pesos | safetensors (dos ficheros: 0,933 GB INT4 y 1,466 GB FP8) |
+| Licencia | LFM Open License v1.0 (pesos); MIT (codigo del motor) |
+| Formato de pesos | safetensors (`lfm3_zp4g64.safetensors` y `lfm3_fp8.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre el entrenamiento del modelo base en la documentacion proporcionada: ni numero de tokens, ni composicion del dataset, ni si hubo RLHF o DPO. Lo unico documentado es que ambos ficheros de pesos se cuantizan directamente desde el checkpoint bf16 original de LiquidAI/LFM3-1.7B.
+El modelo base es LiquidAI/LFM3-1.7B, un transformer decoder-only de 1,7B parámetros. Esta publicación no reentrena el modelo: los pesos se cuantizan directamente desde el checkpoint bf16 original de LiquidAI. El fichero INT4 empaqueta los pesos como tensores `Q_<name>` en uint8 con forma `[N, K/2]`, escalas `S_<name>` en fp16 con forma `[N, K/64]` y zero-points `Z_<name>` empaquetados en uint8; la dequantización sigue `w = (q - zp) * scale`. El fichero FP8 almacena `W8_<name>` en uint8 con forma `[N, K]` y una escala fp32 por matriz `SW_<name>`.
 
-La innovacion tecnica de este repositorio esta en el motor de inferencia, no en el modelo. El motor separa dos regimenes: decodificacion con pesos INT4 zero-point (W4A16, grupo de 64, con escalas fp16 y zero-points empaquetados en uint8) y prefill con pesos FP8 e4m3 y escala fp32 por matriz, aprovechando los tensor cores FP8 de las GPU Ada. La desquantizacion INT4 sigue la formula `w = (q - zp) * scale`, con el nibble bajo correspondiente al indice k par. El motor admite un fallback `prefill="fp16"` para GPU sin tensor cores FP8 y compila kernels CUDA personalizados mediante `nvcc` en tiempo de ejecucion (JIT). Tambien ofrece `use_graph=True`, presumiblemente para capturar el grafo CUDA y reducir overhead de lanzamiento.
+La innovación técnica está en el motor: decodificación con kernels CUDA personalizados en INT4 W4A16 y prefill con tensor cores FP8 e4m3, más una ruta de fallback `prefill="fp16"` para GPUs sin tensor cores FP8. El motor usa grafos CUDA (`use_graph=True`) para reducir overhead en decodificación. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base LFM3-1.7B.
-- Inferencia optimizada en dos fases: prefill con FP8 sobre tensor cores y decodificacion con INT4 W4A16.
-- Soporte de contexto largo de hasta 8.192 tokens segun la configuracion de ejemplo.
-- Compatibilidad con el tokenizador oficial de `LiquidAI/LFM3-1.7B` via `transformers.AutoTokenizer`.
-- Captura de grafo CUDA (`use_graph=True`) para reducir latencia en decodificacion.
-- No se documentan capacidades de tool calling, agentes, vision, audio, modo de razonamiento ni etiquetas think en la informacion disponible.
+- Generación de texto autoregresiva (pipeline `text-generation`).
+- Razonamiento y respuesta a preguntas de opción múltiple, evaluado con MMLU zero-shot.
+- Inferencia con contexto de hasta 8192 tokens en la configuración del motor.
+- Decodificación rápida en GPUs de consumo mediante INT4 W4A16 y prefill acelerado con FP8.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en portatil con GPU de gama media: el motor esta calibrado para una RTX 4060 Laptop de 8 GB, donde usa 2,57 GB de VRAM, lo que deja margen para el resto del sistema en equipos con 8 GB.
-- Servicio de generacion de texto de baja latencia en una sola GPU: 209,7 tok/s de decodificacion en contexto corto y 203,6 tok/s a 1k de contexto permiten atender peticiones interactivas de un solo flujo sin colas.
-- Procesamiento por lotes de documentos de hasta 8k tokens: el prefill de 9.507 tok/s a 2.048 tokens hace viable indexar o resumir lotes de textos cortos en una GPU de consumo.
-- Prototipado y evaluacion de modelos LFM3 sin depender de vLLM: dado que vLLM 0.33.0 no carga LFM3, este motor sirve como via alternativa para probar el modelo en local.
-- Investigacion sobre cuantizacion: los dos formatos publicados (INT4 zero-point y FP8 e4m3) permiten comparar calidad y rendimiento frente al bf16 original con una perplejidad casi identica (6,4058 frente a 6,4057).
-- Despliegue en entornos con GPU Ada y requisitos de licencia permisiva en el codigo: el motor es MIT, lo que facilita integrarlo en herramientas internas, siempre que se respete la licencia de los pesos.
+- Asistente local en portátil con RTX 4060: el motor consume 2,57 GB de VRAM (pesos más caché) frente a 6,03 GB de vLLM en BF16, lo que permite ejecutar el modelo junto a otras aplicaciones en 8 GB.
+- Generación de texto interactiva de baja latencia: 209,7 tok/s en decodificación con contexto corto y 203,6 tok/s con 1k de contexto hacen viable la respuesta en tiempo real en un portátil.
+- Procesamiento de prompts largos: el prefill FP8 alcanza 9518 tok/s con 2048 tokens, adecuado para resumir documentos o clasificar entradas extensas.
+- Prototipado de pipelines de NLP en local sin depender de la nube: el modelo cabe en GPUs de consumo y usa licencia de pesos abierta con condiciones.
+- Evaluación comparativa de motores de inferencia: los scripts de benchmark del repositorio permiten reproducir las cifras frente a vLLM y Ollama en el mismo hardware.
+- Integración en aplicaciones de escritorio o edge con CUDA: el motor se invoca desde Python con `Lfm3Engine`, lo que facilita incrustarlo en herramientas locales.
+- Experimentación académica con cuantización INT4/FP8: los pesos y el código permiten estudiar el impacto de la cuantización en precisión (MMLU 26,12 % frente a 25,72 % en bf16).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en una RTX 4060 Laptop de 8 GB con un solo flujo:
+Rendimiento medido por el autor en RTX 4060 Laptop de 8 GB, un solo stream:
 
-| Metrica | HF bf16 | Ollama 0.40.14 + GGUF Q4_K_M oficial | Este motor | vs Ollama | vs HF |
-|---|---|---|---|---|---|
-| Decodificacion, contexto corto | 49,1 tok/s | 146,1 tok/s | 209,7 tok/s | 1,44x | 4,27x |
-| Decodificacion, contexto 1k | no disponible | 143,0 tok/s | 203,6 tok/s | 1,42x | no disponible |
-| Prefill en frio 512 | 4.928 tok/s | 6.185 tok/s | 9.937 tok/s | 1,61x | 2,02x |
-| Prefill en frio 1024 | no disponible | 6.862 tok/s | 9.741 tok/s | 1,42x | no disponible |
-| Prefill en frio 2048 | no disponible | 7.365 tok/s | 9.507 tok/s | 1,29x | no disponible |
-| Perplejidad (held-out) | 6,4057 | 6,5179 | 6,4058 | mejor | igual |
-| VRAM | 3,46 GB | 1,17 GB | 2,57 GB | - | - |
+| Metrica | HF bf16 | vLLM 0.34.0 BF16 | Ollama Q4_K_M | Este motor | vs vLLM | vs Ollama | vs HF |
+|---|---|---|---|---|---|---|---|
+| Decode, contexto corto | 49,1 tok/s | 58,6 tok/s | 146,1 tok/s | 209,7 tok/s | 3,58x | 1,44x | 4,27x |
+| Decode, contexto 1k | - | 58,2 tok/s | 143,0 tok/s | 203,6 tok/s | 3,50x | 1,42x | - |
+| Prefill en frio 512 | 4928 tok/s | 4772 tok/s | 6185 tok/s | 9978 tok/s | 2,09x | 1,61x | 2,02x |
+| Prefill en frio 1024 | - | 8000 tok/s | 6862 tok/s | 9747 tok/s | 1,22x | 1,42x | - |
+| Prefill en frio 2048 | - | 5923 tok/s | 7365 tok/s | 9518 tok/s | 1,61x | 1,29x | - |
+| VRAM (pesos + cache) | 3,46 GB | 6,03 GB | 1,17 GB | 2,57 GB | | | |
 
-La model card indica ademas 199 tok/s de decodificacion a 4k de contexto. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Calidad en MMLU zero-shot (14.042 preguntas, puntuación por log-probabilidad de la letra de respuesta):
+
+| Modelo | MMLU zero-shot |
+|---|---|
+| LFM3-1.7B original en bf16 | 25,72 % |
+| Este motor (INT4 + FP8) | 26,12 % |
+
+La diferencia de 0,40 puntos porcentuales (57 de 14.042 preguntas) está dentro del ruido entre ejecuciones, según el autor: no hay pérdida medible de precisión por la cuantización.
 
 ## Requisitos de hardware
 
-- VRAM: 2,57 GB medidos en la configuracion del motor (INT4 para decodificacion y FP8 para prefill); el checkpoint bf16 ocupa 3,46 GB.
-- GPU recomendadas: NVIDIA con tensor cores FP8, es decir, sm_89 o superior (RTX 40 / Ada en adelante). El hardware de referencia de las mediciones es una RTX 4060 Laptop de 8 GB.
-- Cabe en GPU de consumo: si, en RTX 4060 y superiores de la familia Ada; en GPU sin FP8 se puede usar el fallback `prefill="fp16"`, aunque no se publican cifras de rendimiento para ese modo.
-- Opciones de despliegue: exclusivamente el motor `Lfm3Engine` del repositorio de GitHub; vLLM 0.33.0 no soporta LFM3-1.7B y Ollama solo puede usar el GGUF oficial, no estos pesos.
-- Dependencias: PyTorch 2.14 con CUDA 13.0, `safetensors`, `transformers`, `huggingface_hub` y `nvcc` para compilar los kernels JIT.
-- Latencia y throughput: 209,7 tok/s de decodificacion en contexto corto, 203,6 tok/s a 1k y 199 tok/s a 4k; prefill de 9.937 tok/s a 512 tokens y 9.507 tok/s a 2.048 tokens.
+- VRAM estimada: 2,57 GB con pesos y caché en el motor (0,933 GB INT4 + 1,466 GB FP8); 3,46 GB en HF bf16; 6,03 GB en vLLM BF16; 1,17 GB en Ollama Q4_K_M.
+- GPU recomendadas: NVIDIA con tensor cores FP8 (sm_89 o superior, serie RTX 40 / Ada). El autor midió en una RTX 4060 Laptop de 8 GB. Existe fallback `prefill="fp16"` para GPUs sin tensor cores FP8.
+- Cabe en GPU de consumo: sí, en RTX 4060 Laptop de 8 GB y superiores dentro de la arquitectura Ada o posterior.
+- Despliegue: motor CUDA propio (`Lfm3Engine` del repositorio GitHub), con requisitos de PyTorch 2.14, CUDA 13.0, `safetensors`, `transformers`, `huggingface_hub` y `nvcc` para los kernels JIT. Los pesos no están en formato GGUF ni preparados para vLLM u Ollama; para esas rutas debe usarse el modelo base o una conversión propia.
+- Latencia y throughput: 209,7 tok/s en decode con contexto corto, 203,6 tok/s con 1k, y prefill de 9518 a 9978 tok/s entre 512 y 2048 tokens en la RTX 4060 Laptop.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en RTX 4060 Laptop | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MMLU zero-shot | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| devansh0703/lfm3-1.7b-fast (este) | 1,7B | 8.192 | 209,7 tok/s decodificacion, 9.937 tok/s prefill, PPL 6,4058 | LFM Open License v1.0 (pesos), MIT (motor) | Hugging Face + GitHub |
-| LiquidAI/LFM3-1.7B (bf16) | 1,7B | no disponible | 49,1 tok/s decodificacion, 4.928 tok/s prefill, PPL 6,4057 | LFM Open License v1.0 | Hugging Face |
-| LFM3-1.7B GGUF Q4_K_M via Ollama 0.40.14 | 1,7B | no disponible | 146,1 tok/s decodificacion, 6.185 tok/s prefill, PPL 6,5179 | LFM Open License v1.0 | Ollama |
+| devansh0703/lfm3-1.7b-fast (este) | 1,7B (cuantizado INT4/FP8) | 8192 en el motor | 26,12 % | LFM Open License v1.0 (pesos), MIT (motor) | Hugging Face + GitHub |
+| LiquidAI/LFM3-1.7B (base) | 1,7B | 4096 en la config de vLLM indicada | 25,72 % | LFM Open License v1.0 | Hugging Face |
+| Misma base en vLLM 0.34.0 BF16 | 1,7B | 4096 | no disponible | LFM Open License v1.0 | vLLM |
+| Misma base en Ollama Q4_K_M | 1,7B | no disponible | no disponible | LFM Open License v1.0 | Ollama 0.40.14 |
 
-No se dispone de comparativas con otros modelos de 1,7B en la informacion proporcionada.
+No se dispone de datos de benchmarks de otros modelos de 1,7B en la información proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware: los kernels requieren GPU NVIDIA sm_89 o superior para el modo FP8; el fallback a fp16 existe pero no esta cuantificado en rendimiento.
-- Ecosistema limitado: no es compatible con vLLM (0.33.0 no soporta LFM3), ni con Ollama ni con llama.cpp, que solo consumen el GGUF oficial; el unico runtime es el motor del autor.
-- Riesgo de alucinacion y sesgos: no hay informacion disponible sobre evaluaciones de sesgo, seguridad o tasas de alucinacion del modelo base.
-- Idiomas: la model card no declara idiomas soportados, por lo que no se puede garantizar calidad multilingue.
-- Licencia: los pesos heredan la LFM Open License v1.0, con condiciones propias que deben revisarse antes de uso comercial; el codigo del motor es MIT.
-- Madurez: el repositorio tiene 0 descargas y 0 likes y fue creado en diciembre de 2026, sin senales de mantenimiento ni comunidad; las dependencias (PyTorch 2.14, CUDA 13.0) son muy especificas.
-- Compilacion JIT: requiere `nvcc` en el entorno de ejecucion, lo que complica el despliegue en contenedores o entornos gestionados.
-- La perplejidad reportada es un unico valor sobre un conjunto held-out no descrito; no sustituye a una evaluacion por tareas.
+- Motor altamente específico: requiere CUDA 13.0, PyTorch 2.14 y GPU sm_89+ para aprovechar FP8; sin esos requisitos el rendimiento cae al fallback fp16.
+- Dependencia de kernels JIT compilados con `nvcc`, lo que complica el despliegue en entornos gestionados o sin compilador.
+- MMLU zero-shot de 26,12 %: calidad baja en conocimiento general, típica de un modelo de 1,7B; no es apto para tareas que exijan razonamiento factual fiable sin verificación.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Idiomas soportados no documentados; no se garantiza cobertura multilingüe.
+- La licencia LFM Open License v1.0 puede imponer restricciones al uso comercial; debe revisarse el texto completo antes de producción.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación externa de las cifras del autor.
+- Los benchmarks son de un único equipo (RTX 4060 Laptop, 8 GB) y con `--max-num-seqs 1` en vLLM, por lo que no representan rendimiento con batching.
+- No hay soporte documentado de tool calling, agentes ni multimodalidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/devansh0703/lfm3-1.7b-fast
+- Hugging Face: https://huggingface.co/devansh0703/lfm3-1.7b-fast
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Codigo del motor: https://github.com/devansh0703/lfm3-1.7b-fast
-- Licencia de los pesos: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
+- Código del motor: https://github.com/devansh0703/lfm3-1.7b-fast
+- Licencia: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE

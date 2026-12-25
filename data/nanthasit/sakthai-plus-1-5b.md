@@ -2,124 +2,114 @@
 
 ## Resumen
 
-sakthai-plus-1.5b es un ajuste fino (SFT) del modelo Qwen2.5-1.5B-Instruct, desarrollado por el usuario Nanthasit dentro de la familia "SakThai" (House of Sak). Su objetivo es especializar un modelo de 1.500 millones de parámetros en generación de llamadas a herramientas (tool calling y function calling) con salida JSON estructurada, orientado a asistentes conversacionales y flujos de agentes en entornos con recursos limitados, incluida inferencia en CPU.
+sakthai-plus-1.5b es un ajuste fino (SFT + fusión de pesos) del modelo Qwen2.5-1.5B-Instruct, desarrollado por el usuario Nanthasit dentro de la familia "SakThai" (House of Sak). El modelo está especializado en generación de llamadas a herramientas (tool calling / function calling) y en comportamiento de asistente conversacional, con salida estructurada en formato JSON para invocar funciones. Se distribuye como pesos completos en safetensors y está publicado con licencia Apache 2.0.
 
-El modelo se distribuye en formato safetensors con pesos fusionados (merged) y licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Su relevancia actual radica en que demuestra que un modelo pequeño puede alcanzar una tasa de éxito del 100 % en generación de llamadas a herramientas válidas en JSON cuando se evalúa con llama.cpp en cuantización q4_k_m, aunque con una precisión estricta de selección y argumentos mucho más baja (33,7 %).
+El modelo parte de una arquitectura transformer decoder-only de 1.543.714.304 parámetros (aproximadamente 1,5B), con soporte de contextos largos heredado de Qwen2.5 (hasta 32K tokens en la familia base) y entrenado principalmente para inglés. Su interés práctico reside en ofrecer una alternativa ligera (apta para inferencia en CPU o GPUs de gama media) orientada a pipelines de agentes y automatización de herramientas, con buen resultado en selección de herramientas pero con margen de mejora claro en la precisión de los argumentos.
 
-La model card marca este modelo como **deprecado y superado** por versiones más recientes de la misma familia (sakthai-context-3b-merged-v1 y sakthai-context-0.5b-merged-v8), con una puntuación BFCL v3 AST de referencia del 27,4 %. Aun así, sigue siendo un punto de partida útil para entender la evolución de la familia y para tareas de tool calling sencillas.
+En el momento de la consulta, el modelo aparece marcado como **DEPRECATED** por su propio autor, que recomienda otros modelos de la misma familia (por ejemplo, `sakthai-context-1.5b-tools-sft-v7` para 1,5B o `sakthai-context-3b-merged-v8.1` como flagship). Aun así, sigue disponible para descarga y despliegue con 1.355 descargas registradas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5, basado en Qwen/Qwen2.5-1.5B-Instruct) |
-| Parámetros totales | 1.543.714.304 (≈1,54 B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | No disponible explícitamente; la evaluación se realizó en q4_k_m con llama.cpp |
+| Arquitectura | Transformer decoder-only (Qwen2.5), ajuste fino con rsLoRA y fusión de pesos |
+| Parametros totales | 1.543.714.304 (~1,5B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible explícitamente en la model card (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32K tokens; no confirmado para este fine-tune) |
+| Tipos de cuantizacion | No se detalla en la model card. Se menciona evaluación con `q4_k_m` en llama.cpp, lo que indica compatibilidad con cuantizaciones GGUF de llama.cpp |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (también compatible con llama.cpp según los tags) |
+| Formato de pesos | safetensors (pesos completos fusionados); también se menciona llama.cpp para inferencia con GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de aproximadamente 1,54 mil millones de parámetros. Sobre esa base se aplicó un ajuste fino supervisado (SFT) con técnicas de adaptación de bajo rango, según los tags del repositorio (rsLoRA), y posteriormente se fusionaron los pesos (merged) para obtener un modelo completo listo para inferencia con transformers.
+El modelo hereda la arquitectura Qwen2.5 (transformer decoder-only con atención estándar) y ha sido ajustado mediante SFT y técnica rsLoRA sobre Qwen2.5-1.5B-Instruct, con posterior fusión de los adaptadores a los pesos base. La model card incluye los tags `rsLoRA`, `sft`, `merged` y `finetuned`, consistente con un proceso de fine-tuning supervisado seguido de merge.
 
-Los datos de entrenamiento declarados son dos conjuntos propios: Nanthasit/sakthai-combined-v11 (2.003 filas de ejemplos multi-fuente de tool calling) y Nanthasit/SimpleToolCalling (2.002 filas de ejemplos estructurados de function calling), lo que suma aproximadamente 4.005 ejemplos. No se especifica el número total de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que el modelo fue entrenado y evaluado con énfasis en la generación de llamadas a herramientas con argumentos en JSON, y que la evaluación de tool calling se realizó con llama.cpp en cuantización q4_k_m en tres intentos.
+Los datasets declarados son `Nanthasit/sakthai-combined-v13` y `Nanthasit/sakthai-irrelevance-supplement`. El segundo nombre sugiere un corpus diseñado para entrenar al modelo a reconocer preguntas irrelevantes o fuera de dominio (rechazo de invocación innecesaria). No se proporcionan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni detalles sobre RLHF/DPO. No se declara innovación técnica específica más allá de la fusión de adaptadores y del formato de salida de tool calling con un bloque `<tool_call>...` a continuación de JSON.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con formato de chat (chat template de Qwen2.5).
-- Tool calling y function calling con salida JSON estructurada, incluyendo el formato `<tool_call>{...}` mostrado en los ejemplos de la model card.
-- Selección de herramientas: capacidad de decidir qué función invocar y cuándo no invocar ninguna.
-- Soporte de llamadas paralelas (parallel tool calls) según la categoría de evaluación "parallel".
-- Modo asistente conversacional con instrucciones de sistema.
-- Inferencia en CPU mediante llama.cpp (tag cpu-inference).
-- Capacidades multilingües: limitadas al inglés según el campo `language: en`.
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (thinking).
+- Generación de texto conversacional en inglés como asistente.
+- Tool calling y function calling con salida estructurada en un bloque `<tool_call>` seguido de JSON con `name` y `arguments`.
+- Detección de rechazo de invocación cuando la consulta es irrelevante (dataset de suplemento de irrelevancia).
+- Razonamiento de sentido común y aritmética básica (evaluado en lighteval).
+- Ejecución de tareas de un solo paso de tool call, con soporte de agentes básicos.
+- Capacidad de ejecutarse en CPU (tag `cpu-inference`) y con llama.cpp.
+- No se declara visión, audio, ni capacidades multimodales.
+- Soporte multilingüe limitado al inglés.
 
 ## Casos de uso
 
-- Asistentes de atención al cliente con integración de herramientas: el modelo puede recibir una consulta del usuario y emitir una llamada JSON a funciones como `get_weather`, `send_email` o consultas a bases de datos, integrándose en un backend que ejecute esas llamadas. Es adecuado por su bajo coste de cómputo y su formato de salida estructurado.
-- Automatización de correo y notificaciones: los ejemplos de la model card muestran la generación de llamadas `send_email` con destinatario, asunto y cuerpo, lo que permite construir flujos de automatización de comunicaciones.
-- Agentes de un solo paso en pipelines ligeros: para tareas donde el modelo debe elegir una herramienta y rellenar argumentos sencillos (por ejemplo, consultas de tiempo o búsquedas de datos), el modelo ofrece una tasa de éxito del 100 % en generación de JSON válido en la evaluación declarada.
-- Prototipado y desarrollo de frameworks de tool calling: por su tamaño reducido y su compatibilidad con transformers y llama.cpp, es útil como banco de pruebas para validar esquemas de herramientas, parsers de JSON y pipelines de agentes antes de pasar a modelos mayores.
-- Despliegue en entornos con recursos limitados (edge o CPU): el tag cpu-inference y la evaluación en q4_k_m indican que puede ejecutarse en máquinas sin GPU dedicada, lo que lo hace apto para prototipos locales o servidores modestos.
-- Clasificación y enrutamiento de intenciones con salida estructurada: la categoría `irrelevance_no_tools` con 100 % de precisión en la evaluación sugiere que el modelo puede decidir correctamente cuándo no debe invocar ninguna herramienta, útil para enrutadores de conversaciones.
-- Evaluación comparativa de modelos pequeños: sirve como referencia para medir la mejora de versiones posteriores de la familia SakThai en tareas de tool calling.
+- **Atención al cliente automatizada**: el modelo puede gestionar consultas de soporte y traducirlas en llamadas a APIs internas (consulta de pedido, envío de correo, recuperación de datos) gracias a su formato de tool calling estructurado y a su capacidad de rechazo de consultas irrelevantes.
+- **Asistentes de voz/texto para pequeñas aplicaciones**: su tamaño de 1,5B y la posibilidad de ejecutarlo con llama.cpp lo hacen apto para despliegues en edge, incluso sobre CPU, en aplicaciones de tipo "wizard" o comandos de voz.
+- **Automatización de tareas de calendario y correo**: la model card incluye ejemplos literales de `send_email` y `get_weather`, que se trasladan a integraciones reales con Gmail, Google Calendar o APIs de clima.
+- **Agentes en pipelines de automatización (RPA + LLM)**: integración con n8n, Zapier o frameworks similares donde el modelo selecciona la función adecuada según el mensaje del usuario y produce los argumentos JSON esperados.
+- **Prototipado de agentes en entornos de desarrollo**: dado que el modelo se puede ejecutar localmente con llama.cpp/transformers, sirve como base para validar prompts, herramientas y flujos de agentes antes de migrar a modelos más grandes.
+- **Clasificación de intenciones y enrutamiento de peticiones**: el modelo puede seleccionar la herramienta correcta (selection accuracy 90,4%) y servir como router ligero entre distintos servicios.
+- **Filtrado de consultas fuera de dominio**: gracias al dataset de irrelevancia, puede usarse como filtro previo para ignorar preguntas que no correspondan a la suite de herramientas expuestas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index y en la model card. Los valores marcados como "verificado: sí" aparecen como verificados en la model card; el resto no.
+Datos declarados por el autor en el `model-index` de la model card (no verificados externamente salvo donde se indica):
 
-| Tarea | Métrica | Valor | Verificado |
+| Benchmark | Métrica | Valor | Verificado |
 |---|---|---|---|
-| Tool calling (llama.cpp, 3 intentos, q4_k_m) | Tool Call Success Rate | 1,0 (100 %) | Sí |
-| Tool calling (llama.cpp, 3 intentos, q4_k_m) | Valid JSON Arguments | 1,0 (100 %) | Sí |
-| Tool calling (llama.cpp, 3 intentos, q4_k_m) | Correct Answer Rate | 1,0 (100 %) | Sí |
-| Tool selection (v2) | Selection Accuracy | 84,8 % | No |
-| Tool selection (v2) | Arguments Accuracy | 33,7 % | No |
-| Tool selection (v2) | Strict Accuracy | 33,7 % | No |
-| Commonsense (lighteval) | WinoGrande (WSC) | 59,6 % | No |
-| Commonsense (lighteval) | HellaSwag | 34,0 % | No |
-| Math (lighteval) | GSM8K | 50,9 % | No |
+| llama.cpp tool-calling (3-trial, q4_k_m) | Tool Call Success Rate | 1,0 (100%) | sí |
+| llama.cpp tool-calling (3-trial, q4_k_m) | Valid JSON Arguments | 1,0 (100%) | sí |
+| llama.cpp tool-calling (3-trial, q4_k_m) | Correct Answer Rate | 1,0 (100%) | sí |
+| llama.cpp tool-calling (2026-12-15) | Selection Accuracy | 90,4% | no |
+| llama.cpp tool-calling (2026-12-15) | Arguments Accuracy | 50,0% | no |
+| llama.cpp tool-calling (2026-12-15) | Strict Accuracy | 50,0% | no |
+| lighteval | WinoGrande (WSC) | 59,6% | no |
+| lighteval | HellaSwag | 34,0% | no |
+| lighteval | GSM8K | 50,9% | no |
 
-Además, la model card incluye resultados de sakthai-bench-v2 (500 muestras, ejecución del 2026-08-01) con una puntuación global estricta de 39,65, selección de 39,65 y argumentos de 61,66. El desglose por categoría es el siguiente:
-
-| Categoría | Muestras | Selection | Arguments | Strict |
-|---|---|---|---|---|
-| irrelevance_no_tools | 50 | 100,00 | 100,00 | 100,00 |
-| irrelevance_tools | 150 | 32,67 | 100,00 | 32,67 |
-| parallel | 137 | 43,80 | 43,80 | 43,80 |
-| simple | 122 | 18,85 | 18,85 | 18,85 |
-| held_out | - | 16,07 | 16,07 | 16,07 |
-
-La model card también cita una puntuación BFCL v3 AST del 27,4 % como referencia externa para este modelo, dentro del aviso de deprecación.
+Interpretación honesta: el modelo selecciona la herramienta correcta en el 90,4% de los casos, pero solo produce argumentos correctos en el 50%. La precisión strict (tool correcta + argumentos correctos) cae al 50%. Esto indica que, para producción, la generación de argumentos es el principal punto débil y requeriría validación o post-procesado adicional.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Como referencia por tamaño (1,54 B de parámetros), en fp16 rondaría unos 3 GB de pesos, y en cuantizaciones de 4 bits (q4_k_m) aproximadamente 1 GB, aunque estos cálculos no están confirmados en la model card.
-- GPU recomendadas: no disponibles en la información proporcionada. El modelo está etiquetado como apto para inferencia en CPU (cpu-inference) y fue evaluado con llama.cpp en q4_k_m.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; por tamaño, es plausible que quepa en GPU de consumo con 4-8 GB de VRAM, pero no hay dato oficial.
-- Opciones de despliegue: transformers (ejemplo de código incluido en la model card), llama.cpp (evaluación realizada con esta herramienta), text-generation-inference (tag text-generation-inference) y endpoints compatibles (tag endpoints_compatible). No se mencionan Ollama ni vLLM.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- **VRAM en FP16/BF16**: aproximadamente 3,1 GB de pesos + overhead; unos 4 GB de VRAM totales, adecuados para una RTX 3060/4060 o superior.
+- **VRAM en Q4_K_M (GGUF)**: en torno a 1 GB de pesos; debería caber en cualquier GPU consumer moderna e incluso en CPU con 4-8 GB de RAM.
+- **GPU recomendadas**: cualquier RTX 3060/4060/4090; también funciona en GPUs de datacenter (A10, L4, A100, H100) sin problemas por tamaño. Para uso serio en producción, una L4 o A10 con varios GB de VRAM es suficiente.
+- **CPU**: etiquetado como `cpu-inference`; funciona en CPU con llama.cpp, aunque con latencia mayor.
+- **Motores de despliegue**: transformers, llama.cpp, y compatibilidad con Text Generation Inference y endpoints compatibles (tags `text-generation-inference`, `endpoints_compatible`). No se menciona vLLM explícitamente, aunque al tratarse de un modelo Qwen2.5 debería ser compatible.
+- **Latencia y throughput**: no disponibles en la información proporcionada. Se recomienda, para tool calling, usar temperatura 0,3, `max_new_tokens` 256 y top_p 0,9 según la model card.
 
 ## Comparativa con modelos similares
 
-La propia model card incluye una tabla de modelos recomendados de la familia SakThai, que sirve como comparativa interna:
+Dentro de la misma familia SakThai (datos proporcionados por la model card del autor):
 
-| Modelo | Tamaño y tipo | BFCL v3 AST | bench-v2 selection | Notas |
-|---|---|---|---|---|
-| sakthai-plus-1.5b (este modelo) | 1,5 B, pesos completos fusionados | 27,4 % (referencia citada en el aviso de deprecación) | 39,65 (strict) | Deprecado |
-| sakthai-context-3b-merged-v6 | 3 B, pesos completos | 77,3 % | 89,4 % | Flagship de la familia |
-| sakthai-context-1.5b-tools-sft-v7 | 1,5 B, adaptador LoRA | 65,6 % | 90,6 % | Mejor 1.5 B, llamadas paralelas |
-| sakthai-context-0.5b-merged-v8 | 0,5 B, pesos completos | 47,6 % | 84,4 % | Edge, ~1 GB |
+| Modelo | Tamaño | Tipo | Estado | BFCL v3 AST | bench-v2 selection | bench-v2 strict |
+|---|---|---|---|---|---|---|
+| 3b-merged-v8.1 | 3B | Pesos completos | Flagship | 86,5% | no ejecutado | no ejecutado |
+| 1.5b-tools-sft-v7 | 1,5B | Adaptador LoRA | Mejor 1,5B | 65,6% | 90,6% | 32,3% |
+| sakthai-plus-1.5b (este) | 1,5B | Pesos completos | Deprecated | no disponible | 90,4% | 50,0% |
+| 0.5b-merged-v8 | 0,5B | Pesos completos | Edge | 47,6% | 84,4% | no disponible |
 
-Frente al modelo base Qwen/Qwen2.5-1.5B-Instruct no se proporcionan métricas comparativas en la información disponible. Tampoco se ofrecen comparativas con modelos de otros autores de tamaño similar (por ejemplo, otros modelos de 1,5 B orientados a tool calling), por lo que esa comparación queda como no disponible.
+Comparación con alternativas fuera de la familia: no se dispone de datos comparables publicados en la información proporcionada para modelos como Qwen2.5-1.5B-Instruct base o Llama-3.2-1B-Instruct en las mismas métricas.
+
+Notas: el autor marca este modelo como DEPRECATED y recomienda `sakthai-context-1.5b-tools-sft-v7` como mejor opción en 1,5B y `sakthai-context-3b-merged-v8.1` como flagship. Aunque sakthai-plus-1.5b logra strict accuracy superior (50% vs 32,3%) en la evaluación bench-v2, el autor prioriza otros modelos en su recomendación por motivos no explicitados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo deprecado: la model card lo marca explícitamente como "Deprecated / Superseded" y recomienda usar sakthai-context-3b-merged-v1 o sakthai-context-0.5b-merged-v8 en su lugar.
-- Precisión de argumentos baja: aunque la generación de JSON válido es del 100 % en la evaluación declarada, la precisión de argumentos y la precisión estricta se sitúan en el 33,7 %, lo que indica que los argumentos generados no siempre son correctos.
-- Rendimiento débil en categorías específicas: en sakthai-bench-v2, las categorías "simple" (18,85 %) y "held_out" (16,07 %) muestran una precisión estricta muy baja, y "irrelevance_tools" cae al 32,67 % en selección.
-- Razonamiento de sentido común limitado: HellaSwag del 34,0 % y WinoGrande del 59,6 % son valores modestos para un modelo de 1,5 B.
-- Idioma: solo inglés declarado; no hay soporte multilingüe confirmado.
-- Contexto: la longitud de contexto no está disponible en la información proporcionada, por lo que no se puede garantizar el manejo de conversaciones largas.
-- Riesgo de alucinación: no se documenta una evaluación específica de alucinación; como modelo pequeño ajustado con SFT, el riesgo en dominios fuera de los datos de entrenamiento es relevante.
-- Sesgos: no se documentan sesgos conocidos en la información proporcionada.
-- Licencia: Apache 2.0, permisiva para uso comercial, sin restricciones adicionales declaradas.
-- Entrenamiento con datos propios y limitados (≈4.005 ejemplos): la generalización a esquemas de herramientas no vistos puede ser limitada.
-- Los resultados de benchmarks no verificados (marcados como "verified: false") deben tratarse con cautela.
+- **Estado deprecado**: el autor marca el modelo como DEPRECATED y sugiere otros modelos de la familia. Considerar el uso de `sakthai-context-1.5b-tools-sft-v7` o `3b-merged-v8.1`.
+- **Argumentos frágiles**: la accuracy de argumentos es del 50% y strict accuracy del 50%; el modelo acierta la herramienta en el 90,4% pero falla frecuentemente los argumentos JSON. En producción, es imprescindible validar y/o corregir la salida antes de ejecutar la herramienta.
+- **Idioma**: soporte declarado únicamente en inglés. El uso en castellano u otros idiomas no está validado y puede degradar el rendimiento en tool calling.
+- **Sesgos**: no se aporta información sobre evaluación de sesgos ni análisis de seguridad.
+- **Alucinación**: como modelo de 1,5B, el riesgo de alucinación en texto libre y en la generación de argumentos es real; especialmente en campos de tipo fecha, números o entidades.
+- **HellaSwag 34%**: puntuación baja en razonamiento de sentido común; no es un modelo apto para tareas complejas de razonamiento abierto. GSM8K en 50,9% sugiere capacidad matemática limitada.
+- **Licencia Apache 2.0**: permite uso comercial con las obligaciones habituales (incluir el fichero de licencia y avisos de copyright). No hay restricciones adicionales declaradas en la información proporcionada.
+- **Tamaño del repo**: 18,5 GB, inusualmente grande para un modelo de 1,5B, probablemente por contener múltiples checkpoints/ficheros; conviene revisar el repo antes de descargar completo.
+- **Contexto**: no confirmado en la model card; no asumir 32K sin verificar. Para tool calling con contexto grande, validar empíricamente.
+- **Formato de salida propietario**: usa una etiqueta especial de tool call (etiqueta think no documentada); el parser debe adaptarse al formato exacto de la familia SakThai.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-plus-1.5b
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Dataset de entrenamiento 1: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v11
-- Dataset de entrenamiento 2: https://huggingface.co/datasets/Nanthasit/SimpleToolCalling
-- Dataset de evaluación: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
-- Leaderboard de la familia SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
-- Modelo recomendado (flagship 3B): https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v6
-- Modelo recomendado (1.5B LoRA): https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
-- Modelo recomendado (edge 0.5B): https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
-- Modelo sustituto citado en el aviso de deprecación: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v1
+- [Modelo en Hugging Face: Nanthasit/sakthai-plus-1.5b](https://huggingface.co/Nanthasit/sakthai-plus-1.5b)
+- [Modelo base: Qwen/Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
+- [Dataset: Nanthasit/sakthai-combined-v13](https://huggingface.co/datasets/Nanthasit/sakthai-combined-v13)
+- [Dataset: Nanthasit/sakthai-irrelevance-supplement](https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement)
+- [Leaderboard de la familia SakThai](https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard)
+- [Modelo recomendado en 1,5B: sakthai-context-1.5b-tools-sft-v7](https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7)
+- [Flagship de la familia: sakthai-context-3b-merged-v8.1](https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1)
+- [Edge de la familia: sakthai-context-0.5b-merged-v8](https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8)

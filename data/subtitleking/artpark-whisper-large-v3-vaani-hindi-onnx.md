@@ -2,50 +2,48 @@
 
 ## Resumen
 
-artpark-whisper-large-v3-vaani-hindi-onnx es una version en formato ONNX del checkpoint de reconocimiento automatico del habla (ASR) ARTPARK-IISc/whisper-large-v3-vaani-hindi, desarrollado originalmente por ARTPARK e IISc Bengaluru sobre el conjunto de datos Vaani. El modelo base parte de la arquitectura Whisper large-v3 de OpenAI (transformer encoder-decoder de aproximadamente 1550 millones de parametros) y se ha ajustado especificamente para hindi. Esta variante ONNX ha sido producida por el usuario subtitleking para permitir inferencia directamente en el navegador mediante Transformers.js y WebGPU, y es la que utiliza la herramienta SubtitleKing.
+artpark-whisper-large-v3-vaani-hindi-onnx es una conversion a ONNX del checkpoint Whisper large-v3 ajustado por ARTPARK e IISc Bengaluru sobre el conjunto de datos Vaani para reconocimiento automatico del habla en hindi. El modelo original, ARTPARK-IISc/whisper-large-v3-vaani-hindi, se ha exportado con Optimum para poder ejecutarse directamente en el navegador mediante Transformers.js y WebGPU, sin necesidad de servidor ni de enviar el audio fuera del dispositivo. La conversión la firma el usuario subtitleking y alimenta Wolfcaps, un generador de subtítulos gratuito que corre en cliente.
 
-El interes de esta publicacion no reside en una mejora del modelo en si, sino en el cambio de formato: el encoder se exporta en fp16 con entradas y salidas fp32, mientras que el decoder combinado con past key values se cuantiza a 4 bits (MatMul, bloque de 32, simetrico). Esto reduce el peso del repositorio a unos 2,1 GB y hace viable ejecutar un Whisper large-v3 en hardware de cliente sin GPU dedicada de datacenter.
+La relevancia practica de esta variante no esta en el modelo en si (que es el mismo Whisper large-v3 ajustado a hindi del autor original), sino en el empaquetado: encoder en fp16 y decoder fusionado cuantizado a 4 bits con past key values, lo que reduce el peso del repositorio a 2,1 GB y hace viable la inferencia en GPU de consumidor y en navegadores con WebGPU. Para desarrolladores web que necesitan transcripcion en hindi con privacidad por diseno, es una pieza directamente desplegable.
 
-La licencia Apache-2.0 y la naturaleza open source del checkpoint original facilitan su reutilizacion comercial, siempre que se respete la atribucion a ARTPARK-IISc. Es una pieza relevante para quienes necesitan transcripcion de hindi en el navegador, con privacidad de datos y sin depender de un servicio en la nube.
+El modelo resuelve la transcripcion de audio en hindi (subtitulado, actas, dictado) en entornos donde no se puede depender de una API en la nube. Su contexto de audio sigue el estandar de Whisper (ventanas de 30 segundos) y la licencia Apache-2.0 del checkpoint original se mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer encoder-decoder (Whisper large-v3), exportado a ONNX |
-| Parametros totales | Aproximadamente 1550 millones (arquitectura Whisper large-v3; no confirmado en la model card) |
+| Parametros totales | No disponible en la informacion proporcionada (Whisper large-v3 tiene ~1.550 M en el checkpoint base, dato no explicitado por el autor) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 30 segundos de audio por ventana (ventana estandar de Whisper; no especificado en la model card) |
-| Tipos de cuantizacion | Encoder fp16 con I/O fp32; decoder merged q4 (MatMul 4-bit, bloque 32, simetrico) |
-| Idiomas soportados | Hindi (hi) |
+| Longitud de contexto | Ventanas de audio de 30 segundos (estandar Whisper; no se detalla en la model card) |
+| Tipos de cuantizacion | Encoder fp16 con I/O fp32; decoder fusionado con past key values cuantizado a 4 bits (MatMul, bloque 32, simetrico) |
+| Idiomas soportados | Hindi (`hi`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (encoder_model_fp16.onnx, decoder_model_merged_q4.onnx) |
+| Formato de pesos | ONNX (`onnx/encoder_model_fp16.onnx`, `onnx/decoder_model_merged_q4.onnx`), tokenizer y configs del checkpoint fuente |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Whisper large-v3: un transformer encoder-decoder con atencion completa, disenado para transcripcion y traduccion de voz. ARTPARK-IISc realizo un fine-tuning sobre el dataset Vaani, una coleccion de audio en lenguas indias, para especializar el modelo en hindi. La model card de esta variante no detalla el numero de tokens de audio, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; esos datos corresponden al checkpoint original y no se reproducen aqui.
+Se trata de Whisper large-v3, un transformer encoder-decoder para reconocimiento automatico del habla, en la version ajustada por ARTPARK e IISc Bengaluru sobre el corpus Vaani para hindi. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; esa informacion corresponde al checkpoint fuente ARTPARK-IISc/whisper-large-v3-vaani-hindi y no se reproduce aqui.
 
-La innovacion tecnica de esta publicacion es la conversion a ONNX mediante Optimum (exportacion automatic-speech-recognition-with-past). El encoder se mantiene en fp16 con entradas y salidas en fp32 para compatibilidad, mientras que el decoder combinado con past key values se cuantiza a 4 bits con cuantizacion simetrica por bloques de 32 en las operaciones MatMul. El proceso es reproducible con las herramientas del directorio `tools/convert-whisper/` del repositorio SubtitleKing. No se documentan tecnicas como decodificacion especulativa ni atencion lineal.
+La innovacion de este repositorio es exclusivamente de formato e inferencia: exportacion con Optimum ONNX en modo `automatic-speech-recognition-with-past`, encoder en fp16 con entradas y salidas en fp32, y decoder fusionado (merge de `decoder_model` y `decoder_with_past_model`) cuantizado a 4 bits en las operaciones MatMul con bloques de 32 y cuantizacion simetrica. El proceso es reproducible con `tools/convert-whisper/` del repositorio SubtitleKing. El resultado son dos ficheros ONNX pensados para Transformers.js y ejecucion en WebGPU.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en hindi, con salida de texto transcrito.
-- Transcripcion de audio de hasta 30 segundos por ventana, con manejo de audio mas largo mediante segmentacion.
-- Inferencia en navegador mediante Transformers.js sobre WebGPU.
-- Ejecucion local sin envio de audio a servidores externos.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al hindi segun la model card.
-- No se documentan modos especiales como thinking mode, vision o audio adicional.
+- Reconocimiento automatico del habla en hindi (`hi`) a partir de audio.
+- Generacion de transcripciones y subtitulos, uso declarado del modelo en Wolfcaps para subtitulos en hindi.
+- Inferencia en navegador mediante Transformers.js y WebGPU, sin servidor y sin salida de datos del dispositivo.
+- Ejecucion en ONNX Runtime (via Transformers.js) con decoder cuantizado a 4 bits y past key values para decodificacion autoregresiva eficiente.
+- No se documentan capacidades de traduccion, deteccion de idioma, tool calling, agentes, vision ni audio generation en la informacion disponible.
 
 ## Casos de uso
 
-- Subtitulado en navegador: la herramienta SubtitleKing usa este modelo para generar subtitulos de hindi directamente en el cliente, aprovechando el encoder fp16 y el decoder q4 para mantener el peso manejable.
-- Transcripcion de reuniones con privacidad: al ejecutarse en WebGPU, el audio no sale del dispositivo, lo que encaja en entornos con requisitos de confidencialidad.
-- Procesamiento por lotes de archivos de audio en hindi: se puede integrar en un pipeline local que recorra grabaciones y genere transcripciones sin coste por API.
-- Accesibilidad para contenido en hindi: generacion de subtitulos para videos educativos o divulgativos dirigidos a hablantes de hindi.
-- Investigacion en ASR de lenguas indias: sirve como referencia para comparar el rendimiento del fine-tuning de Whisper large-v3 sobre Vaani frente a otros checkpoints.
-- Prototipado rapido de aplicaciones web de voz: Transformers.js permite montar una demo de transcripcion en hindi sin backend, util para validar producto antes de invertir en infraestructura.
+- Subtitulado en navegador: integracion directa en un editor web (como Wolfcaps) que transcribe videos en hindi en el cliente; el audio no abandona el dispositivo, lo que simplifica el cumplimiento de privacidad.
+- Transcripcion de reuniones y clases en hindi: grabaciones de 30 segundos por ventana procesadas localmente en un portatil con GPU o en un equipo de escritorio con WebGPU.
+- Actas y notas de voz en aplicaciones PWA: el modelo se carga como asset ONNX y permite dictado offline en hindi sin backend.
+- Accesibilidad web: generacion de subtitulos para contenido en hindi dentro de un reproductor HTML5, con carga progresiva del modelo y ejecucion en el cliente.
+- Prototipado rapido de ASR en hindi: Transformers.js permite probar el modelo en una pagina web sin montar infraestructura Python, util para validar calidad antes de pasar a produccion con vLLM o Whisper.cpp.
+- Procesado por lotes en entornos con restricciones de red: al ser un paquete ONNX autocontenido de 2,1 GB, se puede distribuir a estaciones de trabajo aisladas y ejecutar con ONNX Runtime.
+- Investigacion en ASR de bajo recurso: punto de partida reproducible para comparar el efecto de la cuantizacion 4-bit del decoder frente al checkpoint fp32 original en hindi.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 2,1 GB; en inferencia el encoder fp16 y el decoder q4 requieren del orden de 2 a 3 GB de memoria, aunque no se dispone de una medicion oficial.
-- GPU recomendadas: no disponible en la model card; al estar orientado a WebGPU, se espera funcionamiento en GPUs integradas y dedicadas de consumo.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4 GB o mas de VRAM, aunque el dato no esta confirmado.
-- Opciones de despliegue: Transformers.js con WebGPU en navegador; el formato ONNX tambien permite usar ONNX Runtime en servidor.
+- VRAM estimada: el repositorio pesa 2,1 GB; el encoder fp16 ocupa la mayor parte y el decoder 4-bit es notablemente menor. No se proporcionan cifras de VRAM medidas por el autor.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El destino declarado es WebGPU, es decir, GPU integradas o dedicadas con soporte WebGPU en el navegador (Chrome/Edge en Windows, macOS reciente).
+- GPU de consumidor: el tamano de 2,1 GB sugiere que puede caber en GPU de consumidor con 4 GB o mas de VRAM disponibles, aunque el autor no publica requisitos oficiales.
+- Despliegue: Transformers.js sobre ONNX Runtime Web con WebGPU (via principal documentada). Al ser ONNX estandar, tambien puede ejecutarse con ONNX Runtime en Python u otros runtimes compatibles, aunque no esta documentado por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| artpark-whisper-large-v3-vaani-hindi-onnx | ~1550 M | 30 s por ventana | Hindi | Apache-2.0 | ONNX |
-| ARTPARK-IISc/whisper-large-v3-vaani-hindi | ~1550 M | 30 s por ventana | Hindi | Apache-2.0 | Safetensors (checkpoint original) |
-| bjollans/whisper-large-v3-vaani-hindi-ct2 | ~1550 M | 30 s por ventana | Hindi | No disponible | CTranslate2 |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| subtitleking/artpark-whisper-large-v3-vaani-hindi-onnx | No disponible (~1.550 M en Whisper large-v3) | Ventanas de 30 s | Hindi | Apache-2.0 | ONNX (fp16 + q4) | Hugging Face, 25 descargas |
+| ARTPARK-IISc/whisper-large-v3-vaani-hindi | No disponible (~1.550 M) | Ventanas de 30 s | Hindi | Apache-2.0 | Safetensors (checkpoint fuente) | Hugging Face |
+| openai/whisper-large-v3 | ~1.550 M | Ventanas de 30 s | Multilingue | MIT | Safetensors, ONNX, GGUF | Hugging Face, ampliamente desplegado |
+
+La comparativa es cualitativa: no hay benchmarks publicados para esta variante. Frente al checkpoint fuente, la diferencia es el formato (ONNX cuantizado frente a safetensors) y el publico objetivo (navegador). Frente a Whisper large-v3 original, este modelo esta ajustado especificamente a hindi, mientras que el original cubre mas idiomas.
 
 ## Limitaciones y advertencias
 
-- El modelo solo cubre hindi; no se debe esperar un rendimiento fiable en otras lenguas.
-- Al ser una cuantizacion a 4 bits del decoder, puede existir una perdida de precision respecto al checkpoint original, no cuantificada en la model card.
-- Riesgo de alucinacion en pasajes de audio con ruido, silencios largos o habla solapada, comportamiento comun en Whisper.
-- Sesgos derivados del dataset Vaani y del corpus de entrenamiento original; no se documentan evaluaciones de sesgo.
-- La ventana de 30 segundos obliga a segmentar audios largos, lo que puede introducir errores en los limites de segmento.
-- La licencia Apache-2.0 permite uso comercial, pero se debe citar a ARTPARK-IISc como autores del modelo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion de la comunidad sobre esta conversion.
+- Solo soporta hindi (`hi`); no debe usarse para otros idiomas sin reentrenamiento o cambio de checkpoint.
+- La cuantizacion 4-bit del decoder puede introducir degradacion de calidad frente al checkpoint fp32/fp16 original; no hay evaluaciones publicadas que la cuantifiquen.
+- Riesgo de alucinacion tipico de Whisper en audio ruidoso, silencios o segmentos musicales; conviene aplicar deteccion de voz y filtros de repeticion en produccion.
+- Sesgos: no se documentan analisis de sesgo en la model card; al estar ajustado sobre Vaani, el rendimiento dependera de la cobertura dialectal y de dominio de ese corpus.
+- Licencia Apache-2.0: permite uso comercial con atribucion; el autor pide citar el trabajo de ARTPARK-IISc.
+- No hay benchmarks ni requisitos de hardware publicados por el autor; cualquier estimacion de rendimiento en produccion debe validarse con una prueba propia.
+- El repositorio solo cambia el formato; cualquier incidencia de calidad del modelo debe reportarse contra el checkpoint fuente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/subtitleking/artpark-whisper-large-v3-vaani-hindi-onnx
-- Modelo base: https://huggingface.co/ARTPARK-IISc/whisper-large-v3-vaani-hindi
-- Perfil de ARTPARK-IISc: https://huggingface.co/ARTPARK-IISc/models
-- Conversion a CTranslate2 del mismo modelo base: https://huggingface.co/bjollans/whisper-large-v3-vaani-hindi-ct2
+- Repositorio Hugging Face: https://huggingface.co/subtitleking/artpark-whisper-large-v3-vaani-hindi-onnx
+- Checkpoint fuente: https://huggingface.co/ARTPARK-IISc/whisper-large-v3-vaani-hindi
+- Organizacion autora del modelo: https://huggingface.co/ARTPARK-IISc
 - Transformers.js: https://github.com/huggingface/transformers.js
+- Aplicacion que usa el modelo: https://wolfcaps.com
+- Generador de subtitulos en hindi: https://wolfcaps.com/hindi-subtitle-generator

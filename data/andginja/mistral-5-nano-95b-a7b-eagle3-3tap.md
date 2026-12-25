@@ -2,104 +2,102 @@
 
 ## Resumen
 
-`andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap` es un repositorio de borradores (drafters) especulativos EAGLE-3 de 3 taps y decodificacion especulativa HASS, publicados por el usuario andginja para su motor de inferencia `spark.cu v7` sobre una NVIDIA DGX Spark (GB10, sm_121a). No es un modelo de lenguaje completo: son pesos auxiliares de 209 MB (25 tensores, BF16 mas escalas FP32 `qscale_weight`) que aceleran la generacion del modelo objetivo `mistralai/NemoChonk-Nano-95B-A7B-Preview` (Mistral 5 Nano, MoE de 95B parametros totales y 7B activos) y de su variante sin censura `Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked`.
+`andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap` es un paquete de pesos auxiliares para decodificacion especulativa sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` (un MoE Mistral de 95.000 millones de parametros totales y 7.000 millones activos). No es un modelo generativo autonomo: contiene un drafter EAGLE-3 de tres taps disenado para acelerar la inferencia del modelo base mediante verificacion especulativa, junto con un pack de cuantizacion quirurgica opcional para capas concretas de expertos.
 
-El interes practico esta en que permite pasar de forma casi lossless (delta KL de 0,00000 en la distribucion objetivo) de un rendimiento nativo a 104,5 tok/s en concurrencia 1 y 219,9 tok/s en concurrencia 16 sobre una unica DGX Spark, con 4.758 tok/s en prefilling en frio de 8K. Los borradores se entrenaron con 3.598 prompts reales y unicos de Hugging Face (1,84M tokens, sin plantillas sinteticas) mediante BPTT con HASS K=5 y scheduled sampling (ss de 0 a 0,25) sobre los taps 2, 20 y 39 del trunk.
+El repositorio lo publica el usuario `andginja` (no Mistral AI) y esta orientado a un entorno muy especifico: `spark.cu v10.0` sobre una unica NVIDIA DGX Spark con GPU GB10 (`sm_121a`). Incluye dos ficheros: `eagle3_v10_crown.safetensors` (209,48 MiB) con el drafter EAGLE-3 de 51,15 millones de tokens de entrenamiento, y `v10_turbo_qtip2b_eora16_6lprot.bin` (10,31 GiB), un pack QTIP-2b + SVD-EoRA r=16 para 22 capas W1 profundas del MoE.
 
-Es relevante ahora porque Mistral 5 Nano y Flash se presentaron hace pocos dias como modelos abiertos ultraeficientes, y este repositorio documenta una via concreta de despliegue acelerado en hardware de escritorio de NVIDIA, aunque con un ecosistema de inferencia muy especifico (`spark.cu v7`) y una licencia derivada de la de Mistral.
+Su relevancia es practica: segun la model card, permite alcanzar hasta 144,1 tok/s en una sola DGX Spark con una degradacion de calidad de apenas -0,13 pp frente a BF16 nativo en un conjunto de certificacion de 962 problemas, lo que interesa a quien despliegue modelos MoE grandes en hardware compacto y quiera exprimir el rendimiento sin reentrenar el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador especulativo EAGLE-3 de 3 taps con decodificacion HASS (no es un modelo base; el objetivo es un MoE Mistral 5 Nano 95B-A7B) |
-| Parametros totales | No disponible para el drafter (209 MB, 25 tensores); el modelo objetivo tiene 95B |
-| Parametros activos | No disponible para el drafter; el modelo objetivo activa 7B |
-| Longitud de contexto | No disponible (depende del modelo objetivo y de `spark.cu v7`) |
-| Tipos de cuantizacion | Pesos BF16 con escalas FP32 `qscale_weight` en potencias de 2; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | No disponibles de forma explicita; los datos de entrenamiento incluyen prompts en fr, pt-BR, es, de, ja y zh |
-| Licencia | `mistral-5-ecosystem-open-weight` (licencia "other" segun la model card) |
-| Formato de pesos | `safetensors` (dos ficheros de 209 MB: `eagle3_v7_stock_wild_full3600.safetensors` y `eagle3_v7_blackfrost_wild_full3600.safetensors`) |
+| Arquitectura | Paquete auxiliar de decodificacion especulativa EAGLE-3 (3 taps, 3-Tap HASS) sobre un modelo base MoE tipo transformer; el drafter contiene una capa de entrada y cabezas de prediccion a lo largo de la trayectoria del modelo base |
+| Parametros totales | Modelo base: 95B (no se desglosa el reparto entre drafter y ek pack en la informacion disponible) |
+| Parametros activos | 7B (modelo base, segun la denominacion 95B-A7B) |
+| Longitud de contexto | No disponible de forma explicita; la model card cita pruebas de KL a 262K tokens y evalua un contexto de "262K KL", por lo que se infiere soporte de al menos 262.000 tokens en el base, aunque no se documenta el contexto maximo del drafter |
+| Tipos de cuantizacion | Drafter en WHT16-NVFP4 con QAT; pack opcional QTIP-2b + SVD-EoRA r=16; el modelo base usa MXFP4 nativo para W2 y para capas no intervenidas |
+| Idiomas soportados | No disponibles en esta ficha; los depende del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` |
+| Licencia | mistral-5-ecosystem (campo `license: other` con `license_name: mistral-5-ecosystem`) |
+| Formato de pesos | Dos formatos: `safetensors` (209,48 MiB) para el drafter y `.bin` (10,31 GiB) para el pack QTIP/EoRA |
+| Tamano del repo | 12,2 GB |
+| Fecha de creacion / actualizacion | 2026-12-21 / 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-Los ficheros contienen cabezas de borrador EAGLE-3 con un modulo de fusion de 3 taps (`mtp_fc_3tap.weight`, matriz de 3072x9216) que combina caracteristicas ocultas de las capas 2, 20 y 39 del trunk del modelo objetivo. La inicializacion residual es a cero ("zero-init residual"), de modo que el borrador parte de la identidad y no degrada el modelo base. La decodificacion especulativa usa rechazo por muestreo exacto, lo que garantiza que la distribucion final sea identica a la del modelo objetivo (delta KL de 0,00000).
+El componente principal es un drafter EAGLE-3 de tres taps ("3-Tap" y "HASS 3-Tap") entrenado sobre trazas de 100K ejemplos con ventana `K=7`, y con 51,15 millones de tokens de entrenamiento. El drafter se cuantiza con WHT16-NVFP4 mediante QAT (quantization-aware training), lo que permite ejecutar la prediccion especulativa en 4 bits sin perder calidad. La model card reporta una esperanza de longitud de aceptacion `E[L]@K7 = 3,299` y una divergencia KL del tronco (`trunk KL`) de `0,0000`, es decir, que la verificacion del modelo base no se degrada por el hecho de usar decodificacion especulativa.
 
-El entrenamiento se hizo sobre 3.598 prompts reales y unicos extraidos de Hugging Face (1,84M tokens en total, sin plantillas sinteticas), combinando `ultrachat_200k`, `Magicoder-Evol-Instruct-110K`, `sql-create-context`, `MetaMathQA` y `OpenAssistant/oasst2` (con subconjuntos en frances, portugues de Brasil, espanol, aleman, japones y chino). Se empleo BPTT con HASS K=5 y scheduled sampling con tasa creciente de 0 a 0,25. Existen dos variantes: una para el modelo stock `mistralai/NemoChonk-Nano-95B-A7B-Preview` y otra para la version "derisked"/sin censura de Blackfrost.
+El segundo componente es un pack de cuantizacion "quirurgica" opcional: 22 capas W1 profundas del bloque MoE se sustituyen por pesos QTIP-2b con una correccion SVD-EoRA de rango 16 (`SVD-EoRA r=16`), manteniendo exactas en MXFP4 nativo las 6 capas sensibles y el 100% de las matrices W2. La model card sugiere que este pack se valido con un procedimiento de certificacion sobre 962 problemas. No hay informacion sobre el dataset de entrenamiento del modelo base, ni sobre composicion, RLHF o DPO; esos detalles pertenecen a `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
 
 ## Capacidades
 
-- Aceleracion de decodificacion especulativa para el modelo objetivo Mistral 5 Nano 95B-A7B en `spark.cu v7`.
-- Mantenimiento de la distribucion del modelo objetivo (rechazo exacto, KL de 0,03005 en `v7-lossless`).
-- Dos modos de ejecucion documentados: `v7-lossless` (sin perdida de calidad) y `v7-turbo` (mayor rendimiento, 132,6 tok/s C1 y 328,7 tok/s C16 en la variante Blackfrost).
-- Compatibilidad con dos modelos objetivo: el stock de Mistral y la variante Blackfrost Derisked (0/26 rechazos segun la model card).
-- No es un modelo conversacional por si mismo: no genera texto de forma autonoma, no soporta tool calling, no tiene modo thinking ni vision, y no se documentan capacidades multilingues propias mas alla de los idiomas presentes en los datos de entrenamiento.
+- Decodificacion especulativa de alto rendimiento: el drafter predice hasta `K=7` tokens que el modelo base verifica, con una media de aceptacion de 3,299 tokens por paso segun la model card.
+- Tres presets de ejecucion: `v10-lossless` (`k=10` exacto, cuantizacion 4 bits nativa sin ficheros extra), `v10-crown` (por defecto, 4 bits nativo sin ficheros extra) y `v10-turbo` (adaptativo con pack QTIP-2b + SVD-EoRA).
+- Integracion con `spark.cu v10.0` sobre NVIDIA GB10 (`sm_121a`) para despliegue en una DGX Spark.
+- Validacion autocontenida con sha256 y tamano por fichero.
+- Construido sobre el base MoE 95B-A7B, por lo que hereda las capacidades del base (razonamiento, codigo, tool calling y multimodalidad si el base las soporta; esta ficha no documenta cuales).
+- No hay soporte de cuantizacion GGUF, ni de vLLM, llama.cpp u Ollama documentado en esta ficha.
 
 ## Casos de uso
 
-- Servicio de inferencia de Mistral 5 Nano en una unica DGX Spark: cargando el drafter junto al modelo stock con `./scripts/launch.sh v7-lossless 8080` se obtienen 104,5 tok/s en concurrencia 1 y 219,9 tok/s en concurrencia 16, lo que hace viable atender cargas interactivas en un equipo de escritorio.
-- Prefilling de prompts largos en produccion: los 4.758 tok/s en frio para 8K permiten procesar documentos extensos o contextos RAG sin cuellos de botella en la fase de prefill.
-- Despliegue de un asistente sin censura: con la variante Blackfrost Derisked y su drafter correspondiente se obtienen 100,9 tok/s C1 y 0/26 rechazos en las pruebas del autor, util para entornos internos de investigacion que requieren respuestas sin filtros.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: el repositorio sirve como referencia reproducible para medir el impacto de EAGLE-3 con 3 taps frente a decodificacion nativa en GPQA-Diamond, MMLU-Pro, HumanEval y LiveCodeBench.
-- Generacion de codigo asistida en local: el modelo objetivo alcanza 94,51% en HumanEval y 65,0% en LiveCodeBench segun la model card, y con el drafter se mantiene esa calidad a mayor velocidad, adecuado para entornos de desarrollo con requisitos de privacidad.
-- Razonamiento matematico y SQL en pipelines internos: los datos de entrenamiento incluyen MetaMathQA y `sql-create-context`, por lo que el drafter esta ajustado a ese tipo de prompts y acelera tareas de generacion de consultas y resolucion de problemas.
-- Benchmarking de hardware GB10: el repositorio documenta cifras concretas (104,5/219,9 tok/s, 4.758 tok/s de prefill) utiles para comparar el rendimiento de DGX Spark frente a H100 o GPUs de consumo en cargas MoE de 95B.
+- Servicio de inferencia en una DGX Spark: desplegar el modelo base 95B-A7B con `spark.cu v10.0` y el drafter EAGLE-3 3-Tap aumenta el rendimiento de 131,1 tok/s (preset `v10-lossless`) a 137,6 tok/s (crown) y 144,1 tok/s (turbo) en C1, sin sacrificar calidad apreciable.
+- Evaluacion de calidad en produccion: el preset `v10-crown` obtiene un 79,47% de media en 962 problemas frente al 79,60% del BF16 nativo (-0,13 pp), un margen utilizable para A/B testing de despliegues cuantizados.
+- Maximizacion de throughput en periferia: en C16/C32 el preset `v10-turbo` alcanza 292,0 y 373,5 tok/s, util para batch tier en entornos no multi-GPU.
+- Workflows con contexto largo: el drafter se valida con KL a 262.000 tokens (0,0089 en `v10-lossless`, 0,0100 en `v10-crown`, 0,0340 en `v10-turbo`), lo que sirve para pipelines de resumen o analisis documental con entradas extensas en una sola Spark.
+- Investigacion en decodificacion especulativa: los presets reportan `K=7` y `k=10` exacto, `E[L]@K7 = 3,299` y trayectorias de 100K, lo que permite estudiar intercambios entre longitud de aceptacion, KV y calidad en MoE de 7B activos.
+- Optimizacion de coste por token: frente a mover el modelo base a GPUs de datacenter, el pack ofrece cifras de throughput en 4 bits nativo con KL controlada (0,0100 en `v10-crown`), util para presupuestos donde la latencia y no la tasa de acierto extrema del modelo es el cuello de botella.
+- Reproducibilidad de artefactos: al publicar SHA-256 de cada fichero, sirve de base para pipelines de integridad en entornos de investigacion que replican resultados de `spark.cu`.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card para la variante stock sobre 1x DGX Spark con `spark.cu v7-lossless`:
+Datos publicados en la model card (certificacion de 962 problemas en `spark.cu v10.0`, una DGX Spark):
 
-| Metrica | Valor |
-|---|---|
-| Throughput C1 | 104,5 tok/s |
-| Throughput C16 | 219,9 tok/s |
-| Prefill en frio 8K | 4.758 tok/s |
-| Delta KL frente al objetivo | 0,00000 (KL = 0,03005 en `v7-lossless`) |
-| GPQA-Diamond | 82,83% |
-| MMLU-Pro | 81,00% |
-| HumanEval | 94,51% |
-| LiveCodeBench | 65,0% |
-| Media de 4 benchmarks | 80,84% (vs 79,60% nativo) |
+| Preset | 1× DGX Spark C1 | C16 / C32 | 262K KL | 962-Bench Avg | Notas |
+|---|---:|---:|---:|---:|---|
+| `v10-lossless` | 131,1 tok/s | 288,4 / 373,8 | 0,0089 | 78,25% | `k=10` exacto, 4 bits nativo, 0 ficheros extra |
+| `v10-crown` | 137,6 tok/s | 288,4 / 373,8 | 0,0100 | 79,47% | 4 bits nativo, -0,13 pp vs BF16 nativo 79,60% |
+| `v10-turbo` | 144,1 tok/s | 292,0 / 373,5 | 0,0340 | 79,12% / 80,64% | Requiere `v10_turbo_qtip2b_eora16_6lprot.bin`; preset adaptativo por encima de BF16 nativo |
 
-Variante Blackfrost Derisked: 100,9 tok/s C1, 208,0 tok/s C16, 4.764 tok/s de prefill en frio 8K, 65,9 tok/s en frances; en modo `v7-turbo`, 132,6 tok/s C1 y 328,7 tok/s C16. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. Las cifras anteriores corresponden a una certificacion de 962 problemas propia del autor y a metricas de throughput/KL del propio sistema, no a benchmarks academicos independientes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el drafter: 209 MB por fichero; el modelo objetivo de 95B-A7B requiere memoria adicional no especificada en la informacion disponible.
-- GPU recomendadas: NVIDIA DGX Spark con GB10 (sm_121a, 273 GB/s de ancho de banda), unica configuracion validada en la model card.
-- Cabe en GPU de consumo: no disponible; el motor `spark.cu v7` esta orientado a GB10 y no se documenta compatibilidad con RTX 4090 u otras.
-- Opciones de despliegue: exclusivamente `spark.cu v7` (repositorio `andginja/spark.cu`, compilacion con `make -j` y lanzamiento con `./scripts/launch.sh`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 104,5 tok/s C1 y 219,9 tok/s C16 en lossless; 132,6 tok/s C1 y 328,7 tok/s C16 en turbo (variante Blackfrost); 4.758-4.764 tok/s de prefill en frio 8K.
+- VRAM estimada: el drafter ocupa 209,48 MiB en safetensors; el pack QTIP/EoRA son 10,31 GiB adicionales. El modelo base `NemoChonk-Nano-95B-A7B-Preview` necesita los recursos propios de un MoE de 95B con 7B activos, no desglosados en esta model card.
+- GPU recomendadas: 1× NVIDIA DGX Spark con GPU GB10 (`sm_121a`) es el unico entorno verificado segun la model card.
+- Cabe en consumer GPU: no hay evidencia en la informacion disponible de que se haya probado en RTX 4090, A100 o H100; el proyecto `spark.cu` esta orientado a la arquitectura GB10 y usa el set de instrucciones de NVIDIA GB10.
+- Opciones de despliegue: exclusivamente `spark.cu v10.0` segun la model card. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 131,1 a 144,1 tok/s en C1 (batch 1), 288,4 a 292,0 tok/s en C16 y 373,5 a 373,8 tok/s en C32, medidos en una DGX Spark.
+- Descarga recomendada: 209 MB (`eagle3_v10_crown.safetensors`) para `v10-crown`; 10,31 GiB extra si se usa `v10-turbo`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mistral 5 Nano 95B-A7B (objetivo) | 95B totales / 7B activos | No disponible | 79,60% media 4 benchmarks segun model card | Mistral 5 Ecosystem Open-Weight | Pesos abiertos en preview |
-| Mistral 5 Flash | No disponible | No disponible | 40,4 en Artificial Analysis Intelligence Index | No disponible | Preview |
-| Este repositorio (drafter EAGLE-3) | 209 MB (25 tensores) | Depende del objetivo | Acelera el objetivo a 104,5 tok/s C1 | Mistral 5 Ecosystem Open-Weight | Hugging Face (0 descargas, 1 like) |
+| Aspecto | `andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap` | `mistralai/NemoChonk-Nano-95B-A7B-Preview` (base) | Drafter EAGLE-3 generico como referencia (no disponible) |
+|---|---|---|---|
+| Tipo | Drafter EAGLE-3 3-Tap + pack QTIP/EoRA | Modelo base MoE 95B-A7B | Drafter EAGLE-3 para modelos de otros tamanos |
+| Parametros | 51,15M tok de entrenamiento en el drafter; 95B totales / 7B activos en el base | 95B totales / 7B activos | No disponible |
+| Contexto | Probar KL hasta 262K en el sistema verificado | Depende del base | No disponible |
+| Rendimiento | Hasta 144,1 tok/s en 1× DGX Spark con 79,12% en 962-Bench | BF16 nativo: 79,60% en 962-Bench | No disponible |
+| Licencia | mistral-5-ecosystem | vista en el repo base | No disponible |
+| Disponibilidad | Repo HF publico, licencia sujeta a terminos de Mistral | Repo HF publico | No disponible |
 
-No se dispone de datos suficientes para comparar con otros borradores especulativos EAGLE-3 publicados; no disponible.
+La model card no cita comparativas con drafter EAGLE-3 de terceros ni con otros sistemas de decodificacion especulativa, por lo que no se dispone de cifras externas para contrastar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: sin el modelo objetivo y `spark.cu v7` los pesos no son utilizables.
-- Dependencia fuerte de un motor propietario/de autor (`spark.cu v7`) y de un hardware concreto (DGX Spark GB10, sm_121a); no se documenta portabilidad a otras GPUs ni a frameworks estandar.
-- El repositorio tiene 0 descargas y 1 like, con fecha de creacion 2026-12-21: es un artefacto muy reciente y sin validacion externa conocida.
-- La licencia `mistral-5-ecosystem-open-weight` deriva de la de Mistral; VentureBeat menciona un umbral de licencia comercial de 1.000 millones de dolares, por lo que conviene revisar `LICENSE.md` antes de uso comercial.
-- Los datos de entrenamiento incluyen prompts de `OpenAssistant/oasst2` y otros datasets publicos, con los sesgos y riesgos de alucinacion inherentes al modelo objetivo.
-- La variante Blackfrost Derisked esta explicitamente descensurada (0/26 rechazos), lo que puede generar contenido inapropiado en produccion.
-- Los benchmarks reportados (GPQA, MMLU-Pro, HumanEval, LiveCodeBench) son del modelo objetivo con el drafter, no del drafter en aislamiento, y no se han verificado de forma independiente.
-- No se documentan idiomas soportados de forma oficial ni longitud de contexto; las cifras de rendimiento en frances (65,9 tok/s) son las unicas multilingues publicadas.
+- El repositorio es un paquete de drafter y pesos auxiliares, no un modelo autonomo: no puede usarse sin el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` ni sin `spark.cu v10.0`.
+- Verificado unicamente en 1× NVIDIA DGX Spark con GB10 (`sm_121a`). No hay evidencia de que funcione en RTX 4090, H100 o A100.
+- La licencia `mistral-5-ecosystem` es una licencia `other`; antes de uso comercial conviene revisar los terminos del ecosistema Mistral aplicables al `NemoChonk-Nano-95B-A7B-Preview`. No se detalla aqui su alcance.
+- La model card no documenta idiomas soportados; dependera del base.
+- El preset `v10-turbo` introduce un KL de 0,0340 a 262K frente a 0,0089 y 0,0100 de los otros presets; es un compromiso de calidad por velocidad y no debe tomarse como equivalente.
+- No hay revision independiente: los benchmarks (962-Bench, KL, throughput) son certificados por el propio autor, y el repositorio tiene 0 descargas y 1 like en el momento de la consulta.
+- Repositorio reciente (creado el 2026-12-21, actualizado el 2026-12-24), por lo que la estabilidad de la API y de `spark.cu` puede cambiar.
+- La GPU GB10 y el soporte `sm_121a` pueden requerir un driver CUDA concreto para compilacion JIT; no se documenta la version minima en la model card.
+- El drafter se entreno sobre trazas de 100K y ventana `K=7`; no se documenta generalizacion a contextos o lotes fuera de los testeados (C1, C16, C32).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap
-- Motor de inferencia `spark.cu`: https://github.com/andginja/spark.cu
-- Modelo base stock: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Modelo base Blackfrost Derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
-- Anuncio de Mistral 5: https://mistral.ai/news/mistral-5/
-- Analisis en DataCamp: https://www.datacamp.com/blog/mistral-5-nano-and-flash
-- Articulo en Tom's Hardware: https://www.tomshardware.com/tech-industry/artificial-intelligence/mistral-5-flash-vies-for-the-crown-as-top-open-ai-model-outside-china-with-nvidias-help-smaller-95b-nano-fits-on-a-single-h100-and-beats-mistrals-own-1t-flagship
-- Articulo en VentureBeat: https://venturebeat.com/technology/mistral-5-surprises-with-nano-and-flash-models-that-outperform-its-prior-flagship-at-1-11-to-2-5-the-size-and-nano-runs-on-a-single-gpu
-- Analisis en Artificial Analysis: https://artificialanalysis.ai/articles/mistral-5-flash-and-nano
+- Repositorio Hugging Face: https://huggingface.co/andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Proyecto `spark.cu`: https://github.com/andginja/spark.cu
+- Fichero drafter: https://huggingface.co/andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap/blob/main/eagle3_v10_crown.safetensors
+- Fichero pack QTIP/EoRA: https://huggingface.co/andginja/Mistral-5-Nano-95B-A7B-EAGLE3-3Tap/blob/main/v10_turbo_qtip2b_eora16_6lprot.bin

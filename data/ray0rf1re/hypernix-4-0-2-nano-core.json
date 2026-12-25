@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "ray0rf1re/hyperNix.4.0.2-nano-core",
+  "slug": "ray0rf1re-hypernix-4-0-2-nano-core",
+  "author": "ray0rf1re",
+  "url": "https://huggingface.co/ray0rf1re/hyperNix.4.0.2-nano-core",
+  "created_at": "2026-12-25T16:58:08.000Z",
+  "updated_at": "2026-12-25T16:58:12.000Z",
+  "license": "mitnc-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "hypernix",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "hypernix",
+    "tensorboard",
+    "safetensors",
+    "hypernix0x-v3",
+    "small-language-model",
+    "from-scratch",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/smollm-corpus",
+    "dataset:wikimedia/wikipedia",
+    "dataset:HuggingFaceTB/finemath",
+    "base_model:ray0rf1re/hyperNix.4.0.1-nano",
+    "base_model:finetune:ray0rf1re/hyperNix.4.0.1-nano",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3481172,
+  "parameters_human": "3.5M",
+  "storage_bytes": 14072488,
+  "storage_human": "14 MB",
+  "context_length": null,
+  "base_model": "ray0rf1re/hyperNix.4.0.1-nano",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "À faire dans Houplines - Facebook",
+      "url": "https://fr-fr.facebook.com/places/Things-to-do-in-Houplines/112454885437179/",
+      "snippet": "Découvrez Houplines avec l’aide de vos amis. Recherchez des restaurants, des hôtels, des musées et bien plus encore."
+    }
+  ]
+}

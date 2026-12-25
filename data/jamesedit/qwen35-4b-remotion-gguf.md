@@ -2,107 +2,110 @@
 
 ## Resumen
 
-`jamesedit/qwen35-4b-remotion-GGUF` es un ajuste fino (fine-tuning) del modelo base `Qwen/Qwen3.5-4B` especializado en la generacion de componentes Remotion en TypeScript/TSX y en tareas de agente de programacion con tool calling, con soporte bilingue ingles-tailandes. Lo desarrolla el usuario `jamesedit` y se distribuye en formato GGUF cuantizado Q4_K_M (2,62 GiB) junto con un proyector de vision `mmproj` en F16 y la cabeza de decodificacion especulativa MTP completa de 15 tensores (`blk.32.*`).
+`jamesedit/qwen35-4b-remotion-GGUF` es un ajuste fino (fine-tuning) del modelo base `Qwen/Qwen3.5-4B`, especializado en la generación de código Remotion en TypeScript/TSX y en conversación bilingüe inglés-tailandés para tareas de agente de programación. Lo publica el usuario `jamesedit` en Hugging Face y se distribuye en formato GGUF, listo para `llama.cpp`, LM Studio o inferencia local en GPU de consumo.
 
-El modelo resuelve un problema concreto: disponer de un asistente de codigo ligero (4.326.350.848 parametros) que genere `.tsx` de Remotion sin bucles de repeticion y que responda en tailandes cuando se le pide, manteniendo la capacidad multimodal del modelo base. Es relevante porque cabe en GPU de consumo de 6 GB de VRAM con contexto de 16384 tokens y ofrece decodificacion especulativa MTP, lo que reduce el tiempo de generacion.
+El ajuste se realizó mediante destilación del profesor `meta-models/Muse-Glimmer-1.5-30B` sobre un conjunto de 214 filas (81 trayectorias verificadas de Muse-Glimmer, 60 de repetición de la ronda 6, 69 de TSX de Remotion y 4 de comportamiento). El autor conserva la cabeza especulativa MTP completa de 15 tensores (`blk.32.*`, `nextn_predict_layers = 1`) y un proyector de visión `mmproj` separado, lo que permite decodificación especulativa y entrada multimodal imagen-texto.
 
-El ajuste se realizo con LoRA en `bf16` sobre Colab A100 40 GB con `MAX_LEN=8192`, usando trayectorias verificadas de `Qwen4-35B-A3B`, y se evaluo con un barrido de mezcla de checkpoints sobre dos curvas de validacion independientes antes de una evaluacion en vivo de 31 prompts.
+El resultado declarado por el autor es una mejora sustancial frente al Qwen3.5-4B de serie en generación de TSX de Remotion con decodificación voraz: puntuación `0.867` en `43,1 s` frente a `0.667` en `248,9 s` del modelo base, con cero bucles en 5 pruebas. El modelo cabe en GPU de 6 GB de VRAM y se ofrece bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5, arquitectura GGUF `qwen35`), 33 bloques, con cabeza MTP de decodificacion especulativa (`nextn_predict_layers = 1`) y proyector de vision `qwen3vl_merger` |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16384 tokens recomendados en la model card; entrenado con `MAX_LEN=8192` |
-| Tipos de cuantizacion | Q4_K_M para el modelo principal (2,62 GiB); F16 para el `mmproj` de vision (641 MiB) |
-| Idiomas soportados | Ingles (en) y tailandes (th) |
+| Arquitectura | Transformer `qwen35` con 33 bloques y cabeza MTP especulativa de 15 tensores (`blk.32.*`, `nextn_predict_layers = 1`); proyector de visión `qwen3vl_merger` (298 tensores) en `mmproj` separado |
+| Parametros totales | 4.326.350.848 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso emplea `-c 16384` |
+| Tipos de cuantizacion | GGUF Q4_K_M (2,62 GiB), GGUF Q6_K (3,32 GiB), proyector `mmproj` en F16 (641 MiB) |
+| Idiomas soportados | inglés y tailandés (en, th) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (393 tensores en el modelo de texto; 298 tensores de vision en el `mmproj`) |
+| Formato de pesos | GGUF (`llama.cpp`), con `mmproj` GGUF para visión |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-4B`, un transformer multimodal de 4.326.350.848 parametros con capacidad de vision (pipeline `image-text-to-text`). El GGUF principal contiene 393 tensores e incluye la cabeza MTP completa de 15 tensores (`blk.32.*`) para decodificacion especulativa, lo que permite acelerar la generacion en llama.cpp. El proyector de vision se distribuye por separado (`mmproj-qwen35-remotion-f16.gguf`, 298 tensores, arquitectura `qwen3vl_merger`) y se carga con `--mmproj`.
+El modelo parte de `Qwen/Qwen3.5-4B` y mantiene su arquitectura `qwen35` de 33 bloques, junto con la cabeza de predicción multi-token (MTP) completa de 15 tensores en el bloque `blk.32.*`, que habilita decodificación especulativa en `llama.cpp`. Se preserva además un proyector visual `mmproj` de 298 tensores (`qwen3vl_merger`) para el procesamiento de imagen y texto a texto, aunque el GGUF de texto no contiene filtración de tensores de visión según las 23 comprobaciones estructurales declaradas por el autor.
 
-El entrenamiento se realizo con LoRA en `bf16` sobre una A100 de 40 GB en Colab, con `MAX_LEN=8192`, a partir de trayectorias verificadas de `Qwen4-35B-A3B`. La seleccion de checkpoint se hizo mediante un barrido de mezcla de LoRA sobre dos curvas de validacion independientes: `val_v2` (codigo general y Remotion) y una validacion Held-Out Grade A con 0 % de solapamiento. `R6-epoch2` (α = 0,0) obtuvo la menor perdida en ambas curvas (0,88373 en `val_v2` y 0,51558 en Held-Out Grade A), frente a Stage 2 Cooldown (0,89393 / 0,54801) y Epoch 3 (0,91514 / 0,56338), lo que indica sobreajuste en esas etapas. Los GGUF pasaron 23/23 comprobaciones estructurales con `verify_gguf.py`.
+El entrenamiento se describe como una continuación del ajuste desde el checkpoint `r6-soup` sobre 214 filas con tasa de aprendizaje `8e-5` (LR suave). El dataset combina 81 trayectorias verificadas destiladas de `meta-models/Muse-Glimmer-1.5-30B`, 60 filas de repetición de la ronda 6, 69 ejemplos de TSX de Remotion y 4 de comportamiento. La selección del checkpoint `r7-epoch1` se hizo sobre dos conjuntos de validación sin solapamiento con entrenamiento (`val_v2` con pérdida 0,84358 y un conjunto Held-Out Grade A con 0,24753, un 21,4 % inferior a `r6-soup`); las épocas 2 y 3 mostraron sobreajuste. No se mencionan en la información disponible técnicas de RLHF, DPO ni detalles sobre el volumen total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion de codigo TypeScript/TSX, especificamente componentes Remotion.
-- Tool calling y function calling en flujos de agente de programacion (OpenCode).
-- Razonamiento multi-paso y refactorizacion multi-archivo (hasta 5 pasos en la tarea `h05`).
-- Generacion de pruebas y desarrollo guiado por pruebas en Python (TDD, tarea `h04`).
-- Generacion precisa de `git diff` (tarea `h06`).
-- Capacidad multimodal de imagen a texto mediante el `mmproj` opcional.
-- Conversacion bilingue ingles-tailandes: 100 % de respuestas en tailandes en prompts tailandeses de edicion, escritura, git y TDD; ingles sin fugas de tailandes/CJK en 14/15 tareas.
-- Modo de razonamiento desactivable (`enable_thinking: false` recomendado en la configuracion de inferencia).
-- Decodificacion especulativa mediante la cabeza MTP de 15 tensores.
+- Generación de código TypeScript y componentes TSX específicos de Remotion (vídeo programático), incluida la exportación correcta de componentes.
+- Agente de programación con múltiples pasos: el autor lo evalúa sobre un conjunto «Hard-12» de tareas de OpenCode y obtiene `11/12`.
+- Llamada a herramientas (tool calling) y uso de herramientas en flujos de agente, con casos de «cero herramientas» que requieren respuesta directa.
+- Soporte bilingüe inglés-tailandés, declarado sin filtración de caracteres CJK en las respuestas en tailandés ni de tailandés/CJK en inglés.
+- Entrada multimodal imagen-texto a texto mediante el proyector `mmproj` opcional.
+- Decodificación especulativa mediante la cabeza MTP de 15 tensores (`blk.32.*`).
+- Inferencia determinista con decodificación voraz (`temp=0`) o con un preset recomendado (`temp=0.3, top_p=0.8, top_k=20, presence_penalty=1.2, repeat_penalty=1.05`).
+- Compatible con `llama.cpp`, LM Studio y servidor `llama-server` con plantilla Jinja (`--jinja`) y soporte de atención flash (`-fa on`).
 
 ## Casos de uso
 
-- Generacion de componentes Remotion en produccion: el modelo produce `.tsx` con cierre de bloques y `export` correctos (puntuacion 0,867 en Preset B, `closes` 0,60, `exports` 1,00) y sin bucles de repeticion (0/5), lo que lo hace adecuado para pipelines de generacion de video programatico.
-- Agente de programacion en local con OpenCode: soporta tool calling y resolvio 13/14 tareas OpenCode y 11/12 tareas duras, por lo que puede integrarse en flujos de edicion de repositorio con herramientas.
-- Desarrollo guiado por pruebas en Python: pasa la tarea `h04` de TDD, util para generar tests y codigo que los satisfaga en un flujo automatizado.
-- Refactorizacion multi-archivo: completa la tarea `h05` en 5 pasos (frente a 11 de la version anterior), adecuado para cambios acotados en varios ficheros de un proyecto TypeScript.
-- Revision de cambios y generacion de `git diff`: produce diffs precisos (tarea `h06`), util para automatizar resumenes de cambios o parches en CI/CD.
-- Asistencia bilingue para equipos tailandeses: responde en tailandes en el 100 % de los prompts en ese idioma, adecuado para soporte de desarrollo a equipos que trabajan en ingles y tailandes.
-- Analisis de imagenes en contexto de codigo: con el `mmproj` cargado puede procesar capturas de interfaz o diagramas junto con texto, util para explicar errores visuales o disenos de componentes.
-- Despliegue en portatiles con GPU de 6 GB: con Q4_K_M y contexto de 16384 cabe en una RTX 4050 de 6 GB, lo que permite usarlo como asistente local sin servidor.
+- Generación de componentes TSX de Remotion en producción: el modelo escribe componentes con exportaciones válidas y un estilo consistente; el autor reporta `0.867` en puntuación de TSX voraz en `43,1 s`, con cero bucles en 5 pruebas, lo que permite generar vídeos programáticos con menos iteraciones manuales.
+- Asistente de programación integrado en el editor (flujo tipo OpenCode): con contexto de 16 384 tokens y tool calling puede ejecutar tareas multi-paso de edición, lectura de archivos y pruebas; resuelve 11 de 12 tareas duras en `229,4 s` sobre una GPU RTX 4050 de 6 GB.
+- Servicio de atención a desarrolladores tailandeses: la especialización bilingüe inglés-tailandés permite responder consultas técnicas en tailandés sin contaminación CJK y en inglés sin restos de tailandés, útil para chat de soporte en equipos mixtos.
+- Generación de pruebas unitarias en Python con enfoque TDD: el conjunto de evaluación incluye la tarea `h04_py_tdd_th`, resuelta en `22,7 s`, lo que muestra capacidad de redactar pruebas y código acompañante a partir de instrucciones.
+- Revisión y resumen de diffs de Git: la tarea `h06_git_diff` (tailandés) se resuelve en `13,2 s` con respuestas de 115 caracteres, adecuado para comentarios de revisión breves y automatizados en pipelines de integración.
+- Despliegue en portátil o estación de trabajo con GPU de 6–8 GB: al ser GGUF con cuantización Q4_K_M (2,62 GiB) y Q6_K (3,32 GiB), permite ejecutar localmente un asistente de código sin dependencia de la nube, con decodificación especulativa que acelera la generación.
+- Análisis de capturas o fotogramas en tareas de vídeo: con el proyector `mmproj` opcional puede recibir imágenes junto al texto (imagen-texto a texto) para describir o interpretar contenido visual en flujos de producción de vídeo.
+- Evaluación de calidad de código determinista en CI: con decodificación voraz (`temp=0`) las salidas son reproducibles, lo que facilita comparar versiones del modelo o ejecutar pruebas de regresión de generación de código.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en vivo en RTX 4050 de 6 GB con Q4_K_M y MTP de 15 tensores.
+Las cifras proceden de la model card del autor, medidas en una GPU RTX 4050 Laptop de 6 GB con cuantización Q4_K_M y cabeza MTP de 15 tensores. La «puntuación TSX» es una métrica propia del autor no estandarizada.
 
-Generacion de 5 `.tsx` de Remotion en held-out (Preset B: `temp=0.3`, `top_p=0.8`, `top_k=20`, `presence_penalty=1.2`, `repeat_penalty=1.05`):
-
-| Modelo | Puntuacion global | `closes` | `exports` | `no_loop` | Tiempo total | Tokens totales |
+| Modelo | Puntuación TSX voraz (temp=0) | Tiempo voraz | Bucles voraz | Puntuación TSX Preset B | Tiempo Preset B | Bucles Preset B |
 |---|---:|---:|---:|---:|---:|---:|
-| Round 5 (anterior) | 0,867 | 0,60 | 1,00 | 1,00 (0/5 bucles) | 60,3 s | 3.702 |
-| R6-soup (0,35/0,65) | 0,733 | 0,40 | 1,00 | 0,80 (1/5 bucles) | 77,0 s | 6.371 |
-| R6-epoch2 (este modelo) | 0,867 | 0,60 | 1,00 | 1,00 (0/5 bucles) | 48,5 s (-20 %) | 3.017 |
+| Qwen3.5-4B base (Q4_K_M) | 0,667 | 248,9 s | 0/5 (truncado) | 0,733 | 214,1 s | 0/5 (truncado) |
+| Ronda 5 | 0,733 | 95,7 s | 1/5 | 0,867 | 60,3 s | 0/5 |
+| Ronda 6 (`r6-soup`) | 0,600 | 94,8 s | 2/5 | 0,733 | 77,0 s | 1/5 |
+| Ronda 6 (`r6-epoch2`) | 0,733 | 67,0 s | 1/5 | 0,867 | 48,5 s | 0/5 |
+| Ronda 7 (`r7-soup35`) | 0,667 | 82,4 s | 1/5 | 0,867 | 58,4 s | 0/5 |
+| Ronda 7 (`r7-epoch1`, Q4_K_M) — este modelo | 0,867 | 43,1 s | 0/5 | 0,867 | 52,3 s | 0/5 |
+| Ronda 7 (`r7-epoch1`, Q6_K) — este modelo | 0,867 | 94,8 s | 0/5 | 0,867 | 80,8 s | 0/5 |
 
-Comparativa completa de 31 prompts (tool use de OpenCode y TSX de Remotion):
+| Modelo | Puntuación Hard-12 | Tiempo total | Longitud media de respuesta | `h04` TDD en Python (TH) | `h06` Git Diff (TH) | `h10` sin herramientas (TH) |
+|---|---:|---:|---:|---|---|---|
+| Qwen3.5-4B base (Q4_K_M) | 11/12 | 298,3 s | 222 caracteres | fallo | éxito (16,5 s) | éxito (7,3 s, 0 herramientas) |
+| Ronda 6 (`r6-epoch2`) | 11/12 | 279,8 s | no disponible | éxito | éxito | éxito |
+| Ronda 7 (`r7-epoch1`) — este modelo | 11/12 | 229,4 s | 184 caracteres | éxito (22,7 s) | éxito (13,2 s, 115 caracteres) | éxito (10,3 s, 0 herramientas) |
+| Ronda 7 (`r7-soup35`) | 12/12 | 176,4 s | 246 caracteres | éxito (23,9 s) | éxito (14,4 s, 107 caracteres) | éxito (8,8 s, 0 herramientas) |
 
-| Modelo | OpenCode 14 tareas | 12 tareas duras | Total OpenCode | TSX Greedy | TSX Preset B | Python TDD (`h04`) | Git Diff (`h06`) |
-|---|---:|---:|---:|---:|---:|---|---|
-| Round 5 | 14/14 (141,2 s) | 11/12 (175,2 s) | 25/26 | 0,733 (95,7 s) | 0,867 (60,3 s) | Correcto | Alucinado |
-| R6-soup (0,35/0,65) | 14/14 (150,8 s) | 11/12 (293,4 s) | 25/26 | 0,600 (94,8 s) | 0,733 (77,0 s) | Timeout | Preciso |
-| R6-epoch2 (este modelo) | 13/14 (156,5 s) | 11/12 (279,8 s) | 24/26 | 0,733 (67,0 s) | 0,867 (48,5 s) | Correcto | Preciso |
-
-Calidad de respuesta bilingue: 100 % de respuestas en tailandes en los prompts `t07`, `t09`, `h01`, `h02`, `h04`, `h06`, `h09` y `h10`; ingles en 14/15 tareas sin fugas de tailandes/CJK (solo `h12_web_2step` devolvio vacio tras `webfetch`). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Valores de validación: `val_v2` con pérdida 0,84358 y Held-Out Grade A con 0,24753 para `r7-epoch1`. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,62 GiB para el GGUF Q4_K_M; 641 MiB adicionales si se carga el `mmproj` de vision en F16. Con contexto de 16384 tokens cabe comodamente en 6 GB de VRAM segun la model card.
-- GPU recomendadas: el modelo fue evaluado en una RTX 4050 de 6 GB. Cualquier GPU con 6 GB o mas de VRAM es suficiente; en A100 o H100 se puede descargar por completo en GPU con `-ngl 99`.
-- Cabe en GPU de consumo: si, en tarjetas de 6 GB en adelante (RTX 4050, RTX 3060, RTX 4060, RTX 4090, etc.).
-- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, y cualquier runtime compatible con GGUF. La model card proporciona un arranque con `llama-server -m qwen35-4b-remotion-Q4_K_M.gguf --mmproj mmproj-qwen35-remotion-f16.gguf -c 16384 -ngl 99 -fa on --jinja --port 1235`.
-- Latencia y throughput: en RTX 4050 de 6 GB, 3.017 tokens generados en 48,5 s en la tarea de 5 `.tsx` de Remotion (Preset B), aproximadamente 62 tokens/s en ese escenario con MTP activado. No se dispone de datos de latencia por token en otros escenarios.
+- VRAM estimada: aproximadamente 4–6 GB con la cuantización Q4_K_M (2,62 GiB de pesos GGUF más caché KV para el contexto configurado); entre 5 y 8 GB con Q6_K (3,32 GiB). Si se usa visión, sumar 641 MiB del `mmproj` en F16.
+- GPU recomendadas: el autor valida con una RTX 4050 Laptop de 6 GB; encaja también en RTX 4090, L4, A10 y similares. No se han publicado pruebas en A100 o H100.
+- GPU de consumo: sí, cabe en tarjetas de 6 GB con Q4_K_M y de 8 GB o más con Q6_K.
+- Opciones de despliegue: `llama.cpp` (`llama-server` con `--jinja`, `-fa on` y `-ngl 99`), LM Studio y cualquier runtime compatible con GGUF; la model card incluye un ejemplo con `-c 16384`.
+- Latencia y throughput: el autor cita `58,3 tok/s` en la generación voraz de TSX con Q4_K_M en RTX 4050; con la decodificación especulativa MTP la generación TSX voraz tarda 43,1 s frente a 94,8 s del mismo checkpoint en Q6_K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento TSX voraz | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jamesedit/qwen35-4b-remotion-GGUF` (este) | 4.326.350.848 | 16384 recomendado (entrenado a 8192) | OpenCode 24/26; TSX Preset B 0,867 en 48,5 s | Apache 2.0 | Hugging Face, GGUF |
-| `jamesedit/qwen35-4b-opencode-agent-GGUF` (R6-soup) | 4.326.350.848 (mismo base) | no disponible (mismo base) | OpenCode 25/26; TSX Preset B 0,733 en 77,0 s | Apache 2.0 | Hugging Face, GGUF |
-| Round 5 (version anterior del mismo ajuste) | 4.326.350.848 (mismo base) | no disponible | OpenCode 25/26; TSX Preset B 0,867 en 60,3 s; git diff alucinado | Apache 2.0 | No disponible como repo independiente en la informacion proporcionada |
-| `Qwen/Qwen3.5-4B` (modelo base) | 4.326.350.848 | no disponible | Especializacion en Remotion y tailandes no aplica al base | Apache 2.0 | Hugging Face |
+| `jamesedit/qwen35-4b-remotion-GGUF` (este modelo) | 4,3 mil millones | no disponible (ejemplo con 16 384) | 0,867 en 43,1 s (Q4_K_M) | Apache 2.0 | Hugging Face, GGUF |
+| Qwen3.5-4B base (Q4_K_M) | 4,3 mil millones | no disponible | 0,667 en 248,9 s | Apache 2.0 | Hugging Face |
+| `jamesedit/qwen35-4b-opencode-agent-GGUF` (`r7-soup35`) | 4,3 mil millones | no disponible | 0,667 en 82,4 s; 12/12 en Hard-12 en 176,4 s | Apache 2.0 | Hugging Face, GGUF |
+
+El modelo se compara principalmente con su base y con el modelo hermano `qwen35-4b-opencode-agent-GGUF`: el presente ajuste rinde mejor en generación de TSX voraz, mientras que el hermano `r7-soup35` obtiene mejor puntuación en el conjunto de agente Hard-12 (12/12 frente a 11/12) y tiempos más cortos en esa tarea.
 
 ## Limitaciones y advertencias
 
-- En tool use de OpenCode, el modelo puede buscar en exceso simbolos inexistentes (`t12_missing_th`) o devolver una respuesta vacia tras `webfetch` (`h12_web_2step`); para flujos diarios de agente OpenCode la model card recomienda el modelo companion `jamesedit/qwen3.5-4b-opencode-agent-GGUF` (R6-soup, 25/26).
-- El ajuste esta especializado en Remotion TSX y codigo; el rendimiento en dominios generales fuera de ese ambito no esta documentado en la informacion disponible.
-- Contexto de entrenamiento limitado a 8192 tokens; aunque se recomienda usar 16384 en inferencia, el comportamiento mas alla de 8192 no esta validado.
-- Soporte de idiomas limitado a ingles y tailandes; no hay datos sobre otros idiomas.
-- Riesgo de alucinacion en tareas de edicion de codigo: la version Round 5 alucinaba en `git diff`, aunque `R6-epoch2` lo corrige; persiste el riesgo en busquedas de simbolos inexistentes.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las trayectorias de entrenamiento deben cumplir sus respectivas condiciones; la model card no detalla restricciones adicionales.
-- El `mmproj` de vision es opcional y debe cargarse explicitamente con `--mmproj`; sin el, el modelo funciona solo como texto.
-- La cabeza MTP requiere un runtime que la soporte (llama.cpp con decodificacion especulativa); en otros runtimes puede no aprovecharse.
-- Se recomienda `enable_thinking: false` y los parametros de muestreo Preset B para evitar bucles de repeticion en la generacion de TSX.
+- La especialización es muy estrecha: Remotion, TSX y agentes de programación. El ajuste puede degradar capacidades generales respecto a Qwen3.5-4B original, como se aprecia en el descenso de la puntuación Hard-12 con `r7-epoch1` frente a `r6-epoch2` en tiempo y en longitud de respuesta.
+- Riesgo de alucinación inherente a modelos de 4 mil millones de parámetros; la model card no detalla tasas de error factuelación.
+- La ventana de contexto no está declarada en la información disponible; el ejemplo de uso configura 16 384 tokens, por lo que conviene no asumir contextos mayores sin verificación.
+- Idiomas limitados a inglés y tailandés; no hay soporte declarado de castellano ni de otros idiomas, con riesgo de respuestas degradadas o mezcla de idiomas.
+- La evaluación se ha hecho íntegramente en una RTX 4050 de 6 GB con Q4_K_M y Q6_K; no se documentan resultados de benchmarks estandarizados ni comparativas con cuantizaciones de menor precisión.
+- El proyector `mmproj` procede del modelo base (`qwen3vl_merger`) y la model card no indica si fue ajustado; la calidad visual es la del modelo base.
+- El repositorio ocupa 16,8 GB aunque los pesos GGUF declarados suman unos 6,6 GB, sugiere archivos de checkpoint o artefactos adicionales; conviene verificar qué se descarga antes de desplegar.
+- Las métricas de «puntuación TSX» y «Hard-12» son propias del autor y no están estandarizadas, por lo que no son directamente comparables con benchmarks públicos.
+- La licencia Apache 2.0 permite uso comercial, pero al ser un modelo derivado de Qwen3.5-4B conviene revisar las condiciones del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jamesedit/qwen35-4b-remotion-GGUF
+- Repositorio Hugging Face: https://huggingface.co/jamesedit/qwen35-4b-remotion-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo companion (OpenCode Agent): https://huggingface.co/jamesedit/qwen3.5-4b-opencode-agent-GGUF
+- Modelo hermano (agente OpenCode): https://huggingface.co/jamesedit/qwen3.5-4b-opencode-agent-GGUF
+- Modelo profesor: `meta-models/Muse-Glimmer-1.5-30B` (referenciado en la model card; no se proporciona URL)
+- No se han encontrado otros papers, blogs, repositorios o demos en la información disponible.

@@ -2,80 +2,88 @@
 
 ## Resumen
 
-`pia1024/sapiens2_1b_pose_int8_convrot` es una version cuantizada a int8 del modelo Sapiens2 de 1B de parametros, especializado en estimacion de pose humana (pose estimation). El modelo base procede de la familia Sapiens2 de Meta (facebookresearch), y esta variante ha sido publicada por el usuario `pia1024` con un esquema de cuantizacion int8 identificado en el nombre como "convrot".
+Sapiens2 Pose 1B int8_convrot es una version cuantizada a 8 bits de los pesos de Sapiens2 Pose 1B, un modelo de estimacion de pose humana 2D en imagen a partir de una unica imagen desarrollado originalmente por Meta (repositorio `facebook/sapiens2-pose-1b`). El modelo predice 308 keypoints en el formato Sociopticon-308 / goliath, que pueden convertirse a un formato compatible con OpenPose de 134 keypoints.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card apenas contiene metadatos de licencia, por lo que la informacion tecnica disponible es muy limitada. La relevancia de esta variante radica en que reduce el peso de un modelo de vision de 1B de parametros a precision int8, lo que facilita su despliegue en hardware con VRAM limitada para tareas de vision por computador centradas en el cuerpo humano.
+Esta conversion la publica el usuario pia1024 y esta pensada para usarse con nodos personalizados de ComfyUI. El unico artefacto es un fichero `.safetensors` de aproximadamente 1,48 GB con cuantizacion int8 por tensor con rotacion convrot y tamano de grupo 256. No se ha realizado ningun entrenamiento ni ajuste fino adicional: los pesos provienen directamente de los oficiales de Meta y solo se han convertido.
 
-No se dispone de datos sobre arquitectura exacta, contexto, idiomas ni formato de pesos mas alla de lo indicado en el nombre del repositorio.
+Es relevante para desarrolladores que quieran ejecutar estimacion de pose con los nodos de Sapiens2 Pose en ComfyUI reduciendo el espacio en disco y, presumiblemente, la memoria de GPU respecto a los pesos en punto flotante, siempre que asuman la restriccion de licencia no comercial y la dependencia exclusiva de CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de vision de la familia Sapiens2, segun el nombre del repositorio) |
-| Parametros totales | 1B (segun el nombre del repositorio: `1b`) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (esquema "convrot" segun el nombre del repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | other (license_name: license; enlace a LICENSE.md de facebookresearch/sapiens2) |
-| Formato de pesos | no disponible |
+| Arquitectura | Red de estimacion de pose 2D de Sapiens2 (arquitectura exacta no disponible en la informacion proporcionada) |
+| Parametros totales | 1B (denominacion del modelo base; recuento exacto no disponible) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de vision, entrada de una unica imagen) |
+| Tipos de cuantizacion | int8_convrot (int8 por tensor con rotacion convrot, grupo de 256) |
+| Idiomas soportados | No aplica / no disponible |
+| Licencia | CC BY-NC 4.0 (no comercial) |
+| Formato de pesos | Safetensors (un unico fichero de ~1,48 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna, los datos de entrenamiento ni el proceso de cuantizacion en la model card disponible. El nombre del repositorio indica que se trata de una variante int8 con un esquema denominado "convrot" del modelo Sapiens2 de 1B de parametros, pero no se detalla el metodo de cuantizacion (por ejemplo, si es post-entrenamiento o con calibracion), ni la composicion del dataset, ni si hubo fases de ajuste adicionales.
+El modelo es una red de estimacion de pose humana 2D que recibe una unica imagen y produce 308 keypoints en el layout Sociopticon-308 / goliath, convertibles a OpenPose de 134 keypoints. La arquitectura concreta (bloques, atencion, resolucion de entrada) no se detalla en la informacion proporcionada mas alla de pertenecer a la familia Sapiens2 Pose 1B de Meta.
 
-La licencia enlaza al fichero LICENSE.md del repositorio oficial `facebookresearch/sapiens2`, lo que sugiere que la variante deriva del modelo base de Meta, pero no se especifican los terminos concretos en la informacion proporcionada.
+No se ha realizado ningun proceso de entrenamiento ni ajuste fino por parte del autor de esta conversion: los pesos se han obtenido aplicando el script `tools/convert_int8_convrot.py` del proyecto ComfyUI-Sapiens2Pose sobre los pesos oficiales de `facebook/sapiens2-pose-1b`. La cuantizacion es int8 por tensor con rotacion convrot y grupo de 256, y cada capa incluye un informe de error numerico (`*.quant_report.json`). No se especifican datos de entrenamiento, numero de tokens ni uso de RLHF/DPO, ya que no son aplicables o no estan disponibles para esta ficha.
 
 ## Capacidades
 
-- Estimacion de pose humana (pose estimation), segun el identificador `pose` del repositorio.
-- Procesamiento de imagenes o video orientado a vision por computador sobre el cuerpo humano.
-- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se dispone de informacion sobre modos especiales (thinking mode, audio, etc.).
+- Estimacion de pose humana 2D a partir de una unica imagen.
+- Prediccion de 308 keypoints en formato Sociopticon-308 / goliath.
+- Conversion a formato compatible con OpenPose de 134 keypoints.
+- Salida de imagenes de esqueleto y de superposicion del esqueleto sobre la imagen original.
+- Devolucion del numero de personas detectadas (`people_count`).
+- Integracion directa con los nodos de Sapiens2 Pose en ComfyUI (`keypoints`, `people_count`, `skeleton`, `overlay`).
+- Ejecucion con cuantizacion int8_convrot solo en CUDA (no hay implementacion CPU).
+- No hay soporte documentado de tool calling, agentes, razonamiento multi-paso, generacion de texto ni capacidad multilingue.
 
 ## Casos de uso
 
-- Analisis de movimiento deportivo: el modelo puede estimar la pose de un atleta en imagenes o video para calcular angulos articulares y detectar compensaciones posturales, aprovechando que la cuantizacion int8 reduce el coste de inferencia en despliegues locales.
-- Rehabilitacion y fisioterapia asistida: permite monitorizar ejercicios en tiempo real desde una camara domestica, con un modelo de 1B en int8 que cabe en GPU de consumo.
-- Animacion y captura de movimiento: extraccion de esqueletos 2D/3D a partir de video para pipelines de animacion o avatares, donde la precision de la pose es el requisito principal.
-- Vigilancia de seguridad industrial: deteccion de posturas de riesgo (caidas, levantamiento de cargas) en entornos de fabrica, desplegando el modelo en hardware edge con VRAM reducida.
-- Investigacion en vision por computador: uso como baseline cuantizado para comparar el impacto de int8 en la precision de estimacion de pose frente al modelo en punto flotante.
-- Sistemas de interaccion persona-maquina: reconocimiento de gestos y posturas para control de interfaces o robots colaborativos en entornos con recursos limitados.
-- Analisis de ergonomia en puestos de trabajo: evaluacion automatica de posturas en imagenes de oficina o linea de produccion para estudios ergonomicos.
+- Postprocesado de imagenes en ComfyUI: usar los pesos cuantizados para estimar la pose de una imagen dentro de un flujo de ComfyUI que necesite esqueleto o superposicion, aprovechando el nodo nativo y las salidas `skeleton` y `overlay`.
+- Control de personajes en generacion de imagen: obtener keypoints en formato OpenPose de 134 puntos para alimentar pipelines de control de pose en la generacion de imagenes con ComfyUI.
+- Analisis de escenas con varias personas en investigacion: el nodo devuelve `people_count` y los keypoints de 308 puntos por persona, util para estudios de comportamiento o vision por computador en contextos academicos.
+- Prototipos de seguimiento o analisis de movimiento no comercial: enmarcar la estimacion de pose 2D como paso previo en proyectos de investigacion sobre accion humana o ergonomia con uso no comercial.
+- Revision de pipelines de cuantizacion: los `*.quant_report.json` por capa permiten estudiar el impacto de la cuantizacion int8_convrot sobre la precision de la estimacion de pose en comparacion con los pesos originales.
+- Despliegue en estaciones de trabajo CUDA con VRAM limitada (uso personal): al estar cuantizado en un fichero de ~1,48 GB, ocupa un espacio de disco menor que los pesos en punto flotante del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato numerico asociado al rendimiento de la cuantizacion son los informes de error numerico por capa que acompana el autor en cada `*.quant_report.json`, inexistentes en esta memoria. No hay datos de latencia, throughput ni metrica de precision (por ejemplo, PCK o AP) en los ficheros disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de 1B en int8, la estimacion teorica de pesos es de aproximadamente 1 GB, mas el overhead de activaciones y del framework de inferencia.
-- GPU recomendadas: no disponible. Por tamano, el modelo deberia poder ejecutarse en GPU de consumo como RTX 3060, RTX 4060 o RTX 4090, aunque no se confirma en la informacion proporcionada.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 1B en int8, pero no se especifica.
-- Opciones de despliegue: no disponible (no se indica si hay pesos en GGUF, ONNX, TensorRT u otro formato).
-- Latencia y throughput estimados: no disponible.
+- GPU: CUDA obligatorio; el formato int8_convrot no tiene implementacion en CPU.
+- Espacio en disco: unos 1,48 GB para el fichero safetensors (tamano del repo: 1,8 GB).
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada; con los parametros de un modelo de ~1B y una cuantizacion de 8 bits, es razonable esperar una demanda inferior a la de los pesos en punto flotante, pero no hay cifras publicadas.
+- GPUs recomendadas: no se especifican modelos concretos; se asume cualquier GPU NVIDIA compatible con ComfyUI.
+- Encaje en GPU de consumo: no disponible como dato publicado; en la practica, un modelo de 1B en int8 suele ser ejecutable en GPUs de consumo, pero no se confirma.
+- Opciones de despliegue: ComfyUI con los nodos de Sapiens2 Pose (`ComfyUI-Sapiens2Pose`). Los pesos deben colocarse en `ComfyUI/models/checkpoints/`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| pia1024/sapiens2_1b_pose_int8_convrot | 1B | no disponible | other (license) | Hugging Face |
-| Sapiens2 1B (modelo base de Meta) | 1B | no disponible | other (license) | Repositorio facebookresearch/sapiens2 |
-| Alternativas de pose estimation (p. ej. ViTPose) | no disponible | no disponible | no disponible | no disponible |
+| pia1024/sapiens2_1b_pose_int8_convrot (esta version) | 1B, 308 keypoints | Estimacion de pose 2D | CC BY-NC 4.0 | HF y ComfyUI |
+| facebook/sapiens2-pose-1b | 1B, 308 keypoints | Estimacion de pose 2D | CC BY-NC 4.0 (heredada) | HF |
+| Otros estimadores 2D tipo OpenPose | No disponible | Estimacion de pose 2D | No disponible | No disponible |
 
-No se dispone de datos de rendimiento para realizar una comparativa cuantitativa con alternativas.
+Frente al modelo base `facebook/sapiens2-pose-1b`, esta version difiere en el empaquetado: un unico safetensors de ~1,48 GB con pesos int8_convrot, frente a los pesos originales en punto flotante. Las demas caracteristicas de arquitectura y salida (308 keypoints, layout goliath, conversion a OpenPose de 134) se heredan del modelo base. No se dispone de datos para comparar frente a otros estimadores de pose 2D de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma o contexto.
-- La licencia es "other" y enlaza a LICENSE.md de facebookresearch/sapiens2; es necesario revisar los terminos exactos antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y no hay informacion sobre validacion de la cuantizacion int8 ni sobre la perdida de precision respecto al modelo original.
-- No se especifica el formato de pesos, lo que dificulta saber si es directamente desplegable en frameworks habituales.
-- Al tratarse de un modelo de vision para pose humana, puede verse afectado por condiciones de oclusion, iluminacion adversa y diversidad corporal; no hay datos publicados al respecto.
+- Licencia CC BY-NC 4.0: solo se permite uso no comercial (investigacion o personal); para uso comercial hay que obtener autorizacion directamente de Meta, que es el propietario de los pesos originales.
+- Requiere CUDA: int8_convrot no tiene implementacion CPU, por lo que no se puede ejecutar en entornos sin GPU NVIDIA.
+- Sin entrenamiento adicional: al tratarse solo de una conversion de pesos, los errores del modelo base y los propios de la cuantizacion int8 se acumulan; el informe de error por capa permite evaluar el impacto, pero no hay validacion de precision publicada.
+- Dependencia de un nodo externo: la inferencia descrita esta ligada a los nodos de `pia1024/ComfyUI-Sapiens2Pose`, cuyo mantenimiento y compatibilidad con versiones de ComfyUI pueden cambiar.
+- Sin datos de sesgo ni de robustez documentados en la informacion proporcionada.
+- Riesgo de que los resultados de pose varíen respecto a los pesos en punto flotante; no se han publicado metricas comparativas de error de keypoints.
+- Las salidas son 2D; no se documenta estimacion de profundidad ni reconstruccion 3D.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pia1024/sapiens2_1b_pose_int8_convrot
-- Licencia del modelo base: https://github.com/facebookresearch/sapiens2/blob/main/LICENSE.md
-- Repositorio oficial Sapiens2: https://github.com/facebookresearch/sapiens2
+- [Hugging Face: pia1024/sapiens2_1b_pose_int8_convrot](https://huggingface.co/pia1024/sapiens2_1b_pose_int8_convrot)
+- [Modelo base: facebook/sapiens2-pose-1b](https://huggingface.co/facebook/sapiens2-pose-1b)
+- [Repositorio original: facebookresearch/sapiens2](https://github.com/facebookresearch/sapiens2)
+- [Nodos ComfyUI: pia1024/ComfyUI-Sapiens2Pose](https://github.com/pia1024/ComfyUI-Sapiens2Pose)

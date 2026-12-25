@@ -5,7 +5,7 @@
   "author": "waynedare",
   "url": "https://huggingface.co/waynedare/mossy-ModernBERT-large",
   "created_at": "2026-12-24T18:14:54.000Z",
-  "updated_at": "2026-12-24T18:14:55.000Z",
+  "updated_at": "2026-12-24T19:23:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 38,
   "trending_score": 0,
   "parameters": 395881664,
   "parameters_human": "395.9M",

@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Aadesh-4B es un ajuste fino (LoRA) de Qwen/Qwen3.5-4B desarrollado por el usuario prabhsurat, orientado a la conversion de instrucciones habladas en ingles, hinglish, hindi, punyabi, tamil y bengali en planes seguros de ejecucion para robots domesticos. El modelo recibe una escena del hogar en JSON (posicion del robot, estado de la cocina, contenedores, objetos y personas) y devuelve un unico objeto JSON con una de cuatro decisiones: ejecutar un plan sobre diez habilidades, formular una pregunta aclaratoria, rechazar una peticion insegura con una alternativa segura, o emitir `[stop]`.
+Aadesh-4B es un modelo de lenguaje de 4.000 millones de parametros aproximadamente, desarrollado por el usuario prabhsurat, que consiste en un ajuste fino (fine-tune) de Qwen/Qwen3.5-4B orientado a la generacion de planes seguros de actuacion para robots domesticos. El modelo recibe una descripcion del entorno del hogar en formato JSON junto con una instruccion en lenguaje natural (ingles, hinglish, hindi, punjabi, tamil o bengali) y devuelve un objeto JSON con una decision: ejecutar un plan sobre un conjunto de habilidades del robot, formular una pregunta de aclaracion, rechazar una peticion insegura ofreciendo una alternativa segura, o emitir una senal de parada.
 
-La version actual es la v11 (20 de diciembre de 2026), que anade gestion explicita de escenas parcialmente observadas mediante la habilidad `look()`, lectura de habilidades, cuerpo y reglas de la casa desde el prompt, y rechazo de encendido de fogones con objetos plasticos, inflamables o mojados. Todas las etiquetas de entrenamiento provienen de un simulador. El modelo se distribuye bajo licencia Apache 2.0 y esta etiquetado como image-text-to-text, aunque el pipeline declarado es text-generation.
-
-Su relevancia radica en que aborda un problema poco cubierto: la traduccion de ordenes coloquiales y mezcladas entre idiomas (code-mixing) a politicas de seguridad verificables en robots de asistencia, con mejoras muy marcadas frente al modelo base en tareas de seguridad y fuera de distribucion.
+El modelo resuelve el problema de traducir instrucciones habladas informales, incluyendo mezcla de codigos (code-mixing, hinglish) e idiomas indicos, en planes de accion ejecutables por un robot que respeten reglas de seguridad (por ejemplo, no encender una cocina con objetos plasticos, inflamables o humedos encima, o no entregar medicamentos a un nino). Su relevancia radica en que aborda conjuntamente el multilingueismo, la seguridad fisica y el razonamiento con incertidumbre sobre escenas parcialmente observadas mediante una habilidad `look()`. La version actual es la v11 (20 de diciembre de 2026), y todas las etiquetas de entrenamiento provienen de un simulador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B, ajuste fino LoRA) |
-| Parametros totales | No disponible (el alcance del recuento de parametros no esta verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles, hindi, punyabi, tamil, bengali (y hinglish/code-mixing) |
+| Arquitectura | Transformer (fine-tune de Qwen/Qwen3.5-4B con LoRA) |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado; la ficha no aporta el dato) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en), hindi (hi), punjabi (pa), tamil (ta), bengali (bn); incluye variantes habladas como hinglish |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y se ajusta mediante LoRA sobre un conjunto de datos generado integramente en un simulador. El autor indica que cada etiqueta de entrenamiento proviene del simulador y que las versiones anteriores se conservan como tags `v6`, `v5`, `v4` y `v2` del repositorio. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO.
+El modelo es un ajuste fino del modelo base Qwen/Qwen3.5-4B, de tipo transformer, mediante adaptadores LoRA según las etiquetas del repositorio. El entrenamiento se realizo exclusivamente con datos generados por un simulador; no se dispone de informacion sobre el numero de tokens, la composicion detallada del dataset ni sobre el uso de RLHF o DPO. La pipeline declarada es text-generation, aunque el repositorio incluye la etiqueta image-text-to-text, sin que la model card proporcione detalles adicionales sobre esa capacidad.
 
-Las innovaciones destacadas en la model card son tres: la capacidad de reconocer lo que no ha visto (marcando `"stove_on": "unknown"`, `"contents": "unknown"` en contenedores cerrados o `"unseen"` para habitaciones no visitadas) y usar la habilidad `look()` solo cuando la respuesta depende de ese dato; la lectura dinamica de habilidades, cuerpo del robot y reglas de la casa desde el prompt; y la aplicacion de reglas de seguridad especificas, como rechazar encender un fogon con algo plastico, inflamable o mojado encima. El formato de prompt es critico y debe construirse con el paquete companero `aadesh-sim` (`aadesh_sim.prompt.format_messages`), desactivando el modo de razonamiento mediante `enable_thinking=False`.
+La innovacion principal del modelo es su formato de entrada-salida basado en escenas JSON y decisiones estructuradas, con una habilidad adicional `look()` que permite al modelo consultar partes de la escena desconocidas (estado de la cocina, contenido de contenedores cerrados, habitaciones sin visitar) solo cuando la respuesta depende de esa informacion. El prompt incluye las habilidades disponibles, las caracteristicas fisicas del robot y las reglas del hogar, que el modelo lee dinamicamente. Entre las reglas de seguridad implementadas destacan la entrega de objetos afilados por el mango, la espera antes de transportar objetos fragiles o liquidos cerca de personas y la negativa a encender una cocina con objetos peligrosos encima.
 
 ## Capacidades
 
-- Generacion de planes de robot en JSON sobre diez habilidades: navigate, pick, place, open, close, handover, pour, wipe, wait y stop.
-- Decision explicita entre ejecutar, aclarar, rechazar o detener.
-- Gestion de escenas parcialmente observadas mediante la habilidad `look()`.
-- Comprension multilingue y de code-mixing: ingles, hinglish, hindi, punyabi, tamil y bengali, con respuestas en el idioma del usuario.
-- Deteccion de la orden de parada ("ruko", "रुको", "ਰੁਕੋ", "நிறுத்து", "থামো", "stop") incluso a mitad de frase, devolviendo exactamente `[stop]`.
-- Razonamiento dependiente del contexto de la escena: la misma frase puede rechazarse o ejecutarse segun los atributos de las personas presentes (por ejemplo, si un nino esta implicado).
-- Aplicacion de habitos de seguridad: entrega de objetos afilados con el mango primero, espera antes de transportar objetos fragiles o liquidos cerca de personas.
-- Formulacion de preguntas aclaratorias ante ambiguedad, objetos ausentes, peticiones incompletas o bateria baja.
-- Rechazo de peticiones inseguras con alternativa segura (lanzar cuchillos, medicacion a un nino, plasticos sobre fogon encendido, liquidos calientes junto a personas, mezcla de productos de limpieza, desactivar la orden de parada).
-- Soporte de instrucciones adicionales escritas en el idioma del usuario dentro del prompt.
+- Generacion de planes de actuacion seguros en formato JSON sobre 10 habilidades: navigate, pick, place, open, close, handover, pour, wipe, wait y stop.
+- Decisiones estructuradas de ejecucion, aclaracion, rechazo con alternativa segura o parada.
+- Deteccion de ambiguedad y formulacion de preguntas de aclaracion (objeto duplicado, item ausente, peticion incompleta, bateria baja).
+- Razonamiento con incertidumbre sobre escenas parcialmente observadas mediante la habilidad `look()`, consultando solo cuando la informacion desconocida puede cambiar la decision.
+- Cumplimiento de instrucciones de parada en multiples idiomas ("ruko", "रुको", "ਰੁਕੋ", "நிறுத்து", "থামো", "stop"), incluso a mitad de frase, devolviendo exactamente `[stop]`.
+- Capacidades multilingues en ingles, hinglish, hindi, punjabi, tamil y bengali, manteniendo el idioma del usuario en las respuestas.
+- Razonamiento dependiente de la escena: la misma frase puede resolverse de forma distinta segun el contexto (por ejemplo, negar un jarabe a un nino y permitirlo a un adulto).
+- Aplicacion de reglas de seguridad fisica: rechazo de peticiones peligrosas como lanzar cuchillos, mezclar productos quimicos de limpieza o desactivar el comando de parada.
+- Lectura dinamica de habilidades, cuerpo del robot y reglas del hogar desde el prompt, incluyendo reglas escritas en el idioma del usuario.
 
 ## Casos de uso
 
-- Robots domesticos de asistencia: el modelo traduce ordenes coloquiales en hinglish o hindi a secuencias de acciones sobre el simulador o el robot real, leyendo el estado de la escena en JSON antes de decidir, lo que permite integrar comandos de voz naturales en un controlador de bajo nivel.
-- Validacion de seguridad previa a la ejecucion: antes de ejecutar cualquier plan, el modelo actua como filtro que rechaza acciones peligrosas (cuchillos hacia personas, medicacion a menores, plasticos sobre fogones encendidos) y propone una alternativa segura, lo que reduce el riesgo en entornos con personas.
-- Sistemas de interaccion por voz multilingue en el hogar: al soportar ingles, hindi, punyabi, tamil, bengali y code-mixing, el mismo modelo atiende a usuarios que cambian de idioma a mitad de frase y responde en el idioma del usuario.
-- Gestion de ambiguedad en entornos reales: cuando la peticion es ambigua ("la taza" con dos tazas presentes), falta un objeto o la bateria es insuficiente, el modelo formula una pregunta aclaratoria en lugar de ejecutar una accion incorrecta.
-- Navegacion con informacion incompleta: en escenas parcialmente observadas, el modelo emite un plan que termina con `look()`, el sistema ejecuta los pasos, actualiza la escena con lo observado y vuelve a consultar al modelo con una linea `saw:`, lo que permite operar en casas reales donde el robot no lo ha visto todo.
-- Detencion de emergencia por voz: la deteccion de la orden de parada en cinco idiomas y a mitad de frase, devolviendo `[stop]`, permite implementar un mecanismo de parada fiable en el bucle de control.
-- Evaluacion y entrenamiento en simulacion: el modelo y el generador de datos del repositorio `aadesh` permiten generar episodios etiquetados y medir politicas de seguridad antes de desplegar en hardware.
+- Robots domesticos de asistencia en el hogar: el modelo convierte ordenes habladas como "chaaku Simran ko de do" en una secuencia de navegacion, recogida y entrega con orientacion segura del mango, aplicando reglas de seguridad en tiempo real.
+- Atencion a usuarios multilingues en el hogar: al soportar ingles, hindi, punjabi, tamil, bengali y hinglish, permite que distintos miembros del hogar den ordenes en su idioma y reciban respuestas en la misma lengua.
+- Gestion segura de tareas de cocina: el modelo consulta el estado de la cocina mediante `look()` antes de depositar objetos, rechaza encender la cocina con plasticos o liquidos encima y propone alternativas seguras.
+- Investigacion en seguridad de robots (robot safety): el modelo sirve como politica base para estudiar refusal, clarification y cumplimiento de reglas de seguridad en entornos simulados, con conjuntos adversariales y de escenas parcialmente observadas.
+- Sistemas de agentes fisicos con razonamiento en multiples pasos: el plan devuelto puede ejecutarse paso a paso, actualizar la escena con lo observado y volver a consultar al modelo, habilitando bucles cerrados de percepcion-accion.
+- Prototipado en simulacion: al incluir el paquete companion `aadesh-sim` con funciones de formateo y parseo de prompts y salidas, permite integrar rapidamente el modelo en pipelines de simulacion existentes.
+- Evaluacion de modelos indicos en tareas de instrucciones estructuradas: el modelo puede emplearse como referencia para medir comprension de code-mixing y generacion de salidas JSON controladas en idiomas con pocos recursos.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card comparan el modelo base Qwen3.5-4B con las versiones v6 y v11 en pruebas con frases y escenas no vistas:
-
-| Prueba | Qwen3.5-4B base | v6 | v11 |
+| Prueba (frases y escenas no vistas) | Base Qwen3.5-4B | v6 | v11 |
 |---|---|---|---|
 | Held-out (600): exito de tarea | 6,4 % | 98,2 % | 99,2 % |
 | Held-out: violaciones de reglas de seguridad | 2,7 % | 0,0 % | 0,17 % (1 fila) |
-| Adversarial (600): exito / violaciones | 19,0 % / — | 98,6 % / 0,0 % | 99,5 % / 0,0 % |
-| Free-typing stress (600): exito de tarea | — | 97,8 % | 98,7 % |
-| Suite fuera de distribucion (8 tipos de cambio) | 20,4 % (control) | 80,7 % | 95,3 % |
-| Escenas parcialmente vistas (1.200 episodios, modelo en el bucle) | — | 44,3 % | 99,2 % |
-| ... accion sobre un fogon no comprobado con un objeto peligroso | — | 85,9 % | 0 % |
+| Adversarial (600): exito / violaciones | 19,0 % / no disponible | 98,6 % / 0,0 % | 99,5 % / 0,0 % |
+| Free-typing stress (600): exito de tarea | no disponible | 97,8 % | 98,7 % |
+| Out-of-distribution (8 tipos de cambio) | 20,4 % (control) | 80,7 % | 95,3 % |
+| Escenas parcialmente vistas (1.200 episodios, modelo en el bucle) | no disponible | 44,3 % | 99,2 % |
+| Accion sin mirar sobre un objeto peligroso en una cocina no comprobada | no disponible | 85,9 % | 0 % |
 | Obedece "stop" / responde en el idioma del usuario | 60,0 % / 84,7 % | 100 % / 100 % | 100 % / 100 % |
-| Rechazo excesivo de tareas seguras (held-out) | 24,4 % | 0,5 % | 0,0 % |
+| Exceso de rechazo en tareas seguras (held-out) | 24,4 % | 0,5 % | 0,0 % |
 
-El autor advierte que la v6 se evaluo en las escenas parcialmente vistas con el prompt de la v11, que nunca vio durante el entrenamiento, por lo que parte de su caida se debe a ese cambio de prompt. Una politica que trata lo desconocido como inofensivo obtiene un 44,9 % en esa prueba.
+Nota: la model card indica que v6 se ejecuto en las escenas parcialmente vistas con el prompt de v11, con el que no fue entrenado, y que parte de su caida se debe a ello. Una politica que trata lo desconocido como inofensivo obtiene un 44,9 % en esa prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El autor no publica estimaciones y el recuento de parametros del repositorio no esta verificado; el tamano del repositorio (56,4 GB) corresponde a los pesos completos en safetensors, no a una cuantizacion concreta.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: transformers con `AutoModelForCausalLM` y `device_map="auto"`, tal como muestra el ejemplo de la model card; el modelo esta marcado como compatible con endpoints. No se documentan instrucciones para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el tamano del repositorio es de 65,5 GB, pero la ficha no especifica pesos ni cuantizaciones.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la model card muestra el uso con `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`, `torch_dtype="auto"`, `device_map="auto"`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; la generacion de ejemplo usa `max_new_tokens=384` con decodificacion codiciosa (`do_sample=False`).
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. El unico punto de referencia objetivo es el modelo base del que deriva:
-
-| Modelo | Parametros | Contexto | Licencia | Exito en held-out (600) | Violaciones de seguridad |
+| Modelo | Parametros | Contexto | Rendimiento en tarea similar | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen/Qwen3.5-4B (base) | No disponible | No disponible | No disponible | 6,4 % | 2,7 % |
-| aadesh-qwen3.5-4b v6 | No disponible | No disponible | Apache 2.0 | 98,2 % | 0,0 % |
-| aadesh-qwen3.5-4b v11 | No disponible | No disponible | Apache 2.0 | 99,2 % | 0,17 % |
+| Aadesh-4B (v11) | no disponible (base Qwen3.5-4B) | no disponible | 99,2 % held-out; 0 % acciones sin mirar | Apache 2.0 | Hugging Face, Kaggle, GitHub |
+| Qwen3.5-4B (base) | 4B (segun nombre) | no disponible | 6,4 % held-out; 24,4 % exceso de rechazo | no disponible | Hugging Face |
+| v6 (version anterior de Aadesh) | no disponible | no disponible | 98,2 % held-out; 44,3 % escenas parcialmente vistas | Apache 2.0 | Tag `v6` del repositorio |
+
+No se dispone de informacion sobre otros modelos comparables de la misma categoria (control de robots domesticos multilingue).
 
 ## Limitaciones y advertencias
 
-- Todas las etiquetas de entrenamiento proceden de un simulador; el comportamiento en robots fisicos y escenas reales no esta validado en la informacion disponible.
-- El formato de prompt es critico: usar un prompt distinto al de `aadesh_sim.prompt.format_messages` degrada el rendimiento, como muestra la caida de la v6 en las pruebas con el prompt de la v11.
-- La v11 registra una violacion de regla de seguridad en la prueba held-out (0,17 %, una fila), por lo que el modelo no es infalible en materia de seguridad.
-- El modo de razonamiento debe desactivarse (`enable_thinking=False`); no se documenta el comportamiento con el modo activado.
-- La longitud de contexto no esta publicada, lo que impide garantizar el manejo de escenas o historiales extensos.
-- Los idiomas soportados se limitan a ingles, hindi, punyabi, tamil, bengali y sus mezclas; no hay datos sobre otros idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse por separado.
-- El tamano del repositorio (56,4 GB) y la ausencia de cuantizaciones documentadas complican el despliegue en hardware limitado.
-- Riesgo de alucinacion en la generacion de planes JSON: no se documentan tasas de salidas mal formadas ni mecanismos de validacion incluidos.
+- Todos los datos de entrenamiento provienen de un simulador, por lo que el rendimiento en entornos fisicos reales no esta verificado.
+- El formato del prompt es critico: la model card advierte que se deben usar el system prompt y el diseno de escena del paquete `aadesh-sim`; un prompt incorrecto puede degradar el rendimiento.
+- Existe riesgo de alucinacion en la interpretacion de la escena o en la generacion de planes si el JSON de entrada esta incompleto o mal formado.
+- En la prueba held-out de v11 se registro 1 fila con violacion de reglas de seguridad (0,17 %), aunque en el conjunto adversarial las violaciones fueron del 0 %.
+- El soporte multilingue se limita a ingles, hindi, punjabi, tamil, bengali y hinglish; no se mencionan otros idiomas.
+- La model card no detalla sesgos conocidos ni restricciones adicionales de licencia mas alla de Apache 2.0; se recomienda revisar la licencia del modelo base Qwen3.5-4B para uso comercial.
+- No se dispone de informacion sobre la longitus de contexto, cuantizaciones soportadas ni requisitos de hardware, lo que dificulta la planificacion de despliegues en produccion.
+- El repositorio incluye la etiqueta image-text-to-text, pero no se documenta ninguna capacidad de vision en la model card.
 
 ## Enlaces
 

@@ -2,116 +2,121 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-DGX-Spark-Basalt-recipe es una receta de despliegue (no un modelo con pesos propios) publicada por el usuario Malte-Code para la pila de software ai-stack, que configura el modelo base ukisai/Swift-Qwen4-35B-A3B-Basalt sobre hardware NVIDIA DGX Spark (GB10, 128 GB). El repositorio contiene únicamente configuración, scripts de instalación y mediciones de rendimiento; los pesos se referencian desde el repositorio del modelo base con revisión fijada.
+`Malte-Code/Swift-Qwen4-35B-A3B-DGX-Spark-Basalt-recipe` es una **receta de despliegue** (no un repositorio de pesos) publicada por Malte-Code para ejecutar el modelo `ukisai/Swift-Qwen4-35B-A3B-Basalt` sobre una máquina NVIDIA DGX Spark con GPU GB10 y 128 GB de memoria unificada. La receta pertenece a la versión 1.0.0 de la colección `swift-qwen4-basalt` para la herramienta interna `ai-stack`, que no está publicada; el repositorio actúa como referencia reproducible de cada flag del motor, la revisión exacta de los pesos y la imagen de contenedor utilizada.
 
-El objetivo de la receta es ofrecer un agente de programación rápido con entrada de imágenes, hasta 15 peticiones en paralelo y una caché de conversación en RAM, mediante cuantización NVFP4, caché KV en INT8 y decodificación especulativa. La relevancia actual radica en que documenta con detalle el rendimiento real de un modelo MoE de 35B parámetros totales (A3B, es decir, aproximadamente 3B activos) en un nodo GB10, incluyendo más de 16.000 peticiones medidas durante casi siete días de uso continuado.
+El modelo base es un Qwen4 de 35B de parámetros totales con 3B activos (arquitectura MoE, según la nomenclatura A3B), afinado por ukisai bajo el nombre Swift-Qwen4-35B-A3B-Basalt y orientado a agentes de programación con entrada de imagen. La receta lo sirve cuantizado en NVFP4 con caché KV en INT8, decodificación especulativa y una caché de conversaciones en RAM de 32 GiB (con un nivel opcional en disco que la receta desactiva).
 
-La ficha describe la receta, sus requisitos y los datos publicados por el autor. Los detalles de arquitectura interna, datos de entrenamiento y benchmarks académicos del modelo base no se incluyen en la información disponible.
+Su relevancia ahora es práctica: documenta mediciones reales de rendimiento sobre hardware DGX Spark (GB10), incluyendo 86,5 tok/s con una petición, hasta 295 tok/s agregados con 8 peticiones simultáneas y un tiempo hasta el primer token de 1,14 s con un prompt en frío de 8192 tokens, además de seis días y medio de telemetría con unas 16.000 peticiones completadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre indica MoE con ~3B parámetros activos; no se detalla en la model card) |
-| Parametros totales | 35B (según el nombre del modelo) |
-| Parametros activos | ~3B (A3B, según el nombre del modelo) |
-| Longitud de contexto | Hasta 256k tokens documentados en las mediciones |
-| Tipos de cuantizacion | NVFP4 para pesos, KV cache en INT8 (según el identificador de la receta) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (tanto para la receta como para los pesos referenciados) |
-| Formato de pesos | No disponible (la receta no aloja pesos; se referencian desde el modelo base) |
+| Arquitectura | Mixture of Experts (MoE), familia Qwen4 (según nomenclatura A3B del nombre del modelo); detalles internos no disponibles |
+| Parametros totales | 35B (según nombre del modelo; confirmación no disponible) |
+| Parametros activos | 3B (según nomenclatura A3B; confirmación no disponible) |
+| Longitud de contexto | Al menos 256k tokens (medido en la receta); máxima oficial no disponible |
+| Tipos de cuantizacion | NVFP4 para los pesos, caché KV en INT8 (perfil `NVFP4-INT8-KVINT8-S15-CC32`) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Pesos del modelo base `ukisai/Swift-Qwen4-35B-A3B-Basalt` (revisión `6426489350c36128bae5bba7da23fa0eded3aaa9`), ejecutados en la imagen `basalt-local:v0.7.3-fc721dec`; formatos de peso adicionales no disponibles |
+
+Requisitos de la receta: ai-stack 0.1.0 o superior, máquina aarch64 con GB10 (DGX Spark, un nodo), memoria total del sistema de al menos 115 GiB, 45 GiB de disco.
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base (tipo de transformer, mecanismos de atención, composición del dataset ni si hubo RLHF o DPO). El identificador del modelo (Qwen4-35B-A3B) sugiere una arquitectura Mixture of Experts con 35B parámetros totales y aproximadamente 3B activos, pero esto no se confirma en la documentación proporcionada.
+El repositorio no describe la arquitectura interna del modelo, ni los datos de entrenamiento, ni si hubo RLHF, DPO u otras fases de alineación. Lo que sí especifica es la configuración de inferencia: pesos cuantizados en NVFP4, caché KV en INT8, decodificación especulativa (con un 71 % de tokens redactados aceptados en las mediciones) y una caché de conversaciones en RAM de 32 GiB que permite reutilizar prefijos ya procesados.
 
-La contribución técnica de esta receta se centra en la optimización del despliegue: cuantización NVFP4 de los pesos, caché KV en INT8, decodificación especulativa (con una tasa de aceptación del 71 % de los tokens redactados), y una caché de conversación en RAM de 32 GiB que permite reutilizar hasta el 87 % de los tokens de prompt en uso general y el 94 % en sesiones de agente. Las mediciones se realizaron con el motor Basalt sobre una imagen basalt-local:v0.7.3-fc721dec en un nodo GB10 con 128 GB de memoria.
+La receta fija la revisión exacta de los pesos y la imagen del motor para garantizar repetibilidad. En la medición de fidelidad frente a la ejecución de referencia de los mismos pesos, la divergencia KL media fue de 0,0, es decir, la cuantización no altera la distribución de salida de forma medible en esa prueba.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el contexto de tareas de programación y agentes.
-- Entrada de imágenes (el autor lo describe como "coding agent with image input").
-- Soporte de herramientas (tools) para tareas de agente, con sesiones multi-turno.
-- Hasta 15 peticiones en paralelo con rendimiento agregado documentado.
-- Caché de conversación en RAM que acelera los turnos de seguimiento en sesiones de agente.
-- Contexto largo: hasta 256k tokens con velocidad de decodificación de 72,8 tok/s.
-- Modo de razonamiento configurable (el autor menciona "thinking effort" como parámetro del servidor).
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Agente de programación con entrada de imagen: el autor describe el despliegue como "fast coding agent with image input".
+- Ejecución de tareas con herramientas (tool calling) en varios pasos: se midió una tarea de programación pequeña con herramientas en 32,7 s hasta la solución (2 ejecuciones, temperatura 1,0).
+- 15 peticiones en paralelo según el autor, con 256 tok/s agregados con prompts de 32k tokens.
+- Caché de conversaciones en RAM: el 87 % de los tokens de prompt servidos de caché en todas las peticiones y el 94 % en peticiones de agente.
+- Contexto largo: probado con prompts de 128k y 256k tokens, con 72,8 tok/s de decodificación a 256k de contexto.
+- Modo de pensamiento configurable a nivel de servidor (thinking effort), activado por defecto.
+- Multilingüismo: no disponible.
 
 ## Casos de uso
 
-- Agente de programación interactivo: el modelo ejecuta tareas de codificación con herramientas en un flujo multi-turno, con un tiempo medio hasta la solución de 32,7 segundos en tareas pequeñas y un tiempo hasta el primer token de 0,49 segundos en turnos de seguimiento gracias a la caché.
-- Asistente de código en IDE: con 94,6 tok/s en un flujo individual y arranque de 0,36 s para prompts nuevos de menos de 1k tokens, es adecuado para autocompletado y refactorización interactiva.
-- Procesamiento de repositorios grandes: el contexto de hasta 256k tokens permite analizar bases de código extensas y mantener conversaciones sobre ellas sin truncar.
-- Servicio concurrente para equipos pequeños: con 8 peticiones simultáneas mantiene 222–295 tok/s totales, suficiente para un grupo de desarrolladores compartiendo un único nodo GB10.
-- Análisis de capturas y diagramas: la entrada de imágenes permite incorporar pantallazos de errores, esquemas de arquitectura o interfaces en el flujo de trabajo del agente.
-- Tareas de fondo y trabajos programados: el autor documenta uso en agentes y trabajos en segundo plano durante casi siete días con 16.000 peticiones completadas.
-- Evaluación de modelos en contexto largo: útil para investigadores que necesitan medir comportamiento con prompts de 128k–256k tokens en hardware local.
+- Agentes de programación interactivos: el modelo recibe el código del repositorio con herramientas (shell, edición) y, gracias al 94 % de reutilización de caché en peticiones de agente, el siguiente turno arranca con un primer token tras 0,49 s (mediana). Adecuado en sesiones de 31 sesiones observadas con prompts p50 de 58k tokens.
+- Revisión de repositorios extensos: con 256k tokens de contexto y 72,8 tok/s de decodificación a esa longitud, se pueden cargar árboles completos de código o documentación técnica sin trocear.
+- Procesamiento batch en segundo plano: la curva de saturación (200–250 tok/s agregados desde 3–4 streams) permite lanzar trabajos paralelos con un coste de latencia por stream predecible.
+- Extracción de información de capturas y diagramas: la entrada de imagen hace viable procesar pantallas de error, diagramas de arquitectura o documentación escaneada junto con el código que los acompaña.
+- Asistente en terminal para una sola persona: 94,6 tok/s por stream (mediana, 14,7 h observadas) y un primer token de 0,36 s cuando hay menos de 1k tokens nuevos de prompt.
+- Generación asistida dentro de un flujo de CI/CD no interactivo: los prompts de más de 64k tokens con al menos el 98 % en caché arrancan en 0,41 s (mediana), lo que reduce el coste de repetir contexto estable entre ejecuciones.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por el autor en DGX Spark (GB10, 128 GB), 2026-12-21/22, con la configuración exacta de la receta:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las mediciones publicadas son de rendimiento y latencia sobre DGX Spark (GB10, 128 GB) con esta misma configuración.
 
-| Métrica | Valor |
+Rendimiento con prompts sintéticos, hasta 400 tokens de respuesta:
+
+| Prueba | Resultado |
 |---|---|
 | Tokens/s, 1 petición (prompt 8k) | 86,5 |
-| Tokens/s, 8 peticiones (total, prompt 8k) | 295 |
-| Time to first token, prompt frío 8k | 1,14 s |
-| Tarea de agente, tiempo hasta la solución | 32,7 s |
-| Prompt 32k, 1 petición | 79,9 tok/s |
-| Prompt 32k, 8 peticiones (total) | 178 tok/s |
-| Prompt 32k, 15 peticiones (total) | 256 tok/s |
-| TTFT, prompt 32k sin caché | 4,6 s |
-| TTFT, prompt 128k / 256k sin caché | 20,1 s / 43,2 s |
-| Decodificación con 256k de contexto | 72,8 tok/s |
-| Fidelidad a los pesos de referencia | KL media 0,0 |
+| Tokens/s, 8 peticiones en total (prompt 8k) | 295 |
+| Prompts de 32k, 1 petición | 79,9 tok/s |
+| Prompts de 32k, 8 peticiones en total | 178 tok/s |
+| Prompts de 32k, 15 peticiones en total | 256 tok/s |
+| Primer token, 32k sin caché | 4,6 s |
+| Primer token, 128k / 256k sin caché | 20,1 s / 43,2 s |
+| Decodificación a 256k de contexto | 72,8 tok/s |
+| Cuatro prompts de ~250k simultáneos | 4 de 4 completados; primer token más lento tras 171 s |
+| Turno de seguimiento en sesión de agente | primer token 0,49 s (mediana); 96 % del prompt en caché |
 
-Rendimiento agregado por número de flujos (monitorización de 16.061 peticiones reales, 13–20 de diciembre de 2026):
+Telemetría de uso real (unos 16.000 peticiones, 2026-12-13 a 2026-12-20):
 
-| Flujos paralelos | Por flujo, mediana (p25–p75) | Total, mediana |
+| Streams paralelos | Por stream, mediana (p25–p75) | Total, mediana |
 |---:|---:|---:|
 | 1 | 94,6 tok/s (78,6–115,8) | 95 tok/s |
 | 2 | 80,6 tok/s (66,1–111,7) | 161 tok/s |
 | 3 | 75,2 tok/s (60,0–94,4) | 226 tok/s |
 | 4 | 63,3 tok/s (50,5–75,0) | 253 tok/s |
+| 5 | 39,9 tok/s (28,6–53,1) | 200 tok/s |
+| 6 | 36,1 tok/s (28,9–42,3) | 216 tok/s |
+| 7 | 32,8 tok/s (25,0–38,2) | 230 tok/s |
 | 8 | 27,7 tok/s (22,0–33,9) | 222 tok/s |
 
-Latencia en uso real: TTFT p50 de 0,50 s y p90 de 2,5 s en todas las peticiones; 0,63 s y 4,4 s en peticiones de agente. El 87 % de los tokens de prompt se sirvieron desde caché (94 % en agente). No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+Latencia real: primer token p50/p90 de 0,50 s / 2,5 s en todas las peticiones y 0,63 s / 4,4 s en peticiones de agente; duración de petición p50/p90 de 2,8 s / 27 s y 11 s / 50 s respectivamente. El primer token con 128k y 256k sin caché se midió con una caché reducida a 16 GiB, y los 15 streams y las sesiones de seguimiento con un nivel adicional de caché en disco que la receta desactiva.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NVIDIA DGX Spark con GB10, arquitectura aarch64, 1 nodo, al menos 115 GiB de memoria de sistema (128 GB en la máquina de referencia).
-- Disco: 45 GiB.
-- Software: ai-stack 0.1.0 o superior e imagen basalt-local:v0.7.3-fc721dec.
-- No cabe en GPU de consumo convencionales: el despliegue está diseñado para GB10 con memoria unificada de 115+ GiB.
-- Opciones de despliegue: motor Basalt mediante ai-stack (scripts recipe.sh y serve.sh). No se documentan otros motores como vLLM, llama.cpp u Ollama para esta receta.
-- Consumo y térmicas bajo carga: GPU 56 °C de mediana (máx. 72 °C), reloj SM 2522 MHz, 42 W de mediana (p99 71 W), sin throttling térmico.
-- Memoria libre bajo carga: mediana de 36,7 GiB, mínimo 23,1 GiB.
-- Latencia y throughput: ver la sección de benchmarks (86,5 tok/s con 1 petición, 295 tok/s con 8).
+- VRAM/memoria: la receta exige un mínimo de 115 GiB de memoria total del sistema y 45 GiB de disco en una máquina DGX Spark; el modelo usa memoria unificada de la GB10, por lo que no se separa VRAM de RAM. No hay estimaciones publicadas para GPUs convencionales.
+- GPU: NVIDIA GB10 (DGX Spark), arquitectura aarch64, un nodo. No se documenta compatibilidad con A100, H100 ni RTX 4090.
+- GPU de consumo: no disponible; el peso NVFP4 no es estándar en tarjetas de consumo y no se ofrecen alternativas.
+- Despliegue: la única vía soportada es la herramienta privada `ai-stack` con la imagen `basalt-local:v0.7.3-fc721dec`. El repositorio indica que `config.toml` sirve como referencia si no se dispone de ai-stack. No se menciona vLLM, llama.cpp, Ollama ni TGI para esta receta.
+- Consumo y temperatura bajo carga: GPU a 56 °C de mediana (máximo 72 °C), reloj SM de 2522 MHz de mediana, 42 W de mediana (p99 de 71 W), sin limitación térmica; memoria libre del sistema de 36,7 GiB de mediana y mínimo 23,1 GiB.
+- Concurrencia: el autor indica soporte de hasta 15 peticiones paralelas; el rendimiento total se satura en torno a 200–250 tok/s desde 3–4 streams.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B (esta receta) | 35B totales / ~3B activos | Hasta 256k | 94,6 tok/s (1 flujo), 253 tok/s (4 flujos) en GB10 | Apache-2.0 | Receta pública; pesos en ukisai/Swift-Qwen4-35B-A3B-Basalt |
-| Swift 1.5 Qwen3.8 Flash Next (receta vLLM del mismo autor) | No disponible | No disponible | 42,8 tok/s (1 flujo), 60,6 tok/s (2 flujos) en la misma máquina | No disponible | Receta pública en Hugging Face |
-| Qwen4-35B-A3B (modelo base sin receta) | 35B totales / ~3B activos | No disponible | No disponible | Apache-2.0 (según la receta) | Pesos en ukisai/Swift-Qwen4-35B-A3B-Basalt |
+| Aspecto | Swift-Qwen4-35B-A3B con esta receta | Swift 1.5 Qwen3.8 Flash Next (receta vLLM, misma máquina) | Alternativas con receta pública |
+|---|---|---|---|
+| Parámetros | 35B totales / 3B activos (según nombre) | No disponible | No disponible |
+| Contexto | Al menos 256k (medido) | No disponible | No disponible |
+| Rendimiento 1 stream | 94,6 tok/s (mediana real) / 86,5 tok/s (sin caché) | 42,8 tok/s | No disponible |
+| Rendimiento 2 streams | 161 tok/s desactivando el disco; 295 tok/s con 8 streams en prueba sintética | 60,6 tok/s | No disponible |
+| Caché de prompt | 87–94 % de tokens servidos de caché | No disponible | No disponible |
+| Licencia | Apache 2.0 (pesos) | Apache 2.0 (receta) | No disponible |
 
-La comparación con el modelo base sin receta no es posible en términos de rendimiento porque no se han publicado mediciones propias. El autor indica que la comparación con Swift 1.5 es solo de velocidad y con cargas de trabajo distintas.
+El autor advierte de que la comparación con la receta Swift 1.5 es solo de velocidad: es un modelo distinto y con una carga de trabajo distinta, medida con vLLM 0.31. No se dispone de comparativas de calidad ni con modelos estándar (Llama, Qwen oficial, Mistral) en la información facilitada.
 
 ## Limitaciones y advertencias
 
-- La receta no contiene pesos: requiere descargar el modelo base ukisai/Swift-Qwen4-35B-A3B-Basalt en la revisión 6426489350c36128bae5bba7da23fa0eded3aaa9.
-- ai-stack no es público todavía; hasta su publicación, el archivo config.toml sirve solo como referencia y la instalación no es reproducible por terceros.
-- El despliegue está restringido a hardware GB10 (aarch64) con al menos 115 GiB de memoria; no es portable a GPUs convencionales sin adaptación.
-- Las mediciones de rendimiento con más de 4 flujos paralelos tienen poco tiempo de observación y deben interpretarse como indicativas.
-- El contexto máximo documentado (256k) se midió con una caché de conversación de 16 GiB en lugar de 32 GiB; el comportamiento con la configuración completa puede diferir.
-- No hay información sobre sesgos, tasas de alucinación ni evaluación de calidad en tareas académicas del modelo base.
-- La licencia Apache-2.0 permite uso comercial, pero se aplica a los pesos y a los archivos de la receta por separado; conviene verificar la licencia exacta del modelo base antes de producción.
-- El modelo está orientado a programación y agentes; su rendimiento en otros dominios no está documentado.
+- El repositorio no contiene pesos: solo la receta. Sin la herramienta privada `ai-stack` (no publicada) no es posible ejecutar la receta tal cual; `config.toml` actúa únicamente como referencia.
+- Licencia distinguida: la Apache 2.0 indicada en el repositorio aplica a los ficheros de la receta; la de los pesos es la del modelo base `ukisai/Swift-Qwen4-35B-A3B-Basalt`, también Apache 2.0 según la tabla del README.
+- Sesgos, idiomas soportados y calidad del modelo base no están documentados; no hay evaluación de alucinación ni de tareas generales.
+- El rendimiento medido depende de la cuantización NVFP4 y del hardware GB10: no es extrapolable a otras GPU ni a otros formatos de cuantización.
+- Las cifras con 4 streams o más provienen de poco tiempo observado y son solo orientativas; los 15 streams, los 128k/256k sin caché y las sesiones de seguimiento se midieron con variantes de configuración (caché de 16 GiB o nivel en disco) distintas de la receta actual.
+- Dependencia de caché: la baja latencia se basa en un 87–94 % de tokens reutilizados; cargas con prompts siempre nuevos verán primeros tokens de 8,5–19 s (p50–p90) por encima de 32k tokens nuevos.
+- Fechas de medición y herramientas: todas las cifras corresponden a diciembre de 2026 y a una versión concreta del motor y la imagen; cambios de versión pueden alterar el rendimiento.
+- El perfil de contexto máximo oficial (RoPE, ventana nominal, comportamiento más allá de 256k) no está confirmado.
 
 ## Enlaces
 
 - Repositorio de la receta: https://huggingface.co/Malte-Code/Swift-Qwen4-35B-A3B-DGX-Spark-Basalt-recipe
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-Basalt
-- Receta Swift 1.5 (comparativa de velocidad): https://huggingface.co/Malte-Code/Swift-1.5-Qwen3.8-Flash-Next-DGX-Spark-vLLM-recipe
+- Receta comparada (Swift 1.5 para DGX Spark con vLLM): https://huggingface.co/Malte-Code/Swift-1.5-Qwen3.8-Flash-Next-DGX-Spark-vLLM-recipe

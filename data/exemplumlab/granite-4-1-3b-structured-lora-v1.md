@@ -2,86 +2,99 @@
 
 ## Resumen
 
-`ExemplumLab/granite-4.1-3b-structured-lora-v1` es un adaptador LoRA de PEFT publicado por ExemplumLab sobre el modelo base `ibm-granite/granite-4.1-3b` de IBM. Se trata de un ajuste supervisado con LoRA (metodo `sft_lora`) orientado a una tarea acotada: la extraccion estructurada de informacion a partir de texto. No es un modelo completo, sino un conjunto de pesos de adaptador que deben cargarse sobre el modelo base fijado.
+`ExemplumLab/granite-4.1-3b-structured-lora-v1` es un adaptador LoRA de ajuste supervisado fino (SFT) desarrollado por ExemplumLab sobre el modelo base `ibm-granite/granite-4.1-3b` de IBM. Su propósito es acotado: convertir facturas, contratos y formularios en JSON con un esquema fijo, aplicando la normalización solicitada y gestionando los campos ausentes segun las instrucciones del prompt.
 
-El release es de tipo "adapter-only": no incluye pesos fusionados, ficheros GGUF ni paquetes MLX. Se distribuye con licencia Apache 2.0 y en precision bf16, con un tamano de repositorio de aproximadamente 0,1 GB, coherente con un adaptador LoRA de rango bajo sobre un modelo de 3.000 millones de parametros.
+El adaptador se publica como ficheros PEFT (no como pesos fusionados) bajo licencia Apache-2.0, con un peso en disco de aproximadamente 0,1 GB y un perfil de servicio validado en bf16 con vLLM 0.10.2 y una ventana de contexto de 4096 tokens. La relevancia práctica reside en que demuestra un flujo de extracción estructurada reproducible y verificable: el repositorio incluye `manifest.json`, sumas SHA-256 de todos los ficheros y evidencias de evaluación en un conjunto de desarrollo público, lo que permite auditar la mejora frente al modelo base antes de desplegarlo.
 
-Su relevancia es practica para equipos que necesitan convertir texto no estructurado en salidas con esquema fijo (JSON, campos tabulares) sin desplegar un modelo de mayor tamano. El autor documenta mediciones de memoria en vLLM 0.10.2 bf16 con contexto de 4096 tokens sobre una RTX 4500 Ada: 8,17 GiB de huella no-KV (6,44 de pesos, 0,93 de activacion pico, 0,02 no-torch y 0,78 de CUDA graph), y recomienda 10 GB para dejar margen a la cache KV.
+La evaluación publicada por el autor en el paquete `structured-extraction` (versión `2027-01`) reporta 27/30 casos superados frente a 19/30 del modelo base, con una latencia mediana de 1506 ms (adaptador) frente a 1544 ms (base) sobre plataforma verificada. Se trata de evidencia de conjunto de desarrollo, no de una medida de calidad general del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Granite 4.1 3B) con adaptador LoRA PEFT |
-| Parametros totales | 3,0 B (modelo base); parametros del adaptador no disponibles |
+| Arquitectura | LoRA SFT sobre transformer decoder-only (modelo base `ibm-granite/granite-4.1-3b`) |
+| Parametros totales | 3B en el modelo base; parametros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens en la configuracion medida por el autor; contexto maximo del base no disponible |
-| Tipos de cuantizacion | bf16 en el adaptador; cuantizaciones del base no disponibles en este release |
+| Longitud de contexto | 4096 tokens (perfil de servicio `bf16-vllm`) |
+| Tipos de cuantizacion | bf16 (unico perfil publicado); GGUF y MLX no incluidos en la release |
 | Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT LoRA: `adapter_model.safetensors`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | PEFT LoRA en safetensors (`adapter/adapter_model.safetensors`), con `adapter_config.json`, `chat_template.jinja`, `tokenizer.json` y `tokenizer_config.json` |
+
+Datos adicionales de la release: tamaño del repositorio 0,1 GB; revisión del modelo base fijada en `c0650403e44e78ec0262dab1c90914c65b196c4e`; memoria medida en inferencia 8,17 GiB (10 GB recomendados); parser de tool calling `hermes`; runtime vLLM 0.10.2.
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `ibm-granite/granite-4.1-3b`, un transformer decoder-only de 3.000 millones de parametros. El metodo de ajuste declarado es `sft_lora`, es decir, ajuste supervisado con LoRA de rango bajo sobre el modelo base congelado. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron etapas de RLHF o DPO.
+El adaptador aplica LoRA SFT sobre el modelo denso de 3B `ibm-granite/granite-4.1-3b`, sin fusionar pesos en el repositorio: se carga mediante `PeftModel.from_pretrained` sobre la revisión fijada del modelo base y se usa con el tokenizer y la plantilla de chat incluidos en `adapter/` para reproducir el formato de prompt evaluado.
 
-El release incluye artefactos de trazabilidad: `manifest.json` con metadatos y checksums SHA-256, `SHA256SUMS` para verificacion de integridad, y un directorio `eval/` con evidencias de evaluacion (`dev-structured-extraction-2027-01.json`, `summary.json`, `training-metrics.json`). El autor advierte explicitamente que las puntuaciones de tarea son mediciones deterministas sobre un paquete de desarrollo y no deben interpretarse como afirmaciones de capacidad general.
+La receta de entrenamiento publicada es `structured-extraction-sft-lora-v3` (`tuning/optimization/structured-extraction-sft-lora-v3/recipe.yaml`), con los paquetes de datos `structured-extraction-basics`, 450 ejemplos de entrenamiento y 150 de validación. El calendario de entrenamiento fue de 60 pasos con tasa de aprendizaje 0,0001. El autor publica las sumas SHA-256 de los conjuntos de entrenamiento (`474940e0...30c7`) y de validación (`5c6b43a6...dcba`). No se documentan en la información disponible datos de RLHF, DPO, número de tokens de entrenamiento ni composición detallada del dataset más allá de la referencia a los paquetes mencionados.
 
 ## Capacidades
 
-- Extraccion estructurada de informacion: tarea principal para la que fue ajustado el adaptador.
-- Generacion de texto en el dominio del modelo base Granite 4.1 3B.
-- Carga mediante PEFT sobre el modelo base fijado, con `PeftModel.from_pretrained`.
-- Plantilla de chat incluida en el adaptador (`adapter/chat_template.jinja`), lo que permite usar la interfaz conversacional del base.
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio: no documentado en la informacion disponible para este adaptador.
-- Capacidades multilingues: no documentadas en la informacion disponible.
+- Extracción estructurada de entidades: facturas, contratos y formularios a JSON con esquema fijo declarado en el prompt.
+- Normalización de campos según las instrucciones del usuario (formatos de fecha, importes, identificadores y cadenas de texto).
+- Gestión explícita de campos ausentes: aplica la política de campo faltante indicada en el prompt.
+- Text-generation con plantilla de chat propia (`chat_template.jinja`) que debe coincidir con el formato evaluado.
+- Compatibilidad con el parser de tool calling `hermes` en el perfil de servicio vLLM publicado.
+- Ajuste específico de tarea: no es un modelo de chat general, según advertencia explícita del autor.
+- Capacidades multilingües: no disponibles (no se declaran idiomas en la ficha del repositorio).
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Extraccion de campos de facturas y albaranes: el adaptador convierte texto OCR o correo en JSON con esquema fijo (fecha, emisor, base imponible, IVA, total), aprovechando el ajuste especifico en extraccion estructurada y el contexto de 4096 tokens para documentos de longitud media.
-- Normalizacion de formularios y encuestas: a partir de respuestas en texto libre se generan registros tabulares consistentes para ingesta en bases de datos, reduciendo el trabajo de post-procesado con expresiones regulares.
-- Enriquecimiento de tickets de soporte: extraccion de categoria, producto, version, sintoma y urgencia desde descripciones de usuario, para alimentar sistemas de triaje y enrutado automatico.
-- Procesamiento de curriculos y candidaturas: conversion de CV en texto a un esquema de habilidades, experiencia y formacion, con el modelo ejecutandose en una GPU de gama media (10 GB recomendados).
-- Extraccion de entidades en contratos y documentacion legal: identificacion de partes, fechas, clausulas y obligaciones para revision asistida por humanos, con verificacion de checksums del release antes del despliegue.
-- Generacion de registros para pipelines de datos: integracion del adaptador en un servicio vLLM con contexto de 4096 tokens para transformar lotes de texto no estructurado en filas JSON validadas por esquema.
-- Prototipado rapido en equipos con recursos limitados: al ser un adaptador de 0,1 GB sobre un base de 3 B, permite iterar sobre la tarea de extraccion sin reentrenar ni redistribuir el modelo completo.
+- Digitalización de facturas: el adaptador toma el texto de la factura y un esquema JSON objetivo y devuelve los campos normalizados (importes, fechas, NIF) con política de campos ausentes, usando el modelo base fijado y la plantilla de chat de `adapter/`.
+- Extracción de cláusulas contractuales: se pasa el texto del contrato junto al esquema de cláusulas (partes, fechas, plazos, penalizaciones) y el modelo devuelve el JSON con la normalización pedida; la ventana de 4096 tokens limita los documentos a ese presupuesto.
+- Procesamiento de formularios administrativos: conversión de formularios en texto a estructuras de datos para pipelines de backoffice, validando contra el esquema antes de la inserción en base de datos.
+- Pipeline de ingesta documental con vLLM: el perfil `bf16-vllm` (10 GB recomendados, 1506 ms de latencia mediana p50 en el paquete dev) permite desplegar un servicio de extracción con parser `hermes` en infraestructura con GPU de 16 GB o superior.
+- Auditoría de proveedores o terceros: la release incluye `SHA256SUMS`, `manifest.json` y evidencias en `eval/`, de modo que un equipo de compliance puede verificar hashes con `sha256sum -c SHA256SUMS` antes de cargar el adaptador en producción.
+- Experimentación reproducida con PEFT: el repositorio se orienta a equipos que quieren comprobar la mejora frente al base en sus propios esquemas y prompts, usando los 150 ejemplos de validación y el paquete dev como referencia metodológica.
+- Prototipado de extracción con presupuesto reducido: con 0,1 GB de pesos y 8,17 GiB de memoria medida, puede ejecutarse en una GPU de consumo de gama alta para pruebas de concepto, aunque las cifras son las del perfil bf16 declarado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que no se adjuntaron registros de evaluacion de plataforma en el momento de la compilacion y remite a los ficheros de `eval/` y `manifest.json` como evidencia del release. Las mediciones de memoria documentadas son: 8,17 GiB de huella no-KV en vLLM 0.10.2 bf16 a 4096 tokens sobre RTX 4500 Ada (6,44 GiB de pesos, 0,93 GiB de activacion pico, 0,02 GiB no-torch, 0,78 GiB de CUDA graph), con 10 GB recomendados para margen de cache KV.
+Evidencia publicada por el autor (casos superados en conjunto de desarrollo público; mide la tarea de extracción estructurada, no la calidad general del modelo):
+
+| Pack | Version | Base | Adapter | p50 base | p50 adapter | Plataforma |
+|---|---|---:|---:|---:|---:|---|
+| `structured-extraction` | `2027-01` | 19/30 | 27/30 | 1544 ms | 1506 ms | verified |
+
+Nota del autor: la evidencia sellada es solo de recuento y no se incluye en la release. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8,17 GiB no-KV medidos en bf16 con vLLM a 4096 tokens; 10 GB recomendados por el autor para dejar margen a la cache KV.
-- GPU recomendadas: RTX 4500 Ada es la configuracion medida por el autor. Cualquier GPU con 10 GB o mas de VRAM deberia ser suficiente en bf16; no se han publicado mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en tarjetas con 10 GB o mas de VRAM (por ejemplo, RTX 4080, RTX 4090, RTX 3090) en bf16. No hay datos para cuantizaciones de 8 o 4 bits de este adaptador.
-- Opciones de despliegue: vLLM 0.10.2 (medido por el autor), PEFT + Transformers para carga directa del adaptador. No se incluyen GGUF ni MLX en este release, por lo que llama.cpp, Ollama y LM Studio no son aplicables sin fusionar y convertir previamente.
-- Latencia y throughput estimados: no disponibles.
+- VRAM medida para inferencia: 8,17 GiB en el perfil `bf16-vllm` (bf16, contexto de 4096 tokens); el autor recomienda 10 GB.
+- GPU recomendadas: el autor solo documenta el perfil vLLM 0.10.2 sin nombrar GPUs concretas; por memoria, una GPU de 16 GB o más admite el perfil declarado con margen (no disponible como lista del autor).
+- GPU de consumo: no se publica validación específica en RTX 4090 u otras; el requisito de memoria del perfil bf16 (8,17 GiB medidos, 10 GB recomendados) está por debajo de los 16 GB de una RTX 4080/4090, pero no hay datos del autor confirmándolo.
+- Opciones de despliegue: vLLM 0.10.2 con parser `hermes` es el único runtime verificado; carga mediante PEFT y transformers también documentada en la model card. GGUF y MLX no están incluidos en la release.
+- Latencia: p50 de 1506 ms (adaptador) y 1544 ms (base) en el paquete `structured-extraction` sobre el conjunto de desarrollo; no se publica throughput (tokens/s) ni p95/p99.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Evaluación publicada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ExemplumLab/granite-4.1-3b-structured-lora-v1 | 3,0 B (base) + LoRA | 4096 (medido) | Adaptador LoRA de extraccion estructurada | Apache 2.0 | Hugging Face, solo adaptador |
-| ibm-granite/granite-4.1-3b | 3,0 B | No disponible | Modelo base completo | Apache 2.0 | Hugging Face |
-| Adaptadores LoRA de extraccion estructurada sobre otros bases de 3 B | No disponible | No disponible | Adaptador LoRA | Variable | No disponible |
+| `ExemplumLab/granite-4.1-3b-structured-lora-v1` (adaptador) | 3B base, LoRA no cuantificado | 4096 | 27/30 en `structured-extraction` dev | Apache-2.0 | PEFT safetensors; sin GGUF/MLX |
+| `ibm-granite/granite-4.1-3b` (base) | 3B | 4096 en el perfil evaluado | 19/30 en `structured-extraction` dev | Apache-2.0 | Disponible como modelo base de la ficha |
+| Adaptadores LoRA comparables de extracción estructurada sobre modelos de 3B | No disponibles | No disponibles | No disponibles | No disponibles | No disponibles |
+| Modelos generativos de 3B para extracción JSON | No disponibles | No disponibles | No disponibles | No disponibles | No disponibles |
 
-No se dispone de datos de rendimiento comparativo entre este adaptador y alternativas de la misma categoria en la informacion proporcionada.
+La única comparación directa con datos publicados es frente al modelo base de la misma familia, con una diferencia de +8 casos (27/30 frente a 19/30) en el paquete de desarrollo. No hay datos disponibles para comparar con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autonomo: requiere cargar el modelo base `ibm-granite/granite-4.1-3b` y respetar su licencia Apache 2.0.
-- El ajuste esta acotado a la tarea de extraccion estructurada; el autor advierte que las puntuaciones de tarea no son afirmaciones de capacidad general y el rendimiento fuera de dominio puede degradarse.
-- No se incluyen pesos fusionados, GGUF ni MLX, lo que limita el despliegue a entornos con PEFT o vLLM y complica el uso en herramientas de inferencia local basadas en GGUF.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico del adaptador.
-- No se han publicado benchmarks publicos; la unica evidencia son los ficheros de `eval/` incluidos en el release, que el autor describe como mediciones deterministas de un paquete de desarrollo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion externa de la comunidad.
-- Se recomienda verificar la integridad del release con `sha256sum -c SHA256SUMS` antes de usarlo en produccion.
-- El contexto medido de 4096 tokens limita el procesamiento de documentos largos; para entradas mayores habria que trocear o confirmar el contexto maximo del modelo base.
+- Ajuste acotado a la tarea: el autor indica explícitamente que es un adaptador específico de tarea, no un modelo de chat general; usarlo fuera de la extracción estructurada no está respaldado por evaluación.
+- La evaluación proviene de un único paquete de desarrollo (30 casos); la evidencia sellada es solo de recuento y no se incluye. La mejora de 19/30 a 27/30 mide esta tarea, no la calidad general del modelo.
+- Requiere la revisión exacta del modelo base (`c0650403e44e78ec0262dab1c90914c65b196c4e`) y la plantilla de chat de `adapter/`; usar otro checkpoint base o template puede invalidar el rendimiento evaluado.
+- Ventana de 4096 tokens: documentos largos (facturas o contratos extensos) deben trocearse antes de la inferencia, con el riesgo de perder contexto entre fragmentos.
+- Solo release de adaptador: no se incluyen pesos fusionados, GGUF ni MLX, lo que impide despliegues en llama.cpp u Ollama sin fusionado y conversión previos.
+- Idiomas no declarados: la ficha del repositorio no publica lista de idiomas, por lo que la cobertura multilingüe no está garantizada.
+- Riesgo de alucinación en campos ausentes: aunque el adaptador se entrena para gestionar campos faltantes, no hay evaluación pública específica de falsos positivos en campos inexistentes; se recomienda validación contra esquema y reglas de negocio.
+- Sesgos: no se publica análisis de sesgos en la información disponible.
+- Licencia Apache-2.0: permite uso comercial, pero el autor exige seguir las condiciones del modelo base y probar el adaptador con los propios prompts, esquemas y runtime antes de desplegarlo.
+- Procedencia verificable: ejecutar `sha256sum -c SHA256SUMS` desde la raíz de la release antes de cargar el adaptador, según las instrucciones del autor.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin adopción pública que permita contrastar resultados de terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ExemplumLab/granite-4.1-3b-structured-lora-v1
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-3b
-- Repositorio PEFT (carga del adaptador): https://github.com/huggingface/peft
-- Repositorio vLLM (despliegue medido por el autor): https://github.com/vllm-project/vllm
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información proporcionada.

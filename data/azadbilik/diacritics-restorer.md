@@ -2,96 +2,119 @@
 
 ## Resumen
 
-El modelo `azadbilik/diacritics-restorer` es un restaurador de diacríticos para azerbaiyano desarrollado por Azad Bilik como parte de su corpus abierto `azadbilik/korpus`. Su tarea es concreta: dado un texto en azerbaiyano escrito sin las marcas diacríticas propias del alfabeto latino azerbaiyano (ə, ı, ö, ü, ş, ç, ğ), el modelo decide para cada letra candidata si debe llevar su forma marcada, sin modificar nada más del texto (longitud, espacios, puntuación y palabras se preservan).
+`azadbilik/diacritics-restorer` es un modelo de clasificación de tokens desarrollado por azadbilik que restaura los signos diacríticos del azerbaiyano escrito en latín cuando se ha tecleado sin ellos. Concretamente, decide para cada una de las letras e, i, o, u, s, c, g (y sus mayúsculas) si debe llevar su marca: e→ə, i→ı, o→ö, u→ü, s→ş, c→ç, g→ğ, además de las variantes mayúsculas. No modifica ninguna otra cosa, por lo que la salida conserva exactamente la longitud, las palabras, los espacios y la puntuación de la entrada.
 
-Es un transformer a nivel de carácter muy pequeño: 3,2 millones de parámetros, 13 MB de pesos, con encoder de 4 capas, dimensión 256 y 4 cabezas de atención. Está implementado con MLX, la librería de Apple para Apple Silicon, y se ejecuta en un portátil. Su relevancia radica en que resuelve un problema real de normalización lingüística para el azerbaiyano, un idioma con recursos limitados, superando en palabras ambiguas a modelos generalistas mucho más grandes en la tarea específica.
+Se trata de un transformer a nivel de carácter muy pequeño: 10,7 millones de parámetros y 43 MB de pesos, con una variante `small/` de 3,2 millones de parámetros y 6 MB. Funciona en un portátil y está implementado con MLX, por lo que requiere Apple silicon. Es relevante porque resuelve un problema muy concreto del azerbaiyano escrito en teclados sin esas letras, donde la ambigüedad entre grafías reales (por ejemplo, `seher` → `səhər` o `şəhər`) no se puede resolver con una lista de palabras.
 
-El modelo se entrenó sobre 317 millones de caracteres del split de entrenamiento del corpus (literatura, parlamento y leyes) y se evaluó sobre conjuntos de prueba no vistos, con resultados de 98,7 % de acierto en palabras y 86,7 % en frases completas en el primer conjunto.
+Forma parte del corpus abierto azerbaiyano de Azad Bilik (`azadbilik/korpus`) y se distribuye con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder a nivel de carácter (4 capas, 256 dimensiones, 4 cabezas, posiciones sinusoidales) |
-| Parametros totales | 3,2 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 caracteres (procesa en fragmentos de 512) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | azerbaiyano (az), script latino |
-| Licencia | MIT (código y pesos); texto de entrenamiento CC0 |
-| Formato de pesos | pesos MLX (librería `mlx`) |
-| Pipeline | token-classification |
-| Tamano del repositorio | 13 MB (0,0 GB reportado en el repo) |
+| Arquitectura | Transformer a nivel de caracter (clasificacion de tokens binaria por letra) |
+| Parametros totales | 10,7 M (variante principal); 3,2 M en `small/` |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 caracteres por trozo; textos mas largos se procesan en piezas de 512 |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Azerbaiyano (az), solo escritura latina |
+| Licencia | MIT |
+| Formato de pesos | Pesos MLX (repositorio de 0,1 GB; 43 MB para el modelo principal y 6 MB para `small/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de 4 capas con dimensión oculta de 256, 4 cabezas de atención y codificación posicional sinusoidal. Opera a nivel de carácter: para cada letra candidata (e, i, o, u, s, c, g y sus mayúsculas) predice si debe llevar su marca diacrítica (e→ə, i→ı, o→ö, u→ü, s→ş, c→ç, g→ğ, y las mayúsculas correspondientes). La entrada es el texto con todas las marcas eliminadas y la pérdida es entropía cruzada binaria sobre las letras que podrían llevarla.
+El modelo es un transformer a nivel de carácter que emite una decisión binaria para cada letra que puede llevar diacrítico (e, i, o, u, s, c, g y sus mayúsculas): aplicar la marca o no. La entrada es el texto con todas las marcas eliminadas y la función de pérdida es entropía cruzada binaria sobre las letras que podrían llevarla. Al no alterar ninguna otra posición, garantiza que la salida tenga la misma longitud y la misma estructura de palabras y puntuación que la entrada.
 
-Se entrenó el 22 de diciembre de 2026 durante 12.000 pasos (batch 64, AdamW, learning rate 1e-3 con decaimiento coseno) en aproximadamente hora y media sobre un chip M4 Pro, usando 317 millones de caracteres del split de entrenamiento de `azadbilik/korpus`: literatura (repetida cuatro veces, al ser la parte más pequeña), parlamento y leyes muestreadas al tamaño del parlamento. En fragmentos reservados acierta el 99,6 % de las letras que podrían llevar marca. El código de entrenamiento está en `tools/restorer/` del repositorio `azadbilik/korpus`.
+El entrenamiento se realizó el 2026-12-22 durante 12.000 pasos (batch 64, AdamW, tasa de aprendizaje 1e-3 con decaimiento coseno), en aproximadamente una hora y media sobre un M4 Pro, con 317 millones de caracteres del split de entrenamiento de `azadbilik/korpus`: literatura (repetida cuatro veces por ser la parte más pequeña), parlamento y leyes muestreadas al tamaño del parlamento. En fragmentos reservados acertó el 99,6 % de las letras que podían llevar marca. La versión principal actual es la tercera (2026-12-24); la pequeña es la segunda (2026-12-23).
 
 ## Capacidades
 
-- Restauración de diacríticos en azerbaiyano para las siete letras del alfabeto latino azerbaiyano (ə, ı, ö, ü, ş, ç, ğ) y sus mayúsculas.
-- Preservación exacta de la longitud del texto, palabras, espacios y puntuación: solo modifica las letras candidatas.
-- Procesamiento de textos largos mediante fragmentación en piezas de 512 caracteres.
-- Ejecución en local sobre Apple Silicon con MLX, sin dependencia de GPU externa.
-- No realiza otras tareas: no traduce, no corrige ortografía general ni deshace hábitos de escritura como `sh` por ş o `ch` por ç.
+- Restauración de diacríticos en azerbaiyano latino: e→ə, i→ı, o→ö, u→ü, s→ş, c→ç, g→ğ, y sus mayúsculas (E→Ə, I→İ, O→Ö, U→Ü, S→Ş, C→Ç, G→Ğ).
+- Clasificación de tokens binaria por letra, con salida de longitud idéntica a la entrada.
+- Procesamiento de textos largos en fragmentos de 512 caracteres.
+- Desambiguación contextual entre grafías reales (por ejemplo, `səhər` frente a `şəhər`) a partir de la oración completa.
+- Ejecución local en Apple silicon mediante MLX, con una variante pequeña pensada para navegador y extensión de navegador.
+- No soporta tool calling, agentes, visión, audio ni generación de texto libre: es exclusivamente un restaurador de diacríticos.
 
 ## Casos de uso
 
-- Normalización de corpus para entrenamiento de modelos en azerbaiyano: textos recopilados de fuentes que omiten diacríticos (teclados sin soporte, foros, redes) se pueden restaurar antes de incorporarlos a un dataset, gracias a que la salida mantiene la longitud y estructura exactas del original.
-- Edición y publicación de textos oficiales: documentos parlamentarios y legales escritos sin diacríticos se pueden pasar por el modelo para obtener la ortografía correcta, donde el modelo alcanza el 97,4 % de frases completas en el conjunto de parlamento.
-- Corrección en pipelines de OCR: si un OCR sobre documentos azerbaiyanos pierde las marcas diacríticas, el modelo puede restaurarlas en la fase de post-procesado sin alterar el resto del texto.
-- Limpieza de bases de datos y formularios: normalizar nombres, direcciones y campos de texto introducidos por usuarios con teclados sin las letras azerbaiyanas, manteniendo la integridad de los campos.
-- Herramienta de escritorio en macOS: al ejecutarse con MLX en Apple Silicon y ocupar 13 MB, se puede integrar en utilidades locales de corrección de texto o en un servicio de línea de comandos para escritores y traductores.
-- Enriquecimiento de diccionarios y listas de palabras: generar variantes con diacríticos a partir de listas sin marcas, usando la decisión del modelo para palabras ambiguas como `seher` (səhər o şəhər) cuando no hay contexto suficiente.
+- Normalización de corpus azerbaiyanos: aplicar el modelo a textos tecleados sin diacríticos para obtener una versión ortográficamente correcta antes de indexarlos o entrenar otros modelos.
+- Corrección en editores y formularios web: integrar el modelo (o su variante `small/`) como paso de posprocesado en campos de texto para corregir lo que el usuario escribe con un teclado que no tiene ə, ı, ö, ü, ş, ç o ğ.
+- Extensión de navegador: la variante pequeña ya se usa en el navegador de `azadbilik.org/herfler/` y en una extensión, donde el tamaño de descarga (6 MB) y la velocidad (unos 700 caracteres por segundo en un núcleo) son determinantes.
+- Limpieza de documentos legales y parlamentarios: en texto oficial la precisión es muy alta (99,8 % en palabras y 97,6 % en oraciones completas en el conjunto de parlamento del primer set), lo que permite normalizar actas y leyes de forma automática.
+- Preparación de datos para búsqueda y recuperación: restaurar los diacríticos antes de construir un índice para que las búsquedas coincidan con la ortografía correcta del azerbaiyano.
+- Aplicaciones educativas de idioma: mostrar al estudiante la forma correcta con diacríticos de una frase escrita sin ellos, con la ventaja de que el modelo no cambia ninguna palabra ni puntuación.
+- Posprocesado en pipelines de OCR o ASR: corregir la salida de sistemas que transcriben azerbaiyano sin diacríticos, manteniendo intacta la segmentación original.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark de diacríticos del corpus `azadbilik/korpus`, construido a partir de su split de prueba no visto por el modelo:
+Resultados publicados en la model card sobre los conjuntos de diacríticos del benchmark del korpus, construidos a partir de su split de prueba (no vistos en entrenamiento):
 
-| Conjunto | Palabras ambiguas | Todas las palabras | Frases completas |
+| Conjunto | Palabras ambiguas | Todas las palabras | Oraciones completas |
 |---|---:|---:|---:|
-| Primer conjunto, todo (626 frases) | 93,4 % | 98,7 % | 86,7 % |
-| Primer conjunto, parlamento | 98,4 % | 99,8 % | 97,4 % |
-| Primer conjunto, literatura | 88,0 % | 96,1 % | 65,2 % |
-| Conjunto difícil (304 frases) | 58,8 % | 92,5 % | 25,3 % |
+| Primer set, todo (626 oraciones) | 92,6 % | 98,9 % | 89,5 % |
+| Primer set, parlamento | 98,4 % | 99,8 % | 97,6 % |
+| Primer set, literatura | 86,3 % | 96,7 % | 72,9 % |
+| Conjunto difícil (304 oraciones) | 76,9 % | 95,6 % | 50,0 % |
 
-Comparativa en palabras ambiguas del primer conjunto: Claude Opus 5.5 obtiene 97,1 %, el mejor modelo abierto probado (gemma3:27b) 69,8 %, y tomar siempre la grafía más común acierta el 83,1 %. El modelo alcanza 93,4 % en esa métrica con 3,2 M de parámetros. En letras candidatas de fragmentos reservados acierta el 99,6 %.
+Variante pequeña (`small/`):
+
+| Conjunto | Palabras ambiguas | Todas las palabras | Oraciones completas |
+|---|---:|---:|---:|
+| Primer set, todo | 93,4 % | 98,9 % | 89,3 % |
+| Primer set, parlamento | 100,0 % | 99,9 % | 99,0 % |
+| Primer set, literatura | 86,3 % | 96,4 % | 69,6 % |
+| Conjunto difícil | 74,5 % | 94,8 % | 46,1 % |
+
+El autor advierte que la fila de parlamento de la variante pequeña está favorecida porque 162 de esas oraciones aparecían literalmente en su texto de entrenamiento; el modelo grande las excluyó en sus dos últimas ejecuciones. En las 373 oraciones del primer set que no aparecen en el split de entrenamiento, ambos empatan en palabras ambiguas (90,5 %) y el grande gana en oraciones completas (83,4 % frente a 82,0 %).
+
+En un corte más amplio de literatura del split de prueba (4.849 pasajes, 7.228 palabras ambiguas):
+
+| Metrica | Grande | Pequeno |
+|---|---:|---:|
+| Palabras ambiguas | 82,3 % | 78,3 % |
+| Donde la grafia mas comun es correcta (5.587) | 86,5 % | 81,9 % |
+| Donde la grafia menos comun es correcta (1.641) | 67,9 % | 65,8 % |
+| Pasajes completos | 59,4 % | 55,4 % |
+
+Referencias citadas por el autor en palabras ambiguas del primer set: Claude Opus 5.5 97,1 %, el mejor modelo abierto probado (gemma3:27b) 69,8 %, y elegir siempre la grafía más común 83,1 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; los pesos ocupan 13 MB y el modelo se ejecuta con MLX en memoria unificada de Apple Silicon.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4 y variantes Pro/Max). El entrenamiento se hizo en un M4 Pro.
-- Cabe en cualquier Mac con chip Apple Silicon; no requiere GPU dedicada NVIDIA.
-- Despliegue: librería `mlx` de Apple (`pip install mlx huggingface_hub`), descarga con `hf download azadbilik/diacritics-restorer --local-dir diacritics-restorer` y ejecución con `restore.py`. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor indica que se ejecuta en un portátil y que textos de más de 512 caracteres se procesan por fragmentos de 512.
+- Inferencia en CPU/GPU de Apple silicon: requiere MLX; el modelo principal ocupa 43 MB y la variante pequeña 6 MB, por lo que cabe en cualquier Mac con Apple silicon.
+- Memoria: el tamaño de pesos es mínimo; no se publican requisitos de VRAM (no aplica para MLX en Apple silicon).
+- GPU compatibles: el modelo no está distribuido para CUDA; las GPUs NVIDIA (A100, H100, RTX 4090) no son compatibles con el formato MLX sin conversión ni reimplementación.
+- Rendimiento publicado: en la versión de navegador, el modelo grande procesa unos 230 caracteres por segundo en un núcleo; el pequeño, unos 700.
+- Despliegue: librería MLX (`mlx` y `huggingface_hub`), con scripts `restore.py` y `model.py` incluidos en el repositorio. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: no disponible más allá de las cifras de caracteres por segundo indicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Palabras ambiguas (primer conjunto) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Palabras ambiguas (primer set) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| azadbilik/diacritics-restorer | 3,2 M | Restauración de diacríticos en azerbaiyano | 93,4 % | MIT | Hugging Face, MLX (Apple Silicon) |
-| Claude Opus 5.5 | no disponible | Modelo generalista (referencia del autor) | 97,1 % | propietaria | API |
-| gemma3:27b | 27 B | Modelo generalista abierto (mejor probado por el autor) | 69,8 % | no disponible en la ficha | Ollama / GGUF |
-| Grafía más común (línea base) | no aplica | Regla heurística | 83,1 % | no aplica | no aplica |
+| azadbilik/diacritics-restorer (grande) | 10,7 M | 512 caracteres | 92,6 % | MIT | Hugging Face, MLX |
+| azadbilik/diacritics-restorer `small/` | 3,2 M | 512 caracteres | 93,4 % (favorecido por fuga) | MIT | Hugging Face, MLX |
+| claude opus 5.5 (referencia citada) | No disponible | No disponible | 97,1 % | Propietaria | API |
+| gemma3:27b (referencia citada) | 27 B | No disponible | 69,8 % | No disponible en la informacion | Local/API |
 
-El modelo supera en la tarea específica a modelos generalistas mucho mayores en palabras ambiguas y a la línea base de grafía más común, con una huella de 13 MB y ejecución local.
+No se dispone de datos de otros restauradores de diacríticos específicos para azerbaiyano en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo restaura las siete letras azerbaiyanas y solo desde su forma plana: no deshace hábitos de escritura como `sh` por ş, `ch` por ç o `a` por ə (`ushaqlar` permanece `ushaqlar`).
-- Sesgo hacia la grafía más común: en el conjunto difícil, con frases donde la grafía menos frecuente es la correcta, solo acierta el 58,8 % de las palabras ambiguas.
-- La literatura es más difícil que el texto oficial, especialmente grafías antiguas y poesía (65,2 % de frases completas frente al 97,4 % en parlamento).
-- Solo script latino: el azerbaiyano en cirílico o árabe pasa sin cambios.
-- Procesa textos de más de 512 caracteres en fragmentos, lo que puede afectar a decisiones que dependen de contexto más allá del fragmento.
-- Licencia MIT para código y pesos, con texto de entrenamiento CC0; el uso comercial está permitido por la licencia, aunque el modelo no debe usarse como corrector ortográfico general.
-- Riesgo de alucinación en el sentido de elegir una grafía incorrecta en palabras ambiguas sin contexto suficiente, especialmente en textos literarios o antiguos.
+- Solo restaura las siete letras indicadas y solo desde sus formas simples: hábitos como escribir `sh` por ş, `ch` por ç o `a` por ə no se corrigen (`ushaqlar` permanece `ushaqlar`).
+- Sesgo hacia la grafía más común: en el conjunto difícil, donde la grafía menos común es la correcta, acierta el 76,9 % de las palabras ambiguas (74,5 % la variante pequeña). La desambiguación por significado de la oración completa sigue siendo mejor con modelos de lenguaje grandes.
+- La literatura es más difícil que el texto oficial, especialmente por ortografías antiguas y poesía (72,9 % de oraciones completas en el primer set de literatura).
+- Fuga de datos en el benchmark: 164 de las 626 oraciones del primer set y 3 de las 304 del conjunto difícil aparecían literalmente en texto de entrenamiento; las filas de literatura, el conjunto difícil y el test ampliado de literatura son medidas más limpias.
+- El modelo grande es más lento y pesado que el pequeño (unos 230 frente a 700 caracteres por segundo en navegador; 21 MB frente a 6 MB de pesos).
+- Solo escritura latina: el azerbaiyano en cirílico o árabe pasa sin cambios.
+- No es un generador de texto ni un sistema de razonamiento: solo decide marcas diacríticas letra a letra.
+- La licencia MIT permite uso comercial, pero el modelo depende de MLX, lo que limita su uso a Apple silicon salvo conversión.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/azadbilik/diacritics-restorer
 - Dataset del corpus: https://huggingface.co/datasets/azadbilik/korpus
 - Proyecto Azad Bilik: https://azadbilik.org
-- Código de entrenamiento (repositorio del corpus): https://github.com/azadbilik/korpus/tree/main/tools/restorer
-- Librería MLX: https://github.com/ml-explore/mlx
+- Demo en navegador: https://azadbilik.org/herfler/
+- MLX (repositorio de Apple): https://github.com/ml-explore/mlx
+- Dataset card del korpus: https://huggingface.co/datasets/azadbilik/korpus

@@ -2,109 +2,122 @@
 
 ## Resumen
 
-Qwen4 Coding Lab es un proyecto de evaluación abierto, alojado en Hugging Face bajo el identificador `aryan0078/qwen4-coding-lab`, cuyo objetivo es medir y mejorar el rendimiento en programación de Qwen4-35B-A3B sobre GPU de consumo, y cuantificar la distancia que lo separa de Claude Opus 5.5. No se trata de un modelo con pesos entrenados: la model card indica explícitamente que todavía no se han publicado checkpoints ni adaptadores, y que solo se añadirá un adaptador cuando supere al modelo sin modificar en problemas que no haya visto durante el entrenamiento. Por tanto, el repositorio funciona en la práctica como un banco de pruebas reproducible con informes por ejecución.
+Qwen4 Coding Lab es un proyecto abierto de evaluacion y seguimiento de benchmarks, alojado en Hugging Face por el usuario aryan0078, cuyo objetivo es medir la distancia entre el modelo Qwen4-35B-A3B (en su variante Unbound v1.4 A-KF) y Claude Opus 5.5 en tareas de programacion ejecutables en GPU de consumo. No se trata de un modelo entrenado ni de un repositorio de pesos: la model card indica explicitamente que todavia no hay pesos entrenados y que solo se anadira un adaptador cuando supere al modelo sin modificar en problemas no vistos durante el entrenamiento.
 
-El proyecto compara principalmente dos referencias: Qwen4-35B-A3B-Unbound v1.4 (de nokeepai), usado como modelo de referencia, y Qwen4-35B-A3B original del equipo Qwen. Los resultados se publican con evidencia enlazada (ajustes de ejecución y resultado por tarea) y se evalúan en dos suites: Core-v2, con 18 tareas escritas específicamente para el laboratorio, y HumanEval+ de EvalPlus, con 164 tareas abiertas.
+El proyecto publica resultados de tres suites propias (Hard-v1, Core-v2 y HumanEval+) ejecutadas sobre hardware modesto (2 x RTX 3060 de 12 GiB). Los datos muestran que el modelo evaluado acierta 15 de 18 tareas en Core-v2 frente a 18 de 18 de Opus 5.5 (16,7 puntos porcentuales de diferencia) y 149 de 164 en HumanEval+ (90,9%), pero solo 10 de 60 respuestas correctas en Hard-v1 a lo largo de cinco ejecuciones, frente a 12 de 12 de Opus 5.5 en una sola ejecucion.
 
-Su relevancia actual es metodológica: aporta un protocolo de evaluación transparente (un intento por tarea, corrección en Docker, respuestas truncadas contadas como fallo) y datos de ejecución real sobre hardware asequible, como dos RTX 3060 de 12 GiB, en lugar de cifras agregadas sin trazabilidad.
+Su relevancia ahora es metodologica: ofrece un protocolo reproducible de evaluacion de modelos de codigo en GPU de consumo, con informes por tarea, grading en Docker y evidencia enlazada, para analizar el gap real entre modelos abiertos de ~35B y modelos propietarios frontera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio no contiene pesos de modelo; es un banco de evaluación) |
-| Parametros totales | No disponible para el repositorio. Los modelos evaluados se denominan Qwen4-35B-A3B, lo que sugiere 35B totales, pero no se confirma en la información disponible |
-| Parametros activos | No disponible de forma oficial; la nomenclatura A3B sugiere 3B activos, sin confirmación en la información proporcionada |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (no hay pesos publicados en el repositorio) |
+| Arquitectura | no disponible (el proyecto evalua Qwen4-35B-A3B y variantes derivadas; no se describe arquitectura propia) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (el nombre del modelo evaluado sugiere 35B totales y 3B activos en configuracion MoE, dato no confirmado en la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 (codigo del laboratorio; los modelos y datasets enlazados conservan sus propias licencias) |
+| Formato de pesos | no disponible (no hay pesos entrenados publicados en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre arquitectura, composición del dataset de entrenamiento, número de tokens ni métodos de alineación (RLHF, DPO) para el repositorio Qwen4 Coding Lab, ya que no publica pesos propios. La model card describe únicamente la metodología del banco de pruebas: tareas de programación evaluadas con un único intento por tarea, corrección automática dentro de contenedores Docker y contabilización de respuestas cortadas como fallos.
+Qwen4 Coding Lab no publica arquitectura ni pesos propios. Funciona como repositorio de benchmarks y pagina de resultados: la model card advierte que no contiene pesos entrenados y que un adaptador se anadira unicamente cuando supere al modelo original en problemas no vistos en entrenamiento. El objeto de estudio es Qwen4-35B-A3B, en concreto la variante Unbound v1.4 A-KF de nokeepai, comparada con Claude Opus 5.5 ejecutado a traves de Claude Code. No se aportan detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de RLHF o DPO.
 
-El proyecto declara que un adaptador se incorporará solo cuando mejore al modelo base en problemas no vistos durante el entrenamiento, lo que implica un protocolo de generalización explícito. Las suites empleadas son Core-v2 (18 tareas propias del laboratorio) y HumanEval+ de EvalPlus (164 tareas), con la advertencia de que HumanEval+ es público desde 2021 y puede estar presente en datos de entrenamiento, por lo que sus puntuaciones no son comparables con las de Core-v2.
+La innovacion del proyecto es el metodo de evaluacion: suites de tareas pequenas y autocontenidas, un unico intento por tarea, grading en Docker, las respuestas truncadas se cuentan como fallos y cada resultado se acompana de un informe con ajustes y desenlace por tarea. Los datos se generan con `python3 -m lab.hf_card` a partir de los informes publicados.
 
 ## Capacidades
 
-- Evaluación de modelos de programación mediante ejecución de código en Docker.
-- Publicación de informes reproducibles con ajustes de ejecución y desglose por tarea.
-- Comparación directa entre modelos en la misma ejecución (Qwen4-35B-A3B-Unbound v1.4 frente a Claude Opus 5.5).
-- Soporte de contribuciones externas mediante envío de ejecuciones documentadas.
-- Generación automática de la model card a partir de los informes publicados (`python3 -m lab.hf_card`).
-- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio propias del repositorio.
+- Generacion de codigo ejecutable en tareas pequenas y autocontenidas, medida con graduacion en contenedor Docker.
+- Resolucion de problemas de programacion de dificultad media: 15 de 18 en Core-v2 y 149 de 164 en HumanEval+ con Qwen4-35B-A3B-Unbound v1.4 A-KF.
+- Evaluacion comparativa frente a modelos propietarios frontera (Claude Opus 5.5) en las mismas suites.
+- Ejecucion reproducible en hardware de consumo: 2 x RTX 3060 de 12 GiB y, en otra contribucion, 1 x RTX 3090 de 24 GiB con unos 40 GiB de RAM de sistema utilizables.
+- Soporte multilingue: solo ingles (idioma declarado: en).
+- Capacidades no cubiertas ni evaluadas segun la informacion disponible: razonamiento largo, agentes multi-paso, vision, audio, tool calling o function calling, y trabajo sobre codebases grandes.
 
 ## Casos de uso
 
-- Evaluación reproducible de modelos de código en hardware de consumo: el laboratorio permite ejecutar suites de programación sobre dos RTX 3060 de 12 GiB y registrar los resultados con evidencia enlazada, útil para equipos sin acceso a clústeres.
-- Selección de modelo base para tareas de programación: los resultados de Core-v2 (15/18 y 14/18 para Unbound v1.4 frente a 11/18 para Swift-Qwen4-35B-A3B) permiten comparar variantes antes de invertir en infraestructura.
-- Medición de la brecha frente a modelos propietarios: la comparación en la misma ejecución con Claude Opus 5.5 (18/18 frente a 15/18, 16,7 puntos porcentuales de diferencia) sirve para fijar expectativas realistas de rendimiento.
-- Validación de adaptadores antes de publicarlos: el criterio de aceptación declarado (superar al modelo sin modificar en problemas no vistos) se puede aplicar como puerta de calidad en pipelines internos de ajuste fino.
-- Auditoría de benchmarks públicos: la distinción explícita entre Core-v2 y HumanEval+ (público desde 2021, posible contaminación) ayuda a diseñar evaluaciones con menor riesgo de fuga de datos.
-- Reproducción de resultados por terceros: cualquier contribuyente puede enviar una ejecución siguiendo el documento REPORTING.md, lo que facilita la verificación independiente de cifras publicadas.
+- Evaluacion reproducible de modelos de codigo: el proyecto permite lanzar suites Hard-v1, Core-v2 y HumanEval+ sobre un modelo y publicar el informe con configuracion y resultados por tarea, lo que facilita comparar modelos con el mismo protocolo.
+- Validacion de modelos abiertos de ~35B en GPU de consumo: los datos demuestran que se pueden ejecutar y medir Qwen4-35B-A3B y derivados en 2 x RTX 3060 de 12 GiB, lo que sirve para decidir si una estacion de trabajo local es suficiente.
+- Seguimiento del gap frente a modelos propietarios: el proyecto mide de forma continua la diferencia respecto a Claude Opus 5.5 (por ejemplo, 16,7 puntos porcentuales en Core-v2) para calibrar expectativas antes de migrar flujos de trabajo a modelos abiertos.
+- Contribucion comunitaria a benchmarks: cualquier usuario puede enviar una ejecucion siguiendo el documento REPORTING.md y aportar evidencia enlazada, lo que amplia la cobertura de modelos y hardware evaluados.
+- Control de calidad de fine-tunes y adaptadores: la condicion del proyecto (publicar un adaptador solo si supera al modelo sin modificar en problemas no vistos) sirve como criterio de aceptacion para decidir si un ajuste merece difusion.
+- Deteccion de sobreajuste a benchmarks publicos: al incluir HumanEval+ junto a suites propias escritas para el laboratorio, el proyecto permite contrastar el rendimiento en problemas publicos desde 2021 (149/164) con el rendimiento en tareas nuevas (15/18 en Core-v2, 10/60 en Hard-v1).
+- Planificacion de capacidad en inferencia local: los informes registran el hardware utilizado (2 x RTX 3060 de 12 GiB; 1 x RTX 3090 de 24 GiB con ~40 GiB de RAM de sistema), dato util para estimar requisitos reales antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-Core-v2 (18 tareas):
+Hard-v1 (12 tareas mas dificiles; un intento por tarea, grading en Docker):
 
-| Modelo | Contribuidor | Hardware | Puntuacion | Opus 5.5, misma ejecucion | Fecha |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound v1.4 A-KF | @aryan0078 | 2 x RTX 3060, 12 GiB cada una | 15/18 (83,3 %) | 18/18 | 2026-12-22 |
-| Qwen4-35B-A3B-Unbound v1.4 A-KF | @aryan0078 | 2 x RTX 3060, 12 GiB cada una | 14/18 (77,8 %) | No ejecutado | 2026-12-22 |
-| ukisai/Swift-Qwen4-35B-A3B | @adamjen | 1 x NVIDIA RTX 3090 (24 GiB), 93 GiB de RAM de sistema (~40 GiB utilizables) | 11/18 (61,1 %) | No ejecutado | 2026-12-22 |
-
-HumanEval+ (164 tareas abiertas):
-
-| Modelo | Contribuidor | Hardware | Puntuacion | Fecha |
+| Modelo | Hardware | Resultado | Opus 5.5 en la misma ejecucion | Fecha |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound v1.4 A-KF | @aryan0078 | 2 x RTX 3060, 12 GiB cada una | 149/164 (90,9 %) | 2026-12-22 |
+| Qwen4-35B-A3B-Unbound v1.4 A-KF | 2 x RTX 3060, 12 GiB cada una | 3/12 (25,0%) | no ejecutado | 2026-12-22 |
+| Qwen4-35B-A3B-Unbound v1.4 A-KF | 2 x RTX 3060, 12 GiB cada una | 3/12 (25,0%) | no ejecutado | 2026-12-22 |
+| Qwen4-35B-A3B-Unbound v1.4 A-KF | 2 x RTX 3060, 12 GiB cada una | 2/12 (16,7%) | no ejecutado | 2026-12-22 |
+| Qwen4-35B-A3B-Unbound v1.4 A-KF | 2 x RTX 3060, 12 GiB cada una | 2/12 (16,7%) | no ejecutado | 2026-12-22 |
+| Qwen4-35B-A3B-Unbound v1.4 A-KF | 2 x RTX 3060, 12 GiB cada una | 0/12 (0,0%) | 12/12 | 2026-12-22 |
 
-Advertencias del propio autor: cada tarea recibe un único intento, las respuestas se corrigen en Docker y las truncadas cuentan como fallo; las suites son pequeñas, por lo que un mismo modelo puede variar una o dos tareas entre ejecuciones; y las puntuaciones de Core-v2 y HumanEval+ no son comparables entre sí. Claude Opus 5.5 se ejecutó a través de Claude Code, no mediante la API.
+En conjunto: 10 de 60 respuestas correctas en cinco ejecuciones, frente a 12 de 12 de Opus 5.5 en una ejecucion.
+
+Core-v2 (18 tareas escritas para el laboratorio):
+
+| Modelo | Hardware | Resultado | Opus 5.5 en la misma ejecucion | Fecha |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound v1.4 A-KF | 2 x RTX 3060, 12 GiB cada una | 15/18 (83,3%) | 18/18 | 2026-12-22 |
+| Qwen4-35B-A3B-Unbound v1.4 A-KF | 2 x RTX 3060, 12 GiB cada una | 14/18 (77,8%) | no ejecutado | 2026-12-22 |
+| ukisai/Swift-Qwen4-35B-A3B | 1 x RTX 3090 (24 GiB), 93 GiB de RAM de sistema (~40 GiB utilizables) | 11/18 (61,1%) | no ejecutado | 2026-12-22 |
+
+HumanEval+ (164 tareas abiertas, dataset evalplus/humanevalplus):
+
+| Modelo | Hardware | Resultado | Fecha |
+|---|---|---|---|
+| Qwen4-35B-A3B-Unbound v1.4 A-KF | 2 x RTX 3060, 12 GiB cada una | 149/164 (90,9%) | 2026-12-22 |
+
+Advertencias del propio autor sobre estas cifras: las ejecuciones las realizan los contribuyentes, cada tarea recibe un solo intento, las respuestas truncadas cuentan como fallo y las suites son pequenas, por lo que un mismo modelo puede variar una o dos tareas entre ejecuciones. Las tareas de Hard-v1 las escribio Claude, lo que puede favorecer a Opus; Opus se ejecuto a traves de Claude Code y no mediante la API. Las puntuaciones de distintas suites no son comparables entre si y HumanEval+ es publico desde 2021, por lo que puede haber sido visto en entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada para el repositorio (no contiene pesos). Las ejecuciones registradas indican que los modelos evaluados se han servido en configuraciones de 2 x RTX 3060 de 12 GiB y en 1 x RTX 3090 de 24 GiB con 93 GiB de RAM de sistema (~40 GiB utilizables).
-- GPU recomendadas: RTX 3060 de 12 GiB (en pareja) y RTX 3090 de 24 GiB son las empleadas en los informes publicados. No se documentan A100, H100 ni otras.
-- Cabe en GPU de consumo: sí, según los informes (dos RTX 3060 de 12 GiB y una RTX 3090 de 24 GiB).
-- Opciones de despliegue: no disponible (no se especifican vLLM, llama.cpp, Ollama ni TGI en la información proporcionada).
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada (no se publican cuantizaciones ni consumos de memoria).
+- Hardware documentado en las evaluaciones: 2 x RTX 3060 de 12 GiB cada una para Qwen4-35B-A3B-Unbound v1.4 A-KF; 1 x NVIDIA RTX 3090 de 24 GiB con 93 GiB de RAM de sistema (~40 GiB utilizables) para ukisai/Swift-Qwen4-35B-A3B.
+- GPU recomendadas: no disponibles.
+- Cabida en GPU de consumo: si, segun las ejecuciones registradas, en dos RTX 3060 de 12 GiB y en una RTX 3090 de 24 GiB.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Hardware de referencia en el laboratorio | Core-v2 | HumanEval+ | Licencia | Disponibilidad de pesos |
+| Modelo | Parametros | Contexto | Rendimiento en Core-v2 | Rendimiento en Hard-v1 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound v1.4 A-KF | Modelo evaluado (referencia del laboratorio) | 2 x RTX 3060, 12 GiB | 15/18 (83,3 %) y 14/18 (77,8 %) | 149/164 (90,9 %) | No disponible en la información proporcionada | Publicado en Hugging Face (nokeepai/Qwen4-35B-A3B-Unbound, rama v1.4) |
-| ukisai/Swift-Qwen4-35B-A3B | Modelo evaluado | 1 x RTX 3090 (24 GiB) | 11/18 (61,1 %) | No ejecutado | No disponible | No disponible en la información proporcionada |
-| Qwen4-35B-A3B | Modelo original del equipo Qwen | No ejecutado en los informes citados | No disponible | No disponible | No disponible | Publicado en Hugging Face (Qwen/Qwen4-35B-A3B) |
-| Claude Opus 5.5 | Modelo propietario de referencia | Ejecutado vía Claude Code | 18/18 | No ejecutado | Propietaria | Solo acceso gestionado |
+| Qwen4-35B-A3B-Unbound v1.4 A-KF (nokeepai) | no disponible (variante de Qwen4-35B-A3B) | no disponible | 15/18 (83,3%) y 14/18 (77,8%) | 3/12, 3/12, 2/12, 2/12 y 0/12 | no disponible en la informacion proporcionada | disponible en Hugging Face (tag v1.4) |
+| ukisai/Swift-Qwen4-35B-A3B | no disponible | no disponible | 11/18 (61,1%) | no ejecutado | no disponible | disponible en Hugging Face |
+| Qwen4-35B-A3B (equipo Qwen, modelo original) | no disponible (nombre indica 35B totales y 3B activos) | no disponible | no ejecutado en las tablas publicadas | no ejecutado en las tablas publicadas | no disponible en la informacion proporcionada | disponible en Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Claude Opus 5.5 (propietario, referencia) | no disponible | no disponible | 18/18 | 12/12 | propietaria | acceso via Claude Code, no API en estas ejecuciones |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos entrenados ni adaptadores; no es un modelo desplegable, sino un banco de evaluación.
-- Las suites son pequeñas (18 tareas en Core-v2), por lo que la variación entre ejecuciones puede ser de una o dos tareas.
-- HumanEval+ es público desde 2021 y puede estar incluido en los datos de entrenamiento de los modelos evaluados; sus puntuaciones no son comparables con las de Core-v2.
-- Cada tarea se evalúa con un único intento y las respuestas truncadas se contabilizan como fallo, lo que puede penalizar configuraciones con límites de longitud agresivos.
-- La comparación con Claude Opus 5.5 se hizo a través de Claude Code y no de la API, por lo que las condiciones de ejecución no son idénticas.
-- El autor advierte de que, al haber resuelto Opus todas las tareas, la brecha real puede ser mayor que los 16,7 puntos porcentuales medidos.
-- Licencia Apache 2.0 para el código del laboratorio; los modelos y datasets enlazados mantienen sus propias licencias, que no se detallan en la información proporcionada.
-- Idioma declarado: únicamente inglés.
-- No se documentan sesgos, tasas de alucinación ni restricciones específicas de uso comercial más allá de la licencia Apache 2.0 del código.
+- No hay pesos entrenados publicados: el repositorio es un banco de pruebas y una pagina de resultados, no un modelo listo para usar.
+- Las suites son pequenas y de desarrollo; el propio autor advierte que un mismo modelo puede variar una o dos tareas entre ejecuciones (en Hard-v1 se observo un rango de 0/12 a 3/12 en la misma configuracion).
+- Las tareas de Hard-v1 fueron escritas por Claude, lo que puede sesgar los resultados a favor de Opus 5.5; ademas, Opus se ejecuto mediante Claude Code y no por la API.
+- HumanEval+ es publico desde 2021 y puede estar presente en datos de entrenamiento, por lo que su puntuacion puede sobreestimar la capacidad real; las puntuaciones de distintas suites no son comparables.
+- Solo se evaluaron tareas pequenas y autocontenidas: no hay datos sobre codebases grandes, trabajo agente prolongado, tool calling, contexto largo ni razonamiento multi-paso.
+- Idioma declarado: unicamente ingles.
+- Licencia: el codigo del laboratorio es Apache 2.0; los modelos y datasets enlazados conservan sus propias licencias, que deben verificarse antes de uso comercial.
+- Cualquier respuesta truncada durante la evaluacion se cuenta como fallo, y cada tarea recibe un solo intento, por lo que las cifras no reflejan capacidades de reintento o decodificacion especulativa.
+- No se proporcionan datos de cuantizacion, contexto, latencia ni throughput para planificar un despliegue en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aryan0078/qwen4-coding-lab
-- Sitio web del proyecto: https://aryan0078.github.io/qwen4-coding-lab/
+- Repositorio en Hugging Face: https://huggingface.co/aryan0078/qwen4-coding-lab
+- Web del proyecto: https://aryan0078.github.io/qwen4-coding-lab/
 - Resultados completos: https://aryan0078.github.io/qwen4-coding-lab/results.html
 - Repositorio GitHub: https://github.com/aryan0078/qwen4-coding-lab
-- Guía para enviar ejecuciones: https://github.com/aryan0078/qwen4-coding-lab/blob/main/docs/REPORTING.md
-- Créditos: https://github.com/aryan0078/qwen4-coding-lab/blob/main/CREDITS.md
+- Instrucciones para enviar ejecuciones: https://github.com/aryan0078/qwen4-coding-lab/blob/main/docs/REPORTING.md
+- Creditos: https://github.com/aryan0078/qwen4-coding-lab/blob/main/CREDITS.md
 - Patrocinio: https://github.com/sponsors/aryan0078
-- Modelo de referencia Unbound v1.4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/tree/v1.4
+- Modelo de referencia Unbound v1.4 (nokeepai): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/tree/v1.4
 - Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset HumanEval+ (EvalPlus): https://huggingface.co/datasets/evalplus/humanevalplus
-- Informe Core-v2 con Opus 5.5: https://github.com/aryan0078/qwen4-coding-lab/tree/main/reports/aryan0078/20261222-core-v2-opus-01
-- Informe Core-v2: https://github.com/aryan0078/qwen4-coding-lab/tree/main/reports/aryan0078/20261222-core-v2
-- Informe Core-v2 de Swift-Qwen4-35B-A3B: https://github.com/aryan0078/qwen4-coding-lab/tree/main/reports/adamjen/20261223-core-v2-trial-01
-- Informe HumanEval+: https://github.com/aryan0078/qwen4-coding-lab/tree/main/reports/aryan0078/20261222-humanevalplus
+- Dataset HumanEval+: https://huggingface.co/datasets/evalplus/humanevalplus
+- Informes de ejemplo Hard-v1: https://github.com/aryan0078/qwen4-coding-lab/tree/main/reports/aryan0078/20261222-hard-v1-01
+- Informe de ejemplo Core-v2: https://github.com/aryan0078/qwen4-coding-lab/tree/main/reports/aryan0078/20261222-core-v2-opus-01
+- Informe de ejemplo HumanEval+: https://github.com/aryan0078/qwen4-coding-lab/tree/main/reports/aryan0078/20261222-humanevalplus

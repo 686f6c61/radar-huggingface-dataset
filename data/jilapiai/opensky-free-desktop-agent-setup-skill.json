@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "JilapiAi/OpenSky-Free-Desktop-Agent-Setup-Skill",
+  "slug": "jilapiai-opensky-free-desktop-agent-setup-skill",
+  "author": "JilapiAi",
+  "url": "https://huggingface.co/JilapiAi/OpenSky-Free-Desktop-Agent-Setup-Skill",
+  "created_at": "2026-12-25T18:58:14.000Z",
+  "updated_at": "2026-12-25T19:01:56.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "desktop-agent",
+    "computer-use",
+    "opensky",
+    "ollama",
+    "gemini",
+    "local-ai",
+    "skill",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "5 - Wiktionary, the free dictionary",
+      "url": "https://en.m.wiktionary.org/wiki/5",
+      "snippet": "Dec 2, 2026 · 五 (ng5, “five”) and 唔 (m4, “not”) are near homophones."
+    }
+  ]
+}

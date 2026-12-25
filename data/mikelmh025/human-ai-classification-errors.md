@@ -2,86 +2,98 @@
 
 ## Resumen
 
-`mikelmh025/human-ai-classification-errors` es un paquete de investigacion que reune 65 clasificadores de imagenes entrenados sobre CIFAR-10 (y sus variantes con etiquetas ruidosas CIFAR-10N) para estudiar las diferencias perceptuales entre humanos y modelos de IA al cometer errores de clasificacion. Lo desarrollan Minghao Liu, Jiaheng Wei, Yang Liu y James Davis, y se publico en AAAI 2025. El repositorio no contiene un modelo generativo, sino un conjunto de checkpoints de vision por computadora (ResNet-34, VGG11 e Inception v3) recuperados del archivo experimental del estudio.
+El repositorio `mikelmh025/human-ai-classification-errors` reúne 65 clasificadores de imágenes CIFAR-10 recuperados del archivo experimental del estudio "Human and AI Perceptual Differences in Image Classification Errors" (Liu, Wei, Liu y Davis, AAAI 2025). El paquete no contiene un modelo único, sino una colección de checkpoints entrenados con 13 métodos distintos de aprendizaje con etiquetas ruidosas (CORES, CE, PLS, F-Div, GCE, FW, PeerLoss, BW, NLS, CAL, Co-teaching+, JoCoR y Co-teaching) sobre cinco configuraciones de arquitectura y anotación.
 
-El objetivo es servir de banco de pruebas reproducible: cada carpeta (`rand1/`, `rand2/`, `rand3/`, `vgg/`, `inception/`) agrupa 13 metodos de aprendizaje con etiquetas ruidosas (CE, CORES, PLS, F-Div, GCE, FW, PeerLoss, BW, NLS, CAL, Co-teaching+, JoCoR, Co-teaching) entrenados sobre distintas anotaciones humanas. Los pesos se almacenan en SafeTensors y la validacion del paquete demuestra un 99,9955 % de coincidencia con las decisiones archivadas originalmente (649.971 de 650.000 predicciones top-1 identicas).
-
-Es relevante ahora porque permite reproducir y auditar estudios sobre colaboracion humano-IA y ruido de etiquetas con un empaquetado moderno (SafeTensors, script de carga y prediccion), aunque su uso esta acotado a investigacion y no a despliegue en produccion.
+El objetivo del material es permitir la reproducción y el análisis de cómo los modelos clasifican erróneamente imágenes cuando se entrenan con anotaciones humanas ruidosas (CIFAR-10N), comparando esos errores con la percepción humana. Los checkpoints se distribuyen en formato SafeTensors y el repositorio ocupa 5,0 GB. Es un recurso de investigación, no un modelo listo para producción: las softmax pueden estar mal calibradas y el paquete no concede licencia adicional sobre los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (ResNet-34, VGG11, Inception v3) |
-| Parametros totales | no disponible (65 checkpoints; varian por arquitectura) |
+| Arquitectura | ResNet-34 (39 checkpoints), VGG11 (13), Inception v3 (13) |
+| Parametros totales | no disponible (varía por arquitectura; el repo pesa 5,0 GB en total) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificacion de imagenes de 32x32) |
-| Tipos de cuantizacion | no disponible (pesos en FP32 en SafeTensors) |
-| Idiomas soportados | no disponible (modelo de vision, sin componente linguistico) |
-| Licencia | no disponible (el paquete no concede licencia adicional sobre los pesos) |
-| Formato de pesos | SafeTensors (un archivo por checkpoint) |
+| Longitud de contexto | no aplica (clasificación de imágenes de 32 × 32) |
+| Tipos de cuantizacion | no disponible (checkpoints en FP32) |
+| Idiomas soportados | no aplica (visión por computador) |
+| Licencia | no disponible (el paquete no concede licencia adicional) |
+| Formato de pesos | SafeTensors (.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de clasificadores convolucionales clasicos de vision entrenados sobre CIFAR-10: ResNet-34 (39 checkpoints, repartidos en `rand1/`, `rand2/` y `rand3/`), VGG11 (13 checkpoints en `vgg/`) e Inception v3 (13 checkpoints en `inception/`). Cada carpeta contiene 13 variantes de metodo de entrenamiento con etiquetas ruidosas, incluyendo Cross-Entropy (CE), CORES, PLS, F-Div, GCE, FW, PeerLoss, BW, NLS, CAL, Co-teaching+, JoCoR y Co-teaching.
+Los 65 clasificadores se organizan en cinco carpetas: `rand1/`, `rand2/` y `rand3/` (ResNet-34, primera, segunda y tercera anotación respectivamente), `vgg/` (VGG11, primera anotación) e `inception/` (Inception v3, primera anotación). Cada carpeta contiene 13 ficheros correspondientes a los métodos CORES, CE, PLS, F-Div, GCE, FW, PeerLoss, BW, NLS, CAL, Co-teaching+, JoCoR y Co-teaching. Las arquitecturas usan capas de entrada específicas para CIFAR y el cargador `modeling.py` reconstruye cada una.
 
-El entrenamiento parte de CIFAR-10 con las anotaciones humanas de CIFAR-10N (Wei et al., ICLR 2022). El estudio original reserva 10.000 de las 50.000 imagenes de entrenamiento como conjunto de validacion, usando `numpy.random.RandomState(233).permutation(50000)` y tomando las ultimas 10.000 posiciones; el split de test estandar de CIFAR-10 se mantiene aparte. Los pesos se recuperaron de experimentos guardados y se emparejaron con las salidas archivadas por metodo, variante y comprobaciones de prediccion. El paquete incluye `modeling.py` para construir cada arquitectura con capas de entrada especificas de CIFAR.
-
-La innovacion tecnica no reside en la arquitectura (redes convolucionales estandar) sino en la trazabilidad: los autores verifican la reproducibilidad comparando 650.000 decisiones archivadas, con 29 discrepancias (18 de VGG11 y 11 de Inception v3), un error absoluto medio de confianza de 0,00002043 y un maximo de 0,00675941.
+El entrenamiento parte de CIFAR-10 con las anotaciones humanas ruidosas de CIFAR-10N (procedentes de CIFAR-N). El estudio reservó 10.000 de las 50.000 imágenes de entrenamiento como conjunto de validación, usando las últimas 10.000 posiciones de `numpy.random.RandomState(233).permutation(50000)`; el split de test estándar de CIFAR-10 es independiente. No se detalla el número de épocas, hiperparámetros ni si hubo fases de RLHF o ajuste fino adicional. El baseline de entropía cruzada `rand1/ce.safetensors` clasificó correctamente 8.496 de las 10.000 imágenes de validación.
 
 ## Capacidades
 
-- Clasificacion de imagenes en las 10 clases de CIFAR-10: airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck.
-- Prediccion de etiqueta y puntuacion softmax maxima (confianza) por imagen.
-- Preprocesado integrado: lectura RGB, redimensionado a 32x32, escalado a [0, 1] y normalizacion por canal con media (0.4914, 0.4822, 0.4465) y desviacion (0.2023, 0.1994, 0.2010).
-- Comparacion entre metodos de aprendizaje con etiquetas ruidosas (13 metodos por arquitectura).
-- Reproduccion de decisiones archivadas para auditoria de estudios sobre percepcion humano-IA.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (es un modelo de vision puro).
-- No dispone de modo thinking, vision generativa, audio ni otra modalidad.
+- Clasificación de imágenes en las 10 clases de CIFAR-10: airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck.
+- Salida de etiqueta predicha y puntuación softmax máxima.
+- Evaluación comparativa de 13 métodos de aprendizaje con etiquetas ruidosas sobre una misma arquitectura.
+- Análisis de errores de percepción humano-IA mediante el dataset emparejado de votos y confidencias.
+- No dispone de tool calling, agentes, capacidades multilingües ni modos de razonamiento; es un clasificador puro.
+- Preprocesado incluido en `predict.py`: redimensionado a 32 × 32, escalado a [0, 1] y normalización por canal con media (0,4914, 0,4822, 0,4465) y desviación (0,2023, 0,1994, 0,2010).
 
 ## Casos de uso
 
-- Auditoria de estudios sobre ruido de etiquetas: cargar los 65 checkpoints y comparar sus predicciones con las votaciones humanas del dataset emparejado para replicar el analisis del paper AAAI 2025.
-- Investigacion en colaboracion humano-IA: usar las predicciones y confianzas archivadas para estudiar donde los humanos y los modelos discrepan y por que.
-- Benchmarking de metodos de aprendizaje robusto: evaluar CE, Co-teaching, JoCoR, CORES y el resto sobre el mismo split de validacion (10.000 imagenes) para comparar estabilidad frente a etiquetas ruidosas.
-- Docencia en vision por computadora: emplear `rand1/ce.safetensors` como linea base reproducible (8.496 aciertos de 10.000) para explicar el efecto del ruido en etiquetas.
-- Verificacion de pipelines de inferencia: usar `modeling.py` y `predict.py` como referencia para comprobar que una implementacion propia reproduce las predicciones del archivo.
-- Analisis de calibracion de confianza: estudiar la fiabilidad del softmax en modelos entrenados con ruido, comparando la confianza maxima frente a la exactitud real.
+- Investigación en aprendizaje con etiquetas ruidosas: comparar el comportamiento de 13 métodos (CE, Co-teaching+, JoCoR, PeerLoss, etc.) bajo las mismas condiciones de datos, usando el manifiesto y los scripts de verificación incluidos.
+- Reproducción de resultados académicos: los checkpoints permiten replicar las decisiones top-1 del archivo original con un 99,9955 % de acuerdo (649.971 de 650.000 decisiones), lo que facilita validar estudios previos.
+- Estudio de percepción humano-IA: cruzar las predicciones de los modelos con el dataset emparejado de votos humanos para analizar discrepancias y sesgos en la clasificación de imágenes ambiguas.
+- Análisis de calibración de confianza: medir la fiabilidad de las probabilidades softmax con el error absoluto medio de confianza documentado (0,00002043), útil para diseñar métodos de detección de errores.
+- Docencia y formación: usar el baseline `rand1/ce.safetensors` y el script `predict.py` como ejemplo mínimo de inferencia SafeTensors en PyTorch sobre imágenes CIFAR.
+- Auditoría de métodos de robustez frente a ruido: evaluar en un entorno controlado qué estrategia de entrenamiento produce menos errores sistemáticos en clases concretas.
+- Análisis de sensibilidad a la anotación: comparar `rand1/`, `rand2/` y `rand3/` para medir cuánto varía el rendimiento según el conjunto de anotaciones humanas empleado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta datos de consistencia de reproduccion: la linea base `rand1/ce.safetensors` clasifica correctamente 8.496 de las 10.000 imagenes reservadas, y el replay en FP32 coincide en 649.971 de 650.000 decisiones top-1 (99,9955 %). No hay cifras de MMLU, HumanEval, GSM8K ni equivalentes de vision como ImageNet, pues el modelo solo opera sobre CIFAR-10.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos cuantitativos son los del propio estudio:
+
+| Metrica | Valor |
+|---|---|
+| Aciertos del baseline CE (rand1/ce) en validación | 8.496 / 10.000 |
+| Acuerdo top-1 con el archivo (FP32, todos los checkpoints) | 649.971 / 650.000 (99,9955 %) |
+| Diferencias en ResNet-34 (39 checkpoints) | 0 / 390.000 |
+| Diferencias en VGG11 | 18 / 130.000 |
+| Diferencias en Inception v3 | 11 / 130.000 |
+| Error absoluto medio de confianza | 0,00002043 |
+| Error absoluto máximo de confianza | 0,00675941 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 5,0 GB en total para los 65 checkpoints, por lo que un solo checkpoint de ResNet-34, VGG11 o Inception v3 cabe holgadamente en una GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion proporcionada.
-- Cabe en GPU consumer: si, dado que las arquitecturas son CNN pequenas y la entrada es 32x32.
-- Opciones de despliegue: carga directa con PyTorch y SafeTensors mediante `modeling.py` y `predict.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el repo completo ocupa 5,0 GB, pero se recomienda descargar un único checkpoint (~7-21 MB en FP32 según arquitectura ResNet-34, VGG11 o Inception v3, con capas de entrada CIFAR reducidas), por lo que la inferencia cabe holgadamente en cualquier GPU con 2-4 GB de VRAM.
+- GPU recomendadas: cualquier GPU compatible con PyTorch (RTX 3060, RTX 4090, A100, H100); también funciona en CPU, dado el tamaño reducido de los modelos y las imágenes de 32 × 32.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU.
+- Opciones de despliegue: PyTorch nativo con `modeling.py` y `predict.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponible; el estudio no publica mediciones de latencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con otros modelos de la misma categoria (clasificadores CIFAR-10 con etiquetas ruidosas) ni cifras de terceros.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mikelmh025/human-ai-classification-errors | no disponible (ResNet-34, VGG11, Inception v3) | no aplica | 8.496 / 10.000 (CE baseline) | no disponible | Hugging Face |
+| ResNet-34 estándar en CIFAR-10 | ~21,3 M | no aplica | ~93-95 % top-1 (referencia pública) | MIT (torchvision) | torchvision |
+| VGG11 estándar en CIFAR-10 | ~132,9 M | no aplica | ~92-93 % top-1 (referencia pública) | MIT (torchvision) | torchvision |
+| Inception v3 estándar en CIFAR-10 | ~23,8 M | no aplica | ~93-94 % top-1 (referencia pública) | MIT (torchvision) | torchvision |
+
+Las cifras de referencia de torchvision son orientativas; este repositorio se centra en el estudio de etiquetas ruidosas y no publica resultados estándar comparables.
 
 ## Limitaciones y advertencias
 
-- Los pesos se obtuvieron recuperando experimentos guardados; no se garantiza una historia de entrenamiento unica y las comprobaciones solo miden reproduccion sobre datos conocidos, no rendimiento en imagenes nuevas.
-- La confianza softmax puede estar mal calibrada, especialmente fuera de CIFAR-10.
-- El paquete no concede licencia adicional sobre los pesos; los datasets de origen (CIFAR-10, CIFAR-10N) mantienen sus propios terminos.
-- Una misma imagen contribuye con muchas decisiones correlacionadas en el dataset emparejado, por lo que las comparaciones estadisticas deben interpretarse con cuidado.
-- Los archivos VGG CE y F-Div tienen clases predichas identicas con puntuaciones ligeramente distintas.
-- El estado del optimizador, las imagenes fuente y la informacion de anotadores quedan excluidos del paquete.
-- Es un modelo de investigacion para estudiar errores de clasificacion; no esta pensado para produccion ni para tareas fuera de CIFAR-10.
-- No hay informacion sobre sesgos demograficos ni sobre el idioma, al ser un modelo puramente visual.
+- Investigación, no producción: el paquete está pensado para estudiar errores de clasificación con etiquetas ruidosas; no se ha validado para uso comercial ni en dominios distintos de CIFAR-10.
+- Calibración: la model card advierte que las softmax pueden estar mal calibradas, especialmente fuera de CIFAR-10.
+- Validez de la verificación: las comprobaciones de reproducción (acuerdo del 99,9955 %) miden consistencia con el archivo, no rendimiento en imágenes nuevas ni una historia de entrenamiento única.
+- Datos correlacionados: una misma imagen contribuye con múltiples decisiones correlacionadas (votos y confidencias), por lo que las métricas agregadas deben interpretarse con cuidado.
+- Casos idénticos: los archivos VGG CE y F-Div tienen clases predichas idénticas y puntuaciones ligeramente distintas; no son comparaciones independientes.
+- Ausencia de información: no se incluyen estado del optimizador, imágenes fuente ni información de anotadores; la licencia no está especificada y los datasets originales mantienen sus propios términos.
+- Idioma y contexto: no aplica como modelo generativo; no hay ventana de contexto ni soporte multilingüe.
 
 ## Enlaces
 
 - Hugging Face (modelo): https://huggingface.co/mikelmh025/human-ai-classification-errors
-- Dataset emparejado: https://huggingface.co/datasets/mikelmh025/human-ai-classification-errors
-- Pagina del proyecto: https://mikelmh025.github.io/Minghao-web-page/labs/human-ai-perception/
+- Hugging Face (dataset emparejado): https://huggingface.co/datasets/mikelmh025/human-ai-classification-errors
 - Paper (AAAI 2025): https://doi.org/10.1609/aaai.v39i13.33568
-- Codigo: https://github.com/mikelmh025/human-ai-classification-errors
-- Paper relacionado (CIFAR-N, ICLR 2022): https://openreview.net/forum?id=TBWA6PLJZQm
-- Repositorio CIFAR-N: https://github.com/UCSC-REAL/cifar-10-100n
+- Proyecto: https://mikelmh025.github.io/Minghao-web-page/labs/human-ai-perception/
+- Código: https://github.com/mikelmh025/human-ai-classification-errors
+- CIFAR-N: https://github.com/UCSC-REAL/cifar-10-100n
 - CIFAR-10: https://www.cs.toronto.edu/~kriz/cifar.html
+- Paper ICLR 2022 (Learning with Noisy Labels Revisited): https://openreview.net/forum?id=TBWA6PLJZQm

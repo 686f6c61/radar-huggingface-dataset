@@ -1,94 +1,91 @@
 # ggufvault/Bilge-9B-Sohbet-v1-GGUF
 
 ## Resumen
+Bilge-9B-Sohbet-v1-GGUF es la version cuantizada en formato GGUF del modelo de chat conversacional Bilge-9B-Sohbet-v1, desarrollado originalmente por samet1192 sobre el modelo base BILGEM-AI/Bilge-9B-base y empaquetado para inferencia local por ggufvault. Se trata de un modelo de 9.031.693.312 parametros (~9,03B) con arquitectura Qwen3ForCausalLM y una ventana de contexto maxima de 40.960 tokens, ajustado mediante SFT para conversacion en turco.
 
-Bilge-9B-Sohbet-v1-GGUF es la version cuantizada en formato GGUF del modelo conversacional en turco Bilge-9B-Sohbet-v1, desarrollado por samet1192 a partir del modelo base BILGEM-AI/Bilge-9B-base. La cuantizacion la realiza ggufvault mediante llama.cpp con cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M), pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+El modelo resuelve la necesidad de tener un asistente conversacional en turco desplegable en local con llama.cpp, Ollama, LM Studio, Jan u Open WebUI, sin depender de APIs en la nube. Su relevancia actual radica en que combina un tamano manejable para GPU de consumo con un contexto amplio (40K) y cuantizaciones K-Quant estaticas (Q8_0, Q6_K, Q5_K_M, Q4_K_M) que permiten ejecutarlo desde portatiles con grafica dedicada hasta servidores.
 
-El modelo tiene 9.031.693.312 parametros (9,03B), emplea la arquitectura Qwen3ForCausalLM y soporta una ventana de contexto maxima de 40.960 tokens. Esta especializado en conversacion en turco tras un proceso de SFT sobre datasets como serhatkagans/turkish-chat-sft-v4 y MarulAI/Marul-SFT-TR, y se publica bajo licencia Apache 2.0.
-
-Su relevancia radica en ofrecer un modelo de chat en turco de tamano medio (9B) con cuantizaciones listas para consumo en hardware de consumo, lo que facilita el despliegue local de asistentes conversacionales en turco sin depender de APIs en la nube.
+La ficha describe el modelo cuantizado y, cuando la informacion del upstream esta disponible en la model card, tambien las caracteristicas heredadas del modelo base. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal) |
-| Parametros totales | 9.031.693.312 (9,03B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
+| Parametros totales | 9.031.693.312 (~9,03B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | 40.960 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticas via llama.cpp) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M |
 | Idiomas soportados | Turco (tr) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base en bfloat16) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en BF16 en el repo del modelo base) |
+| Plantilla de chat | ChatML (copiada de samet1192/Bilge-9B-Sohbet-v1) |
+| Tokens de parada / EOS | `<|im_end|>`, `<|im_start|>` |
+| Metodo de cuantizacion | K-Quant estatica via llama.cpp con corpus de calibracion GGUFVault v6 Hybrid (bartowski_v6) |
+| Defaults de muestreo | temperature=0.6, top_p=0.9, top_k=40, repetition_penalty=1.0 |
+| Tamanos de archivo | Q8_0 9,60 GB; Q6_K 7,70 GB; Q5_K_M 6,81 GB; Q4_K_M 5,97 GB |
+| Tamanos del repo | 30,1 GB (todas las cuantizaciones) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la arquitectura Qwen3ForCausalLM, es decir, un transformer decoder-only con atencion causal estandar, tal como indica la etiqueta de arquitectura de la model card. El modelo base BILGEM-AI/Bilge-9B-base fue adaptado al dominio conversacional en turco mediante ajuste supervisado (SFT) en samet1192/Bilge-9B-Sohbet-v1, utilizando los datasets serhatkagans/turkish-chat-sft-v4 y MarulAI/Marul-SFT-TR. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-El modelo sigue la arquitectura Qwen3ForCausalLM, un transformer causal de 9,03B parametros con una ventana de contexto de 40.960 tokens. El modelo base original (BILGEM-AI/Bilge-9B-base) fue ajustado mediante SFT para tareas conversacionales en turco por samet1192, dando lugar a Bilge-9B-Sohbet-v1, del que esta ficha es la version cuantizada.
-
-Los datasets de SFT indicados en la model card son serhatkagans/turkish-chat-sft-v4 y MarulAI/Marul-SFT-TR, ambos orientados a conversacion en turco. La cuantizacion se realizo con llama.cpp usando un corpus de calibracion hibrido denominado bartowski_v6 (GGUFVault v6 Hybrid), que combina chat multiturno, tool calling, razonamiento matematico (gsm8k) y codigo (python_code_instructions_18k_alpaca), con 40 chunks de 512 tokens (~20.480 tokens de calibracion). No se dispone de informacion sobre el numero total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
+La cuantizacion GGUF realizada por ggufvault emplea K-Quant estatica de llama.cpp con un corpus de calibracion estratificado denominado bartowski_v6 (GGUFVault v6 Hybrid), que mezcla chat multi-turno, function/tool calling, cadena de pensamiento matematica y codigo. La composicion de calibracion incluye Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamt arun/python_code_instructions_18k_alpaca, con parametros `--chunks 40` y `--chunk 512` (~20.480 tokens de calibracion). No se ha documentado ninguna innovacion tecnica adicional como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multiturno en turco, con plantilla ChatML.
-- Soporte de tool calling / function calling mediante el formato `<tool_call>` documentado en la model card.
-- Razonamiento y resolucion de problemas matematicos basicos, segun el corpus de calibracion empleado.
-- Generacion de codigo, aunque no es la especialidad principal del modelo.
-- Capacidades multilingues limitadas: la model card solo declara turco (tr) como idioma soportado.
-- Ventana de contexto larga de 40.960 tokens, adecuada para conversaciones extensas.
-- Compatibilidad con endpoints y con el template Jinja2 embebido en el GGUF (`--jinja`).
-- No se mencionan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Generacion de texto conversacional multi-turno en turco con ventana de 40.960 tokens.
+- Soporte de function calling / tool calling mediante la plantilla ChatML con bloque `<tools>` y respuesta `<tool_call>`.
+- Capacidad de agentes y razonamiento multi-paso segun la estructura de plantilla de tools disponible.
+- Capacidad multilingue limitada: la model card solo declara turco (tr) como idioma soportado.
+- Capacidades de cadena de pensamiento (CoT) sugeridas por la calibracion que incluye openai/gsm8k, aunque no hay confirmacion explicita en la model card.
+- Integracion directa con los runtimes llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) para inferencia en servidores gestionados.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada en turco: el modelo puede gestionar conversaciones multiturno con hasta 40.960 tokens de contexto, lo que permite mantener historiales largos de cliente y politicas de negocio sin truncar la conversacion.
-- Asistentes locales en escritorio con Ollama o LM Studio: al ofrecerse en cuantizaciones Q4_K_M (5,97 GB) y Q5_K_M (6,81 GB), puede ejecutarse en equipos con GPU de consumo, ofreciendo un asistente conversacional en turco sin conexion a la nube.
-- Integracion en pipelines de tool calling: el formato `<tool_call>` documentado permite conectar el modelo con funciones externas (consultas a bases de datos, APIs) en flujos de automatizacion.
-- Prototipado de chatbots para mercados de habla turca: el modelo sirve como base para afinar o evaluar experiencias conversacionales en turco antes de pasar a modelos mayores.
-- Generacion de respuestas en foros o sistemas de soporte tecnico: su entrenamiento en SFT conversacional lo hace adecuado para redactar respuestas en turco con tono consistente.
-- Educacion y tutoria basica: puede resolver problemas matematicos sencillos y explicar conceptos, gracias a la inclusion de gsm8k en el corpus de calibracion y a su contexto largo.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse en local con llama.cpp, los datos conversacionales no salen del equipo, lo que resulta util en sectores regulados.
+- Asistente conversacional en turco para atencion al cliente: el modelo puede gestionar hilos multi-turno con hasta 40.960 tokens de contexto, suficiente para mantener el historial de una conversacion extensa y, ademas, soportar function calling para consultar sistemas internos.
+- Chatbot desplegado en local para entornos con requisitos de privacidad: la cuantizacion Q4_K_M (5,97 GB) permite ejecutar el modelo en una estacion de trabajo ofimatica con GPU de consumo de 8 GB, sin enviar datos a ningun proveedor.
+- Integracion en Open WebUI o LM Studio como backend de chat personal en turco: la plantilla ChatML embebida en el GGUF permite cargar el modelo directamente con `--jinja` y obtener respuestas con los defaults de muestreo recomendados.
+- Automatizacion de flujos con tool calling en procesos internos: el formato de tool calling con bloques `<tools>` y `<tool_call>` permite conectar el modelo a APIs de ERPs o CRMs para extraer y estructurar informacion.
+- Prototipado de agentes con razonamiento multi-paso: el modelo puede encadenar llamadas a herramientas y summarizar resultados intermedios dentro del contexto de 40K, util para tareas de soporte tecnico o triaje.
+- Generacion de respuestas FAQ y base de conocimiento en turco: el ajuste SFT sobre datasets conversacionales turcos y la calibracion que incluye codigo y matematicas permiten respuestas coherentes en dominios mixtos.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM minima estimada segun la cuantizacion (datos de la model card):
-  - Q8_0: 9,60 GB de archivo, ~11,7 GB de RAM/VRAM.
-  - Q6_K: 7,70 GB de archivo, ~9,4 GB de RAM/VRAM.
-  - Q5_K_M: 6,81 GB de archivo, ~8,3 GB de RAM/VRAM.
-  - Q4_K_M: 5,97 GB de archivo, ~7,3 GB de RAM/VRAM.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por tamano, las cuantizaciones Q4_K_M y Q5_K_M caben en GPU de consumo con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) y las versiones Q6_K y Q8_0 requieren aproximadamente 10-12 GB o mas. Para despliegue en servidor se usarian A100 o H100, aunque no hay datos especificos.
-- Cabe en GPU de consumo: si, en cuantizaciones Q4_K_M y Q5_K_M con GPU de 8 GB o mas; Q8_0 requiere aproximadamente 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card. No se mencionan vLLM ni TGI para esta version GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM minima segun cuantizacion: Q8_0 ~11,7 GB; Q6_K ~9,4 GB; Q5_K_M ~8,3 GB; Q4_K_M ~7,3 GB (los valores minimos publicados en la model card incluyen overhead de inferencia y contexto).
+- GPU recomendadas: A100, H100 o L40S para despliegues en servidor con multiples usuarios concurrentes y contexto largo; RTX 4090 (24 GB) permite Q8_0 con contexto extendido; RTX 4070 / RTX 4060 Ti (12-16 GB) permiten Q5_K_M o Q6_K; RTX 3060 (12 GB) o RTX 4060 (8 GB) permiten Q4_K_M.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores con Q4_K_M (5,97 GB) y en tarjetas de 12 GB con Q5_K_M o Q6_K.
+- Opciones de despliegue: llama.cpp (con `llama-server --jinja`), Ollama, LM Studio, Jan, Open WebUI. La model card confirma compatibilidad con llama.cpp, Ollama y LM Studio.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La cuantizacion Q4_K_M se presenta como la opcion mas rapida y equilibrada (~4,85 bpw), pero no se aportan cifras medidas de tokens por segundo.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo comparte arquitectura con la familia Qwen3 (Qwen3ForCausalLM) y tiene 9,03B parametros, pero no se han publicado metricas que permitan una comparacion cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bilge-9B-Sohbet-v1-GGUF | 9,03B | 40.960 | Apache 2.0 | GGUF | Especializado en turco, cuantizado por ggufvault |
-| Modelos comparables | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion disponible |
+| Bilge-9B-Sohbet-v1-GGUF (este) | 9,03B | 40.960 | Turco | apache-2.0 | GGUF en HF, apto para llama.cpp/Ollama/LM Studio |
+| samet1192/Bilge-9B-Sohbet-v1 (upstream) | 9,03B | 40.960 | Turco | apache-2.0 | Safetensors BF16 en HF, base del GGUF |
+| BILGEM-AI/Bilge-9B-base | no disponible | no disponible | Turco | no disponible | Modelo base pre-SFT, referencia de linaje |
+| Modelos Qwen3 equivalentes en 9B | ~9B (segun familia Qwen3) | no disponible en la informacion | Multilingue | no disponible en la informacion | Disponibles en HF, referencia arquitectonica |
+
+No se han publicado benchmarks que permitan comparar rendimiento numerico entre estas alternativas.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible; al estar entrenado principalmente con datos en turco, puede reflejar sesgos presentes en esos datasets.
-- Riesgo de alucinacion: como todo modelo generativo de 9B, puede producir informacion incorrecta, especialmente fuera del dominio conversacional o en tareas tecnicas complejas.
-- Limitaciones de idioma: la model card solo declara turco (tr); el rendimiento en otros idiomas no esta garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los datasets de SFT y del modelo base original.
-- Caveats para produccion: las cuantizaciones Q4_K_M y Q5_K_M introducen perdida de precision respecto a bfloat16; para tareas sensibles se recomienda Q6_K o Q8_0. No hay benchmarks publicados que validen el rendimiento tras la cuantizacion.
-- El modelo esta orientado a chat; no se documentan capacidades de vision, audio ni modo de razonamiento explicito.
-- La fecha de creacion del repositorio (2026-12-13) y actualizacion (2026-12-21) corresponde a los metadatos del Hub; verificar la vigencia de los archivos antes de su uso en produccion.
+- El modelo esta ajustado unicamente para turco (tr); el rendimiento en castellano, ingles u otros idiomas no esta documentado y previsiblemente sera inferior.
+- No hay datos publicados de evaluacion (benchmarks, tasas de alucinacion, evaluaciones de sesgo); cualquier afirmacion sobre calidad debe validarse localmente.
+- La model card no detalla el dataset exacto de SFT ni si se aplicaron filtros de contenido; existe riesgo de sesgos heredados de los datasets turcos de chat.
+- El riesgo de alucinacion en tareas factuales no ha sido cuantificado; en aplicaciones de atencion al cliente o tool calling se recomienda implementar validaciones de salida y fuentes de verdad externas.
+- La cuantizacion introduce degradacion frente a BF16; la model card recomienda Q6_K o superior para razonamiento y codigo, y Q4_K_M como compromiso velocidad-calidad.
+- La licencia apache-2.0 del GGUF cubre la redistribucion del modelo cuantizado, pero debe verificarse que el modelo base BILGEM-AI/Bilge-9B-base y el ajuste SFT de samet1192 no impongan restricciones adicionales (no disponibles en la informacion).
+- La longitud de contexto de 40.960 tokens es la maxima declarada, pero no hay verificacion publicada de rendimiento efectivo en contextos muy largos ni de degradacion por posicion.
+- El modelo no dispone de documentacion sobre seguridad, filtros de contenido o politicas de uso; en produccion se recomienda anadir capas de moderacion.
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/ggufvault/Bilge-9B-Sohbet-v1-GGUF
-- Modelo base: https://huggingface.co/samet1192/Bilge-9B-Sohbet-v1
-- Modelo base upstream: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Modelo base SFT: https://huggingface.co/samet1192/Bilge-9B-Sohbet-v1
+- Modelo base pre-SFT: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Perfil del cuantizador: https://huggingface.co/ggufvault
+- Archivo Q4_K_M: https://huggingface.co/ggufvault/Bilge-9B-Sohbet-v1-GGUF/resolve/main/Bilge-9B-Sohbet-v1-Q4_K_M.gguf
+- Archivo Q5_K_M: https://huggingface.co/ggufvault/Bilge-9B-Sohbet-v1-GGUF/resolve/main/Bilge-9B-Sohbet-v1-Q5_K_M.gguf
+- Archivo Q6_K: https://huggingface.co/ggufvault/Bilge-9B-Sohbet-v1-GGUF/resolve/main/Bilge-9B-Sohbet-v1-Q6_K.gguf
+- Archivo Q8_0: https://huggingface.co/ggufvault/Bilge-9B-Sohbet-v1-GGUF/resolve/main/Bilge-9B-Sohbet-v1-Q8_0.gguf
+- Motor de cuantizacion: https://github.com/ggml-org/llama.cpp
 - Dataset de SFT: https://huggingface.co/datasets/serhatkagans/turkish-chat-sft-v4
 - Dataset de SFT: https://huggingface.co/datasets/MarulAI/Marul-SFT-TR
-- llama.cpp: https://github.com/ggml-org/llama.cpp

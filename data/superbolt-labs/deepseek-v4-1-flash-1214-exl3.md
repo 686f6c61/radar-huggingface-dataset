@@ -2,96 +2,92 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-EXL3 es una cuantización de precisión mixta en formato ExLlamaV3 (EXL3) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por SuperBolt Labs el 15 de diciembre de 2026. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 110.282.462.034 parámetros totales según los metadatos del Hub, 40 capas, 384 expertos enrutados por capa, torre de visión, cabezas especulativas MTP de 3 capas y tablas Engram/PLE nativas, con soporte de contexto largo de hasta 1 millón de tokens.
+DeepSeek-V4.1-Flash-1214-EXL3 es una cuantizacion de precision mixta en formato ExLlamaV3 (EXL3) del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, realizada por SuperBolt Labs. El modelo base es un transformer MoE (mezcla de expertos) con 40 capas, 384 expertos enrutados por capa, torre de vision y un borrador especulativo MTP de 3 capas. Los pesos completos registrados en el Hub suman 110.282.462.034 parametros, aunque la model card no desglosa cuantos estan activos por token.
 
-El objetivo de esta publicación es reducir el peso del backbone a 3,05 bits por peso (bpw) efectivos (205,52 GiB en 41 shards) manteniendo las tablas Engram nativas sin cuantizar (188,83 GiB) para preservar la recuperación en contexto largo, con un total de repositorio de 394,35 GiB repartidos en 42 shards safetensors. La relevancia actual radica en que permite ejecutar un modelo MoE de más de 110.000 millones de parámetros en hardware con VRAM limitada, delegando las tablas Engram a NVMe SSD o RAM del host con 0 GiB de VRAM adicional.
+La cuantizacion aplica 3,05 bits por peso (bpw) de forma efectiva, con un esquema selectivo que mantiene a mayor precision los componentes criticos: atencion MLA y expertos compartidos a 7,00 bpw, embeddings y `lm_head` a 6,00 bpw, torre de vision a 6,00 bpw, cabezas MTP a 4,00 bpw y las tablas Engram/PLE sin cuantizar. El resultado es un backbone de 205,52 GiB mas 188,83 GiB de tablas Engram nativas, con una ventana de contexto de 1M tokens segun las etiquetas del repositorio.
 
-La cuantización emplea una receta de precisión por componente: atención MLA y expertos compartidos a 7,00 bpw, embeddings, lm_head y torre de visión a 6,00 bpw, cabezas MTP a 4,00 bpw y expertos enrutados a 3,00 bpw, con verificaciones de KLD duales que alcanzan el nivel GOLD.
+Su relevancia radica en que permite ejecutar un MoE multimodal de gran tamano en hardware de consumo o estaciones de trabajo mediante el almacenamiento en SSD/RAM de las tablas Engram. La model card reporta verificacion de calidad frente al modelo oficial FP8+MXFP4, con KLD de 0,0406 nats en dominio y 0,0487 nats en WikiText-2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención MLA, torre de visión, cabezas MTP especulativas y tablas Engram/PLE nativas |
-| Parametros totales | 110.282.462.034 |
+| Arquitectura | Transformer MoE con atencion MLA, 40 capas, 384 expertos enrutados por capa, torre de vision, borrador especulativo MTP de 3 capas y tablas Engram/PLE |
+| Parametros totales | 110.282.462.034 (metadatos del Hub); 423,5 GB de repositorio |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M, etiqueta 1m-context) |
-| Tipos de cuantizacion | EXL3 3,05 bpw efectivos (backbone), 7,00 bpw atención MLA y expertos compartidos, 6,00 bpw embeddings/lm_head/vision, 4,00 bpw MTP, tablas Engram nativas sin cuantizar (FP8_E4M3 + UE8M0) |
+| Longitud de contexto | 1M tokens (segun etiquetas "1m-context" y "long-context") |
+| Tipos de cuantizacion | EXL3 (v1.7.0, mul1), 3,05 bpw efectivos; precision mixta: routed experts 3,00 bpw, MLA y shared experts 7,00 bpw, embeddings/lm_head 6,00 bpw, vision tower 6,00 bpw, MTP 4,00 bpw, router gates BF16, Engram/PLE sin cuantizar |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (EXL3 v1.7.0, mul1), 42 shards |
+| Formato de pesos | safetensors (EXL3, 42 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 40 capas con 384 expertos enrutados por capa, atención MLA (multi-head latent attention) y una torre de visión que lo habilita para la tarea image-text-to-text. Incluye además un drafter especulativo MTP de 3 capas para decodificación especulativa y dos tablas Engram/PLE (n-gramas hasheados) en las capas 1 y 14, cada una de 94,4 GiB, que actúan como memoria de recuperación de contexto largo.
+El modelo base es un transformer MoE de 40 capas con atencion MLA (Multi-head Latent Attention) y 384 expertos enrutados por capa, mas expertos compartidos. Incorpora una torre de vision para entrada de imagen y texto, un borrador especulativo MTP de 3 capas para decodificacion especulativa y tablas Engram/PLE almacenadas de forma nativa en SSD/RAM, que no consumen VRAM. No se disponen de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
-La cuantización se realizó con ExLlamaV3 mediante los flags `-b 3.00 -hq 2 -mae 0.01 --scaled_hessian --out_scales auto`, con `-eb 6 -hb 6` para embeddings y lm_head, `-vb 6` para la torre de visión y `-mb 4` para las cabezas MTP. El corpus de calibración fue una traza multidominio de 13 dominios con una rebanada activa de 64 × 2048 tokens, cubriendo código, matemáticas, uso de herramientas, recuperación en contexto largo, diálogo y razonamiento técnico. Los expertos enrutados se comprimieron a 3,00 bpw con protección Hessiana elevada y regularización mínima de expertos activos (`-hq 2 -mae 0.01`) para evitar el colapso de expertos poco enrutados durante la cuantización LDLQ. Las tablas Engram se conservaron bit a bit en su precisión nativa para no degradar la recuperación en contexto largo.
+La cuantizacion EXL3 de SuperBolt Labs emplea una receta de precision mixta con los flags `-b 3.00 -hq 2 -mae 0.01 --scaled_hessian --out_scales auto`, calibrada con una traza de 13 dominios. Se mantienen sin cuantizar las tablas Engram/PLE, los router gates MoE en BF16 y una precision elevada en MLA, expertos compartidos, embeddings, `lm_head`, torre de vision y cabezas MTP. La model card reporta verificacion SHA256 de los 42 shards y metricas de KLD frente a la referencia oficial: 0,0406 nats (+1,37% PPL) en 6 dominios y 0,0487 nats (+3,20% PPL) en WikiText-2 (10x2048).
 
 ## Capacidades
 
-- Generación de texto y razonamiento técnico en dominios de código, matemáticas y diálogo.
-- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante torre de visión a 6,00 bpw.
-- Contexto largo de hasta 1 millón de tokens con tablas Engram nativas para recuperación precisa.
-- Decodificación especulativa mediante cabezas MTP de 3 capas.
-- Uso de herramientas y razonamiento multi-paso (el corpus de calibración incluye tool-use, aunque la model card no detalla el formato exacto de function calling).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se menciona modo de razonamiento explícito (etiquetas think) ni soporte de audio.
+- Generacion de texto multimodal (image-text-to-text) mediante la torre de vision.
+- Procesamiento de contexto largo de hasta 1M tokens.
+- Razonamiento multi-paso y flujos de agente mediante el borrador especulativo MTP de 3 capas.
+- Cuantizacion selectiva que preserva la calidad de atencion y expertos compartidos para tareas sensibles.
+- Soporte de ejecucion con ExLlamaV3 y almacenamiento de tablas Engram en SSD/RAM.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Modo thinking u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Análisis de repositorios completos: con 1M de tokens de contexto y tablas Engram sin cuantizar, el modelo puede ingerir bases de código extensas y responder preguntas de arquitectura o localizar símbolos concretos sin perder recall.
-- Asistentes de documentación técnica: generación de explicaciones y resúmenes sobre documentación larga (manuales, RFCs, normativas) aprovechando el contexto de 1M tokens.
-- Revisión de código en pipelines de CI/CD: integración como servicio EXL3 con vLLM/ExLlamaV3 para señalar errores y proponer parches en diffs grandes.
-- Atención al cliente multi-turno: conversaciones largas con historial extenso, donde el modelo mantiene coherencia gracias al contexto de 1M tokens.
-- Procesamiento de documentos con imágenes: extracción de información de capturas, diagramas o PDFs escaneados mediante la torre de visión (pipeline image-text-to-text).
-- Razonamiento matemático y técnico: resolución de problemas de varios pasos con decodificación especulativa MTP para reducir latencia.
-- Búsqueda y recuperación sobre corpus internos: uso de las tablas Engram como memoria n-grama para tareas de recall en contextos muy largos.
+- Despliegue de un MoE multimodal de gran escala en estaciones de trabajo con GPU consumer o unificadas: las tablas Engram en SSD/RAM y el backbone EXL3 de 205,52 GiB permiten ejecutar el modelo fuera de clusters de datacenter.
+- Analisis de documentos extensos: la ventana de 1M tokens permite procesar libros, expedientes o repositorios completos en una sola pasada sin fragmentacion.
+- Asistentes con entrada de imagen: la torre de vision a 6,00 bpw habilita tareas de descripcion, extraccion de informacion y respuesta sobre imagenes.
+- Investigacion sobre cuantizacion: el esquema de precision mixta y las metricas KLD publicadas sirven como referencia para evaluar el impacto de EXL3 en MoE de gran escala.
+- Servicio de inferencia con decodificacion especulativa: las cabezas MTP de 3 capas a 4,00 bpw permiten acelerar la generacion en despliegues ExLlamaV3.
+- Prototipado de agentes de contexto largo: el modelo puede mantener estado a lo largo de conversaciones o tareas extensas gracias a la ventana de 1M tokens y a la precision preservada en atencion.
+- Evaluacion comparativa de modelos cuantizados: util para medir degradacion frente a la referencia FP8+MXFP4 en dominios especificos.
 
 ## Benchmarks y rendimiento
 
-La model card publica verificaciones de KLD (divergencia KL) frente al modelo base oficial en precisión FP8+MXFP4, no benchmarks de tareas estándar como MMLU o HumanEval.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye graficas de throughput en doble GB10 con Flare v0.7.5 (C=1..16) y de KLD por dominio, pero sin valores numericos detallados en el texto proporcionado, salvo las metricas de KLD ya citadas:
 
-| Suite | Alcance | PPL referencia | PPL EXL3 3,05 bpw (Δ) | KLD medio (nats) | KLD mediana | KLD p90 | Ruido base | KLD neto | Veredicto |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| 6-Domain In-Domain KLD | 16 filas multidominio (14.140 tokens) | 2,5762 | 2,6115 (+1,37%) | 0,0406 | 0,0030 | 0,0950 | 0,0061 | 0,0345 | GOLD |
-| Standard WikiText-2 KLD | 10 × 2048 (20.480 tokens) | 2,8191 | 2,9094 (+3,20%) | 0,0487 | no disponible | no disponible | no disponible | no disponible | GOLD |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| KLD en dominio (6 dominios) | 0,0406 nats (+1,37% PPL) |
+| KLD WikiText-2 (10x2048) | 0,0487 nats (+3,20% PPL) |
+| Referencia de calidad GOLD | < 0,05 nats |
 
 ## Requisitos de hardware
 
-- VRAM para el backbone cuantizado: 205,52 GiB en EXL3 3,05 bpw (41 shards); las tablas Engram (188,83 GiB) se sirven desde NVMe SSD o RAM del host con 0 GiB de VRAM adicional.
-- El repositorio completo ocupa 394,35 GiB en disco (42 shards safetensors).
-- GPU recomendadas: no disponibles en la información proporcionada; por el tamaño del backbone (más de 200 GiB) no cabe en GPUs de consumo como RTX 4090 (24 GiB) ni en configuraciones multi-GPU de gama alta sin agregación de memoria (p. ej. H100 80 GiB × 3+ o A100 80 GiB × 3+).
-- No cabe en GPU de consumo individual; requiere múltiples aceleradores o memoria unificada de gran capacidad.
-- Opciones de despliegue: ExLlamaV3 (librería declarada), con integración en vLLM/TGI no confirmada en la información disponible; llama.cpp y Ollama no soportan el formato EXL3.
-- Latencia y throughput: no disponibles en la información proporcionada; se menciona decodificación especulativa con cabezas MTP de 3 capas como mecanismo de aceleración.
+- Backbone cuantizado: 205,52 GiB en GPU VRAM o RAM unificada.
+- Tablas Engram/PLE nativas: 188,83 GiB en SSD/RAM, sin consumo de VRAM.
+- Total en disco: 394,35 GiB (42 shards) mas el repositorio de 423,5 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU consumer: la model card reporta pruebas en doble GB10 con Flare v0.7.5; no se confirma compatibilidad con otras GPU consumer.
+- Opciones de despliegue: ExLlamaV3 (formato EXL3); vLLM, llama.cpp, Ollama o TGI no estan soportados para este formato segun la informacion disponible.
+- Latencia y throughput: la model card incluye graficas de throughput C=1..16 en doble GB10, sin valores numericos en el texto proporcionado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-EXL3 (este) | 110.282.462.034 | 1M tokens | EXL3 3,05 bpw | MIT | Hugging Face, 272 descargas, 1 like |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | 110.282.462.034 | 1M tokens | FP8+MXFP4 | MIT | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de otros modelos comparables en la información proporcionada.
+| DeepSeek-V4.1-Flash-1214-EXL3 (este) | 110.282.462.034 | 1M | EXL3 3,05 bpw | MIT | Hugging Face, 377 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | FP8+MXFP4 (referencia) | no disponible | Hugging Face |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 3,05 bpw introduce una degradación medida de +1,37% de PPL en dominio y +3,20% en WikiText-2 frente al modelo base; en tareas sensibles a precisión numérica puede haber pérdida adicional no medida.
-- Los expertos enrutados se comprimen a 3,00 bpw, por lo que expertos poco activos durante la calibración pueden sufrir mayor degradación pese a la protección Hessiana.
-- Las tablas Engram nativas (188,83 GiB) exigen almacenamiento NVMe rápido; el rendimiento de recuperación depende del ancho de banda del SSD y de la RAM del host.
-- El modelo base no declara idiomas soportados en los metadatos; no se puede garantizar cobertura multilingüe más allá de lo que el modelo base ofrezca.
-- La licencia MIT permite uso comercial, pero el modelo base y el proceso de cuantización deben verificarse por separado en despliegues de producción.
-- El formato EXL3 solo es compatible con ExLlamaV3; no hay soporte confirmado en vLLM, TGI, llama.cpp ni Ollama, lo que limita las opciones de despliegue.
-- Riesgo de alucinación no cuantificado en la model card; conviene validar en dominios críticos.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- El repositorio tiene 272 descargas y 1 like, por lo que la validación comunitaria es escasa.
+- La cuantizacion a 3,05 bpw introduce degradacion medible: +1,37% PPL en dominio y +3,20% PPL en WikiText-2 frente a la referencia.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se dispone de evaluaciones de fidelidad en la informacion proporcionada.
+- Idiomas soportados no disponibles; no se puede confirmar cobertura multilingue.
+- Requiere ExLlamaV3; no es directamente compatible con otros motores de inferencia habituales.
+- El despliegue exige 205,52 GiB de VRAM/RAM unificada mas 188,83 GiB de almacenamiento SSD/RAM para Engram, lo que limita el hardware viable.
+- Licencia MIT: no se identifican restricciones comerciales en la informacion disponible, pero conviene revisar la licencia del modelo base.
+- El modelo tiene pipeline image-text-to-text; el comportamiento con entradas solo de texto no se detalla en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3
+- Hugging Face: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Recursos del repositorio (banner, diagramas de precisión y verificación KLD): https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3/tree/main/assets
-- Verificación de integridad: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3/blob/main/SHA256SUMS.txt
+- Banner e imagenes de la model card: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3/resolve/main/assets/

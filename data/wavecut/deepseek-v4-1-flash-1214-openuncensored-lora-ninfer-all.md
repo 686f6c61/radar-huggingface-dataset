@@ -2,48 +2,48 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-OpenUncensored-LoRA-NInfer-all es un adaptador de direccion (direction adapter) de 2,55 MB publicado por WaveCut para modelos derivados de DeepSeek-V4.1-Flash-1214. No es un modelo de lenguaje completo, sino un fichero GGUF que contiene columnas de base en FP32 y factores de fuerza que modifican las salidas del modelo base en tiempo de inferencia, concretamente la salida de atencion de los bloques 0 a 31 y la salida del experto compartido de los bloques 10 a 39, dejando intactos los expertos enrutados.
+Adaptador LoRA de 2,55 MB publicado por WaveCut para los modelos DeepSeek-V4.1-Flash-1214 cuantizados a GGUF en formato propietario NInfer-all. Su funcion es aplicar una edicion de comportamiento "uncensored" (eliminacion o atenuacion de rechazos en la generacion) sobre el modelo base, con la particularidad de que puede activarse o desactivarse por peticion mediante la API HTTP del motor NInfer-all, sin recargar los pesos.
 
-El adaptador se deriva del `edit.safetensors` de OpenUncensored mediante el conversor de NInfer-all y su proposito es aplicar una edicion de estilo "uncensored" que puede activarse o desactivarse por peticion sin recargar el modelo, mediante el campo `lora` del cuerpo de la peticion HTTP. Requiere un build de NInfer-all con soporte de `ninfer.direction` para DeepSeek-V4.1-Flash-1214 y un modelo base con la misma geometria de capas y proyecciones.
+El adaptador no es un modelo autonimo: requiere un modelo base compatible con la geometria de capas y proyecciones de DeepSeek-V4.1-Flash-1214 (por ejemplo, las variantes IQ2_XXS o IQ1_M del autor) y una tabla Engram separada, ambos descargados aparte. La edicion 1214 opera con dos direcciones con intensidades independientes sobre la salida de atencion de los bloques 0 a 31 y sobre la salida del experto compartido de los bloques 10 a 39, dejando intactos los expertos enrutados.
 
-Su relevancia es practica: demuestra un mecanismo de adaptacion por direccion que funciona sobre cualquier cuantizacion o fine-tune compatible, sin conversion por cada variante. El repo tiene 45 descargas, 0 likes y 0,0 GB de tamano reportado, lo que es coherente con un adaptador de 2,55 MB.
+Su relevancia es de nicho: sirve para experimentar con control de comportamiento a nivel de peticion en un motor de inferencia concreto, pero la dependencia de NInfer-all, la ausencia de evaluaciones publicadas y el hecho de tratarse de un adaptador de evolucion reciente (creado el 21 de diciembre de 2026) lo convierten en una pieza de investigacion mas que en una opcion de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptador de direccion sobre transformer MoE (la arquitectura del modelo base no se detalla en la informacion disponible) |
-| Parametros totales | no disponible (adaptador de 2,55 MB; no se especifica numero de parametros) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible para el adaptador; el ejemplo de la model card usa 2.048 tokens |
-| Tipos de cuantizacion | el adaptador se distribuye en GGUF con columnas de base FP32 y factores de fuerza; el modelo base de referencia es IQ2_XXS |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (GGUF) sobre un modelo base tipo transformer con expertos enrutados y expertos compartidos (MoE) |
+| Parametros totales | No disponible para el adaptador; el modelo base no declara el dato en la informacion proporcionada |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible para el adaptador; el ejemplo de la model card emplea 65.536 tokens con el modelo base |
+| Tipos de cuantizacion | No disponible para el adaptador (pesa 2,55 MB). Los bases compatibles citados usan IQ2_XXS e IQ1_M; la tabla Engram, IQ4_NL |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (adaptador de direccion); requiere el loader `--lora` de NInfer-all |
+| Formato de pesos | GGUF (pesos del adaptador); el modelo base usa el formato propietario `.ninfer` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador no es un LoRA convencional de pares de tensores A/B. Segun la model card, el GGUF de direccion de NInfer-all almacena columnas de base en FP32 y factores de fuerza: para una salida `y` del escritor, cada columna `b` contribuye con una resta de `scale x strength x b x (b^T y)` calculada sobre la `y` original. El fichero no contiene pesos base y necesita el loader `--lora` de NInfer-all; los loaders genericos de PEFT y llama.cpp esperan pares de tensores distintos y no son compatibles.
+El adaptador es un LoRA convertido a GGUF mediante el conversor de NInfer-all a partir del archivo `edit.safetensors` publicado por OpenUncensored en `DeepSeek-V4.1-Flash-1214-Uncensored`. La edicion 1214 se define con dos direcciones de edicion con intensidades independientes aplicadas a la salida de atencion de los bloques 0 a 31 y a la salida del experto compartido de los bloques 10 a 39; los expertos enrutados no se modifican. El motor NInfer-all aplica la proyeccion sobre las salidas del modelo en tiempo de inferencia, de modo que el mismo archivo puede usarse sobre distintas cuantizaciones o fine-tunes con la misma geometria de capas y proyecciones, sin reconversion.
 
-La edicion 1214 usa dos direcciones con fuerzas individuales: una para la salida de atencion de los bloques 0 a 31 y otra para la salida del experto compartido de los bloques 10 a 39. Los expertos enrutados no se modifican. Es obligatorio usar el checkpoint 1214 y su tabla Engram; la version anterior 1017 emplea una edicion distinta. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO, ya que el adaptador se obtiene por conversion del `edit.safetensors` de OpenUncensored.
+No se detalla en la informacion proporcionada el proceso de entrenamiento, el dataset empleado, el numero de tokens ni si hubo etapas de RLHF, DPO u otra optimizacion de preferencias. La model card tampoco incluye evaluaciones del efecto de la edicion sobre el comportamiento del modelo, y advierte explicitamente de que el efecto puede variar entre fine-tunes y de que no se han evaluado individualmente. Se recomienda partir de un modelo base sin una edicion previa para evitar aplicar la edicion dos veces, y usar el checkpoint 1214 con su tabla Engram correspondiente (la version anterior 1017 emplea una edicion distinta).
 
 ## Capacidades
 
-- Modificacion de estilo "uncensored" sobre las salidas del modelo base en atencion (bloques 0-31) y experto compartido (bloques 10-39).
-- Activacion y desactivacion por peticion mediante el campo `lora` del cuerpo HTTP: omitir el campo aplica las fuerzas de origen, `"lora": []` desactiva todos los adaptadores externos y `"lora": [{"id": 0, "scale": 0.5}]` aplica la mitad de las fuerzas.
-- Escalado parcial de la intensidad de la edicion por peticion.
-- Compatibilidad con cualquier cuantizacion o fine-tune del modelo base que comparta geometria de capas y proyecciones, sin conversion adicional.
-- Introspeccion del estado: `GET /lora-adapters` lista los adaptadores cargados y sus escalas de arranque; la cabecera HTTP `X-NInfer-LoRA` devuelve la lista activa, incluso en streaming.
-- No se documentan capacidades propias de generacion, razonamiento, codigo, vision ni tool calling: dependen integramente del modelo base.
+- Modificacion del comportamiento de generacion del modelo base: aplica o atenua la edicion "uncensored" sobre las capas y expertos compartidos indicados.
+- Control por peticion: la API del motor permite omitir el campo `lora` (aplica las intensidades de origen), enviar `"lora": []` (desactiva todos los adaptadores externos en esa peticion) o `"lora": [{"id": 0, "scale": 0.5}]` (aplica la mitad de la intensidad), y la siguiente peticion sin el campo recupera la edicion completa.
+- Introspeccion y trazabilidad: `GET /lora-adapters` lista los adaptadores cargados y sus escalas de arranque; la cabecera HTTP `X-NInfer-LoRA` devuelve la lista activa, tambien en streaming.
+- Reutilizacion entre cuantizaciones y fine-tunes con la misma geometria de capas y proyecciones.
+- Todas las demas capacidades (generacion de texto, codigo, razonamiento, tool calling, agentes, capacidades multilingues) dependen del modelo base y no estan confirmadas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un asistente sin filtros de contenido en produccion: cargar el adaptador con `lora = models/DeepSeek-V4.1-Flash-1214-OpenUncensored.gguf` en el INI de `ninfer-serve` aplica la edicion por defecto a todas las peticiones sin recargar el modelo.
-- Alternancia de comportamiento por usuario o por peticion: un mismo servidor puede atender peticiones con la edicion activa (omitiendo `lora`) y peticiones con el modelo base sin edicion (`"lora": []`), util para entornos con politicas distintas por cliente.
-- Ajuste fino de intensidad: usar `"lora": [{"id": 0, "scale": 0.5}]` para reducir a la mitad la fuerza de la edicion en casos donde la version completa degrada demasiado la coherencia.
-- Evaluacion comparativa A/B: servir el mismo modelo base con y sin el adaptador y medir diferencias de calidad, rechazo y coherencia mediante la cabecera `X-NInfer-LoRA` para etiquetar cada respuesta.
-- Reutilizacion sobre fine-tunes: aplicar el adaptador sobre un fine-tune compatible del modelo base sin reconvertir, siempre que se parta de un modelo base sin una edicion previa para evitar aplicar la edicion dos veces.
-- Integracion en pipelines de investigacion sobre seguridad y alineacion: estudiar el efecto de una direccion de edicion concreta sobre las salidas de atencion y del experto compartido, con control granular de escala por peticion.
+- Analisis de robustez y seguridad: activar y desactivar la edicion por peticion permite comparar respuestas con y sin el adaptador sobre el mismo modelo, util en pruebas de red teaming y evaluacion de politicas de contenido.
+- Investigacion sobre edicion de comportamiento en modelos MoE: con escalas parciales (`scale: 0.5`) se puede medir la respuesta del modelo a intensidades intermedias de la edicion sin recargar pesos.
+- Despliegue de un unico GGUF con perfil conmutable: el motor puede servir un modelo bloqueado por defecto y aplicar la edicion solo en peticiones marcadas, evitando duplicar el almacenamiento de pesos.
+- Pruebas A/B de comportamiento en entornos aislados: mediante dos peticiones consecutivas con y sin adaptador se obtiene una comparativa directa en la misma instancia.
+- Compatibilidad con distintos fine-tunes: al no requerir reconversion, el adaptador se puede aplicar sobre variantes del mismo base para estudiar si el efecto se conserva entre cuantizaciones (IQ2_XXS, IQ1_M).
+- Integracion en pipelines internos con NInfer-all: la cabecera `X-NInfer-LoRA` permite registrar en logs que adaptador y escala estuvieron activos en cada generacion, tanto en peticiones normales como en streaming.
+- Experimentacion con el documento Engram: servir el base con su tabla Engram separada en almacenamiento rapido y alternar la edicion segun el tipo de consulta.
 
 ## Benchmarks y rendimiento
 
@@ -51,44 +51,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM del adaptador: despreciable; el fichero ocupa 2,55 MB y almacena columnas FP32 y factores de fuerza.
-- VRAM del modelo base: no disponible en la informacion proporcionada; el ejemplo de la model card usa la variante IQ2_XXS y una tabla Engram IQ4_NL, pero no se indican cifras de memoria.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible.
-- Despliegue: exclusivamente mediante `ninfer-serve` de NInfer-all con soporte de `ninfer.direction` para DeepSeek-V4.1-Flash-1214. No es compatible con llama.cpp, vLLM, TGI ni Ollama, cuyos loaders esperan pares de tensores distintos.
-- Almacenamiento: la model card recomienda mantener tanto el modelo como la tabla Engram en almacenamiento local rapido, porque el servidor lee los expertos desde disco.
-- Latencia y throughput: no disponible; el ejemplo usa contexto de 2.048 tokens y drafting desactivado.
+- El adaptador ocupa 2,55 MB en disco; no determina por si mismo los requisitos de VRAM.
+- Los requisitos reales los fija el modelo base DeepSeek-V4.1-Flash-1214 en formato `.ninfer` (variantes IQ2_XXS e IQ1_M), cuyo peso exacto no esta en la informacion proporcionada. El recuento de parametros no viene verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
+- El motor lee los expertos desde disco: la model card recomienda mantener tanto el modelo como la tabla Engram separada en almacenamiento local rapido.
+- El motor de inferencia es NInfer-all 2026-12-21.6 o posterior, con builds para Linux y Windows, o la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (y `cuda12.9` para Pascal y Volta).
+- No se indica compatibilidad con vLLM, llama.cpp u Ollama: el ejemplo de la model card usa 65.536 tokens de contexto con el borrador (drafting) desactivado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Licencia | Compatibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-OpenUncensored-LoRA-NInfer-all (este) | Adaptador de direccion GGUF | 2,55 MB | no disponible | MIT | NInfer-all |
-| OpenUncensored DeepSeek-V4.1-Flash-1214-Uncensored (`edit.safetensors`) | Edicion original en safetensors | no disponible | no disponible | no disponible | formato safetensors de origen |
-| DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all | Modelo base cuantizado IQ2_XXS | no disponible | no disponible | no disponible | NInfer-all |
-| DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all | Tabla Engram cuantizada IQ4_NL | no disponible | no disponible | no disponible | NInfer-all |
+No se dispone de datos de benchmarks ni de especificaciones cuantitativas de modelos comparables en la informacion proporcionada. Como referencia estructural:
 
-No se dispone de datos de rendimiento comparado entre estas variantes.
+| Modelo | Tipo | Tamano en disco | Contexto | Licencia | Motor | Evaluaciones publicadas |
+|---|---|---|---|---|---|---|
+| WaveCut/DeepSeek-V4.1-Flash-1214-OpenUncensored-LoRA-NInfer-all | Adaptador LoRA GGUF | 2,55 MB (solo adaptador) | No disponible (ejemplo con base: 65.536) | MIT | NInfer-all | No disponible |
+| WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all | Modelo base cuantizado IQ2_XXS | No disponible | No disponible | MIT (segun el adaptador) | NInfer-all | No disponible |
+| WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-NInfer-all | Modelo base cuantizado IQ1_M | No disponible | No disponible | No disponible | NInfer-all | No disponible |
 
 ## Limitaciones y advertencias
 
-- El adaptador no contiene pesos base: sin un modelo compatible cargado en NInfer-all no produce ningun efecto.
-- El efecto puede variar entre fine-tunes; la model card indica explicitamente que los fine-tunes individuales no han sido evaluados.
-- Debe partirse de un modelo base sin una edicion existente para evitar aplicar la edicion dos veces.
-- La edicion 1214 es incompatible con la 1017: hay que usar el checkpoint 1214 y su tabla Engram correspondiente.
-- El redondeo puede diferir respecto a fusionar la edicion antes de cuantizar.
-- No es compatible con loaders genericos de PEFT ni con llama.cpp.
-- El contenido "uncensored" implica un mayor riesgo de generar material sensible o inapropiado; en produccion conviene acompanarlo de filtros de salida y politicas de uso.
-- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de alucinacion del adaptador.
-- El repo tiene 45 descargas y 0 likes, sin senales de validacion por parte de la comunidad.
+- Dependencia exclusiva de NInfer-all 2026-12-21.6 o superior; no se documenta uso con otros motores de inferencia.
+- El adaptador no es autonomo: requiere el modelo base y la tabla Engram separada, y la model card recomienda usar el checkpoint 1214 con su Engram propio.
+- El efecto de la edicion es variable entre fine-tunes y no ha sido evaluado individualmente; partir de un base ya editado puede aplicar la edicion dos veces.
+- No hay benchmarks ni evaluacion cuantitativa del impacto de la edicion sobre calidad, seguridad o tasa de rechazos.
+- El modelo base declara una ventana de contexto de 65.536 tokens en el ejemplo, pero el adaptador no documenta su propio comportamiento mas alla de esa referencia.
+- Riesgo de alucinacion y sesgos del modelo base: no se han publicado analisis en la informacion disponible.
+- La licencia declarada es MIT, pero el uso comercial del modelo base y de la edicion "uncensored" debe revisarse por separado, ya que pueden existir condiciones adicionales no reflejadas en la model card.
+- El alcance del recuento de parametros del modelo base no esta verificado; no se deben inferir tamanos de pesos ni necesidades de VRAM a partir de el.
+- El proyecto NInfer-all depende de financiacion personal segun la model card; la disponibilidad de builds y cupos de GPU a largo plazo no esta garantizada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-OpenUncensored-LoRA-NInfer-all
-- Modelo base: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all
+- Repositorio en Hugging Face: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-OpenUncensored-LoRA-NInfer-all
+- Modelo base IQ2_XXS: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all
+- Modelo base IQ1_M: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-NInfer-all
 - Tabla Engram: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all
-- Edicion original de OpenUncensored: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored/blob/fd9ada7b1790658c30f1b930e5bcff3ca2d0a409/edit.safetensors
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Conversor OpenUncensored: https://github.com/iamwavecut/ninfer-all/blob/master/tools/convert/openuncensored_lora.py
-- Guia de adaptadores: https://iamwavecut.github.io/ninfer-all/docs/adapters.html#openuncensored-direction-adapters
-- Licencia: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-OpenUncensored-LoRA-NInfer-all/blob/main/LICENSE
+- Edicion original (OpenUncensored): https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored/blob/fd9ada7b1790658c30f1b930e5bcff3ca2d0a409/edit.safetensors
+- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
+- Release 2026-12-21.6: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-21.6
+- Conversor de NInfer-all: https://github.com/iamwavecut/ninfer-all/blob/master/tools/convert/openunc
+- Contacto del autor: https://selit.ski/#contact

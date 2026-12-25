@@ -5,7 +5,7 @@
   "author": "systalyze",
   "url": "https://huggingface.co/systalyze/GLM-5.4-DFlash2-MXFP8",
   "created_at": "2026-12-23T17:28:50.000Z",
-  "updated_at": "2026-12-24T05:30:16.000Z",
+  "updated_at": "2026-12-24T21:45:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 70,
+  "downloads_30d": 163,
   "trending_score": 0,
   "parameters": 2383926016,
   "parameters_human": "2.38B",

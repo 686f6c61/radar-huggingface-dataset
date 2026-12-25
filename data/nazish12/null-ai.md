@@ -2,88 +2,99 @@
 
 ## Resumen
 
-Null-Ai es un ajuste fino experimental de tipo conversacional derivado de Qwen/Qwen3-4B, desarrollado por el usuario nazish12 y publicado en Hugging Face bajo licencia Apache 2.0. El modelo se ha entrenado mediante QLoRA sobre aproximadamente 4.500 muestras de instrucciones tomadas como referencia de HuggingFaceH4/ultrachat_200k, y se distribuye empaquetado como checkpoint GGUF cuantizado en Q4_K_M para inferencia local.
+NullAI es un modelo conversacional experimental de tipo texto, obtenido mediante ajuste fino con QLoRA de Qwen/Qwen3-4B sobre aproximadamente 4.500 muestras de instrucciones tomadas con referencia al dataset HuggingFaceH4/ultrachat_200k. El responsable es el usuario nazish12 de Hugging Face y el artefacto publicado esta empaquetado en formato GGUF con cuantizacion Q4_K_M, pensado para inferencia local.
 
-Con unos 4.000 millones de parámetros y una ventana de contexto heredada de la arquitectura Qwen3, el modelo busca ofrecer un asistente conversacional ligero que pueda ejecutarse en hardware de consumo mediante Ollama o llama.cpp. Su relevancia actual es limitada: se trata de un experimento con 578 descargas y 1 like en el momento de redactar esta ficha, sin benchmarks publicados y con la model card marcada explícitamente como "Experimental".
+El modelo tiene alrededor de 4.000 millones de parametros y hereda la arquitectura y la ventana de contexto del modelo base Qwen3-4B. Su proposito declarado es reemplazar la identidad del modelo original por una identidad propia ("NullAI") con enfoque en desarrolladores, manteniendo capacidades de generacion de codigo, explicaciones tecnicas y conversacion multi-turno.
 
-La propuesta resulta útil para quienes quieran probar ajustes QLoRA de bajo coste sobre Qwen3-4B o disponer de un checkpoint GGUF pequeño para pruebas de chat en local, pero no está pensado como sustituto de producción de modelos más validados.
+Su relevancia practica es limitada y acotada: se trata de un checkpoint experimental, sin evaluaciones formales publicadas, con un unico fichero de pesos cuantizado y un unico idioma declarado (ingles). Es util como caso de estudio de un pipeline completo de ajuste fino ligero (QLoRA + exportacion a GGUF + despliegue con Ollama) mas que como alternativa de produccion frente a modelos consolidados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B) |
-| Parametros totales | ~4B (según model card; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B) |
-| Tipos de cuantizacion | Q4_K_M (única publicada en el repo) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | Transformer autoregresivo (heredada de Qwen/Qwen3-4B; no se detallan mas especificaciones en la informacion disponible) |
+| Parametros totales | ~4B (segun la model card; el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no se documenta en la ficha del autor; depende del modelo base) |
+| Tipos de cuantizacion | Q4_K_M (unico fichero publicado: nullai-q4_k_m.gguf) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo principal `nullai-q4_k_m.gguf`) |
+| Formato de pesos | GGUF (libreria gguf); no se publican pesos safetensors fusionados |
 
 ## Arquitectura y entrenamiento
 
-Null-Ai parte de Qwen/Qwen3-4B, un transformer decoder-only de la familia Qwen3, y aplica un ajuste fino supervisado con QLoRA sobre aproximadamente 4.500 muestras de instrucciones conversacionales. El dataset de referencia es HuggingFaceH4/ultrachat_200k, aunque la model card indica que la mezcla exacta debe actualizarse si se usa un corte o mix personalizado, lo que sugiere que la composición final del conjunto de entrenamiento no está documentada con precisión.
+NullAI parte de Qwen/Qwen3-4B, un transformer autoregresivo de la familia Qwen3, y se ajusta mediante QLoRA (adaptadores de bajo rango combinados con cuantizacion del modelo base para reducir el consumo de memoria durante el entrenamiento). Segun el autor, el conjunto de entrenamiento ronda las 4.500 muestras de instrucciones, obtenidas o muestreadas tomando como referencia el dataset HuggingFaceH4/ultrachat_200k. No se documentan fases de RLHF ni DPO, ni el numero de tokens de entrenamiento, longitud de secuencia, hiperparametros de LoRA ni regimen de calculo.
 
-No se menciona en la información disponible el uso de RLHF, DPO u otras etapas de alineamiento posteriores al SFT, ni innovaciones técnicas propias más allá del propio ajuste QLoRA. La plantilla de chat empleada es la de estilo Qwen3 ChatML con etiquetas `<|im_start|>` y `<|im_end|>`, y se recomiendan los valores `temperature = 0.7`, `top_p = 0.9` y `repeat_penalty = 1.1` para inferencia.
+El resultado se exporta como GGUF cuantizado en Q4_K_M, que es un formato orientado a inferencia en CPU y GPU de consumo. El template de chat seguido es el estilo ChatML de Qwen3 (roles de sistema, usuario y asistente con tokens de inicio y fin), y el autor recomienda temperature = 0,7, top_p = 0,9 y repeat_penalty = 1,1 como valores por defecto. Una advertencia tecnica relevante del propio autor es que no se publican pesos safetensors fusionados, por lo que las rutas genericas de carga con `AutoModelForCausalLM` y las instrucciones auto-generadas para vLLM en la pagina de Hugging Face no funcionaran directamente sin una conversion previa del GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento general y respuesta a instrucciones, heredados del modelo base Qwen3-4B.
-- Generación de código y matemáticas básicas, presumiblemente conservadas del base aunque no verificadas en el checkpoint.
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada; dependerá de si el ajuste QLoRA preserva las capacidades del base.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: limitadas al inglés según la etiqueta `language: en`.
-- Capacidades especiales (thinking mode, visión, audio): no documentadas; el modelo base Qwen3-4B soporta modo de pensamiento con etiquetas think, pero no se confirma que el ajuste lo preserve.
+- Generacion de texto conversacional multi-turno en ingles.
+- Generacion de codigo: el propio autor muestra un ejemplo de funcion Python para validar direcciones de correo con expresiones regulares, con resultado equivalente al del modelo base pero mas conciso.
+- Explicacion tecnica de conceptos (el autor aporta como ejemplo el funcionamiento de una API REST entre frontend y backend).
+- Adopcion de una identidad propia ("NullAI", desarrollada por Nazish Ali) y de un proposito orientado a asistentes para desarrolladores, en lugar de la identidad Qwen/Alibaba del modelo base.
+- Template de chat ChatML al estilo Qwen3, apto para integraciones de chat estandar.
+- Soporte de tool calling, function calling, razonamiento en varios pasos, agentes, vision, audio o modo de razonamiento extendido: no disponible (no se documenta ninguna de estas capacidades en la informacion proporcionada).
+- Capacidades multilingues: limitadas al ingles declarado en la ficha.
 
 ## Casos de uso
 
-- Chat conversacional en local: el modelo puede ejecutarse con Ollama mediante `ollama run hf.co/nazish12/Null-Ai:Q4_K_M`, lo que permite probar un asistente conversacional en inglés sin depender de la nube y con un peso de 2,5 GB en disco.
-- Prototipado de ajustes QLoRA: sirve como referencia para desarrolladores que quieran replicar el pipeline de fine-tuning sobre Qwen3-4B con ultrachat_200k y comparar resultados cualitativos frente al base.
-- Asistente personal en equipos de gama media: al caber en GPUs de consumo con cuantización Q4_K_M, puede usarse como chatbot de escritorio para tareas de redacción y resumen en inglés.
-- Evaluación comparativa de cuantizaciones: al ser un GGUF Q4_K_M, permite medir degradación de calidad frente al modelo base en tareas conversacionales sencillas.
-- Educación y experimentación: útil en entornos docentes para ilustrar el flujo completo de fine-tuning con QLoRA, conversión a GGUF y despliegue con Ollama.
-- Generación de código asistida en inglés: aunque no está verificado, el modelo base Qwen3-4B tiene capacidades de código razonables; puede emplearse en tareas de autocompletado o generación de funciones simples siempre que se validen los resultados.
+- Asistente local de programacion en estaciones de trabajo: al estar en GGUF Q4_K_M y ocupar un repositorio de 2,5 GB, puede cargarse con Ollama (`ollama run hf.co/nazish12/Null-Ai:Q4_K_M`) y usarse como ayuda puntual para generar funciones, explicar fragmentos de codigo o comentar errores sin salir del equipo del desarrollador.
+- Generacion de snippets y utilidades de script: el ejemplo publicado (validacion de emails con `re`) ilustra un uso realista para tareas acotadas de una sola funcion, donde la respuesta concisa y sin documentacion puede encajar en pipelines de edicion rapida.
+- Explicacion tecnica de conceptos basicos para documentacion interna: el modelo responde en prosa estructurada y sin formato recargado, lo que encaja en glosarios o notas de onboarding para equipos junior.
+- Prototipado de bots conversacionales de dominio general en ingles: usando el template ChatML y los parametros recomendados, sirve para validar interfaces de chat antes de migrar a un modelo mayor.
+- Educacion y ejercicios de ajuste fino: su naturaleza experimental y su procedencia documentada (Qwen3-4B + QLoRA + 4.500 muestras + exportacion a GGUF) lo convierten en una referencia didactica reproducible para experimentos de fine-tuning ligero.
+- Integracion en herramientas de escritorio con llama.cpp o Ollama: el formato GGUF permite enchufarlo en interfaces locales (clientes de chat, plugins de editor) sin infraestructura de servidor.
+- Banco de pruebas de evaluacion cualitativa: util para demostrar como cambia el comportamiento (tono, verbosidad, identidad) al reajustar un modelo base con un dataset pequeno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se han ejecutado MMLU, GSM8K ni HumanEval sobre este checkpoint, y que las secciones de evaluación cualitativa están vacías a la espera de resultados reales.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica expresamente que no se han ejecutado evaluaciones formales (MMLU, GSM8K, HumanEval) sobre este checkpoint y ofrece solo comparaciones cualitativas antre/despues frente a Qwen/Qwen3-4B en tres prompts: identidad, generacion de codigo y explicacion tecnica.
+
+| Aspecto comparado | Qwen/Qwen3-4B | NullAI (Q4_K_M) |
+|---|---|---|
+| Identidad | Se identifica como Qwen, de Tongyi Lab (Alibaba) | Se identifica como NullAI, creado por Nazish Ali |
+| Generacion de codigo (validacion de email) | Mismo regex; incluye docstring, comentarios y ejemplo de uso; salida truncada por limite de generacion | Mismo regex; respuesta mas corta, sin docstring ni comentarios, con explicacion breve posterior |
+| Explicacion tecnica (API REST) | Usa encabezados, emoji y estructura en varias secciones; salida truncada | Prosa plana y estructurada, sin encabezados ni emoji, con ejemplo de envio de formulario |
+| Verbosidad | Alta en los tres ejemplos | Baja en los tres ejemplos |
+| Correccion | Equivalente en los ejemplos mostrados | Equivalente en los ejemplos mostrados |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5 a 3 GB con cuantización Q4_K_M (tamaño del repo 2,5 GB más overhead de contexto y KV cache).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4070 o superiores funcionan con holgura. En A100 o H100 el modelo queda sobredimensionado para la GPU.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM; también puede ejecutarse en CPU con llama.cpp u Ollama a velocidades moderadas.
-- Opciones de despliegue: Ollama (soporte oficial vía `hf.co/nazish12/Null-Ai:Q4_K_M`), llama.cpp y cualquier runtime compatible con GGUF. vLLM y Transformers no funcionan directamente porque el repo solo publica GGUF y no pesos safetensors fusionados; sería necesaria una conversión.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible como cifra publicada. El unico dato cuantitativo es el tamano del repositorio, 2,5 GB, correspondiente al unico fichero GGUF Q4_K_M; el peso en memoria al cargarlo sera del orden de ese tamano mas la memoria adicional de contexto (no documentada). El reconocimiento de parametros del repositorio no esta verificado, por lo que no conviene derivar de el el tamano real de los pesos.
+- GPU recomendadas: no se especifican en la informacion proporcionada. Un fichero GGUF de ese tamano es, en principio, carga viable en GPU de consumo, pero la ficha del autor no ofrece recomendaciones ni mediciones.
+- Compatibilidad con GPU de consumo: presumible por el formato y el tamano del fichero cuantizado, sin datos confirmados de latencia o tasa de generacion.
+- Opciones de despliegue: Ollama (comando perfilado en la model card), llama.cpp (nativo para GGUF). vLLM y AutoModelForCausalLM no funcionan directamente porque no hay pesos safetensors fusionados; el autor advierte que haria falta conversion previa. TGI no se menciona.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Null-Ai (nazish12) | ~4B | no disponible | GGUF Q4_K_M | Apache 2.0 | Ajuste QLoRA experimental sobre Qwen3-4B, solo inglés |
-| Qwen/Qwen3-4B | ~4B | no disponible en esta ficha | Safetensors y GGUF | Apache 2.0 | Modelo base oficial, multilingüe, con benchmarks publicados |
-| Llama 3.2 3B Instruct | ~3B | 128K (según documentación oficial de Meta) | Safetensors y GGUF | Llama 3.2 Community License | Alternativa ligera con amplio soporte de ecosistema |
-| Phi-3.5-mini-instruct | ~3,8B | 128K (según documentación de Microsoft) | Safetensors y GGUF | MIT | Buen rendimiento en razonamiento y código en inglés |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| NullAI (Qwen3-4B + QLoRA) | ~4B | no disponible | Sin benchmarks formales; solo comparativa cualitativa (3 prompts) | Apache 2.0 | GGUF Q4_K_M | Experimental, solo ingles, ~4,5K muestras |
+| Qwen/Qwen3-4B (modelo base) | ~4B | no disponible en la informacion proporcionada | No se aportan resultados en la informacion proporcionada | Apache 2.0 | Safetensors (no confirmado en esta ficha) | Modelo original del que deriva; identidad Qwen/Alibaba |
+| Qwen3 de mayor tamano (familia) | no disponible | no disponible | no disponible | no disponible | no disponible | Solo se cita la familia en la documentacion, sin datos verificables |
 
-Null-Ai se posiciona como una variante experimental del propio Qwen3-4B; frente al base no aporta mejoras documentadas y pierde el multilingüismo declarado, por lo que en la práctica el modelo oficial Qwen3-4B es la referencia natural para comparar.
+No hay en la informacion proporcionada resultados numericos ni especificaciones de terceros modelos comparables, por lo que la comparativa se limita al modelo base y no permite concluir sobre ventajas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como experimental por el propio autor; no hay benchmarks ni evaluaciones cualitativas completadas.
-- Entrenado sobre unas 4.500 muestras, un volumen reducido que puede provocar sobreajuste al estilo de ultrachat_200k y degradar capacidades del base (código, matemáticas, multilingüismo).
-- Solo soporta inglés según la etiqueta de idioma, aunque el modelo base es multilingüe; el ajuste puede haber reducido esa cobertura.
-- Riesgo de alucinación no cuantificado; al no haber evaluación, no se puede estimar su fiabilidad en producción.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B también es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- No se distribuyen pesos safetensors fusionados; usar con vLLM o Transformers requiere conversión previa desde GGUF.
-- El recuento de parámetros está sin verificar según Hugging Face; no debe inferirse VRAM ni tamaño real a partir de esa cifra.
-- La model card contiene secciones de ejemplo sin rellenar ("<paste response>"), lo que refuerza que el modelo no ha sido validado cualitativamente.
+- Checkpoint marcado por el propio autor como experimental, con conjunto de entrenamiento muy pequeno (~4.500 muestras), lo que limita la generalizacion frente al modelo base.
+- Ausencia total de benchmarks formales: no hay evidencia cuantitativa de mejora ni de no regresion en razonamiento, matematicas o codigo.
+- Solo ingles declarado; el comportamiento en castellano u otros idiomas no esta documentado ni verificado.
+- Longitud de contexto no documentada: no debe asumirse la del modelo base sin consultarlo.
+- Riesgo de alucinacion: al no haber datos de evaluacion, no se puede descartar; el ajuste con un dataset pequeno de conversacion general tiende a degradar el conocimiento factual del modelo base.
+- Identidad reescrita: el modelo afirma ser NullAI y haber sido creado por Nazish Ali; esto puede provocar respuestas inconsistentes sobre su procedencia si se le pregunta por su origen en contextos distintos.
+- No se publican adaptadores LoRA ni pesos safetensors fusionados: la reproducibilidad del ajuste no esta garantizada y el despliegue con servidores de alto rendimiento (vLLM) requiere conversion manual.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-4B y del dataset HuggingFaceH4/ultrachat_200k antes de redistribuir derivados, dado que la ficha no detalla la procedencia exacta de las 4.500 muestras ("sourced/sampled with reference to").
+- Solo se ha publicado una cuantizacion (Q4_K_M), lo que limita las opciones de equilibrio precision/memoria.
+- El recuento de parametros del repositorio no esta verificado; no debe usarse para estimar pesos ni VRAM.
+- Metricas de adopcion muy bajas en Hugging Face (731 descargas, 1 like), lo que sugiere poco uso comunitario y poca validacion externa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nazish12/Null-Ai
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo en Hugging Face: https://huggingface.co/nazish12/Null-Ai
+- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
 - Dataset de referencia: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Documentación de Ollama: https://ollama.com
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ejecucion con Ollama: `ollama run hf.co/nazish12/Null-Ai:Q4_K_M`
+- Pagina de vLLM referenciada desde la ficha (no operativa sin conversion previa): https://huggingface.co/nazish12/Null-Ai?local-app=vllm

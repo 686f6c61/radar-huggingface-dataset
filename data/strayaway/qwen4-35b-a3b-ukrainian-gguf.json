@@ -31,12 +31,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 624,
+  "downloads_30d": 632,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 72959775008,
-  "storage_human": "73.0 GB",
+  "storage_bytes": 37438672992,
+  "storage_human": "37.4 GB",
   "context_length": 1048576,
   "base_model": "Qwen/Qwen4-35B-A3B, strayaway/Qwen4-35B-A3B-Ukrainian-LoRA",
   "formats": [

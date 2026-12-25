@@ -49,9 +49,15 @@
   "benchmarks": [
     {
       "task": "Image Classification",
-      "dataset": "imagefolder",
+      "dataset": "Mango Pest Dataset",
       "metric": "Accuracy",
-      "value": 0.8543689320388349
+      "value": 0.8544
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "Mango Pest Dataset",
+      "metric": "Macro F1",
+      "value": 0.8753
     }
   ],
   "sources": []

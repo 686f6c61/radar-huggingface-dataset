@@ -44,5 +44,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "NBC News - Breaking Headlines and Video Reports on World, U.S.",
+      "url": "https://www.nbcnews.com/",
+      "snippet": "Go to NBCNews.com for breaking news, videos, and the latest top stories in world news, business, politics, health and pop culture."
+    },
+    {
+      "title": "Latest News: Breaking Headlines and Video on Today's Top Stories | NBC News",
+      "url": "https://www.nbcnews.com/latest-stories",
+      "snippet": "Get the latest top news stories and updates from NBCNews.com. Find videos and articles on the latest top US and world news stories."
+    }
+  ]
 }

@@ -2,103 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-miFP4v2-GGUF es una cuantizacion de 4 bits del modelo Qwen4-35B-A3B, un transformer de tipo mixture-of-experts (MoE) desarrollado por Qwen y publicado en formato FP8. Esta version concreta la produce el usuario hugo74130 y emplea miFP4 v2, un formato de cuantizacion personalizado disenado especificamente para la GPU AMD Instinct MI50, que carece de hardware FP8/FP4 y depende de productos escalares int8 para acelerar la inferencia.
+Qwen4-35B-A3B-miFP4v2-GGUF es una cuantizacion comunitaria en 4 bits del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario hugo74130 el 21 de diciembre de 2026. El modelo base emplea una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, aunque estos datos provienen del nombre del modelo y no han sido verificados de forma independiente en esta ficha. La cuantizacion usa el formato propietario miFP4 en su version v3 (con GPTQ en expertos enrutados y proyecciones de atencion), disenado especificamente para la GPU AMD Instinct MI50, a la que le faltan unidades hardware para FP8 y FP4.
 
-El modelo base declara 56.376.690.561 parametros totales en los metadatos del Hub y una arquitectura MoE con 35B de parametros nominales y 3B activos por token (segun la nomenclatura A3B). El repositorio ocupa 41,2 GB, de los cuales 19,5 GB corresponden a una tabla de n-gramas que permanece en RAM del sistema; los pesos de los expertos enrutados se almacenan en miFP4 v2 (4,25 bits por peso) con correccion de error GPTQ, mientras que atencion, experto compartido, embeddings y capa de salida usan mayoritariamente Q8_0.
-
-Su relevancia practica es acotada pero concreta: ofrece una via para ejecutar un modelo MoE de gran tamano en GPUs MI50 de 32 GB con 54-65 tokens por segundo, algo que el ecosistema llama.cpp estandar no permite porque el formato miFP4 v2 no esta integrado y requiere aplicar tres parches al codigo fuente. No es un modelo nuevo ni un fine-tune, sino una cuantizacion comunitaria no afiliada a Qwen.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo MoE de 35.000 millones de parametros en una unica MI50 de 32 GB con 167 tokens por segundo en pruebas puntuales, ademas de incluir la capa MTP (multi-token prediction) para decodificacion especulativa. El repositorio pesa 83,1 GB, con un archivo Basalt de 41,9 GB del que unos 19,5 GB corresponden a una tabla de n-gramas. La model card advierte de forma explicita que estos pesos no cargan en llama.cpp ni en versiones oficiales de Basalt, y que requieren una bifurcacion especifica del motor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con capa MTP para decodificacion especulativa |
-| Parametros totales | 56.376.690.561 (metadatos del Hub); denominacion comercial 35B |
-| Parametros activos | 3B (segun nomenclatura A3B del nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | miFP4 v2 (4,25 bits por peso en expertos enrutados, con imatrix y GPTQ), Q8_0 en atencion, experto compartido, embeddings y salida, F32 en router y normas, FP8 en tabla de n-gramas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE), transformador denso con expertos enrutados; cuantizacion miFP4 + GPTQ (segun model card) |
+| Parametros totales | 35.000 millones (segun nombre del modelo; no verificado) |
+| Parametros activos | 3.000 millones (segun nombre del modelo; no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | miFP4 v3 (4,25 bits por peso), GPTQ en expertos enrutados y proyecciones de atencion; bloques de 32 pesos sobre rejilla no lineal IQ4_NL, 1 byte de escala por bloque, superbloques de 256 pesos en 136 bytes |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (variante miFP4 v2 propietaria, no compatible con llama.cpp estandar) |
+| Formato de pesos | Basalt (formato propietario de esta cuantizacion, derivado de GGUF); no compatible con llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture-of-experts de Qwen con 56.376 millones de parametros totales y 3B activos por token. Esta cuantizacion se genero directamente desde la version oficial FP8 (Qwen/Qwen4-35B-A3B-FP8), sin pasar por un intermedio de 16 bits, y se convirtio a GGUF. El proceso de cuantizacion aplico una matriz de importancia (imatrix) calibrada sobre datos de chat, codigo y llamadas a herramientas, y anadio correccion de error GPTQ sobre los expertos enrutados. No se elimino ningun experto.
+El modelo base Qwen4-35B-A3B sigue una arquitectura de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token, segun el identificador del repositorio. Esta cuantizacion se genero directamente a partir de la version oficial en FP8 (Qwen/Qwen4-35B-A3B-FP8), sin pasar por un intermedio de 16 bits, y se convirtio primero a GGUF y despues al formato Basalt. La torre de vision fue eliminada, por lo que el resultado es exclusivamente de texto. No se elimino ningun experto del modelo original.
 
-El formato miFP4 v2 organiza los pesos en bloques de 32 pesos a 4 bits sobre la rejilla no lineal IQ4_NL, con un byte de escala por bloque (signo y exponente log2 en pasos de 1/4) y ocho bloques empaquetados en un superbloque de 136 bytes para 256 pesos, de modo que las lecturas quedan alineadas. Los pesos se decodifican a int8 mediante tabla de consulta para aprovechar el producto escalar int8 rapido de la MI50. La torre de vision se excluyo: el modelo es solo texto. Se incluye la capa MTP (multi-token prediction) para decodificacion especulativa. Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+La innovacion tecnica principal es el formato miFP4 v3: bloques de 32 pesos en 4 bits sobre la rejilla no lineal IQ4_NL, con un byte de escala por bloque consistente en un signo y un exponente en log2 con pasos de 1/4. Ocho bloques se empaquetan en un superbloque de 136 bytes (256 pesos) para alinear las lecturas. Los pesos se decodifican a int8 mediante tabla de consulta para aprovechar el producto punto int8 rapido de la MI50, dado que esa GPU carece de soporte hardware para FP8 y FP4. La matriz de importancia (imatrix) se calibro sobre datos de chat, codigo y llamadas a herramientas. Se incluye la capa MTP para decodificacion especulativa. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional (pipeline text-generation, tag conversational).
-- Razonamiento y generacion de codigo, inferidos del calibrado de la imatrix sobre chat, codigo y llamadas a herramientas.
-- Soporte de llamadas a herramientas (tool calling), indicado por la calibracion sobre tool calls y por el uso de `--jinja` en el servidor de ejemplo.
-- Decodificacion especulativa mediante la capa MTP incluida, con hasta 1 token borrador en la configuracion documentada.
-- Capacidades multilingues: no disponibles (el campo de idiomas del Hub esta vacio).
-- Vision: no incluida, el modelo es solo texto.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explicitamente en la model card.
+- Generacion de texto en modo unicamente texto (la torre de vision fue retirada).
+- Razonamiento y resolucion de problemas generales, derivado del modelo base Qwen4-35B-A3B (no verificado de forma independiente en esta cuantizacion).
+- Generacion de codigo: la evaluacion HumanEval+ reportada obtiene 77,4% pass@1, lo que la situa en un rango util para tareas de completado de codigo.
+- Probable soporte de llamadas a funciones y uso de herramientas, ya que la model card indica que la imatrix se calibro sobre llamadas a herramientas; no se confirma si el modelo base expone una API concreta de function calling.
+- Decodificacion especulativa mediante la capa MTP incluida en los pesos, activable en la bifurcacion de Basalt.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo vision y audio: no disponibles (la torre de vision fue eliminada).
 
 ## Casos de uso
 
-- Inferencia local en AMD Instinct MI50: el caso de uso principal del formato. Permite ejecutar un MoE de 56B parametros totales en una MI50 de 32 GB con 54 tokens/s sin decodificacion especulativa y 65 tokens/s con MTP y un token borrador, gracias a que los expertos se decodifican a int8 y aprovechan el producto escalar int8 de la GPU.
-- Servidor de chat en produccion con llama-server: el repositorio incluye instrucciones concretas para compilar llama.cpp en el commit 80d05b1e6 con los parches y lanzar `llama-server` con `-ngl 999 -c 8192 -np 1 --jinja`, lo que permite un endpoint compatible con la API de chat y con soporte de plantillas Jinja para tool calling.
-- Despliegue hibrido GPU+CPU en GPUs de gama media: con `--n-cpu-moe 99` los expertos se mantienen en RAM y se reduce el numero hasta llenar la VRAM. El autor reporta 59 tokens/s en una RTX 5070 de 12 GB con un EPYC 7302, lo que hace viable el modelo en equipos consumer con CPU potente.
-- Evaluacion comparativa de cuantizaciones: el repositorio publica metricas KLD frente a los pesos FP8 (0,0405 de KLD medio y 93,5% de mismo token top), utiles para decidir entre miFP4 v2 con GPTQ, miFP4 v2 sin GPTQ, NVFP4 o Q3 en funcion del presupuesto de VRAM.
-- Investigacion sobre formatos de cuantizacion no estandar: los parches `0002-mifp4-type.patch`, `0003-mifp4v2-aligned.patch` y `0009-mifp4v2-cpu-avx2.patch` sirven como referencia reproducible para implementar tipos de bloque personalizados en ggml.
-- Prototipado de decodificacion especulativa con MTP: la capa MTP incluida permite medir el impacto de la decodificacion especulativa en un MoE cuantizado a 4 bits, con un incremento reportado de 54 a 65 tokens/s en MI50.
+- Completado de codigo en entornos de desarrollo local: el modelo alcanza un 77,4% en HumanEval+, lo que permite su uso como asistente de autocompletado en editores integrados y en revision de codigo sobre hardware AMD de gama media, gracias a que solo activa 3.000 millones de parametros por token.
+- Despliegue en una unica GPU MI50 de 32 GB: el archivo Basalt de 41,9 GB cabe en un MI50 (con parte de la tabla de n-gramas en memoria del sistema), y la model card reporta 167 tokens por segundo en una respuesta de 995 tokens, lo que lo hace adecuado para aplicaciones interactivas de generacion en ese hardware.
+- Prototipado de agentes de razonamiento con decodificacion especulativa: la inclusion de la capa MTP y la calibracion sobre llamadas a herramientas permiten integrar el modelo en bucles de agente, siempre que la aplicacion use la bifurcacion de Basalt y no llama.cpp.
+- Evaluacion de codigo en CI/CD ligado a hardware NVIDIA Blackwell: la model card recoge 129 y 136 tokens por segundo en una RTX 5070 de 12 GB con el resto de expertos en CPU, lo que permite usar el modelo en pipelines de revision de codigo en maquinas de gama media.
+- Comparacion de estrategias de cuantizacion en investigacion: el formato miFP4 v3 puede compararse con la version NVFP4 o con miFP4 v2 en terminos de KLD (0,0446 frente a 0,0377) para estudiar el impacto de la cuantizacion en modelos MoE.
+- Servicio de texto en ingles o multilingue en local (si el modelo base lo soporta): con el chat como parte de la calibracion de imatrix, es razonable su uso en asistentes locales de conversacion, aunque la informacion de idiomas no esta disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor indica explicitamente que no se ejecutaron benchmarks de tareas. Los unicos datos publicados son de fidelidad de cuantizacion (KLD frente a FP8 sobre 8 fragmentos de 2.048 tokens no usados en calibracion) y de velocidad:
+Resultados de HumanEval+ reportados por el autor (164 problemas, lm-evaluation-harness, greedy, raw completion, RTX 5070):
 
-| Cuantizacion | Tamano | KLD medio | KLD 99% | Mismo token top |
-|---|---:|---:|---:|---:|
-| miFP4 v2 + GPTQ (este repo) | 41,2 GB | 0,0405 | 0,503 | 93,5% |
-| miFP4 v2 sin GPTQ | 41,2 GB | 0,0454 | 0,604 | 92,7% |
-| NVFP4 (build del autor) | 42,2 GB | 0,0775 | 1,003 | 90,1% |
-| Q3 (build del autor) | 37,2 GB | 0,1077 | 1,251 | 88,7% |
+| Modelo | Motor | pass@1 | Margen 95% |
+|---|---:|---:|---:|
+| miFP4 v3 + MTP (este repo) | Bifurcacion Basalt mi50 | 77,4% | ± 6,4 |
+| Qwen4-35B-A3B NVFP4 | Basalt v0.10.0 | 73,2% | ± 6,8 |
 
-| Hardware | Configuracion | Velocidad |
-|---|---|---:|
-| 1x MI50 32 GB | sin decodificacion especulativa | 54 t/s |
-| 1x MI50 32 GB | MTP, 1 token borrador | 65 t/s |
-| RTX 5070 12 GB + EPYC 7302 | algunos expertos en CPU | 59 t/s |
+El autor advierte que los margenes se solapan y que 127 aciertos frente a 120 no prueban que v3 sea mejor.
 
-El autor advierte que el conjunto de prueba es pequeno y que las cifras de MI50 provienen de ejecuciones unicas.
+Fidelidad respecto al original (8 fragmentos retenidos de 2048 tokens, llama.cpp, referencia FP32 exacta; menor KLD es mejor):
+
+| Cuantizacion | KLD medio | Mismo token top |
+|---|---:|---:|
+| miFP4 v3 (este repo) | 0,0446 | 92,7% |
+| miFP4 v2 + GPTQ | 0,0377 | 93,6% |
+
+Velocidad:
+
+| Hardware | Ajuste | Velocidad |
+|---|---:|---:|
+| 1× MI50 32 GB | MTP, respuesta de 995 tokens | 167 t/s |
+| RTX 5070 12 GB, resto de expertos en CPU | sin MTP, dos respuestas cortas | 129 y 136 t/s |
+
+No se han publicado resultados de MMLU, GSM8K u otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: en una GPU de 32 GB cabe todo excepto la tabla de n-gramas (19,5 GB que residen en RAM del sistema); el resto de pesos ocupa aproximadamente 21,7 GB. En GPUs menores, los expertos pueden residir en RAM con `--n-cpu-moe`.
-- GPU recomendadas: AMD Instinct MI50 de 32 GB (objetivo del formato, backend HIP con `-DGPU_TARGETS=gfx906`), NVIDIA con backend CUDA (el autor reporta RTX 5070 de 12 GB combinada con CPU).
-- Cabe en GPU consumer: si, en configuracion hibrida GPU+CPU; en una RTX 5070 de 12 GB con EPYC 7302 se obtienen 59 tokens/s dejando parte de los expertos en RAM.
-- Opciones de despliegue: exclusivamente llama.cpp compilado en el commit 80d05b1e6 con los parches del repositorio y `llama-server`. Solo estan parcheados los backends CUDA, HIP y CPU; Vulkan, Metal y SYCL no estan soportados. vLLM, Ollama y TGI no son compatibles con este formato.
-- Latencia y throughput: 54 tokens/s sin especulacion y 65 tokens/s con MTP (1 token borrador) en MI50; 59 tokens/s en RTX 5070 con expertos parciales en CPU. No se reportan metricas de latencia de primer token.
+- VRAM estimada para inferencia: el archivo Basalt ocupa 41,9 GB, de los cuales unos 19,5 GB son tabla de n-gramas; no se indica una cifra de VRAM minima verificada.
+- GPU recomendadas: AMD Instinct MI50 (32 GB) para el formato miFP4; NVIDIA RTX 5070 (12 GB) con el resto de expertos en CPU segun la model card; chips NVIDIA Blackwell de la serie RTX 50 para compilar Basalt.
+- Viabilidad en GPU de consumo: si, con una RTX 5070 12 GB colocando el resto de expertos en CPU; no hay datos para otras GPU de consumo.
+- Opciones de despliegue: bifurcacion Basalt (rama `mi50`, servidor `basalt serve`, puerto 8081); no es compatible con llama.cpp ni con versiones oficiales de Basalt.
+- Latencia y rendimiento: 167 t/s en MI50 32 GB con MTP (una ejecucion de 6 segundos, con la tarjeta a 86 °C y aun calentandose, por lo que el rendimiento sostenido es desconocido); 129 y 136 t/s en RTX 5070 12 GB con expertos en CPU. En la MI50 la mayor parte de la mejora procede del motor: los mismos pesos en IQ4_XS rinden a la misma velocidad.
+- Advertencia de temperatura: la model card recomienda vigilar la temperatura de la MI50 (la tarjeta alcanzo 86 °C en la prueba).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato y disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-miFP4v2-GGUF | 56,4B totales, 3B activos | no disponible | KLD 0,0405 frente a FP8; 54-65 t/s en MI50 | Apache 2.0 | GGUF miFP4 v2, requiere parches; 39 descargas |
-| Qwen4-35B-A3B-FP8 (base) | 56,4B totales, 3B activos | no disponible | Referencia de calidad | Apache 2.0 | FP8 oficial, no ejecutable en MI50 sin hardware FP8 |
-| miFP4 v2 sin GPTQ (mismo autor) | 56,4B totales, 3B activos | no disponible | KLD 0,0454; 92,7% mismo token top | Apache 2.0 | GGUF miFP4 v2, 41,2 GB |
-| NVFP4 (build del autor) | 56,4B totales, 3B activos | no disponible | KLD 0,0775; 90,1% mismo token top | Apache 2.0 | 42,2 GB, orientado a hardware NVIDIA FP4 |
-| Q3 (build del autor) | 56,4B totales, 3B activos | no disponible | KLD 0,1077; 88,7% mismo token top | Apache 2.0 | 37,2 GB, menor huella de VRAM |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Qwen4-35B-A3B miFP4 v3 (este repo) | 35B totales / 3B activos (no verificado) | No disponible | HumanEval+ 77,4%; KLD 0,0446 | Apache 2.0 | Hugging Face, requiere Basalt mi50 |
+| Qwen4-35B-A3B NVFP4 | 35B totales / 3B activos | No disponible | HumanEval+ 73,2% | Apache 2.0 | Basalt v0.10.0, para NVIDIA |
+| Qwen4-35B-A3B-FP8 | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| miFP4 v2 + GPTQ | 35B totales / 3B activos | No disponible | KLD 0,0377 (mejor que v3) | Apache 2.0 | Ya no se publica en este repositorio |
 
 ## Limitaciones y advertencias
 
-- No carga en llama.cpp estandar ni en aplicaciones construidas sobre el: requiere compilar el commit 80d05b1e6 con los parches `0002-mifp4-type.patch` y `0003-mifp4v2-aligned.patch` (el tercero, `0009-mifp4v2-cpu-avx2.patch`, es opcional para acelerar expertos en CPU AVX2).
-- Solo estan soportados los backends CUDA, HIP y CPU; Vulkan, Metal y SYCL no funcionan.
-- La tabla de n-gramas de 19,5 GB permanece en RAM del sistema, por lo que se necesita memoria del host ademas de la VRAM.
-- Sin torre de vision: no procesa imagenes.
-- Sin datos de benchmarks de tareas: la calidad solo esta medida con KLD sobre 8 fragmentos de 2.048 tokens, un conjunto pequeno y sin evaluacion de tareas downstream.
-- Las cifras de velocidad en MI50 provienen de ejecuciones unicas, no de medias repetidas.
-- Sesgos conocidos, riesgo de alucinacion y limitaciones de contexto o idioma: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0, la misma que el modelo original, con fichero LICENSE y sumas de comprobacion en `Custom-MIFP4V2-GPTQ/SHA256SUMS`.
-- Es una cuantizacion comunitaria no afiliada ni respaldada por Qwen; el modelo tiene 39 descargas y 0 likes, por lo que la validacion de la comunidad es practicamente nula.
-- El calibrado de la imatrix se hizo sobre chat, codigo y llamadas a herramientas, de modo que el comportamiento en otros dominios puede degradarse mas que en esos tres.
+- Compatibilidad: la model card avisa de que este archivo no carga en llama.cpp ni en versiones oficiales de Basalt; se necesita la bifurcacion Colloseus-Core/basalt rama mi50.
+- Formato propietario: miFP4 v3 solo esta implementado en esa bifurcacion, lo que ata la produccion a un motor mantenido por la comunidad.
+- Sesgos: no se ha documentado ningun analisis de sesgos para esta cuantizacion ni para el modelo base en la informacion proporcionada.
+- Riesgo de alucinacion: no se aportan datos especificos, pero la cuantizacion a 4 bits (KLD 0,0446, 92,7% mismo token top) introduce una deriva medible frente al FP32 exacto.
+- Idiomas: no se documenta la lista de idiomas soportados ni su calidad.
+- Vision: eliminada; no se puede usar para tareas de imagen.
+- Rendimiento: los datos de velocidad de la MI50 corresponden a una unica ejecucion de 6 segundos con la tarjeta calentandose a 86 °C; no hay dato de rendimiento sostenido ni de latencia en carga real.
+- Licencia: Apache 2.0 (igual que el original); la model card indica que el checksum esta en `MIFP4V3-MTP-Basalt/SHA256SUMS`. No se indican restricciones adicionales para uso comercial.
+- Tamano del repositorio: 83,1 GB, sensiblemente mayor que el archivo Basalt de 41,9 GB, lo que complica el despliegue en disco.
+- Numero de parametros: el recuento de parametros no ha sido verificado; los valores 35B/3B proceden del nombre del modelo y deben comprobarse antes de planificar capacidad de hardware.
+- Cuantizacion comunitaria: no esta afiliada ni respaldada por Qwen; la calidad debe validarse en el caso de uso concreto antes de llevarla a produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hugo74130/Qwen4-35B-A3B-miFP4v2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Version FP8 del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- llama.cpp (commit 80d05b1e6): https://github.com/ggml-org/llama.cpp
+- Bifurcacion Basalt (rama mi50): https://github.com/Colloseus-Core/basalt/tree/mi50
+- Documentacion de instalacion en MI50: https://github.com/Colloseus-Core/basalt/blob/mi50/docs/mi50.md

@@ -2,111 +2,107 @@
 
 ## Resumen
 
-`vifhlab/distilcamembert-ha-intents-fr` es un clasificador de intenciones en frances disenado para controlar una casa conectada mediante frases libres, sin depender de la nube ni de un modelo de lenguaje grande. Lo desarrolla el usuario vifhlab y se publica bajo licencia MIT. El modelo recibe una frase corta (por ejemplo, "allume la lampe du salon" o "quelle temperature fait-il dans le bureau ?") y la asigna a una de 53 intenciones, devolviendo ademas una puntuacion de confianza.
+`distilcamembert-ha-intents-fr` es un modelo de clasificación de texto en francés desarrollado por vifhlab, especializado en reconocer 53 intenciones domóticas (encendido, apagado, consultas de estado, etc.) a partir de frases cortas dirigidas a un asistente de hogar. Se trata de un ajuste fino de `cmarkea/distilcamembert-base`, un modelo CamemBERT destilado de 68 millones de parámetros y 6 capas, pensado para funcionar íntegramente en CPU sin depender de la nube ni de un modelo de lenguaje grande.
 
-Esta construido sobre `cmarkea/distilcamembert-base`, un modelo CamemBERT destilado de 6 capas y 68,1 millones de parametros, afinado especificamente para la tarea de clasificacion de intenciones en el ambito de la domotica. Su relevancia actual radica en que permite ejecutar comprension de lenguaje natural en local sobre hardware muy modesto: el autor reporta entre 2 y 6 milisegundos por frase en un servidor x86 y estima decenas de milisegundos en un Raspberry Pi, con un consumo de memoria que va de los 140 MB (version pequena int8) a los 383 MB (version completa fp32).
+El modelo resuelve un problema concreto: la clasificación rápida y local de comandos en francés para integrarse en Home Assistant, a través del proyecto `assist-fr-offline`. Su relevancia actual radica en la combinación de tamaño reducido, latencia muy baja (entre 2 y 6 ms por frase en servidor x86) y distribución en formatos PyTorch y ONNX (fp32, fp16 e int8), lo que permite ejecutarlo en dispositivos de recursos limitados como un Raspberry Pi.
 
-El proyecto forma parte de una familia de seis variantes (completa y pequena, en fp32, fp16 e int8) orientadas a Home Assistant, con el objetivo declarado de ofrecer inferencia sin nube y sin GPU. La model card advierte explicitamente de que el modelo clasifica frases pero no decide por si solo acciones sobre la casa, por lo que la aplicacion que lo integra debe anadir sus propias salvaguardas.
+No genera texto ni localiza dispositivos: únicamente asigna una de las 53 etiquetas de intención con una puntuación de confianza. El programa que lo invoca debe encargarse de extraer el dispositivo, la habitación o el valor, y de aplicar sus propias comprobaciones de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (CamemBERT destilado, 6 capas) |
+| Arquitectura | Transformers (CamemBERT destilado, 6 capas) |
 | Parametros totales | 68.135.477 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, int8 (ONNX Runtime) |
-| Idiomas soportados | frances (fr) |
+| Longitud de contexto | no disponible; el ejemplo de inferencia trunca a 64 tokens |
+| Tipos de cuantizacion | fp32, fp16 (ONNX) e int8 (repositorio separado) |
+| Idiomas soportados | fr (francés) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch), ONNX (fp32 y fp16); int8 en repositorio aparte |
+| Formato de pesos | safetensors, ONNX (fp32 y fp16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de `cmarkea/distilcamembert-base`, un encoder tipo RoBERTa/CamemBERT destilado con 6 capas y 68 millones de parametros. La tarea es de clasificacion de secuencias (`text-classification`) sobre 53 clases de intencion relacionadas con domotica y Home Assistant. El pipeline declarado en el Hub es `text-classification` y la libreria es `transformers`.
+El modelo parte de `cmarkea/distilcamembert-base`, un CamemBERT destilado con 68 millones de parámetros y 6 capas, y se ajusta para la tarea de clasificación de intenciones sobre el conjunto de datos `vifhlab/ha-intents-fr`. La salida es una capa de clasificación de 53 clases, una por intención, con una puntuación de confianza entre 0 y 1.
 
-Los datos de entrenamiento y evaluacion proceden del dataset `vifhlab/ha-intents-fr`, cuyo split de test comprende 5.022 frases repartidas en siete conjuntos de prueba. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; en un modelo de clasificacion de este tipo lo habitual es un ajuste supervisado con entropia cruzada, pero no se especifica en la informacion disponible. Como innovacion practica, el autor publica variantes cuantizadas en ONNX (fp16 e int8) y una version destilada de 4 capas, con el criterio de que ninguna version alligera pierda mas de un punto de exactitud ni introduzca mas errores de seguridad que el modelo completo.
+Los detalles concretos del proceso de entrenamiento (número de tokens, composición exacta del dataset más allá de las 5.022 frases de test en siete conjuntos, uso de RLHF o DPO, hiperparámetros) no están disponibles en la información proporcionada. Como innovación práctica, el modelo se distribuye en una variante int8 para ONNX Runtime y una variante pequeño destilada de 4 capas en repositorios separados, que reducen el tamaño hasta 69 MB y mantienen una precisión de 98,0 % frente al 98,1 % del modelo completo.
 
 ## Capacidades
 
-- Clasificacion de intenciones en frances en 53 clases orientadas a domotica (luces, persianas, temperatura, puertas, alarmas, modos, etc.).
-- Salida con puntuacion de confianza por clase, util para umbrales y salvaguardas.
-- Procesamiento de frases cortas de lenguaje natural, no de documentos largos.
-- Ejecucion en CPU sin GPU, con latencias de milisegundos en x86 y decenas de milisegundos estimadas en Raspberry Pi.
-- Formatos de despliegue multiples: PyTorch (`safetensors`) y ONNX (fp32, fp16, int8).
-- No dispone de generacion de texto, tool calling, razonamiento multi-paso, vision ni audio: es un clasificador puro.
-- Capacidad multilingue limitada al frances; no se declaran otros idiomas.
+- Clasificación de texto en francés: asigna una de 53 intenciones domóticas a una frase corta, con puntuación de confianza.
+- Reconocimiento de comandos de hogar: encendido y apagado de dispositivos, apertura y cierre de persianas, consultas de temperatura y estado.
+- Detección fuera de dominio: frases que no corresponden a ninguna intención (por ejemplo, crear un temporizador) se clasifican como `unknown`.
+- Inferencia local en CPU sin servicios en la nube ni modelos de lenguaje grandes.
+- Ejecución en dos formatos: PyTorch (safetensors) y ONNX Runtime (solo requiere `onnxruntime`, `tokenizers`, `numpy` y `huggingface_hub`).
+- No realiza extracción de entidades: no identifica dispositivo, habitación ni valor numérico.
+- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Control por voz de Home Assistant: el modelo recibe la transcripcion de una frase corta ("ferme les volets de la chambre") y devuelve la intencion con confianza, que el sistema de automatizacion traduce en una accion concreta sobre las entidades.
-- Asistentes domoticos locales sin nube: al ejecutarse en CPU con 140-383 MB de memoria, permite montar un asistente de voz privado en un Raspberry Pi o en un mini-PC sin enviar audio ni texto a servicios externos.
-- Enrutado de comandos en pipelines de automatizacion: actua como primer clasificador que decide si una frase corresponde a una accion de casa, una consulta de estado o una intencion no soportada, antes de invocar logica adicional.
-- Consultas de estado en lenguaje natural: frases como "est-ce que le portail est ferme ?" o "quelle temperature fait-il dans le bureau ?" se clasifican en intenciones de consulta que el sistema responde leyendo el estado de las entidades.
-- Sistemas empotrados y dispositivos con recursos limitados: la variante `small-int8` (54 MB, 140 MB en servicio) cabe en dispositivos ARM con poca RAM y ofrece latencias estimadas de 6-10 ms por frase en Raspberry Pi 5.
-- Filtrado previo en asistentes conversacionales: como clasificador rapido y barato, puede descartar o etiquetar frases antes de pasarlas a un LLM mayor, reduciendo coste y latencia en el camino critico.
-- Evaluacion y benchmarking de clasificadores de intenciones en frances: el dataset `vifhlab/ha-intents-fr` y las seis variantes publicadas sirven como referencia reproducible para comparar cuantizacion y destilacion en tareas de domotica.
+- **Asistente de voz domótico local en Home Assistant:** el modelo clasifica la frase transcrita en una intención (`turn_on`, `close`, `query_temperature`) y la integración `assist-fr-offline` recupera el dispositivo y la habitación para ejecutar la acción. Es adecuado por su latencia de 2 a 6 ms en CPU y su tamaño de 68 millones de parámetros.
+- **Raspberry Pi como centro de control sin conexión:** desplegando la variante ONNX int8 (69 MB) se pueden procesar comandos en un dispositivo de bajo consumo sin depender de API externas ni conexión permanente.
+- **Control domótico por texto en aplicaciones móviles:** integrar el modelo en una app para interpretar comandos escritos en francés y traducirlos en llamadas a la API del sistema domótico, aplicando el programa las comprobaciones de seguridad antes de actuar.
+- **Enrutamiento de peticiones a acciones predefinidas:** usar la etiqueta de intención como primer eslabón de una pipeline que decide si la petición es una acción directa (`turn_on`, `turn_off`), una consulta (`query_temperature`) o queda fuera de dominio (`unknown`).
+- **Sistemas de accesibilidad para personas con movilidad reducida:** transcripción a texto y clasificación de comandos breves para controlar persianas, luces o portón de forma local y con baja latencia.
+- **Procesamiento por lotes de registros de comandos:** clasificar grandes conjuntos de frases históricas para analizar qué intenciones se usan con más frecuencia, aplicando un análisis de la confianza devuelta para filtrar las predicciones dudosas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados):
+Datos declarados por el autor (sin verificación independiente) sobre el conjunto de test `vifhlab/ha-intents-fr`, compuesto por siete conjuntos de test y 5.022 frases:
 
 | Metrica | Valor |
 |---|---|
 | Exactitud (accuracy) | 98,15 % |
 | F1 macro (53 intenciones) | 98,39 % |
-| Frases correctas sobre 5.022 | 4.929 (98,1 %) |
 
-Comparativa de variantes publicada por el autor (tiempos medidos en x86 de 12 nucleos con VNNI, 4 hilos, una frase a la vez):
+Rendimiento por variante declarado en la model card:
 
-| Version | Tamano | Tiempo por frase | Frases correctas / 5.022 |
+| Variante | Tamano | Tiempo por frase | Frases correctas sobre 5.022 |
 |---|---|---|---|
-| Completa fp32 (este repo) | 273 MB | 5,5 ms | 4.929 (98,1 %) |
-| Completa fp16 | 136 MB | 5,9 ms | 4.929 (98,1 %) |
-| Completa int8 | 69 MB | 2,8 ms | 4.924 (98,0 %) |
-| Pequena fp32 (4 capas) | 216 MB | 3,7 ms | 4.935 (98,3 %) |
-| Pequena int8 | 54 MB | 1,8 ms | 4.929 (98,1 %) |
+| Modelo completo (PyTorch y ONNX fp32) | 273 MB | 5,5 ms | 4.929 (98,1 %) |
+| ONNX fp16 | 136 MB | 5,9 ms | 4.929 (98,1 %) |
+| int8 (repositorio separado) | 69 MB | 2,8 ms | 4.924 (98,0 %) |
+| Small, 4 capas (repositorio separado) | 216 MB (108 MB en fp16) | 3,7 ms | no disponible en la información proporcionada |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: no requiere GPU. El autor reporta 2-6 ms por frase en un servidor x86 de 12 nucleos con instrucciones VNNI y 4 hilos de ejecucion.
-- Memoria en servicio con ONNX Runtime (proceso completo, una frase a la vez): 383 MB para la version completa fp32, 318 MB en fp16, 156 MB en int8, 306 MB para la pequena fp32, 249 MB en fp16 y 140 MB en int8.
-- Raspberry Pi: estimaciones del autor (no medidas en hardware ARM real) de 45-75 ms por frase en Pi 4 y 20-35 ms en Pi 5 para la version completa fp32; 6-10 ms en Pi 5 para la pequena int8.
-- GPU recomendadas: no aplica; el modelo esta pensado para CPU y no se publican datos de rendimiento en GPU.
-- Cabe en cualquier GPU de consumo, pero no se recomienda su uso en GPU por ser innecesario para un encoder de 68 millones de parametros.
-- Opciones de despliegue: `transformers` (PyTorch, safetensors), ONNX Runtime (fp32, fp16, int8) y Text Embeddings Inference (el tag `text-embeddings-inference` y `endpoints_compatible` aparece en el Hub).
-- Latencia y throughput: latencias por frase segun la tabla anterior; no se publica throughput agregado en lotes.
+- **VRAM estimada:** no aplica; el modelo está pensado para ejecutarse en CPU.
+- **GPU recomendadas:** no se especifican; cualquier GPU con soporte ONNX Runtime o PyTorch sería suficiente, aunque no está documentado.
+- **GPU de consumo:** el modelo cabe holgadamente en cualquier GPU de consumo, pero no es el escenario recomendado.
+- **CPU:** servidor x86 con 2 a 6 ms por frase según la variante; en Raspberry Pi, decenas de milisegundos por estimación del autor.
+- **Opciones de despliegue:** Transformers (`pipeline("text-classification")`), ONNX Runtime (recomendado para servidores pequeños), Text Embeddings Inference (etiqueta `text-embeddings-inference`), endpoints compatibles. No se menciona soporte para llama.cpp ni Ollama.
+- **Latencia y throughput:** 2,8 ms por frase con int8, 5,5 ms con fp32 y 3,7 ms con la variante small, medidos frase a frase sin relleno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Precision en ha-intents-fr | Disponibilidad |
 |---|---|---|---|---|---|
-| `vifhlab/distilcamembert-ha-intents-fr` | 68,1 M | no disponible | 98,15 % accuracy, 98,39 % F1 macro en `ha-intents-fr` | MIT | Hugging Face |
-| `cmarkea/distilcamembert-base` (modelo base) | 68 M (6 capas) | no disponible | no disponible para esta tarea | MIT | Hugging Face |
-| `vifhlab/distilcamembert-ha-intents-fr-small` | no disponible (4 capas) | no disponible | 98,3 % frases correctas en `ha-intents-fr` | MIT | Hugging Face |
-| `vifhlab/distilcamembert-ha-intents-fr-int8` | 68,1 M (cuantizado) | no disponible | 98,0 % frases correctas en `ha-intents-fr` | MIT | Hugging Face |
+| distilcamembert-ha-intents-fr | 68,1 M | no disponible (truncado a 64 tokens en el ejemplo) | MIT | 98,15 % accuracy / 98,39 % F1 | Hugging Face |
+| distilcamembert-ha-intents-fr-int8 | 68,1 M (int8) | no disponible | MIT | 98,0 % | Hugging Face (repositorio aparte) |
+| distilcamembert-ha-intents-fr-small | 4 capas (tamano no detallado) | no disponible | MIT | no disponible | Hugging Face (repositorio aparte) |
+| cmarkea/distilcamembert-base | 68,1 M (modelo base) | no disponible | MIT | no disponible (no ajustado a esta tarea) | Hugging Face |
 
-No se dispone de datos de benchmarks de otros clasificadores de intenciones en frances comparables en la informacion proporcionada, por lo que la comparativa se limita a las variantes de la misma familia y al modelo base.
+No se dispone de datos de benchmarks de otros modelos de clasificación de intenciones domóticas en francés en la información proporcionada, por lo que no se incluyen comparaciones adicionales.
 
 ## Limitaciones y advertencias
 
-- El modelo clasifica frases, no decide acciones: la model card advierte de que puede equivocarse con confianza alta, incluso hacia acciones sensibles como armar la alarma. La aplicacion debe implementar salvaguardas propias.
-- Errores con confianza alta: el autor reporta 23 frases clasificadas erroneamente hacia una accion con confianza >= 0,85 en el modelo completo (19 a partir de 0,95), y 30 en la variante pequena.
-- Solo frances: no se declara soporte de otros idiomas.
-- Frases cortas: el modelo esta disenado para comandos breves de domotica; no hay informacion sobre su comportamiento con textos largos o conversaciones multi-turno.
-- Longitud de contexto no disponible en la informacion proporcionada.
-- Las estimaciones de rendimiento en Raspberry Pi no se han medido en hardware ARM real, segun el propio autor.
-- Riesgo de alucinacion en el sentido de clasificaciones erroneas con confianza alta; no es un modelo generativo, por lo que no produce texto libre.
-- Licencia MIT: permite uso comercial y modificacion, pero no se detallan condiciones adicionales de atribucion en la informacion disponible.
-- Sesgos conocidos: no se documentan sesgos especificos en la model card.
+- **Alucinación y confianza sobreestimada:** el propio autor advierte que el modelo puede equivocarse con una confianza elevada, incluso hacia acciones sensibles como armar la alarma. El programa anfitrión debe añadir sus propios mecanismos de seguridad.
+- **Alcance estricto de la clasificación:** solo devuelve una intención entre 53 y una confianza; no identifica dispositivo, habitación ni valor, y no descompone peticiones múltiples en una misma frase.
+- **Idioma único:** únicamente francés; no hay soporte para otros idiomas.
+- **Fuera de dominio:** frases como crear un temporizador se mapean a `unknown`, lo que puede limitar la cobertura funcional del asistente.
+- **Longitud de contexto:** no está documentada; los ejemplos truncan a 64 tokens, por lo que frases largas pueden perder información.
+- **Procesamiento por lotes:** según la model card, al clasificar varias frases juntas es necesario usar una máscara de atención con 0 en el relleno, o los resultados cambian.
+- **Licencia:** MIT, sin restricciones conocidas para uso comercial, si bien el modelo hereda las implicaciones de su base `cmarkea/distilcamembert-base`, también MIT.
+- **Verificación de métricas:** el benchmark declarado (98,15 % accuracy) no está verificado por terceros (`verified: false`).
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr
-- Variante int8: https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-int8
-- Variante pequena: https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small
-- Variante pequena int8: https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small-int8
+- Modelo en Hugging Face: https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr
 - Modelo base: https://huggingface.co/cmarkea/distilcamembert-base
-- Dataset: vifhlab/ha-intents-fr (referenciado en la model card; no se incluye URL directa en la informacion disponible)
+- Dataset: https://huggingface.co/datasets/vifhlab/ha-intents-fr
+- Demo en navegador: https://huggingface.co/spaces/vifhlab/ha-intents-fr-demo
+- Variante int8: https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-int8
+- Variante small: https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr-small
+- Integracion Assist FR offline: https://github.com/vifhlab/assist-fr-offline
 - Home Assistant: https://www.home-assistant.io/
 - Apoyo al autor: https://ko-fi.com/vifhlab

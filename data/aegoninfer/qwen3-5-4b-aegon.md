@@ -1,94 +1,89 @@
 # AegonInfer/Qwen3.5-4B-aegon
 
 ## Resumen
+Qwen3.5-4B-aegon es un paquete precompilado en formato `.aegon` v1 que empaqueta el modelo multimodal Qwen3.5-4B de Qwen para el motor de inferencia on-device Aegon, orientado a Android. Desarrollado por AegonInfer, el repositorio ofrece un archivo cuantizado en Q4 (`Qwen3.5-4B-q4.aegon`, 3,06 GB) junto con un drafter de decodificacion especulativa basado en Multi-Token Prediction (`drafter/config.json` y `drafter/mtp.safetensors`).
 
-Qwen3.5-4B-aegon es un empaquetado en formato `.aegon` v1 del modelo Qwen3.5-4B, cuantizado y preparado para inferencia on-device en Android por AegonInfer. El motor Aegon es un runtime de inferencia sin SDK propietario que aprovecha el GPU Adreno mediante Vulkan y la NPU Hexagon v75 de los chips Snapdragon 8 Gen 3. El paquete incluye el codificador de visión embebido y un drafter MTP (Multi-Token Prediction) para decodificación especulativa.
+El modelo resuelve la ejecucion local de un LLM de 4B parametros con vision integrada en telefonos Android de gama alta, concretamente en el Snapdragon 8 Gen 3 (S24 Ultra), empleando backends Vulkan (Adreno 750), Hexagon v75 NPU y un modo hibrido que combina Vulkan para prefill y Hexagon para decode. Su relevancia radica en que permite ejecutar un modelo multimodal sin SDK propietario del fabricante, con arranque zero-copy via `mmap` y decodificacion especulativa que acelera la generacion en dispositivo.
 
-El modelo base es Qwen/Qwen3.5-4B, un decoder híbrido de 32 capas con arquitectura 3:1 Gated DeltaNet + GQA (hidden size 2560, intermediate size 9216), que combina atención lineal DeltaNet con atención por grupos. La versión empaquetada mantiene el pipeline image-text-to-text y se distribuye bajo licencia Apache 2.0. Es relevante porque permite ejecutar un modelo multimodal de 4B parámetros completamente en un smartphone de gama alta sin conexión a la nube, con rendimientos medidos de 18,6 tok/s en decodificación simple y hasta 35,4 tok/s con decodificación grounded.
+El modelo base es `Qwen/Qwen3.5-4B`, un decoder hibrido de 32 capas con atencion 3:1 Gated DeltaNet + GQA (hidden size 2560, intermediate size 9216), vision encoder embebido y licencia Apache 2.0. La arquitectura no es un transformer puro, sino un hibrido que combina mecanismos de atencion lineal (DeltaNet) con atencion estandar agrupada.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder híbrido 3:1 Gated DeltaNet + GQA, 32 capas, hidden size 2560, intermediate size 9216, con codificador de visión embebido y drafter MTP |
-| Parametros totales | Modelo base de 4B (el repositorio ocupa 6,1 GB; archivos cuantizados de 2,80-3,06 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `q4` (Q4_G32, 4,5 bits/peso, simétrico grupo-32 SoA) y `q3_m` (perfil mixto: Q3_G32 en proyecciones MLP de capas intermedias, Q4_G32 en capa 0, últimas 2 capas, atenciones, DeltaNet, PLE, embeddings y lm_head) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Decoder hibrido de 32 capas: 3:1 Gated DeltaNet + GQA, con vision encoder embebido y drafter MTP companion |
+| Parametros totales | 4B (segun nombre del modelo base; no se detalla desglose adicional) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4 simetrica group-32 SoA (Q4_G32, 4,5 bits/peso) en proyecciones lineales del trunk; RMSNorm en FP32 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.aegon` v1 (zero-copy mmap, alineación 128 bytes), drafter en `mtp.safetensors`, config en JSON |
+| Formato de pesos | `.aegon` v1 (archivo zero-copy empaquetado) + `mtp.safetensors` para el drafter |
 
 ## Arquitectura y entrenamiento
+La arquitectura del modelo base es un decoder hibrido de 32 capas que combina capas Gated DeltaNet (atencion lineal recurrente) con capas de atencion GQA en una proporcion 3:1, con hidden size de 2560 e intermediate size de 9216. Incluye un vision encoder embebido directamente en el archivo `.aegon` (proveniente del `mmproj-F16.gguf` de `unsloth/Qwen3.5-4B-GGUF`), lo que permite entrada image-text-to-text sin descargar un archivo `mmproj` separado. Tambien se incluye un drafter de Multi-Token Prediction (`qwen_mtp`) extraido de las capas MTP del modelo base, usado para decodificacion especulativa.
 
-El modelo base Qwen3.5-4B emplea una arquitectura híbrida de 32 capas que combina capas Gated DeltaNet (atención lineal con estado recurrente) y capas de atención GQA en proporción 3:1. El hidden size es de 2560 y el intermediate size de 9216. El paquete `.aegon` embebe el codificador de visión (procedente de `mmproj-F16.gguf` de unsloth) directamente en cada archivo, de modo que no requiere descargar un archivo `mmproj` separado. Los pesos se empaquetaron desde la versión BF16 sin cuantizar de `unsloth/Qwen3.5-4B-GGUF` para evitar la doble cuantización.
-
-El repositorio incluye un drafter MTP (`qwen_mtp`) extraído de Qwen/Qwen3.5-4B (`drafter/config.json` y `drafter/mtp.safetensors`, 230,03 MiB) que habilita decodificación especulativa. Aegon soporta tres backends en Snapdragon 8 Gen 3: Vulkan puro (Adreno 750), Hexagon v75 NPU y modo híbrido (prefill en Vulkan + decode en Hexagon). No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo base a partir de la información proporcionada.
+Los pesos del trunk en este repositorio se empaquetaron desde la copia BF16 sin cuantizar `Qwen3.5-4B-BF16.gguf` de `unsloth/Qwen3.5-4B-GGUF` (revision `e87f176479d0855a907a41277aca2f8ee7a09523`), evitando doble cuantizacion. La cuantizacion Q4 aplica nibbles de 4 bits empaquetados con escalas FP16 alineadas a 128 bytes por cada grupo de 32 elementos (`Q4_G32`, 4,5 bits/peso), optimizada para cargas directas HVX/NEON/Vulkan. Todos los tensores se alinean a 128 bytes para arranque zero-copy via `mmap`, con configuracion y tokenizer embebidos. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en el modelo base Qwen3.5-4B.
-- Comprensión de imagen y texto (pipeline image-text-to-text) gracias al codificador de visión embebido.
-- Decodificación especulativa mediante drafter MTP, que acelera la generación en modo prose y grounded.
-- Ejecución on-device en Android sin SDK propietario, con backends Vulkan, Hexagon NPU e híbrido.
-- Inferencia zero-copy mediante mmap con tensores alineados a 128 bytes.
-- Verificación de integridad SHA-256 en la descarga desde Aegon Bench.
-- Capacidades de tool calling, agentes, matemáticas o multilingüismo del modelo base: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento general.
+- Entrada multimodal image-text-to-text con vision encoder embebido (pipeline `image-text-to-text`).
+- Decodificacion especulativa mediante drafter Multi-Token Prediction (`qwen_mtp`) para acelerar la generacion.
+- Ejecucion on-device en Android con backends Vulkan (GPU Adreno), Hexagon NPU y modo hibrido.
+- Arranque zero-copy via `mmap` con configuracion y tokenizer embebidos en el archivo `.aegon`.
+- Soporte de cuantizacion Q4 group-32 SoA optimizada para cargas HVX/NEON/Vulkan.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Asistente multimodal offline en smartphone: el modelo puede describir imágenes capturadas por la cámara y responder preguntas sobre ellas sin conexión, aprovechando el codificador de visión embebido y el backend Hexagon NPU con un pico de RSS de 2105 MiB.
-- Traducción o resumen en dispositivo: con 18,6 tok/s en decodificación simple en Vulkan y 28,6 tok/s con drafter en modo prose, es viable procesar textos de varios párrafos localmente en un S24 Ultra.
-- Accesibilidad en tiempo real: la decodificación grounded a 35,4 tok/s en Vulkan permite generar descripciones de escenas o lecturas de texto en imagen con latencia interactiva.
-- Automatización de tareas con contexto visual: integración en apps Android que necesiten extraer información de capturas o documentos fotografiados, usando el modo híbrido (prefill Vulkan + decode Hexagon) con handoff de 26,0 ms.
-- Prototipado de agentes on-device: el drafter MTP y el soporte de `--draft-model` en `aegon-cli` permiten experimentar con generación especulativa en dispositivos Snapdragon 8 Gen 3.
-- Evaluación de cuantización en producción móvil: los perfiles `q4` y `q3_m` permiten comparar calidad y huella de memoria (3,06 GB frente a 2,80 GB) para elegir el compromiso adecuado en cada dispositivo.
+- Asistentes conversacionales on-device en Android: el modelo se ejecuta localmente en el Snapdragon 8 Gen 3 sin conexion a la nube, con un pico de RSS de 2105 MiB en el backend Hexagon, lo que permite integrarlo en aplicaciones de asistente personal en el telefono.
+- Descripcion y analisis de imagenes en dispositivo: gracias al vision encoder embebido (`--image photo.ppm`), se puede usar para describir fotos, leer capturas o analizar documentos escaneados sin enviar datos a servidores externos.
+- Generacion acelerada de texto en aplicaciones moviles: el drafter MTP eleva el throughput de decode de 18,6 tok/s (plain) a 28,6 tok/s (prose + drafter) en Vulkan, y hasta 35,4 tok/s en grounded decode, mejorando la experiencia de respuesta percibida.
+- Procesamiento de prompts largos en movil: el prefill de 99,1 tok/s en Vulkan (Adreno 750) permite manejar entradas extensas con menor latencia inicial en tareas como resumen o analisis de documentos.
+- Modo hibrido con handoff controlado: el backend hibrido combina prefill en Vulkan y decode en Hexagon con un handoff de 26,0 ms, util para equilibrar consumo energetico y rendimiento en aplicaciones que priorizan bateria.
+- Inferencia de baja memoria: el backend Hexagon reduce el pico de RSS a 2105 MiB frente a 4339 MiB en Vulkan, adecuado para dispositivos con restricciones de memoria o para ejecucion en segundo plano.
+- Prototipado e investigacion de inferencia on-device: la CLI `aegon-cli` permite lanzar consultas y benchmarks rapidos sobre el modelo cuantizado para evaluar despliegues en Android.
 
 ## Benchmarks y rendimiento
+Los resultados publicados corresponden al Samsung Galaxy S24 Ultra (SM-S928U1, Snapdragon 8 Gen 3, Adreno 750 Vulkan 1.3 + Hexagon v75 NPU, `--temp 0`, sin SDK propietarios del fabricante). Nota importante: estos numeros se midieron sobre packs `.aegon` del mismo perfil de cuantizacion construidos desde el GGUF `Q4_K_M` upstream, mientras que los archivos de este repositorio se empaquetaron desde el BF16 sin cuantizar de unsloth para evitar doble cuantizacion.
 
-Mediciones verificadas en Samsung Galaxy S24 Ultra (SM-S928U1), Snapdragon 8 Gen 3, `--temp 0`, sin SDK propietario. Nota: los números se midieron sobre packs `.aegon` del mismo perfil construidos desde el GGUF `Q4_K_M` upstream, mientras que los archivos de este repositorio se empaquetaron desde BF16 sin cuantizar.
-
-| Backend | Prefill (tok/s) | Decode simple (tok/s) | Prose + drafter (tok/s) | Grounded decode (tok/s) | Handoff | Peak RSS |
+| Backend | Prefill (tok/s) | Decode plano (tok/s) | Prose + drafter (tok/s) | Grounded decode (tok/s) | Handoff | Pico RSS |
 |---|---|---|---|---|---|---|
 | Vulkan (Adreno 750) | 99,1 (Q4) | 18,6 | 28,6 | 35,4 | — | 4339 MiB |
 | Hexagon v75 | 45,1 | 16,5 | 23,5 | 28,0 | — | 2105 MiB |
-| Hybrid | 89,5 | 16,2 | 23,8 | 30,2 | 26,0 ms | 4344 MiB |
+| Hibrido | 89,5 | 16,2 | 23,8 | 30,2 | 26,0 ms | 4344 MiB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: pico de RSS de 4339 MiB en Vulkan, 2105 MiB en Hexagon v75 y 4344 MiB en modo híbrido, medidos en S24 Ultra.
-- GPU/NPU recomendadas: Snapdragon 8 Gen 3 (Adreno 750 Vulkan 1.3 + Hexagon v75 NPU). No hay datos de compatibilidad con otras plataformas.
-- Tamaño en disco: 3,06 GB (`q4`) o 2,80 GB (`q3_m`), más 230,03 MiB del drafter MTP.
-- Despliegue: Aegon Bench (Android) o `aegon-cli` con `--backend vulkan`, `--backend hexagon` o modo híbrido, y `--draft-model ./drafter` para decodificación especulativa.
-- Latencia y throughput: prefill de 99,1 tok/s (Vulkan) y decode de 18,6 tok/s simple; hasta 35,4 tok/s en grounded con drafter.
-- Compatibilidad con GPU de escritorio (A100, H100, RTX 4090) o runtimes como vLLM, llama.cpp, Ollama o TGI: no disponible; el formato `.aegon` es específico del motor Aegon para Android.
+- VRAM/RAM estimada para inferencia: el archivo Q4 ocupa 3,06 GB en disco; pico de RSS medido de 2105 MiB en Hexagon v75, 4339 MiB en Vulkan y 4344 MiB en modo hibrido.
+- GPU recomendadas: Adreno 750 (Snapdragon 8 Gen 3, el backend validado); no hay datos de otras GPU.
+- NPU: Hexagon v75 (Snapdragon 8 Gen 3); no hay datos de otras NPU.
+- Cabe en consumer GPU: el caso objetivo es movil Android (S24 Ultra); no se reportan pruebas en GPU de escritorio.
+- Opciones de despliegue: motor Aegon en Android (Aegon Bench) y `aegon-cli`; backends Vulkan, Hexagon y hibrido. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este formato `.aegon`.
+- Latencia y throughput: prefill hasta 99,1 tok/s (Vulkan) y decode hasta 35,4 tok/s con drafter (Vulkan, grounded decode); handoff hibrido de 26,0 ms.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-aegon | 4B | No disponible | Sí (visión embebida) | Apache 2.0 | `.aegon` v1, motor Aegon Android |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Sí | Apache 2.0 | Safetensors / GGUF, múltiples runtimes |
-| unsloth/Qwen3.5-4B-GGUF | 4B | No disponible | Sí (mmproj separado) | Apache 2.0 | GGUF (Q4_K_M, BF16, etc.) |
+| Qwen3.5-4B-aegon (este) | 4B | no disponible | Apache 2.0 | Hugging Face, paquete `.aegon` para Android | Cuantizacion Q4 group-32, vision embebido, drafter MTP |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Apache 2.0 | Hugging Face | Modelo original en BF16/safetensors; sin empaquetado on-device |
+| unsloth/Qwen3.5-4B-GGUF | 4B | no disponible | Apache 2.0 | Hugging Face | Copia GGUF (BF16 y Q4_K_M); fuente de los pesos empaquetados |
 
-La diferencia principal frente al modelo base y a la versión GGUF de unsloth es el empaquetado zero-copy `.aegon` con visión embebida, drafter MTP incluido y backends optimizados para Snapdragon 8 Gen 3. No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
+No se dispone de datos de otros modelos comparables en la misma categoria on-device Android en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- El formato `.aegon` v1 es específico del motor Aegon y no es directamente consumible por vLLM, llama.cpp, Ollama o TGI.
-- Los benchmarks publicados se midieron con packs construidos desde GGUF `Q4_K_M`, no desde los archivos BF16 de este repositorio; el rendimiento real puede diferir.
-- Solo se documenta compatibilidad con Snapdragon 8 Gen 3 (Adreno 750 + Hexagon v75); no hay datos de otros SoC.
-- La cuantización `q3_m` degrada a 3 bits las proyecciones MLP de capas intermedias, lo que puede afectar la calidad en tareas sensibles.
-- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el motor Aegon y su formato pueden tener condiciones propias no detalladas en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validación comunitaria del empaquetado.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no se reportan evaluaciones especificas; como modelo generativo de 4B cabe esperar riesgo de alucinacion en tareas factuales, aunque no hay datos publicados.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; se incluye el texto de licencia copiado literalmente del upstream.
+- Caveat importante: los benchmarks del S24 Ultra se midieron sobre packs Q4 construidos desde GGUF `Q4_K_M`, mientras que este repositorio empaqueta desde BF16 sin cuantizar; los numeros pueden no ser identicos.
+- El despliegue esta validado unicamente en Snapdragon 8 Gen 3 (S24 Ultra) con Vulkan/Hexagon; no hay datos de compatibilidad con otros chips Android.
+- El formato `.aegon` v1 es especifico del motor Aegon; no es portable a otros runners sin conversion.
+- La libreria `aegon` y el formato `.aegon` no son estandar; conviene verificar el soporte a largo plazo del formato y del motor.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/AegonInfer/Qwen3.5-4B-aegon
+- Repositorio Hugging Face: https://huggingface.co/AegonInfer/Qwen3.5-4B-aegon
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Pesos GGUF de origen: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
+- Pesos GGUF de unsloth (fuente del empaquetado): https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
 - Motor Aegon: https://aegoninfer.dev
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

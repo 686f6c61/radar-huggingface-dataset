@@ -2,112 +2,111 @@
 
 ## Resumen
 
-Looped-DeepSeek-V4.1-Flash-1214 es un adaptador de profundidad recurrente (recurrent-depth adapter) publicado por el usuario sliderforthewin sobre el modelo base DeepSeek-V4.1-Flash-1214. Su funcion es convertir el transformer congelado en un modelo "looped": en lugar de ejecutar cada capa una sola vez, el adaptador permite repetir un bloque de capas T veces (T=2 por defecto) con phase-gating y una halting-head que decide cuando detener la recursion. El objetivo es mejorar el razonamiento en tareas de codigo y agentes sin reentrenar los pesos base.
+Looped-DeepSeek-V4.1-Flash-1214 es un adaptador de profundidad recurrente (recurrent-depth loop adapter) desarrollado por el usuario de Hugging Face sliderforthewin sobre el modelo congelado DeepSeek-V4.1-Flash-1214. La idea central es ejecutar el mismo bloque de capas del modelo base dos veces (T=2) con un mecanismo de phase-gating y una cabeza de halting, de modo que el modelo gasta mas computo por token sin aumentar el numero de parametros y sin reentrenar los pesos base. Se distribuye como adaptador sobre una version ya cuantizada a 2,7 bits STQ del modelo base (beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw) y soporta los backends MLX (Apple Silicon) y vLLM (CUDA, Hopper/Blackwell).
 
-El adaptador se entreno localmente en 5,5 horas sobre un MacBook Pro M5 Max de 128 GB de memoria unificada, partiendo de la cuantizacion STQ de 2,7 bits por peso (2.7bpw) del modelo base. El autor reporta mejoras de +3,30 pp sobre el modelo stock en un conjunto de 333 tareas a 64K de contexto, y hasta 5x la tasa de aprobacion del modelo stock en Macs con cuantizacion 2,7-bit STQ en el split diagnostico disc6.
+El autor reporta que el adaptador se entreno localmente en 5,5 horas sobre un MacBook Pro M5 Max de 128 GB y que, con un techo uniforme de 64K tokens, mejora la precision del modelo base sin adaptador en 383 tareas (91,91% a 92,69%) reduciendo el numero de tokens generados un 1,0%. Frente a la misma arquitectura en bucle desactivado (T=1), la mejora es de +3,39 puntos porcentuales con un 15,7% menos de tokens. Destaca especialmente en depuracion de repositorios multi-turno (Agentic19: 19/19, 100%) y en el split diagnostico dificil de cuantizacion local (de 16,67% a 83,33%).
 
-Es relevante porque demuestra que la profundidad recurrente (una tecnica de bajo coste en parametros adicionales) puede recuperar rendimiento perdido por cuantizaciones agresivas y mejorar tareas agenticas de multiples turnos, con un adaptador pequeno (repo de 0,1 GB) sobre un modelo congelado.
+Es relevante porque propone una via barata de escalar el computo de inferencia en modelos ya desplegados y cuantizados, compatible con hardware de consumo Apple Silicon, y porque publica todas las trazas de entrenamiento y evaluacion. La model card disponible esta truncada y no incluye detalles de arquitectura interna (numero de capas, dimensiones, ventana nativa), por lo que varios campos de especificaciones quedan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con adaptador de profundidad recurrente (looped-transformer, recurrent-depth) y phase-gating; modelo base DeepSeek-V4.1-Flash-1214 |
-| Parametros totales | no disponible (el adaptador pesa 0,1 GB; los parametros del modelo base no se detallan) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 65.536 tokens (64K) en la evaluacion reportada; el maximo nativo del modelo base no se indica |
-| Tipos de cuantizacion | STQ 2,7 bits por peso (2.7bpw) en el modelo base; compatibilidad con cuantizaciones low-bit |
+| Arquitectura | Transformer recurrente en profundidad (looped-transformer) con phase-gating y halting head; adaptador sobre DeepSeek-V4.1-Flash-1214 congelado |
+| Parametros totales | no disponible (adaptador; repositorio de 0,1 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65.536 tokens (64K) usados como techo uniforme en evaluacion; ventana nativa del base no disponible |
+| Tipos de cuantizacion | 2,7 bits STQ (Sushi); soporte de low-bit quantization |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | MLX (libreria mlx); el modelo base tambien se distribuye en STQ; compatibilidad con vLLM via plugin vllm_loop_next |
+| Formato de pesos | MLX (libreria mlx); plugin vLLM para CUDA; STQ de Sushi |
 
 ## Arquitectura y entrenamiento
 
-El adaptador introduce un bucle recurrente sobre un bloque de capas del transformer congelado. En cada iteracion se aplica phase-gating para modular la contribucion de la capa repetida y una halting-head que decide si continuar o detener la recursion (configuracion T=2 por defecto, con variantes T=3+Halt evaluadas). La decodificacion contrastiva (loopcd) se usa como mecanismo auxiliar. El entrenamiento se realizo con el trainer loop_cd_vjp (backpropagacion a traves del bucle) sobre el modelo base cuantizado a 2,7 bits por peso, en 5,5 horas sobre un M5 Max de 128 GB. No se detallan el numero de tokens de entrenamiento ni la composicion del dataset.
+El adaptador implementa un esquema de profundidad recurrente: el bloque del transformer base se ejecuta dos veces (T=2) reutilizando los mismos pesos, con un mecanismo de phase-gating que modula la contribucion de cada iteracion y una cabeza de halting que decide cuando detener la recursion. Los pesos base (DeepSeek-V4.1-Flash-1214, en su version STQ de 2,7 bits) permanecen congelados; solo se entrenan los modulos del adaptador. El autor describe un metodo de decodificacion contrastiva asociado ("loopcd") y un entrenador recurrente con VJP (loop_cd_vjp) para propagar gradientes a traves de las iteraciones.
 
-La innovacion principal es que el adaptador es pequeno (0,1 GB) y se aplica sobre pesos congelados, de modo que la mejora de rendimiento proviene de la profundidad computacional adicional en tiempo de inferencia y no de reentrenar el modelo base. El autor reporta que el modo looped con phase-gate supera tanto al modelo stock sin adaptador como al mismo adaptador ejecutado sin bucle (T=1).
+El entrenamiento se realizo localmente en 5,5 horas sobre un unico MacBook Pro M5 Max de 128 GB, con un dataset de trazas propio (sliderforthewin/Looped-DeepSeek-V4.1-Flash-1214-Traces) que incluye recibos de descontaminacion y evaluacion. En la informacion disponible no se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. La evaluacion se hizo con temperatura 0,0 y ventana identica de 65.536 tokens entre las tres variantes (stock T=1, mismo adaptador T=1 y adaptador en bucle T=2 + phase-gate) para aislar el efecto de la recursion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de grado cientifico (GPQA Diamond: 92,42% en modo looped).
-- Generacion y depuracion de codigo en competicion (LiveCodeBench 53: 92,45%; blind_lcb24: 83,33%).
-- Razonamiento matematico de olimpiada (Olympiad Math 63: 95,24% fair / 60/63).
-- Tareas agenticas multi-turno sobre repositorios (Agentic19: 19/19, 100%).
-- Profundidad recurrente configurable (T=1, T=2, T=3 con halting-head) y decodificacion contrastiva (loopcd).
-- Compatibilidad con Apple Silicon via Sushi 1.11.2 y con NVIDIA Hopper/Blackwell via plugin vLLM vllm_loop_next.
-- Soporte de cuantizacion low-bit (STQ 2,7bpw) para ejecucion en memoria unificada de 128 GB.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no se menciona explicitamente en la model card.
+- Generacion de codigo y resolucion de problemas de programacion competitiva (LiveCodeBench, blind_lcb24).
+- Depuracion y resolucion de tareas de repositorio en multiples turnos (Agentic19, 19/19).
+- Razonamiento cientifico de posgrado (GPQA Diamond, 92,42%).
+- Razonamiento matematico de olimpiada (AIME25 + HMMT26).
+- Inferencia con control de computo por token mediante recurrencia configurable (T=1, T=2, T=3 con halting).
+- Halting adaptativo para reducir tokens generados en tareas faciles.
+- Compatibilidad con vLLM en GPU Hopper/Blackwell y con MLX en Apple Silicon.
+- Ejecucion sobre pesos cuantizados a 2,7 bits STQ en Mac con 128 GB de memoria unificada.
+- Soporte de tool calling y agentes multietapa: no confirmado explicitamente en la informacion disponible, aunque las tareas Agentic19 implican flujos multi-turno.
 
 ## Casos de uso
 
-- Depuracion agentica de repositorios: el modelo alcanza 19/19 en Agentic19 en modo looped frente a 15/19 del modelo stock, con un 16,8% menos de tokens, lo que lo hace adecuado para agentes que inspeccionan y corrigen codigo en multiples turnos dentro de una ventana de 64K.
-- Generacion de codigo de competicion: con 92,45% en LiveCodeBench 53 y 83,33% en blind_lcb24, puede usarse como generador de soluciones en pipelines de evaluacion o como asistente de programacion competitiva.
-- Razonamiento cientifico de posgrado: GPQA Diamond al 92,42% con 844,1K tokens consumidos en 198 preguntas, util para asistentes de investigacion que requieren cadenas de razonamiento largas.
-- Ejecucion local en Mac con memoria unificada: el pack STQ de 2,7 bits permite ejecutar el modelo en un M5 Max de 128 GB con Sushi 1.11.2, obteniendo 88,46% en panel26 frente al 73,08% del modelo stock, lo que habilita asistencia de codigo offline en portatiles Apple.
-- Razonamiento matematico de olimpiada: 60/63 en Olympiad Math (AIME25 + HMMT26), adecuado para tutoria o generacion de soluciones paso a paso en problemas de alta dificultad.
-- Despliegue en servidores NVIDIA con vLLM: el plugin vllm_loop_next permite servir el adaptador en GPUs Hopper/Blackwell con la misma logica de bucle y phase-gating, util para equipos que ya tienen infraestructura vLLM.
-- Evaluacion de tecnicas de profundidad recurrente: el adaptador sirve como referencia reproducible para investigadores que quieran medir el efecto de T y del halting-head sobre un modelo congelado.
+- Depuracion de repositorios en produccion: el adaptador eleva Agentic19 a 19/19 con un 33,8% menos de tokens frente al mismo adaptador sin bucle, lo que lo hace adecuado para tareas de arreglo de codigo en CI donde el numero de turnos es elevado.
+- Evaluacion de codigo en entornos restringidos: con 64K de contexto y 2,7 bits STQ puede ejecutarse en un MacBook con memoria unificada, sirviendo para revision de parches sin depender de la nube.
+- Inferencia local para programacion competitiva: LiveCodeBench a 92,45% con un 27,4% menos de tokens que la version sin bucle; util como asistente offline de preparacion de concursos.
+- Agentes autonomos con presupuesto de tokens ajustado: la cabeza de halting y el phase-gating reducen un 31,7% de errores relativos en el total de 383 tareas, lo que disminuye el coste de reintentos en pipelines agenticos.
+- Razonamiento cientifico de dominio (GPQA): util en entornos de investigacion que requieren ejecucion local y trazabilidad completa de las trazas, disponibles en el dataset publicado.
+- Servicio de inferencia sobre vLLM a escala: al ser un adaptador sobre modelo base congelado, un operador puede mantener pesos base cargados y aplicar la recursion como capa de computo adicional; el plugin vllm_loop_next esta publicado.
+- Ensayos de matematica de competicion: el autor reporta mejoras en el criterio estricto (+3,17 pp frente a T=1), aplicable a pipelines de evaluacion de razonamiento formal.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor bajo una ventana uniforme de 65.536 tokens y temperature=0.0:
+Los benchmarks se ejecutaron a temperature=0.0 con techo uniforme de 65.536 tokens (FP8 en la nube) y un split local STQ en Mac.
 
-| Suite (64K) | Stock 1214 (T=1) | T=1 mismo adaptador | Looped T=2 + Phase-Gate | Delta vs T=1 adaptador | Delta vs stock |
-|---|---:|---:|---:|---|---|
-| GPQA Diamond (198) | 91,92% | 89,39% | 92,42% | +3,03 pp, -17,9% tok | +0,51 pp, +2,9% tok |
-| Agentic19 (19) | 78,95% | 78,95% | 100,0% | +21,05 pp, -33,8% tok | +21,05 pp, -16,8% tok |
-| LiveCodeBench 53 | 92,45% | 88,68% | 92,45% | +3,77 pp, -27,4% tok | 0,00 pp, -0,5% tok |
-| Olympiad Math 63 | 98,41% fair | 96,83% fair | 95,24% | -1,59 pp fair (+3,17 pp strict) | -3,17 pp fair (+1,59 pp strict) |
-| panel26 Dev (26) | 92,31% | 88,46% | 92,31% | +3,85 pp, -0,8% tok | 0,00 pp @64K (+7,69 pp @16K) |
-| blind_lcb24 (24) | 83,33% | 79,17% | 83,33% | +4,17 pp, -7,1% tok | 0,00 pp, -10,1% tok |
-| Total 4 suites publicas (333) | 92,49% | 90,09% | 93,39% | +3,30 pp, -18,5% tok | +0,90 pp, -1,5% tok |
-| Total 6 suites FP8 (383) | 91,91% | 89,30% | 92,69% | +3,39 pp, -15,7% tok | +0,78 pp fair, -1,0% tok |
+| Benchmark | Stock 1214 (T=1) | Mismo adaptador (T=1) | Looped 1214 (T=2 + Phase-Gate) |
+|---|---:|---:|---:|
+| GPQA Diamond (198) | 91,92% | 89,39% | 92,42% |
+| Agentic19 (19) | 78,95% | 78,95% | 100% |
+| LiveCodeBench 53 | 92,45% | 88,68% | 92,45% |
+| Olympiad Math 63 (fair) | 98,41% | 96,83% | 95,24% |
+| panel26 Dev | 92,31% | 88,46% | 92,31% |
+| blind_lcb24 | 83,33% | 79,17% | 83,33% |
+| Total 6 suites FP8 (n=383) | 91,91% | 89,30% | 92,69% |
+| disc6 (STQ local) | 16,67% | 50,00% | 83,33% |
+| panel26 (STQ local) | 73,08% | 76,92% | 88,46% |
 
-Resultados locales en Apple Silicon con STQ 2,7bpw (Sushi 1.11.2, M5 Max 128 GB):
-
-| Benchmark local | Stock 1214 (T=1) | T=1 mismo adaptador | Looped T=2 + Phase-Gate | Delta vs stock |
-|---|---:|---:|---:|---|
-| disc6 (6) | 16,67% | 50,00% | 83,33% | +66,67 pp (5,0x), -35,8% tok |
-| panel26 (26) | 73,08% | 76,92% | 88,46% | +15,38 pp, -22,6% tok |
+Consumo de tokens, total de 383 tareas: stock 2.197,4K; adaptador T=1 2.577,9K; looped T=2 2.174,4K (-15,7% frente a T=1, -1,0% frente a stock).
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el pack STQ 2,7bpw esta disenado para ejecutarse en 128 GB de memoria unificada en Apple Silicon (M5 Max). No se indica el requisito exacto en GB para GPU NVIDIA.
-- GPU recomendadas: NVIDIA Hopper y Blackwell (SM121) mediante el plugin vLLM vllm_loop_next; Apple Silicon con 128 GB o mas de memoria unificada.
-- Cabe en GPU consumer: no se especifica; el modelo base en cuantizacion 2,7bpw esta orientado a Mac con memoria unificada alta, no a GPUs consumer de 24 GB.
-- Opciones de despliegue: Sushi 1.11.2 (rama feat/dsv41-1214-loop-phasegate-halthead) en Apple Silicon; vLLM con el plugin vllm_loop_next en NVIDIA; el repositorio usa la libreria mlx.
-- Latencia y throughput: no disponibles; solo se reportan cifras de tokens consumidos por benchmark, no de velocidad de generacion.
+- VRAM / memoria unificada: el repositorio del adaptador ocupa 0,1 GB; el modelo base STQ de 2,7 bits cabe en los 128 GB de un M5 Max. Requisitos exactos del modelo base no disponibles en la informacion.
+- GPU recomendadas: Apple Silicon con MLX (validado en M5 Max de 128 GB); NVIDIA Hopper, Blackwell y SM121 con el plugin vLLM vllm_loop_next.
+- ¿Cabe en GPU de consumo? No hay datos de RTX 4090 ni de tarjetas consumer CUDA en la informacion disponible; la evidencia empirica es sobre hardware Apple Silicon de gama alta.
+- Despliegue: MLX y Sushi 1.11.2 en Apple Silicon; vLLM con plugin vllm_loop_next en CUDA; el trainer recurrente es jasontitus/mlx-stq-trainer y el driver de evaluacion es jasontitus/layerstream.
+- Latencia y throughput: no disponible. El coste computacional aumenta con T (dos pasadas del bloque base) compensado por la reduccion de tokens generados (hasta -33,8% en Agentic19, -21,1% en panel26 local).
+- Tiempo de entrenamiento: 5,5 horas sobre un M5 Max de 128 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Version | Parametros | Contexto evaluado | Total 6 suites (n=383) | Tokens | Licencia |
 |---|---|---|---|---|---|
-| Looped DeepSeek-V4.1-Flash-1214 (este) | no disponible (adaptador 0,1 GB) | 64K evaluado | 92,69% en 6 suites FP8 (n=383) | MIT | Hugging Face, MLX/vLLM |
-| DeepSeek-V4.1-Flash-1214 stock (T=1) | no disponible | 64K evaluado | 91,91% en 6 suites FP8 (n=383) | no disponible | Hugging Face (deepseek-ai) |
-| DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw | no disponible | 64K evaluado | 73,08% en panel26 local | no disponible | Hugging Face (beamster) |
-| Looped-DeepSeek-V4.1-Flash (version 1017) | no disponible | no disponible | no disponible | no disponible | Hugging Face (sliderforthewin) |
+| Looped 1214 (T=2 + Phase-Gate) | Adaptador sobre base congelado | 65.536 | 92,69% | 2.174,4K | MIT |
+| Adaptador unlooped (T=1) | Igual, sin bucle | 65.536 | 89,30% | 2.577,9K | MIT |
+| Stock DeepSeek-V4.1-Flash-1214 (T=1) | Base | 65.536 | 91,91% | 2.197,4K | no disponible |
+| panel26 local STQ (looped) | Mismo adaptador en 2,7 bpw | 65.536 | 88,46% | 111,7K | MIT |
 
-La comparativa con modelos de otros laboratorios (Llama, Qwen, etc.) no esta disponible en la informacion proporcionada.
+La comparativa relevante es contra el propio modelo base y su version sin bucle; no se aportan datos de modelos externos de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta entrenado especificamente sobre la cuantizacion STQ 2,7bpw del modelo base; su comportamiento sobre pesos en otra precision no esta documentado.
-- En Olympiad Math 63 el modo looped obtiene 95,24% fair frente al 98,41% del modelo stock, es decir, empeora en esa suite concreta.
-- La evaluacion se realizo con temperature=0.0 y ventana uniforme de 64K; no se reportan resultados con sampling ni con contextos mayores.
-- No hay datos sobre sesgos, idiomas soportados ni comportamiento multilingue.
-- Riesgo de alucinacion: no se reporta una evaluacion especifica de factualidad; al tratarse de un adaptador recurrente sobre un modelo base, el riesgo es el del modelo base, no cuantificado en la informacion disponible.
-- La licencia MIT cubre el adaptador; la licencia del modelo base DeepSeek-V4.1-Flash-1214 debe verificarse por separado antes de uso comercial.
-- El despliegue en NVIDIA requiere el plugin vllm_loop_next y versiones concretas de vLLM; no se especifican versiones minimas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay validacion independiente de los resultados reportados.
+- La model card disponible esta truncada: no se publican parametros, ventana nativa, idiomas, ni detalles de arquitectura interna en el texto extraido.
+- Solo se evalua con DeepSeek-V4.1-Flash-1214 congelado y su cuantizacion STQ 2,7 bpw; no hay garantias de que el adaptador transfiera a otras cuantizaciones o a pesos completos.
+- En Olympiad Math el resultado en criterio "fair" empeora (-3,17 pp frente al stock), aunque mejora en "strict"; conviene no extrapolar a tareas matematicas sin revisar la definicion de metrica.
+- La cuantizacion a 2,7 bits introduce degradacion sustancial en el modelo base (panel26 local 73,08% frente a 92,31% en FP8); el adaptador recupera parte pero no todo.
+- Las ganancias dependen de configurar el bucle (T=2, T=3 + halting, phase-gate); el comportamiento por defecto del backend puede no activarlos.
+- Riesgo de alucinacion y sesgos: no evaluados ni documentados en la informacion disponible.
+- Licencia MIT; sin restricciones conocidas para uso comercial, aunque el modelo base tiene su propia licencia no disponible en la informacion.
+- Repositorio recien creado (0 descargas, 0 likes) y sin revision externa; el codigo asociado (mlx-stq-trainer, layerstream, fork de sushi) es experimental.
+- Latencia real y throughput no publicados; el coste de T=2 duplica pasadas del bloque base y solo se compensa en tareas con generacion larga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sliderforthewin/Looped-DeepSeek-V4.1-Flash-1214
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Modelo base cuantizado STQ: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw
-- Version anterior 1017: https://huggingface.co/sliderforthewin/Looped-DeepSeek-V4.1-Flash
-- Blog tecnico: https://blog.tiltastech.com/projects/looped-deepseek-v41-1214-recurrent-depth/
-- Trainer y plugin vLLM: https://github.com/jasontitus/mlx-stq-trainer
-- Driver de evaluacion: https://github.com/jasontitus/layerstream
-- Rama Sushi con phase-gate y halting-head: https://github.com/jasontitus/sushi/tree/feat/dsv41-1214-loop-phasegate-halthead
+- Modelo en Hugging Face: https://huggingface.co/sliderforthewin/Looped-DeepSeek-V4.1-Flash-1214
+- Dataset de trazas: https://huggingface.co/datasets/sliderforthewin/Looped-DeepSeek-V4.1-Flash-1214-Traces
+- Release anterior (Looped-DeepSeek-V4.1-Flash): https://huggingface.co/sliderforthewin/Looped-DeepSeek-V4.1-Flash
+- Blog tecnico (arquitectura y resultados): https://blog.tiltastech.com/projects/looped-deepseek-v41-1214-recurrent-depth/
+- Entrenador recurrente MLX: https://github.com/jasontitus/mlx-stq-trainer
+- Driver de entrenamiento y evaluacion vLLM: https://github.com/jasontitus/layerstream
+- Rama de Sushi con phase-gate y halting head: https://github.com/jasontitus/sushi/tree/feat/dsv41-1214-loop-phasegate-halthead
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (no se proporciona URL directa en la informacion)
+- Modelo base cuantizado: beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw (no se proporciona URL directa en la informacion)

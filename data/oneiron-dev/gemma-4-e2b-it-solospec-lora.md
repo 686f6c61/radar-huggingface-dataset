@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Gemma-4-E2B-it-SoloSpec-LoRA es un adaptador LoRA (PEFT) de 68,3 MiB publicado por oneiron-dev que se acopla al modelo base google/gemma-4-E2B-it para acelerar la decodificación mediante speculative decoding de una sola pasada (método SoloSpec de NVIDIA). En lugar de cargar un segundo modelo borrador en la GPU, el adaptador se activa únicamente en las filas de borrador y se desactiva en las filas de verificación dentro de un mismo forward pass de 16 filas.
+Gemma-4-E2B-it-SoloSpec-LoRA es un adaptador LoRA de 34,1 MiB desarrollado por oneiron-dev que convierte el modelo google/gemma-4-E2B-it en un "drafter" utilizable con la técnica SoloSpec de NVIDIA para decodificación especulativa en una sola pasada. El adaptador se activa durante la fase de generación de borradores y se desactiva durante la verificación dentro de un mismo bucle de 16 filas, con visibilidad raíz (*root-only*) del borrador, todo ello sin cargar un segundo modelo en memoria.
 
-El resultado declarado por el autor es una mejora de 1,26x en extremo a extremo (551,40 frente a 438,73 tok/s) y de 1,29x en decodificación (604,50 frente a 469,93 tok/s) sobre una RTX 4090 con decodificación greedy, un solo usuario y respuestas de hasta 64 tokens nuevos. El pico de VRAM del conjunto (modelo base, adaptador y runner) es de 9722 MiB en una tarjeta de 24 GiB.
+El adaptador se distribuye con un runner CUDA temporal para RTX 4090 (W4A16, greedy, un único usuario, respuestas de hasta 64 tokens), y según las métricas declaradas por el autor logra 529,79 tok/s end-to-end frente a 397,28 tok/s sin el adaptador (1,33x), y 585,02 tok/s en decode frente a 425,79 tok/s (1,37x), con 1,5072 tokens aceptados de media por ronda.
 
-Su relevancia es acotada pero clara: demuestra que es posible obtener aceleración especulativa sin duplicar el peso del modelo en memoria, algo útil en despliegues de un solo usuario con VRAM limitada. No obstante, es un artefacto experimental con runner CUDA propio y sin soporte en los motores de inferencia habituales.
+Su relevancia práctica es acotada pero directa para quien quiera aprovechar un stack de decodificación especulativa sin presupuesto de VRAM para un modelo drafter separado: el pico de memoria del conjunto (adaptador + pesos base W4A16 + cachés KV + head + runner) fue de 10.806 MiB en una tarjeta de 24 GiB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Gemma 4 E2B; draft-only, para speculative decoding SoloSpec |
-| Parametros totales | No disponible (adaptador de 68,3 MiB; el modelo base google/gemma-4-E2B-it no detalla su conteo en la informacion disponible) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el autor indica que no se probaron contextos largos) |
-| Tipos de cuantizacion | Runner CUDA con cuantizacion W4A16 (segun la model card) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Adaptador LoRA sobre google/gemma-4-E2B-it (revisión 4adf15748de9e1a0097b6274cee9c15836c41c37), orientado a drafter SoloSpec |
+| Parametros totales | 34,1 MiB en F32 (adaptador); parámetros del modelo base no disponibles |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (el autor solo valida respuestas de hasta 64 tokens nuevos y no prueba contextos largos) |
+| Tipos de cuantizacion | Base W4A16 (weights 4-bit, activations 16-bit) en el runner de referencia; adaptador en F32 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT LoRA); requiere el modelo base google/gemma-4-E2B-it en revision 4adf15748de9e1a0097b6274cee9c15836c41c37 |
+| Formato de pesos | safetensors (PEFT/LoRA), más un runner CUDA incluido en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de tipo drafter que se aplica sobre el modelo base google/gemma-4-E2B-it. La innovación principal es el uso de SoloSpec, un método de NVIDIA para speculative decoding en una sola pasada: el mismo modelo base genera tokens candidatos con el adaptador activado (filas de borrador) y verifica los tokens aceptados con el adaptador desactivado (filas de verificación), todo dentro de un único forward pass de 16 filas. Esto evita mantener un segundo modelo borrador en memoria.
+Se trata de un adaptador PEFT/LoRA (`library_name: peft`) de tipo LoRA combinado (v2: `o_proj`-only, rango 64) que se inyecta sobre el modelo base Gemma 4 E2B instruct. La utilización es la de SoloSpec, un método de NVIDIA para decodificación especulativa en una sola pasada: el modelo base "adivina hacia delante" con el adaptador activado y verifica las conjeturas anteriores con el adaptador desactivado dentro de una misma pasada de 16 filas, usando visibilidad raíz del borrador y un árbol de predicción `P=(1,2)`.
 
-El adaptador no debe fusionarse nunca en los pesos base, ya que las filas de verificación deben ejecutarse con el adaptador desactivado. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El repositorio incluye un runner CUDA temporal para RTX 4090, ya que llama.cpp, vLLM, SGLang y mlx-lm no soportan todavía SoloSpec para Gemma 4.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni sobre si hubo RLHF o DPO; el autor únicamente declara que el adaptador solo sirve para la revisión exacta indicada del modelo base y que nunca debe fusionarse (*merge*) con los pesos base, porque las filas de verificación deben ejecutarse con el adaptador desactivado. Tampoco se documenta qué librerías upstream soportan el adaptador: según el autor, llama.cpp, vLLM, SGLang y mlx-lm no incluyen solo-spec de SoloSpec para Gemma 4 E2B a fecha de 23 de diciembre de 2026, de ahí el runner CUDA propio.
 
 ## Capacidades
 
-- Aceleración de la decodificación autoregresiva mediante speculative decoding de una pasada (SoloSpec) sobre Gemma 4 E2B.
-- Generación de texto greedy con un solo usuario (batch 1) y respuestas de hasta 64 tokens nuevos.
-- Reutilización del modelo base sin cargar un segundo modelo borrador en la GPU.
-- Mantenimiento de la fidelidad de salida: 0 diferencias locales en los 581 prompts replayed frente al baseline sin adaptador en el mismo runner.
-- No soporta (según el autor): muestreo no greedy, múltiples usuarios concurrentes, contextos largos, modo thinking, entradas de imagen o audio, ni GPUs distintas de la RTX 4090.
-- Soporte multilingüe: únicamente inglés.
+- Decodificación especulativa en una sola pasada junto con el modelo base Gemma 4 E2B (activando y desactivando el adaptador dentro del mismo bucle, sin segundo modelo drafter).
+- Generación de texto con decodificación greedy, un solo usuario, batch = 1, hasta 64 tokens nuevos.
+- Prefill y decoce completos dentro del runner CUDA W4A16 (el autor informa de 529,79 tok/s end-to-end incluyendo prefill; 585,02 tok/s solo en decode).
+- Se evaluó sobre un panel de 581 prompts held-out (541 IFEval, 20 HumanEval, 20 GSM8K), aunque el adaptador no añade capacidades nuevas al modelo base más allá de la generación acelerada.
+- No soporta (según el autor, "skip this adapter"): sampling no determinista, varios usuarios simultáneos, contextos largos, modo thinking, entradas de imagen ni audio, ni GPU distinta de la RTX 4090.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y multi-step reasoning: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles (el adaptador declara únicamente inglés).
 
 ## Casos de uso
 
-- Aceleración de inferencia en estaciones de trabajo con una sola RTX 4090: el adaptador reduce el tiempo de respuesta en decodificación greedy de un solo usuario, útil para asistentes locales interactivos donde la latencia percibida importa y el presupuesto de VRAM es de 24 GiB.
-- Evaluación de técnicas de speculative decoding: investigadores que quieran reproducir o comparar SoloSpec frente a drafters MTP separados (los repositorios MTP-GGUF y MTP-MLX del mismo autor) en un entorno controlado.
-- Prototipado de pipelines de generación de texto en CUDA: el runner incluido permite validar el flujo de borrador/verificación antes de que el soporte llegue a motores como vLLM o SGLang.
-- Generación de código en local con baja latencia: los benchmarks incluyen 20 prompts de HumanEval, por lo que el adaptador es adecuado para autocompletado o generación de fragmentos cortos de código en un entorno de desarrollo individual.
-- Tareas de instrucción corta (IFEval): con 541 de los 581 prompts del panel siendo IFEval, el adaptador está orientado a respuestas breves que siguen instrucciones, como asistentes de consulta rápida.
-- Investigación sobre cuantización W4A16 combinada con decodificación especulativa: permite medir el impacto conjunto de ambas técnicas en throughput y uso de memoria en una GPU consumer.
+- Aceleración de inferencia local en una RTX 4090: el adaptador permite pasar de ~397 tok/s a ~530 tok/s end-to-end en un único usuario greedy, aprovechando la VRAM libre de la tarjeta (10.806 MiB de pico sobre 24 GiB) sin levantar un segundo modelo drafter.
+- Benchmarking de métodos de decodificación especulativa: el panel de 581 prompts (541 IFEval, 20 HumanEval, 20 GSM8K) y las métricas acept_len, throughput y speedup permiten replicar experimentos de SoloSpec sobre Gemma 4 E2B, comparando variantes de LoRA (r, proyecciones objetivo, árbol de predicción P).
+- Investigación en ruido de verificación: la propiedad de 0/581 diferencias frente al propio camino greedy sin adaptador lo hace útil para medir coste de la clase de métodos que condicionan el logit de aceptación sin cambiar el token emitido, y para testear a posteriori compatibilidades con kernels de cuantización.
+- Generación batch-1 determinista en producción de bajo paralelismo: tareas como autocompletado controlado, dictados cortos, respuestas de hasta 64 tokens o generación de estructura JSON simple se benefician de la velocidad extra siempre que la GPU sea una RTX 4090.
+- Prototipado en entornos alquilados: al estar validado en un host Salad low tier (Ryzen 7 8840U, 16 CPUs, RTX 4090), es directamente aplicable a pipelines experimentales sobre infraestructura cloud alquilada.
+- Validación de adaptadores LoRA de decodificación en investigación de aceleración: útil como punto de referencia para trabajar en la integración futura de SoloSpec en motores como vLLM o llama.cpp, sirviendo el runner como oráculo de corrección.
+- Evaluación de cuantización W4A16 frente a BF16/cuBLAS: aunque el autor entrega solo comparaciones de su propio runner contra su propio camino greedy, sirve como base para diseñar campañas de medida de cuantización a posteriori.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados) en un panel held-out de 581 prompts (541 IFEval, 20 HumanEval, 20 GSM8K), decodificación greedy, un solo usuario, hasta 64 tokens nuevos, RTX 4090 con CUDA y runner W4A16:
+Resultados declarados por el autor en su model-index (`verified: false`), sobre un panel de 581 prompts held-out (541 IFEval, 20 HumanEval, 20 GSM8K), greedy, single user, batch 1, respuestas hasta 64 tokens nuevos, RTX 4090 en host Salad low tier, runner CUDA W4A16:
 
-| Metrica | Valor |
-|---|---|
-| Throughput extremo a extremo (tok/s) | 551,40 |
-| Speedup extremo a extremo vs decodificacion simple | 1,2568x |
-| Throughput de decodificacion (tok/s) | 604,50 |
-| Speedup de decodificacion vs decodificacion simple | 1,2864x |
-| Tokens aceptados de media por ronda | 1,476 |
-| Baseline extremo a extremo (tok/s) | 438,73 |
-| Baseline decodificacion (tok/s) | 469,93 |
-| Pico de VRAM | 9722 MiB |
-| Diferencias locales frente al baseline | 0 / 581 |
+| Métrica | Valor con SoloSpec LoRA | Valor sin adaptador | Speedup |
+|---|---|---|---|
+| End-to-end throughput (tok/s) | 529,79 | 397,28 | 1,3335x |
+| Decode throughput (tok/s) | 585,02 | 425,79 | 1,3740x |
+| Tokens aceptados de media por ronda | 1,5072 | — | — |
+| Coincidencia de tokens | 0 diferencias sobre 581 prompts (gap máximo 0,0 nats, peor rango 1) | — | — |
+| Pico de VRAM | 10.806 MiB | — | — |
+
+Notas: v2 (24 de diciembre de 2026) mejora un +6,10% end-to-end sobre v1 (1,2568x → 1,3335x) con LoRA `o_proj`-only rango 64, `root_only` y árbol `P=(1,2)`. Los datos comparan el runner consigo mismo; no se compara con otros motores ni con BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 9722 MiB de pico para el conjunto (Gemma 4 E2B + adaptador de 68,3 MiB + runner) en cuantización W4A16.
-- GPU recomendada: NVIDIA RTX 4090 (24 GiB). El autor indica explícitamente que no se probaron otras GPUs.
-- Cabe en GPU consumer: sí, en RTX 4090; no hay datos para otras tarjetas consumer.
-- Opciones de despliegue: runner CUDA temporal incluido en el repositorio (infer.py); llama.cpp, vLLM, SGLang y mlx-lm no soportan SoloSpec para Gemma 4 en la fecha de publicación. Para esos motores, el autor sugiere los drafters MTP separados (GGUF y MLX).
-- Latencia y throughput: 551,40 tok/s extremo a extremo y 604,50 tok/s en decodificación, con 1,476 tokens aceptados por ronda en el panel de prueba.
+- VRAM estimada: 10.806 MiB de pico en el runner de referencia (adaptador F32 34,1 MiB + pesos base W4A16 + cachés KV + head + runner) sobre una tarjeta RTX 4090 de 24 GiB.
+- GPU recomendada: NVIDIA GeForce RTX 4090. El autor advierte explícitamente que otras GPU no han sido probadas ("skip this adapter if you need ... a GPU other than an RTX 4090").
+- Compatibilidad con GPU de consumo: sí, en una RTX 4090; no hay datos para 4080, 4070, A100, H100 ni otros modelos.
+- Opciones de despliegue: runner CUDA incluido en el repositorio (ejecutado con `infer.py` tras descargar el adaptador y verificar `SHA256SUMS`); no hay soporte upstream en llama.cpp, vLLM, SGLang ni mlx-lm a fecha de 23 de diciembre de 2026.
+- Latencia y throughput: 529,79 tok/s end-to-end (con prefill) y 585,02 tok/s en decode, greedy, batch 1, hasta 64 tokens nuevos, en el host indicado.
+- Nota de descarga: el `hf download` descarga el adaptador LoRA (34,1 MiB) y el runner CUDA, pero no los pesos base de Gemma 4 E2B, que deben cachearse aparte desde `google/gemma-4-E2B-it`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros del adaptador | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Gemma-4-E2B-it-SoloSpec-LoRA | LoRA draft-only (SoloSpec) | 68,3 MiB | No disponible | 551,40 tok/s E2E, 1,26x en RTX 4090 | Apache 2.0 | Hugging Face + runner CUDA propio |
-| oneiron-dev/gemma-4-E2B-it-MTP-GGUF | Drafter MTP separado | No disponible | No disponible | No comparado head to head con SoloSpec | No disponible en la informacion | llama.cpp |
-| oneiron-dev/gemma-4-E2B-it-MTP-MLX | Drafter MTP separado | No disponible | No disponible | No comparado head to head con SoloSpec | No disponible en la informacion | Apple silicon MLX |
+| oneiron-dev/Gemma-4-E2B-it-SoloSpec-LoRA (este) | LoRA drafter sobre Gemma 4 E2B | 34,1 MiB (LoRA), base no disponible | no disponible | 529,79 tok/s E2E y 585,02 tok/s decode (RTX 4090, W4A16, greedy, 581 prompts) | Apache 2.0 | Hugging Face, runner CUDA manual |
+| google/gemma-4-E2B-it (base, sin adaptador) | Modelo base instruct | no disponible | no disponible | 397,28 tok/s E2E y 425,79 tok/s decode en el mismo runner (según el autor) | no disponible en la ficha | Hugging Face |
+| Drafters SoloSpec genéricos / otros adaptadores de decodificación especulativa | LoRA/PEFT u otros | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Nota: los tres artefactos del mismo autor no se han comparado entre sí en la información disponible; el autor indica que los MTP se probaron en sus propios runtimes y paneles.
+No se dispone de datos suficientes en la información proporcionada para establece comparativas cuantitativas con otros adaptadores o métodos de decodificación especulativa como EAGLE, Medusa o drafters separados.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con google/gemma-4-E2B-it en la revisión 4adf15748de9e1a0097b6274cee9c15836c41c37; no es compatible con otros modelos.
-- Nunca debe fusionarse en los pesos base: las filas de verificación requieren el adaptador desactivado.
-- Solo se ha medido con decodificación greedy, un único usuario (batch 1), hasta 64 tokens nuevos y modo thinking desactivado. No hay datos para muestreo, contextos largos, thinking mode, imagen o audio.
-- Solo se ha probado en una RTX 4090; el rendimiento en otras GPUs es desconocido.
-- La verificación de "0 diferencias" compara el runner consigo mismo (con y sin adaptador), no con otro runtime, y no garantiza nada para prompts fuera del panel probado.
-- Los motores estándar (llama.cpp, vLLM, SGLang, mlx-lm) no soportan SoloSpec para Gemma 4; el runner CUDA incluido es temporal.
-- Solo soporta inglés.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica un artefacto muy reciente y sin validación comunitaria.
-- Los benchmarks declarados están marcados como no verificados (verified: false) en el model-index.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- Acotado a greedy con un solo usuario, batch 1, respuestas de hasta 64 tokens nuevos y sin contextos largos: el autor recomienda evitar el adaptador si se requiere sampling, múltiples usuarios, contextos extensos, modo thinking, imagen o audio.
+- Atado a una revisión concreta del modelo base (`google/gemma-4-E2B-it`, revisión `4adf15748de9e1a0097b6274cee9c15836c41c37`): no funciona con otras versiones.
+- No fusionar el LoRA con los pesos base: las filas de verificación deben ejecutarse con el adaptador desactivado; fusionarlo rompe la semántica de SoloSpec.
+- Validado únicamente en una NVIDIA GeForce RTX 4090 sobre un host alquilado (Salad low tier, Ryzen 7 8840U, 16 CPUs); el comportamiento en otras GPU y configuraciones es desconocido.
+- Idiomas: solo inglés; sesgos concretos (sociales, culturales, de género o dialectales) no documentados, aunque heredados del modelo base.
+- Riesgo de alucinación: no evaluado por el autor; solo se reporta coincidencia exacta de tokens frente a su propio runner sin adaptador sobre 581 prompts, implementaciones de terceros no se han validado.
+- Resultados no verificados (`verified: false` en el model-index) y obtenidos con el propio runner del autor, no con un motor upstream; la cifra de 0/581 coincidencias no garantiza nada fuera del panel probado.
+- Dependencia de un método propietario de NVIDIA (SoloSpec) y de un runner CUDA temporal sin soporte upstream en llama.cpp, vLLM, SGLang o mlx-lm a la fecha de publicación.
+- Licencia Apache 2.0 para el adaptador; las condiciones del modelo base google/gemma-4-E2B-it no se detallan en la ficha y deberían revisarse antes de uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/oneiron-dev/Gemma-4-E2B-it-SoloSpec-LoRA
+- Repositorio del adaptador y runner: https://huggingface.co/oneiron-dev/Gemma-4-E2B-it-SoloSpec-LoRA (contiene `infer.py`, `SHA256SUMS` y `oneiron-release.json`)
+- Metadatos JSON de la release: https://huggingface.co/oneiron-dev/Gemma-4-E2B-it-SoloSpec-LoRA/resolve/main/oneiron-release.json
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Repositorio NVIDIA SoloSpec: https://github.com/NVlabs/SoloSpec
-- Drafter MTP GGUF: https://huggingface.co/oneiron-dev/gemma-4-E2B-it-MTP-GGUF
-- Drafter MTP MLX: https://huggingface.co/oneiron-dev/gemma-4-E2B-it-MTP-MLX
-- Datos de la release en JSON: https://huggingface.co/oneiron-dev/Gemma-4-E2B-it-SoloSpec-LoRA/resolve/main/oneiron-release.json
+- Implementación de SoloSpec de NVIDIA: https://github.com/NVlabs/SoloSpec

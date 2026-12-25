@@ -2,109 +2,98 @@
 
 ## Resumen
 
-`Xylolabs/kanana-2-3b-instruct-MLX-3bit` es una cuantizacion a 3 bits en formato MLX del modelo `kakaocorp/kanana-2-3b-instruct`, un SLM (Small Language Model) de 3.000 millones de parametros desarrollado por Kakao. El modelo original forma parte de la segunda generacion de la serie Kanana-2 SLM de Kakao, preentrenada desde cero sobre clusters de TPU y ajustada posteriormente con supervised fine-tuning y aprendizaje por refuerzo para mejorar el seguimiento de instrucciones y el razonamiento.
+Kanana-2-3B-Instruct es un modelo de lenguaje instructivo de 3.000 millones de parámetros desarrollado por Kakao (Corea del Sur) como parte de su segunda generación de modelos de lenguaje pequeños (SLM). Está entrenado desde cero sobre clústeres TPU y refinado mediante ajuste supervisado y aprendizaje por refuerzo para ofrecer una sólida capacidad de seguimiento de instrucciones y razonamiento en un tamaño compacto, pensado para despliegues prácticos.
 
-La relevancia de esta variante concreta radica en su reduccion de huella de memoria: los pesos ocupan 1,59 GB en el repositorio, frente a los 3,38 GB de la version de 8 bits, lo que permite ejecutar un modelo de 3B en equipos con memoria muy limitada dentro del ecosistema Apple Silicon mediante MLX. El modelo base soporta un contexto nativo de hasta 32.768 tokens y esta orientado a despliegue en dispositivo (on-device), con especial atencion al coreano.
+La ficha que nos ocupa es la cuantización en 3 bits en formato MLX (3bit) de esos pesos, publicada por Xylolabs. El repositorio ocupa 1,59 GB, lo que la hace adecuada para entornos con memoria limitada, como Mac con Apple Silicon, a costa de una pérdida apreciable de fidelidad frente al modelo en BF16. El modelo base soporta contextos nativos de hasta 32.768 tokens y mejora la tokenización del coreano en más de un 30 % respecto a la generación anterior.
 
-Esta ficha describe la variante cuantizada de 3 bits; las caracteristicas del modelo base (arquitectura, entrenamiento, capacidades) se heredan de `kakaocorp/kanana-2-3b-instruct`, mientras que los datos de degradacion por cuantizacion provienen de la evaluacion publicada por Xylolabs.
+Su relevancia actual radica en que permite ejecutar un modelo instructivo de 3B en local con MLX y poca memoria, aunque con una degradación medible: el 77,03 % de acuerdo top-1 respecto al BF16 de referencia y una divergencia KL media de 0,21059, bastante alejada de las cuantizaciones de 4, 6 y 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion deslizante (SWA) en disposicion hibrida 3:1 respecto a capas de atencion completa; YaRN en capas de atencion completa y RoPE en capas SWA (segun el modelo base) |
-| Parametros totales | 3B (modelo base); recuento no verificado en el repositorio cuantizado |
+| Arquitectura | Transformer (familia Qwen3 según las etiquetas del repositorio), con atención por ventana deslizante en el modelo base |
+| Parametros totales | 3B según la denominación del modelo base; recuento del repositorio sin verificar |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | Hasta 32.768 tokens (modelo base) |
-| Tipos de cuantizacion | 3 bits (esta variante); el autor publica tambien variantes de 4, 6 y 8 bits en MLX |
-| Idiomas soportados | No disponible de forma explicita; el modelo base destaca por su eficiencia en tokenizacion coreana (mas de un 30% de mejora frente a la generacion anterior) |
-| Licencia | Kanana Open License (`license: other`, `license_name: kanana-open-license`) |
-| Formato de pesos | Safetensors en formato MLX (`library_name: mlx`) |
-| Tamano del repositorio | 1,6 GB |
-| Modelo base | `kakaocorp/kanana-2-3b-instruct` (relacion: quantized) |
-| Libreria de inferencia | MLX (`mlx_lm`) |
-| Pipeline | text-generation |
+| Tipos de cuantizacion | 3 bits (MLX); el autor también publica variantes de 4, 6 y 8 bits |
+| Idiomas soportados | No disponible en la información del repositorio; el modelo base destaca en coreano e inglés |
+| Licencia | Kanana Open License (etiqueta `other` en Hugging Face) |
+| Formato de pesos | safetensors (MLX, librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kanana-2-3B fue preentrenado desde cero por Kakao sobre clusters de TPU y refinado mediante supervised fine-tuning y aprendizaje por refuerzo. La arquitectura del modelo base emplea atencion deslizante (Sliding Window Attention) con una disposicion hibrida 3:1 de capas de ventana deslizante y capas de atencion completa, con un tamano de ventana de 1024 tokens. Esta combinacion reduce las lecturas de KV-cache por token y, segun la documentacion de Kakao, disminuye el uso de KV-cache hasta un 72,7% en contextos de 32K frente a un modelo solo de atencion completa. Las capas de atencion completa aplican YaRN y las capas SWA mantienen RoPE, lo que preserva el contexto de largo alcance sin renunciar a la eficiencia de la atencion local. El tokenizador Kanana-2 mejora la eficiencia de tokenizacion en coreano en mas de un 30% respecto a la generacion anterior.
+El modelo base Kanana-2-3B-Instruct pertenece a la familia Kanana-2 SLM de Kakao, que incluye versiones de 3B, 1,3B y 0,9B. La serie se entrenó desde cero sobre clústeres TPU y se refinó con ajuste supervisado (SFT) y aprendizaje por refuerzo (RL). El modelo base emplea una disposición híbrida de atención con ventana deslizante y atención completa en proporción 3:1, con ventana de 1.024 tokens, lo que reduce las lecturas del KV-cache y su uso hasta un ~72,7 % con 32K de contexto; se aplica YaRN en las capas de atención completa y RoPE en las de ventana deslizante. El tokenizador Kanana-2 mejora la eficiencia de tokenización del coreano en más de un 30 % respecto a la generación previa.
 
-Esta variante concreta es una cuantizacion de 3 bits realizada por Xylolabs sobre los pesos del modelo instruct ya entrenado. No se ha realizado ningun entrenamiento adicional: se trata de una transformacion de pesos para reducir el consumo de memoria. La evaluacion de fidelidad frente al modelo en BF16 se midio en una GPU NVIDIA H200 con 80 fragmentos de WikiText-2, 35 fragmentos sinteticos de chat y 39 fragmentos de prosa reservados, a 512 tokens.
+La versión de 3 bits aquí descrita es una cuantización puramente de inferencia: no hay entrenamiento adicional. El autor del repositorio reporta métricas de fidelidad frente al modelo BF16 de referencia medidas en una GPU NVIDIA H200 sobre 80 fragmentos de WikiText-2, 35 de chat sintético y 39 de prosa no vistas a 512 tokens. El modelo base no emplea datos de usuarios de Kakao ni en preentrenamiento ni en postentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional y seguimiento de instrucciones, segun la pipeline declarada (`text-generation`, `conversational`).
-- Razonamiento y capacidades de instruccion reforzadas mediante supervised fine-tuning y aprendizaje por refuerzo en el modelo base.
-- Contexto largo de hasta 32.768 tokens, con gestion eficiente de KV-cache gracias a la atencion deslizante.
-- Tokenizacion optimizada para coreano, con mas de un 30% de mejora de eficiencia frente a la generacion anterior del tokenizador Kanana.
-- Capacidad de ejecucion en dispositivo mediante MLX en hardware Apple Silicon.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional e instructiva (pipeline `text-generation`, etiqueta `conversational`).
+- Seguimiento de instrucciones y razonamiento, reforzados mediante SFT y RL en el modelo base.
+- Soporte multilingüe: el modelo base está optimizado para coreano e inglés; la lista completa de idiomas no está disponible.
+- Contexto largo de hasta 32.768 tokens en el modelo base, con ahorro de KV-cache por ventana deslizante.
+- Capacidad de cuantización adicional del propio repositorio: existen versiones de 4, 6 y 8 bits del mismo autor.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido para este modelo.
 
 ## Casos de uso
 
-- **Asistente conversacional en dispositivo en Apple Silicon**: el modelo cuantizado a 3 bits ocupa 1,59 GB y puede cargarse con `mlx_lm` en portatiles Mac con memoria unificada limitada, ofreciendo un asistente local sin dependencia de la nube.
-- **Procesamiento de documentos largos en local**: el contexto nativo de 32.768 tokens del modelo base permite resumir, extraer informacion o responder preguntas sobre documentos extensos en un portatil, con la ventaja de la atencion deslizante para reducir el consumo de KV-cache.
-- **Aplicaciones centradas en coreano**: el tokenizador Kanana-2 mejora la eficiencia en coreano mas de un 30%, lo que lo hace adecuado para tareas de traduccion, clasificacion o generacion en ese idioma en entornos con recursos restringidos.
-- **Prototipado rapido de pipelines de generacion**: la API de `mlx_lm.generate` permite ejecutar el modelo con una sola linea de comandos, ideal para validar prompts y flujos antes de desplegar en infraestructura mayor.
-- **Despliegue en entornos con memoria muy limitada**: la variante de 3 bits esta explicitamente pensada para configuraciones con poca memoria, siendo util en dispositivos embebidos o contenedores con limites estrictos de RAM.
-- **Evaluacion comparativa de cuantizaciones**: el repositorio incluye tablas de divergencia KL y acuerdo Top-1 frente a las variantes de 4, 6 y 8 bits, lo que permite elegir el punto de equilibrio entre tamano y fidelidad para una aplicacion concreta.
+- Ejecución local en Mac con Apple Silicon: el formato MLX y los 1,59 GB permiten cargar el modelo en `mlx-lm` para prototipos conversacionales en portátiles con memoria unificada reducida, sin GPU dedicada.
+- Chatbot ligero en un dispositivo: con 32K tokens de contexto nativo en el modelo base, puede gestionar conversaciones multi-turno extensas en local, aunque la cuantización a 3 bits degrada la fidelidad, por lo que conviene limitarlo a tareas de baja criticidad.
+- Procesamiento de texto en coreano: el tokenizador Kanana-2 reduce un 30 % el número de tokens en coreano, lo que abarata la inferencia en tareas de resumen, clasificación o extracción sobre documentos coreanos.
+- Generación de texto en entornos sin conexión: el despliegue con MLX no requiere acceso a red ni a servicios en la nube, útil para aplicaciones de escritorio o entornos restringidos.
+- Prototipado y evaluación de cuantizaciones: el repositorio incluye tablas comparativas de precisión por tamaño (KL y acuerdo top-1), lo que permite al investigador medir el compromiso entre memoria y fidelidad antes de decidir la variante de 4, 6 u 8 bits.
+- Análisis de documentos largos en local: la ventana de 32.768 tokens y el ahorro de KV-cache del base permiten resumir o consultar textos extensos en un Mac, siempre que se acepte la pérdida de precisión de la cuantización 3-bit.
+- Filtro o generación previa de respuestas: dado su coste bajo de memoria, puede usarse como modelo auxiliar para reformular prompts o generar borradores que luego se refinan con un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a la fidelidad de la cuantizacion frente al modelo base en BF16, medidos por Xylolabs en una GPU NVIDIA H200 sobre 80 fragmentos de WikiText-2, 35 fragmentos sinteticos de chat y 39 fragmentos de prosa reservados a 512 tokens. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+El autor publica métricas de fidelidad de cuantización frente al modelo BF16 de referencia (medidas en una NVIDIA H200):
 
 | Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 | Answers |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| MLX-8bit | 3,38 GB | 0,00296 | 0,00297 | 0,00296 | 0,00296 | 97,42% | 7/7 |
-| MLX-6bit | 2,58 GB | 0,00645 | 0,00659 | 0,00651 | 0,00652 | 95,89% | 7/7 |
-| MLX-4bit | 1,99 GB | 0,04280 | 0,05182 | 0,04911 | 0,04791 | 88,79% | 7/7 |
-| MLX-3bit | 1,59 GB | 0,20069 | 0,22717 | 0,20392 | 0,21059 | 77,03% | 6/7 |
+| MLX-8bit | 3,38 GB | 0,00296 | 0,00297 | 0,00296 | 0,00296 | 97,42 % | 7/7 |
+| MLX-6bit | 2,58 GB | 0,00645 | 0,00659 | 0,00651 | 0,00652 | 95,89 % | 7/7 |
+| MLX-4bit | 1,99 GB | 0,04280 | 0,05182 | 0,04911 | 0,04791 | 88,79 % | 7/7 |
+| MLX-3bit | 1,59 GB | 0,20069 | 0,22717 | 0,20392 | 0,21059 | 77,03 % | 6/7 |
 
-La variante de 3 bits presenta una divergencia KL media de 0,21059 y un acuerdo Top-1 del 77,03% frente al modelo en BF16, con 6 de 7 respuestas correctas en el conjunto de evaluacion. El propio autor advierte que la cuantizacion de 3 bits esta destinada a configuraciones con memoria limitada, lo que implica una degradacion notable respecto a 4 bits (Mean KL 0,04791, Top-1 88,79%).
+No se han publicado resultados de benchmarks de tareas estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada para inferencia**: aproximadamente 1,6 GB solo para los pesos en 3 bits; hay que sumar la memoria del KV-cache, que con contexto de 32K y atencion deslizante se reduce respecto a un modelo de atencion completa.
-- **GPU recomendadas**: el formato MLX esta disenado para Apple Silicon (series M1, M2, M3, M4). La evaluacion de fidelidad se realizo en una NVIDIA H200, pero esa GPU se uso para medir la cuantizacion frente al BF16, no para ejecutar el formato MLX.
-- **Compatibilidad con GPU de consumo**: si, en equipos Apple Silicon con memoria unificada; el modelo de 1,59 GB cabe en configuraciones de 8 GB o superiores. No es ejecutable directamente en GPU NVIDIA mediante MLX.
-- **Opciones de despliegue**: `mlx_lm` (comando `mlx_lm.generate --model Xylolabs/kanana-2-3b-instruct-MLX-3bit --prompt "Hello"`). Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan indicadas para este formato en la informacion disponible.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 1,59 GB, por lo que la cuantización 3-bit necesita aproximadamente 2 GB de memoria unificada o VRAM, más el KV-cache; con 32K de contexto hay que añadir la memoria del KV-cache.
+- GPU recomendadas: no hay especificación concreta; el formato MLX está orientado a Apple Silicon (series M). Para el modelo base en BF16 se ha usado una NVIDIA H200 como referencia de evaluación.
+- Cabe en GPU de consumo: sí, en portátiles y equipos con Apple Silicon de memoria unificada reducida; para GPU dedicada, las variantes de 4 bits (1,99 GB) son más seguras en calidad.
+- Opciones de despliegue: `mlx-lm` (librería oficial del repositorio) mediante `mlx_lm.generate`; otras herramientas como llama.cpp, vLLM, Ollama o TGI no están documentadas para este repositorio MLX.
+- Latencia y throughput: no disponibles; no se han publicado números.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/kanana-2-3b-instruct-MLX-3bit | 3B (base) | 32K (base) | MLX safetensors 3 bits | Kanana Open License | 1,59 GB, Top-1 77,03% frente a BF16 |
-| Xylolabs/kanana-2-3b-instruct-MLX-4bit | 3B (base) | 32K (base) | MLX safetensors 4 bits | Kanana Open License | 1,99 GB, Top-1 88,79% frente a BF16 |
-| Xylolabs/kanana-2-3b-instruct-MLX-8bit | 3B (base) | 32K (base) | MLX safetensors 8 bits | Kanana Open License | 3,38 GB, Top-1 97,42% frente a BF16 |
-| kakaocorp/kanana-2-3b-instruct | 3B | 32K | Safetensors BF16 | Kanana Open License | Modelo base sin cuantizar |
-
-La comparativa con modelos de otros fabricantes (por ejemplo, Qwen o Llama de tamano similar) no esta disponible en la informacion proporcionada.
+| Xylolabs/kanana-2-3b-instruct-MLX-3bit (este) | 3B (cuantizado 3-bit) | 32K (base) | Kanana Open License | Hugging Face, MLX | Mean KL 0,21059; top-1 77,03 %; 1,59 GB |
+| Xylolabs/kanana-2-3b-instruct-MLX-4bit | 3B (cuantizado 4-bit) | 32K (base) | Kanana Open License | Hugging Face, MLX | Mean KL 0,04791; top-1 88,79 %; 1,99 GB |
+| kakaocorp/kanana-2-3b-instruct (base) | 3B (BF16) | 32K | Kanana Open License | Hugging Face | Referencia de fidelidad |
+| kakaocorp/kanana-2-1.3b-instruct | 1,3B | 32K | Kanana Open License | Hugging Face | Destilado del 3B, orientado a dispositivo |
 
 ## Limitaciones y advertencias
 
-- **Degradacion por cuantizacion**: la variante de 3 bits pierde fidelidad de forma significativa frente a 4, 6 y 8 bits (Mean KL 0,21059 frente a 0,04791 en 4 bits; Top-1 77,03% frente a 88,79%). El autor la recomienda solo para configuraciones con memoria limitada.
-- **Sesgos conocidos**: no disponible en la informacion proporcionada.
-- **Riesgo de alucinacion**: no disponible en la informacion proporcionada; se espera un riesgo mayor que en el modelo base debido a la cuantizacion agresiva.
-- **Limitaciones de contexto o idioma**: el contexto maximo documentado es de 32.768 tokens en el modelo base; no se especifica si la cuantizacion afecta a esa longitud. Los idiomas soportados no estan listados de forma explicita, aunque el modelo destaca por su eficiencia en coreano.
-- **Restricciones de licencia**: la Kanana Open License es una licencia personalizada (`license: other`); deben revisarse sus terminos antes de cualquier uso comercial.
-- **Compatibilidad de plataforma**: el formato MLX solo es ejecutable en hardware Apple Silicon; no es portable a GPU NVIDIA, AMD o CPU sin conversion previa.
-- **Caveat de produccion**: el modelo tiene 32 descargas y 0 likes en el momento de la consulta, y el recuento de parametros del repositorio no esta verificado; conviene validar el comportamiento en el caso de uso concreto antes de desplegarlo.
+- La cuantización a 3 bits degrada de forma notable la fidelidad: divergencia KL media de 0,21059 frente al BF16 y solo un 77,03 % de acuerdo top-1; el propio autor indica que está pensada para entornos con memoria limitada y no como uso general.
+- En la evaluación de fidelidad, la variante 3-bit obtuvo 6/7 respuestas correctas frente a 7/7 de las variantes de 4, 6 y 8 bits, lo que sugiere fallos puntuales adicionales.
+- Riesgo de alucinación inherente a un modelo de 3B y acentuado por la cuantización; no debe usarse en producción para datos críticos sin verificación humana.
+- Idiomas: la información del repositorio no enumera idiomas; el modelo base está especializado en coreano e inglés y puede rendir peor en castellano y otros idiomas.
+- Licencia Kanana Open License: es una licencia abierta con condiciones propias (`other`), por lo que conviene revisar el texto de LICENSE antes de un uso comercial.
+- Recuento de parámetros sin verificar en el repositorio; no debe inferirse el tamaño real de los pesos ni la VRAM solo a partir de la etiqueta del nombre.
+- El modelo base no tiene documentadas capacidades de tool calling, agentes, visión ni audio; no debe asumirse su disponibilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta variante: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-3bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-3bit
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
-- Variante MLX de 8 bits: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-8bit
-- Variante MLX de 6 bits: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-6bit
-- Variante MLX de 4 bits: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-4bit
-- Kanana-2-3B Base: https://huggingface.co/kakaocorp/kanana-2-3b-base
-- Kanana-2-1.3B Base: https://huggingface.co/kakaocorp/kanana-2-1.3b-base
-- Kanana-2-1.3B Instruct: https://huggingface.co/kakaocorp/kanana-2-1.3b-instruct
-- Coleccion Kanana-2 SLM en Hugging Face: https://huggingface.co/collections/kakaocorp/kanana-2-slm
-- Blog tecnico de Kakao sobre Kanana-2 SLM: https://tech.kakao.com/posts/826
-- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Tabla completa de benchmarks: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-3bit/blob/main/BENCHMARKS.md
-- Datos brutos de precision: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-3bit/blob/main/accuracy-by-size.csv
+- Variante MLX-8bit: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-8bit
+- Variante MLX-6bit: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-6bit
+- Variante MLX-4bit: https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-4bit
+- Colección Kanana-2 SLM: https://huggingface.co/collections/kakaocorp/kanana-2-slm
+- Blog de Kakao: https://tech.kakao.com/posts/826
+- Repositorio de herramientas del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia (LICENSE en el repositorio del modelo): https://huggingface.co/Xylolabs/kanana-2-3b-instruct-MLX-3bit/blob/main/LICENSE

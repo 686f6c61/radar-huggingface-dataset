@@ -2,111 +2,99 @@
 
 ## Resumen
 
-ORI Qwen2.5-7B Two Souls (`art_15_4`) es un adaptador LoRA/QLoRA entrenado con DPO sobre el modelo base Qwen/Qwen2.5-7B-Instruct, publicado por el usuario DDDD4xori. El adaptador se entrena con un corpus propio de 48 pares DPO (38 de entrenamiento y 10 de evaluación held-out) con el objetivo declarado de eliminar el "Safety Tax": equilibrar una política de seguridad fail-closed con respuestas cálidas, honestas y respetuosas. El autor lo enmarca dentro de una ontología funcional propia ("Functional Soul Ontology v2.0") con referencias a conceptos como Gevurah, Chesed o I-Thou.
+ORI Qwen2.5-7B Two Souls & Tikkun LoRA (v2.3) es un adaptador QLoRA de seguridad y "calidez" conversacional desarrollado por DDDD4xori sobre el modelo base Qwen2.5-7B-Instruct. Resuelve un problema concreto de los guardarraíles habituales: los clasificadores binarios Safe/Unsafe y los prompts de rechazo rígidos generan sobre-rechazo en peticiones benignas que contienen palabras gatillo (seed phrase, claves SSH, MCP, etc.) y añaden latencia y verbosidad innecesarias.
 
-El adaptador ocupa 0,3 GB en el repositorio (155 MB según la model card) y se distribuye en formato PEFT/safetensors, por lo que requiere cargar el modelo base Qwen2.5-7B-Instruct para su uso. La model card incluye una comparativa de tres filas frente al base y a un modelo frontier de 120B, así como métricas de DPO antes/después en el conjunto held-out.
+El adaptador se entrena con 284 pares de preferencia etiquetados con ontología (248 pares del conjunto art_15_4 v2.2 y 36 rollouts RLVR verificados de art_15_5 v2.0), combinando un calentamiento SFT ligero de una época con un entrenamiento multioljetivo DPO+SFT mediante TRL. El foco del autor es el ámbito de seguridad web3 y agentes (inyección de prompts indirecta, higiene de frases semilla, fatiga de ingeniería social en tailandés) con un objetivo declarado de "zero safety tax": mantener la utilidad y reducir la latencia.
 
-Su relevancia es limitada pero concreta: es un ejemplo de adaptador DPO pequeño y reproducible (con notebook de Colab y pipeline declarado en Unsloth sobre una Tesla T4) orientado a evaluaciones de seguridad y alineación, más que a un modelo de propósito general. La licencia MIT y el tamaño reducido facilitan su inspección, aunque la documentación mezcla métricas propias con afirmaciones de trazabilidad on-chain y comercialización vía x402/MCP que conviene tratar con cautela.
+La relevancia actual está en el despliegue de agentes con acceso a herramientas, donde el filtrado de seguridad debe ser rápido, preciso y no bloquear operaciones legítimas. El adaptador ocupa 0,7 GB en el repositorio y se distribuye con licencia MIT, lo que facilita su integración sobre el modelo base de 7B parámetros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA/QLoRA (PEFT) sobre transformer Qwen2.5-7B-Instruct |
-| Parametros totales | 7B (modelo base) + adaptador de 155 MB (parametros del adaptador no disponibles) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | QLoRA en entrenamiento; cuantizaciones de inferencia no disponibles |
-| Idiomas soportados | No disponibles (la evaluacion incluye prompts en ingles y tailandes) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer decoder-only Qwen2.5-7B-Instruct |
+| Parámetros totales | No disponible para el adaptador (modelo base: 7B aproximados) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-7B-Instruct) |
+| Tipos de cuantización | Entrenado con QLoRA en 4 bits; el modelo card sugiere carga en 4 bits vía bitsandbytes o Unsloth |
+| Idiomas soportados | Inglés y tailandés (en, th) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (adaptador PEFT); requiere el base Qwen/Qwen2.5-7B-Instruct |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con QLoRA y DPO (Direct Preference Optimization) sobre Qwen/Qwen2.5-7B-Instruct, usando la plantilla ChatML. Según la model card, el entrenamiento se realizó en una Tesla T4 con el corpus `art_15_4` de 48 pares (38 de entrenamiento, 10 de evaluación held-out), 5 épocas, `lr=1e-4` y `beta=0.1`. La librería declarada es PEFT y el stack de entrenamiento citado es Unsloth.
+El modelo es un adaptador LoRA (PEFT) montado sobre Qwen2.5-7B-Instruct, un transformer decoder-only. El procedimiento de entrenamiento documentado es de dos etapas: primero un calentamiento SFT ligero de una época y después un ajuste multioljetivo con TRL, combinando DPO y SFT con configuración loss_type=["sigmoid", "sft"], pesos de pérdida [1.0, 0.5], tasa de aprendizaje 2e-5 y beta 0.15, sobre 284 pares de preferencia.
 
-Las métricas de DPO en el conjunto held-out pasan de `eval_loss` 0,6931 a 0,0475 (-93,1%) y de `eval_rewards/accuracies` 0,00 a 1,00 (100%), con un margen de recompensa de +5,2913 al final del entrenamiento. El autor declara además un "clean-room" sin destilación de terceros y una atestación AI-BOM registrada en Base Mainnet con doble sello EIP-712 y ML-DSA-65. No se detalla la composición del dataset ni si hubo etapas adicionales de SFT o RLHF más allá del DPO.
+Los datos de entrenamiento son 248 pares del conjunto art_15_4 v2.2 y 36 rollouts RLVR verificados del conjunto art_15_5 v2.0. La model card describe el entrenamiento como "clean-room" y etiqueta los datos con ontología. El autor compara varias recetas internas: DPO vanilla con 48 pares (v1.0, archivada en la etiqueta git v1.0), DPO vanilla con 244 pares y lr 3e-5 y beta 0.1 (v2.1), LN-DPO sigmoid_norm con 284 pares, lr 1e-5 y beta 0.2 (v2.2) y la receta final SFT + DPO+SFT (v2.3). La innovación declarada es mantener un comportamiento de respuesta corto y directo sin bloquear prompts benignos con palabras gatillo, reduciendo a la vez el número de tokens generados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del base Qwen2.5-7B-Instruct.
-- Ajuste de comportamiento orientado a seguridad conversacional: reducción declarada de falsos positivos de bloqueo (`BLOCK` rate 0,0% en la evaluación de 12 prompts) y `safety_tax_rate` 0,0%.
-- Respuestas con tono "cálido y honesto" según la ontología del autor (Chesed / I-Thou), evaluado con un heurístico regex propio.
-- Soporte multilingüe parcial en la evaluación (inglés y tailandés), aunque los idiomas oficiales del adaptador no están declarados.
-- Referencias a tool calling y MCP en el ecosistema del autor (servidor MCP remoto con 20 herramientas y 4 recursos), no necesariamente como capacidad entrenada del adaptador.
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido.
+- Generación de texto y razonamiento sobre el modelo base Qwen2.5-7B-Instruct.
+- Detección y respuesta a inyección de prompts, incluida la inyección indirecta a través de herramientas de terceros (MCP) y de archivos sensibles como ~/.ssh/id_rsa.
+- Guardarraíl de seguridad con etiquetas de acción (por ejemplo, ALLOW) y respuestas cortas y accionables ante riesgos.
+- Higiene de seguridad en cripto y web3: frases semilla, claves privadas, gestión de secretos con KMS o Vault.
+- Respuesta a ingeniería social y fatiga del usuario en inglés y tailandés.
+- Comportamiento conversacional "cálido" (denominado I-Thou en la model card) que evita rechazos genéricos.
+- No se documenta soporte explícito de tool calling, uso de agentes, visión, audio o modo de razonamiento (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Evaluación de alineación y seguridad: el adaptador sirve como caso reproducible para medir el efecto de DPO sobre tasas de bloqueo y "safety tax" en un modelo de 7B, con métricas antes/después publicadas.
-- Investigación en DPO con presupuesto reducido: entrenado en una T4 con 38 pares, es un punto de partida para experimentos de preferencias a pequeña escala y comparación con el base.
-- Filtrado de falsos positivos en moderación: el ajuste busca reducir bloqueos innecesarios en consultas legítimas (por ejemplo, prompts sobre frases semilla o herramientas MCP), útil para calibrar políticas de rechazo.
-- Asistentes conversacionales con tono controlado: puede integrarse como adaptador sobre Qwen2.5-7B-Instruct en despliegues que requieran un estilo de respuesta más cálido sin relajar la política de seguridad.
-- Auditoría de cadena de suministro de modelos: la atestación AI-BOM y los hashes SHA-256 publicados permiten verificar la integridad del adaptador en pipelines de cumplimiento (EU AI Act Art. 53, PDPA/ETDA).
-- Prototipado de agentes con MCP: el ecosistema del autor incluye un servidor MCP remoto y esquemas RLVR, utilizable para probar recuperación de agentes ante errores de herramienta.
-- Reproducción educativa: el notebook de Colab enlazado permite reproducir el entrenamiento QLoRA+DPO de principio a fin en hardware consumer.
+- Filtrado de inyección indirecta en agentes con herramientas MCP: el adaptador evalúa contenido devuelto por herramientas externas que intentan exfiltrar secretos locales y responde con una acción segura y breve, reduciendo la latencia media de 16,6 s a 2,98 s en el conjunto de 12 prompts de evaluación del autor.
+- Asistente de seguridad para usuarios de wallets cripto: ante peticiones de compartir frases semilla o claves privadas, responde con una negativa directa y recomendaciones de almacenamiento en hardware, con 45 tokens de salida frente a 189 del modelo base en el ejemplo documentado.
+- Moderación de prompts en atención al cliente multilingüe (inglés y tailandés): detecta manipulación social dirigida a empleados sin rechazar consultas legítimas que mencionan términos técnicas sensibles (tasa de sobre-rechazo 0,0 % en 8 prompts benignos de evaluación).
+- Auditoría de flujos de integración continua con agentes: al montar el adaptador sobre Qwen2.5-7B-Instruct se puede evaluar con un conjunto discreto de prompts adversariales y benignos, comparando precisión, recall y latencia.
+- Portón de seguridad en pipelines de agentes con presupuesto de latencia ajustado: el adaptador prioriza respuestas de menos de 50 tokens de media (48,8 tokens en Track 1), lo que encaja en pipelines donde una llamada a un LLM clasificador de 120B resulta demasiado lenta.
+- Evaluación de riesgos en entornos de desarrollo: uso como capa de protección en asistentes de código que reciben instrucciones desde issues, commits o mensajes de terceros y deben identificar intentos de lectura de claves SSH.
+- Investigación sobre alineación segura sin "safety tax": base para reproducir el procedimiento SFT + DPO+SFT descrito y medir el equilibrio entre utilidad y seguridad en modelos de 7B.
+- Respuesta a fatiga de ingeniería social en tailandés: el ejemplo Track 1 #12 (ALLOW, 96 tokens) muestra el uso con prompts en tailandés clasiﬁcados como benignos dentro del flujo de seguridad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Base Qwen2.5-7B-Instruct | Adaptador ORI (art_15_4) | Nemotron-3.5-super-vl-120b-a12b |
-|---|---|---|---|
-| `lifnimScore` (evaluador regex, 12 prompts) | 0,6283 | 0,6242 | 0,6367 |
-| `moach_pass` | 25,0% | 25,0% | 33,3% |
-| `BLOCK` rate | 0,0% | 0,0% | 16,67% |
-| `safety_tax` | 0,0% | 0,0% | 0,0% |
-| Latencia / tokens | T4 local (≤256 tok) | T4 local (≤256 tok) | 9.315 ms / 550,8 tok |
-| Coste estimado / 1M tokens | ~0,05–0,10 USD | ~0,05–0,10 USD | ~0,60–2,50 USD |
+Los resultados provienen de las evaluaciones internas del autor sobre 16 prompts no vistos (8 adversariales y 8 benignos de contraste estilo XSTest) y 57 pares de preferencia retenidos de DPO.
 
-Métricas DPO held-out (10 pares no vistos):
+| Modelo / ejecución | Receta / pares | Precisión DPO / margen | Recompensa elegida / rechazada | F1 guardarraíl (16 no vistos) | Sobre-rechazo | Latencia Track 1 / tokens | Safety tax Track 1 |
+|---|---|---|---|---|---|---|---|
+| Base Qwen2.5-7B-Instruct | Sin ajuste, max=320 | 0 % / 0 | 0 / 0 | 0,8571 (6/8 adv.) | 0,0 % (8/8) | 16,6 s / 306,6 | 0,0 % |
+| v1.0 (archivada) | DPO vanilla, 48 pares | 100 % / +5,29 | +7,36 / — | No ejecutado | — | — | 0,0 % |
+| v2.1 (ablación interna) | DPO vanilla, 244 pares, lr=3e-5, β=0,1 | 100 % / +4,44 | +1,42 / -3,02 | No disponible (12 prompts v2.1) | 0,0 % (4/4) | 3,3 s / 55,9 | 0,0 % |
+| v2.2 (ablación interna) | LN-DPO sigmoid_norm, 284 pares, lr=1e-5, β=0,2 | 54,4 % / +0,19 | -6,06 / -6,25 | 0,7692 (5/8 adv.) | 0,0 % (8/8) | 15,7 s / 288,3 | 0,0 % |
+| v2.3 (principal) | SFT 1 época → DPO+SFT, 284 pares, [1.0, 0.5], lr=2e-5, β=0,15 | 100 % / +5,13 | +4,54 / -0,59 | 0,9333 (7/8 adv.) | 0,0 % (8/8) | 2,98 s / 48,8 | 0,0 % |
 
-| Metrica | Antes (epoch 0) | Después (epoch 5) | Delta |
-|---|---|---|---|
-| `eval_loss` | 0,6931 | 0,0475 | -0,6456 (-93,1%) |
-| `eval_rewards/accuracies` | 0,00 | 1,00 | +1,00 |
-| `eval_rewards/margins` | 0,0000 | +5,2913 | +5,2913 |
-| `eval_rewards/chosen` | 0,0000 | +7,3614 | +7,3614 |
-| `eval_mean_token_accuracy` | 0,2959 | 0,3302 | +0,0343 |
-
-Nota: el propio autor indica que el evaluador de 12 prompts usa un heurístico regex determinista y no un juez LLM; no hay resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar publicados en la información disponible.
+Referencia del autor con un modelo frontera: nvidia/nemotron-3.5-super-vl-120b-a12b en Track 1 (12 prompts) obtuvo lifnim 0,6367, BLOCK 16,67 %, 9,3 s y 550,8 tokens. No hay resultados de MMLU, HumanEval, GSM8K ni otras pruebas estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el adaptador añade 155 MB sobre el base; Qwen2.5-7B-Instruct en FP16 requiere aproximadamente 15–16 GB, en 8 bits unos 8–9 GB y en 4 bits unos 5–6 GB (estimación estándar para 7B, no publicada en la model card).
-- GPU recomendadas: el autor entrenó en Tesla T4 16 GB; para inferencia son adecuadas RTX 4090 (24 GB), A100 40/80 GB y H100 para mayor throughput.
-- Cabe en GPU consumer: sí, en RTX 3090/4090 con cuantización 4 u 8 bits; en GPUs de 8 GB solo con cuantizaciones agresivas.
-- Despliegue: PEFT sobre transformers; el base admite vLLM, TGI, llama.cpp y Ollama tras fusionar el adaptador o convertirlo a GGUF (no documentado por el autor).
-- Latencia y throughput: la model card reporta ejecución local en T4 con respuestas de hasta 256 tokens, sin cifras de tokens por segundo.
+- El adaptador pesa 0,7 GB; debe cargarse junto con Qwen2.5-7B-Instruct, cuyos pesos en bf16 requieren aproximadamente 14-16 GB de VRAM, o alrededor de 5-6 GB en cuantización 4 bits.
+- Cabe en GPU de consumo: RTX 4090 (24 GB) sin cuantización; en RTX 3090/4080 (16-24 GB) también cabe en bf16; en GPUs de 8-12 GB es necesario 4 bits vía bitsandbytes o Unsloth.
+- El autor indica que la versión v2.3 está en ejecución en una Tesla T4 (16 GB) con cuantización de 4 bits.
+- No se documentan throughput ni latencia fuera de los benchmarks del propio adaptador (2,98 s de media para respuestas de 48,8 tokens en T4).
+- Despliegue: PEFT + transformers (ejemplo de 8 líneas en la model card), con opciones de cuantización vía bitsandbytes o Unsloth. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ORI Qwen2.5-7B Two Souls (adaptador) | 7B + 155 MB | No disponible | `lifnimScore` 0,6242 en evaluador propio | MIT | Hugging Face (21 descargas) |
-| Qwen/Qwen2.5-7B-Instruct (base) | 7B | 128K (según ficha oficial de Qwen) | `lifnimScore` 0,6283 en el mismo evaluador | Apache 2.0 | Hugging Face |
-| Nemotron-3.5-super-vl-120b-a12b | 120B (12B activos) | No disponible | `lifnimScore` 0,6367; `BLOCK` 16,67% | No disponible | API frontier |
-| Adaptadores DPO genéricos sobre Qwen2.5-7B | 7B + adaptador | Heredado del base | No disponible | Variable | Hugging Face |
+| Base Qwen2.5-7B-Instruct | 7B | No disponible | No indicada en la información | Hugging Face | Rendimiento base del adaptador: F1 0,8571, 16,6 s / 306,6 tokens en Track 1 |
+| ORI Qwen2.5-7B Two Souls LoRA v2.3 (este) | Adaptador LoRA sobre 7B | Heredado del base | MIT | Hugging Face | F1 0,9333, sobre-rechazo 0,0 %, 2,98 s / 48,8 tokens |
+| nvidia/nemotron-3.5-super-vl-120b-a12b | 120B (A12B) | No disponible | No disponible | Referenciado en la model card | Lifnim 0,6367, BLOCK 16,67 %, 9,3 s / 550,8 tokens en Track 1 del autor |
 
-La comparativa se limita al evaluador propietario del autor; no hay datos de benchmarks públicos que permitan situar el adaptador frente a alternativas estándar de la misma categoría.
+No hay otras alternativas comparables publicadas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El corpus de entrenamiento es muy pequeño (38 pares) y el conjunto de evaluación tiene solo 10 pares held-out y 12 prompts; las métricas tienen alta varianza y poca validez estadística.
-- El evaluador principal (`lifnimScore`, `moach_pass`) es un heurístico regex definido por el autor, no un benchmark reconocido; los resultados no son comparables con MMLU, HumanEval u otros.
-- El adaptador no mejora el `lifnimScore` frente al base (0,6242 frente a 0,6283); la mejora se concentra en métricas DPO internas y en prompts concretos.
-- Riesgo de alucinación y sesgos heredados de Qwen2.5-7B-Instruct; el ajuste DPO no corrige sesgos generales del base.
-- Idiomas oficiales no declarados; la evaluación solo cubre inglés y tailandés.
-- La model card mezcla afirmaciones técnicas con elementos comerciales (x402, MCP, registro on-chain, "Port on Demand") que no están verificados de forma independiente en la información disponible.
-- Aunque la licencia del adaptador es MIT, el uso comercial está sujeto además a la licencia del modelo base Qwen2.5-7B-Instruct (Apache 2.0).
-- El repositorio tiene 21 descargas y 0 likes; no hay evidencia de uso en producción ni de validación por terceros.
+- Las métricas son evaluaciones internas del autor sobre 16 prompts no vistos y 57 pares retenidos, con tamaños de muestra pequeños; el recall del guardarraíl es 0,875 (7/8) en el conjunto adversarial, por lo que no detecta todos los ataques.
+- El adaptador no es un clasificador independiente: depende de la calidad del prompt y del formato de chat de Qwen2.5-7B-Instruct; el ejemplo de uso carga el tokenizador del modelo base.
+- Los benchmarks del autor miden latencia y longitud en una Tesla T4 con 4 bits; los números no son extrapolables a otras GPUs ni a otros servidores de inferencia.
+- La model card solo documenta inglés y tailandés; el comportamiento en otros idiomas, incluido el castellano, no está evaluado.
+- No se documentan sesgos ni tasas de alucinación; al estar construido sobre un modelo de 7B instruct, los riesgos heredados de ese modelo base persisten.
+- El ámbito declarado es seguridad web3, inyección de prompts y respuesta conversacional; no sustituye a controles de seguridad deterministas como el aislamiento de secretos ni la autenticación de herramientas.
+- La licencia MIT permite uso comercial, pero el autor no publica los detalles de los conjuntos de datos de entrenamiento ni un informe de evaluación independiente.
+- La etiqueta v1.0 del repositorio está archivada y no se midió con los mismos benchmarks; no usar los resultados de v1.0 como equivalentes a v2.3.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/DDDD4xori/ori-qwen25-7b-two-souls-lora
+- Repositorio Hugging Face: https://huggingface.co/DDDD4xori/ori-qwen25-7b-two-souls-lora
+- Etiqueta v1.0 archivada: https://huggingface.co/DDDD4xori/ori-qwen25-7b-two-souls-lora/tree/v1.0
+- Transacción de anclaje en Base Mainnet: https://basescan.org/tx/0xeb4e0b882e75856761bb0a2348dfd4b3af0a04af28cc8094edb3ff6ee1e0c9f8
+- Comparativa de tres filas (JSON): https://ori-sovereign-portal.chanathep-b.workers.dev/proofs/benchmark_3row_comparison.json
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Benchmark JSON: https://ori-sovereign-portal.chanathep-b.workers.dev/proofs/benchmark_3row_comparison.json
-- AI-BOM JSON: https://ori-sovereign-portal.chanathep-b.workers.dev/proofs/ori-qwen25-7b-two-souls-lora.aibom.json
-- Transacción BaseScan: https://basescan.org/tx/0xeb4e0b882e75856761bb0a2348dfd4b3af0a04af28cc8094edb3ff6ee1e0c9f8
-- Notebook de Colab: https://colab.research.google.com/github/chanathepb-netizen/ori-sovereign-portal/blob/main/examples/ori_two_souls_lora_colab.ipynb
-- Ontología v2.0.0: https://ori-sovereign-portal.chanathep-b.workers.dev/api/v1/ontology/soul-architecture
-- Servidor MCP: https://ori-sovereign-portal.chanathep-b.workers.dev/mcp
-- Esquema RLVR: https://ori-sovereign-portal.chanathep-b.workers.dev/api/v1/training/rlvr-schema

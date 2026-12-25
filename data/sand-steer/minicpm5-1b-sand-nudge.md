@@ -2,87 +2,104 @@
 
 ## Resumen
 
-`minicpm5-1b-sand-nudge` es un artefacto de "steering vector" publicado por el usuario sand-steer, no un modelo entrenado de forma independiente. Contiene un unico vector float32 de 1.536 valores que actua como "empujon de pensamiento" (thinking nudge) para el modelo base `openbmb/MiniCPM5-1B` dentro del metodo SAND (Steerable Activation Nudge Decoding), descrito en el articulo arXiv:2612.35187 de John T. Halloran.
+`minicpm5-1b-sand-nudge` es un artefacto de vector de direccionamiento de activaciones (activation steering) publicado por el usuario sand-steer para el modelo base `openbmb/MiniCPM5-1B`. No es un modelo nuevo ni un fine-tune completo: contiene un unico vector float32 de 1.536 valores (`nudge.npz`) y un manifiesto (`manifest.json`) que codifican el desplazamiento medio de activaciones entre el modo de razonamiento desactivado (thinking-off) y el activado (thinking-on) en la salida de la capa 13 del decoder.
 
-SAND aborda el coste de los modelos hibridos de razonamiento: en lugar de elegir a ciegas entre responder directamente (thinking-off) o generar una traza larga de razonamiento (thinking-on), decodifica dos borradores thinking-off —uno plano y otro con el vector sumado una sola vez en el token de inicio de respuesta— y acepta la respuesta si ambos coinciden; si discrepan, recurre a una fila thinking-on. El vector se obtiene en forma cerrada como diferencia de medias entre activaciones thinking-off y thinking-on sobre preguntas dificiles de GSM8K, en la salida de la capa 13 del decodificador, sin entrenamiento por gradiente ni modificacion de pesos.
+El vector implementa la tecnica SAND (Steerable Activation Nudge Decoding) descrita en el paper arXiv:2612.35187 de John T. Halloran. SAND decodifica dos borradores sin traza de razonamiento por pregunta (uno normal y otro con el vector sumado una sola vez en el token de inicio de respuesta) y devuelve la respuesta cuando ambos coinciden; solo cuando discrepan o no se extrae respuesta se recurre a una pasada con razonamiento completo. La relevancia practica es que permite reducir el coste de test-time compute en modelos hibridos de razonamiento sin reentrenar pesos.
 
-Su relevancia es metodologica: demuestra que un desplazamiento de activacion de 1.536 dimensiones, aplicado en un unico punto de la red, permite enrutar dinamicamente el modo de razonamiento y recuperar buena parte de la precision de thinking-on con menor coste en tokens en modelos pequenos (1B) ejecutados en Apple Silicon con MLX.
+El artefacto esta orientado a Apple Silicon mediante la libreria MLX y se distribuye con la licencia EPL-2.0. El vector se ajusto con preguntas de entrenamiento de GSM8K y se selecciono con el split de validacion de GSM8K; segun el paper, el resultado de QuickSAND es de 84,0% en GSM8K y 85,9% en MATH-500 niveles 1-4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Artefacto de activation steering sobre transformer decoder-only (modelo base `openbmb/MiniCPM5-1B`); vector aplicado en la salida de la capa 13 |
-| Parametros totales | 1B (modelo base); el artefacto contiene un vector de 1.536 valores float32 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Vector de direccionamiento de activaciones (activation steering) sobre MiniCPM5-1B; no es un modelo completo |
+| Parametros totales | 1.536 valores float32 en `nudge.npz` (depende del modelo base `openbmb/MiniCPM5-1B`, ~1B) |
+| Parametros activos | No aplica (el artefacto no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base `openbmb/MiniCPM5-1B`) |
+| Tipos de cuantizacion | No disponible (vector en float32; el modelo base no se incluye en el repo) |
+| Idiomas soportados | No disponibles (heredados del modelo base) |
 | Licencia | EPL-2.0 (el modelo base conserva su propia licencia) |
-| Formato de pesos | `nudge.npz` (vector float32) + `manifest.json` (formato `sand-nudge/1`); el modelo base en formato MLX |
+| Formato de pesos | NPZ (`nudge.npz`) + JSON (`manifest.json`, formato `sand-nudge/1`); libreria MLX |
+
+Parametros del nudge recogidos en la model card: capa L = 13, alpha = 0,9587 (strength 0,4 respecto a la norma media de las activaciones thinking-off en la capa 13), hash del vector verificado en carga (`vec_sha`).
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena pesos. El vector se calcula como diferencia de medias entre activaciones thinking-off y thinking-on en la salida de la capa 13 del decodificador, sobre preguntas dificiles del conjunto de entrenamiento de GSM8K. Se aplica una unica vez, en el token de inicio de respuesta del borrador thinking-off nudged, mediante `h_L <- h_L + alpha * vector`, con L = 13 y alpha = 0,9587 (fuerza 0,4: 0,4 veces la norma media de las activaciones thinking-off en la capa 13, dividida por la norma del vector).
+El artefacto no entrena pesos del modelo base. El vector se obtiene como diferencia cerrada de medias entre activaciones thinking-off y thinking-on sobre un conjunto pequeno de preguntas dificiles de GSM8K, en la salida de la capa 13 del decoder de MiniCPM5-1B. En inferencia, SAND suma el vector una sola vez en el token de inicio de respuesta del borrador con nudge: `h_L <- h_L + alpha * vector`, con L = 13 y alpha = 0,9587. No hay entrenamiento basado en gradientes ni modificacion de pesos.
 
-La seleccion del vector (SAND pick) se hizo sobre el conjunto de validacion de GSM8K; segun la model card, nada se ajusto ni selecciono sobre MATH-500. El manifiesto incluye modelo, checkpoint, capa, fuerza, alpha y el hash del vector (`vec_sha`), que el paquete verifica al cargar. El metodo SAND completo decodifica dos borradores thinking-off (plano y nudged), compara respuestas y solo activa thinking-on cuando hay desacuerdo o no se extrae respuesta.
+El procedimiento SAND combina decodificacion especulativa con razonamiento adaptativo: genera dos borradores thinking-off (uno plano y otro con nudge) y solo invoca una pasada thinking-on cuando las respuestas no coinciden o no se puede extraer una respuesta. El ajuste se hizo con preguntas de entrenamiento de GSM8K y la seleccion con el split de validacion de GSM8K; segun la model card, nada se ajusto ni selecciono con MATH-500. El manifiesto incluye modelo, checkpoint, capa, strength, alpha y el hash del vector.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento matematico en el modelo base MiniCPM5-1B.
-- Control dinamico del modo de razonamiento (thinking-off frente a thinking-on) mediante el vector de steering.
-- Decodificacion con test-time compute adaptativo: solo se paga la traza larga cuando los dos borradores discrepan.
-- Ejecucion en Apple Silicon mediante MLX (libreria `sand-steer[mlx,ui]`).
-- Reproduccion de evaluaciones sobre GSM8K y MATH-500 niveles 1-4 con los comandos `sand-test` y `sand-eval-math500`.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Razonamiento matematico en modo thinking-off mas economico, con el nudge empujando la activacion hacia el regimen thinking-on.
+- Decodificacion adaptativa de test-time compute: decide cuando activar una traza larga de razonamiento y cuando responder directamente.
+- Control de coste en tokens generados: reduce ligeramente el consumo frente a thinking-on (94% en MATH-500, 102% en GSM8K segun el paper).
+- Uso sin reentrenamiento: el vector es un fichero pequeno que se aplica en tiempo de inferencia.
+- Soporte de verificacion de integridad mediante el hash `vec_sha` del manifiesto.
+- Integracion con el paquete `sand-steer` (comandos `sand-chat`, `sand-test`, `sand-eval-math500`) en Apple Silicon con MLX.
+- Capacidades del modelo base (generacion de texto, idiomas, contexto) heredadas de `openbmb/MiniCPM5-1B`; no detalladas en la informacion disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico con presupuesto de tokens ajustado: usar SAND para responder problemas de aritmetica tipo GSM8K con precision cercana a thinking-on (82,3% frente a 83,7%) sin disparar el coste en tokens en la mayoria de consultas.
-- Evaluacion de tecnicas de activation steering: reproducir las filas QuickSAND del articulo con `sand-test` y `sand-eval-math500` para validar el metodo en un modelo de 1B antes de escalar a modelos mayores.
-- Prototipado en portatil Apple Silicon: el articulo reporta ejecucion en un Apple M2 Pro con 16 GB, lo que permite experimentar con razonamiento hibrido sin GPU dedicada.
-- Investigacion sobre enrutado de modos de razonamiento: comparar el comportamiento del modelo con y sin nudge (alpha = 0,9587) para estudiar cuando conviene pensar y cuando no.
-- Integracion en pipelines de evaluacion de modelos pequenos: usar el manifiesto con hash para garantizar reproducibilidad del vector en experimentos comparativos.
-- Demostracion interactiva: `sand-chat --model minicpm5-1b --nudge-from-hub sand-steer/minicpm5-1b-sand-nudge` ofrece una interfaz de chat con el nudge aplicado para inspeccionar cualitativamente las respuestas.
+- Evaluacion reproducible de investigacion: los comandos `sand-test` y `sand-eval-math500` reproducen las filas QuickSAND del paper sobre GSM8K y MATH-500 niveles 1-4, lo que permite contrastar tecnicas de steering con una linea base concreta.
+- Reduccion de coste en inferencia de razonamiento: el patron de dos borradores thinking-off evita lanzar una traza larga en los casos donde ambos borradores coinciden, util en entornos con presupuesto de tokens ajustado.
+- Prototipado en Apple Silicon: el vector y el paquete `sand-steer` estan pensados para MLX sobre Apple M2 Pro de 16 GB, lo que facilita experimentar sin GPUs dedicadas.
+- Investigacion sobre interpretabilidad y activaciones: el vector es un desplazamiento de medias en la capa 13, reutilizable como sonda para estudiar el regimen de razonamiento del modelo base.
+- Comparacion de metodos de test-time compute: sirve de referencia para contrastar decodificacion especulativa clasica, self-consistency o chain-of-thought completo frente a SAND en un modelo de ~1B.
+- Integracion en pipelines de evaluacion de matematicas: al estar prompt-oriented a GSM8K y MATH-500, encaja en baterias de evaluacion de razonamiento aritmetico de nivel escolar y preuniversitario.
+- Docencia y demos interactivas: `sand-chat --nudge-from-hub` permite ilustrar en vivo el efecto de un vector de steering sobre el comportamiento de un modelo hibrido.
 
 ## Benchmarks y rendimiento
 
-Resultados del articulo (una semilla, Apple M2 Pro con 16 GB). Los tokens son la media de tokens generados por pregunta.
+Resultados del paper (una semilla, Apple M2 Pro, 16 GB). Tokens = media de tokens generados por pregunta.
 
 | Benchmark | Thinking-off | Thinking-on | SAND | Tokens SAND vs thinking-on |
 |---|---|---|---|---|
 | GSM8K test (300 preguntas) | 65,0% | 83,7% | 82,3% | 2.495 vs 2.440 (102%) |
 | MATH-500 niveles 1-4 (213 preguntas) | 56,8% | 87,8% | 84,5% | 4.242 vs 4.502 (94%) |
 
-La precision QuickSAND reportada en la model card es de 84,0% en GSM8K y 85,9% en MATH-500 niveles 1-4; una decodificacion nueva puede diferir ligeramente por empates cercanos.
+Ademas, la model card indica una precision QuickSAND del 84,0% en GSM8K y del 85,9% en MATH-500 niveles 1-4; una decodificacion nueva puede diferir ligeramente por empates cercanos. No hay datos de MMLU, HumanEval ni de otros modelos comparables en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Modelo base de 1B: cabe en GPUs de consumo; el articulo lo ejecuta en un Apple M2 Pro con 16 GB de memoria unificada.
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada (depende de la cuantizacion del modelo base).
-- GPUs recomendadas: no disponible; el flujo publicado esta orientado a Apple Silicon con MLX.
-- Cabe en GPU de consumo: si, al tratarse de un modelo de 1B, aunque no se detallan modelos concretos.
-- Opciones de despliegue: paquete `sand-steer` con backend MLX (`sand-chat`, `sand-test`, `sand-eval-math500`); vLLM, llama.cpp, Ollama o TGI no estan mencionados.
-- Latencia y throughput: no disponibles; solo se reporta el numero medio de tokens generados por pregunta.
+- Entorno de referencia del paper: Apple M2 Pro con 16 GB de memoria unificada (unico hardware reportado).
+- Inferencia en Apple Silicon mediante MLX; el paquete `sand-steer` se instala con extra `[mlx,ui]`.
+- VRAM estimada para GPU CUDA: no disponible (el repo solo documenta MLX y Apple Silicon).
+- GPUs recomendadas: no disponible; no se documentan A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, segun el paper, en un Apple M2 Pro de 16 GB; otros modelos de consumo no estan documentados.
+- Opciones de despliegue: `sand-chat`, `sand-test` y `sand-eval-math500` del paquete `sand-steer`; vLLM, llama.cpp, Ollama y TGI no se mencionan.
+- Latencia y throughput: no disponibles; solo se reporta el conteo medio de tokens generados por pregunta (2.495 en GSM8K y 4.242 en MATH-500 en la columna SAND).
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos o artefactos de steering en la informacion disponible. Como referencia interna del propio articulo, el modelo base en modo thinking-off obtiene 65,0% en GSM8K y 56,8% en MATH-500 niveles 1-4, frente a 83,7% y 87,8% en thinking-on y 82,3% y 84,5% con SAND.
+No hay modelos comparables documentados en la informacion proporcionada (no se enlazan otros vectores de steering ni露面 resultados de modelos de tamano similar). El propio paper compara internamente tres regimenes del mismo modelo base: thinking-off, thinking-on y SAND, con los datos de la tabla anterior.
+
+| Regimen | GSM8K test | MATH-500 L1-4 | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Thinking-off (`openbmb/MiniCPM5-1B`) | 65,0% | 56,8% | No disponible | La del modelo base | Hugging Face |
+| Thinking-on (`openbmb/MiniCPM5-1B`) | 83,7% | 87,8% | No disponible | La del modelo base | Hugging Face |
+| SAND (`minicpm5-1b-sand-nudge`) | 82,3% | 84,5% | No disponible | EPL-2.0 | Hugging Face |
+
+Comparativas frente a otros modelos de ~1B o frente a otros metodos de steering: no disponible.
 
 ## Limitaciones y advertencias
 
-- El artefacto es un vector de steering, no un modelo autonomo: requiere el modelo base `openbmb/MiniCPM5-1B` y el paquete `sand-steer`.
-- Los resultados provienen de una unica semilla y de un unico entorno (Apple M2 Pro, 16 GB); no hay datos de robustez en otros hardware o cuantizaciones.
-- El vector se ajusto y selecciono exclusivamente con GSM8K; su transferencia a otros dominios o tareas no esta documentada.
-- En GSM8K el coste en tokens de SAND es ligeramente superior al de thinking-on (102%), por lo que la ventaja de eficiencia no se cumple en ese benchmark.
-- Sesgos conocidos, riesgo de alucinacion e idiomas soportados: no disponibles en la informacion proporcionada.
-- Licencia EPL-2.0 para el artefacto; el modelo base mantiene su propia licencia, que debe verificarse para uso comercial.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un artefacto de investigacion reciente, no un modelo con soporte de produccion.
+- El repo contiene unicamente el vector y el manifiesto; es imprescindible descargar `openbmb/MiniCPM5-1B` por separado.
+- El paquete `sand-steer` y las instrucciones de uso estan orientados a Apple Silicon con MLX; no se documenta soporte CUDA, vLLM, llama.cpp ni Ollama.
+- El vector se ajusto y selecciono con GSM8K; su generalizacion fuera de GSM8K y MATH-500 no esta documentada en la informacion disponible.
+- La model card advierte de que una decodificacion nueva puede diferir ligeramente de la precision reportada por empates cercanos.
+- Los resultados provienen de una sola semilla; no hay intervalos de confianza ni barrido de hiperparametros (strength, capa) documentado.
+- En GSM8K el ahorro de tokens de SAND frente a thinking-on no se materializa (102%), por lo que el beneficio en coste depende de la tarea.
+- La licencia EPL-2.0 del artefacto no exime de cumplir la licencia del modelo base, que no se detalla en la informacion proporcionada.
+- Riesgo de alucinacion, sesgos y calidad linguistica: heredados del modelo base; no se reportan evaluaciones especificas.
+- Longitud de contexto e idiomas soportados no estan disponibles; conviene verificar la model card de `openbmb/MiniCPM5-1B` antes de usarlo en produccion.
+- El hash `vec_sha` debe validarse en carga; una modificacion manual del manifiesto o del NPZ puede romper la verificacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sand-steer/minicpm5-1b-sand-nudge
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
-- Articulo: https://arxiv.org/abs/2612.35187
+- Paper: https://arxiv.org/abs/2612.35187
 - Codigo: https://github.com/johnhalloran321/sand-steer
 - Coleccion de nudges: https://huggingface.co/collections/sand-steer/sand-nudges
+- Dataset: https://huggingface.co/datasets/openai/gsm8k

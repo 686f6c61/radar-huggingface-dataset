@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "hr1018/SCAR-Halu",
+  "slug": "hr1018-scar-halu",
+  "author": "hr1018",
+  "url": "https://huggingface.co/hr1018/SCAR-Halu",
+  "created_at": "2026-12-25T12:38:27.000Z",
+  "updated_at": "2026-12-25T12:38:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 48255680,
+  "storage_human": "48 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

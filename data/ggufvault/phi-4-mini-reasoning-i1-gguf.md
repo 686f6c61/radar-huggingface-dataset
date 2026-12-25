@@ -2,87 +2,95 @@
 
 ## Resumen
 
-Phi-4-mini-reasoning-i1-GGUF es una coleccion de pesos cuantizados en formato GGUF del modelo microsoft/Phi-4-mini-reasoning, publicada por el usuario ggufvault. El modelo base es un transformer de 3,84 mil millones de parametros orientado a razonamiento matematico y generacion de codigo, con una ventana de contexto de 131.072 tokens y licencia MIT. Esta variante concreta emplea cuantizacion no lineal de tipo IQ (IQ4_NL, IQ4_XS, IQ3_M) generada con llama.cpp e iMatrix, pensada para ejecucion local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+Phi-4-mini-reasoning-i1-GGUF es una recopilación de cuantizaciones GGUF del modelo microsoft/Phi-4-mini-reasoning, publicada por el usuario ggufvault bajo licencia MIT. El modelo base es un transformer denso de 3.840 millones de parámetros orientado a razonamiento matemático y generación de código, con una ventana de contexto de 131.072 tokens. Esta edición i1-GGUF aplica cuantización no lineal con calibración por importancia (imatrix) y protección de tensores de entrada/salida en Q8_0.
 
-La relevancia de esta publicacion radica en que permite desplegar un modelo de razonamiento de ~4B en hardware de consumo (a partir de ~2,8 GB de RAM/VRAM), manteniendo proteccion de tensores de salida y embeddings en Q8_0 para limitar la perdida de calidad. El perfil de cuantizacion se calibro con un corpus hibrido (chat, tool calling, codigo y chain-of-thought) que combina Bartowski calibration_datav5, OpenHermes-2.5, GSM8K y Python code instructions.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de razonamiento de casi 4B parámetros en hardware de consumo: las variantes IQ4_XS (2,39 GB) e IQ3_M (2,17 GB) caben en GPUs con 3 GB de VRAM o en CPUs modernas con llama.cpp. Frente a las cuantizaciones K-quant estándar del mismo autor (Q4_K_M, Q5_K_M, Q6_K, Q8_0, publicadas en ggufvault/Phi-4-mini-reasoning-GGUF), las variantes IQ ofrecen mejor relación calidad/tamaño en rangos de 3 a 4 bits.
+
+El repositorio incluye plantilla de chat Phi con soporte para `--jinja`, etiquetas de herramienta `<|tool|>` y tokens de parada `<|end|>` y `<|endoftext|>`. Está pensado para ejecutarse en Ollama, LM Studio, llama.cpp y Jan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Phi3ForCausalLM (transformer decoder-only) |
+| Arquitectura | Phi3ForCausalLM (transformer decoder-only denso) |
 | Parametros totales | 3.836.021.856 (~3,84B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | IQ4_NL (~4,50 bpw), IQ4_XS (~4,25 bpw), IQ3_M (~3,66 bpw); Q8_0 en tensores de salida/embeddings |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | IQ4_NL (~4,50 bpw), IQ4_XS (~4,25 bpw), IQ3_M (~3,66 bpw); proteccion Q8_0 en embeddings y output |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (IQuant con imatrix) |
+| Plantilla de chat | Phi (copiada de microsoft/Phi-4-mini-reasoning), lista para `--jinja` |
+| Tokens de parada | `<|end|>`, `<|endoftext|>` |
+| Tamano del repo | 7,0 GB (incluye todas las variantes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea la arquitectura Phi3ForCausalLM, un transformer decoder-only de 3,84B parametros. La model card de esta publicacion no detalla el numero de tokens de entrenamiento, la composicion del dataset original ni si se aplicaron tecnicas de RLHF o DPO sobre el modelo base; esos datos corresponden a la ficha de microsoft/Phi-4-mini-reasoning y no se reproducen aqui.
+El modelo base es un Phi-4-mini-reasoning de arquitectura Phi3ForCausalLM, un transformer decoder-only denso con 3,84B parámetros. La model card del repositorio cuantizado no detalla la composición del entrenamiento original del modelo de Microsoft (número de tokens, uso de RLHF/DPO o técnicas de decodificación especulativa), por lo que esos datos deben consultarse en la ficha oficial de microsoft/Phi-4-mini-reasoning.
 
-La innovacion tecnica de esta variante es el proceso de cuantizacion: cuantizacion no lineal IQ con calibracion por importancia (iMatrix) y proteccion de tensores criticos en Q8_0, con perfil `sota_protect` y corpus de referencia `bartowski_v6`. El dataset de calibracion es un mix estratificado de chat multi-turno, function/tool calling, razonamiento matematico (GSM8K) y codigo Python (python_code_instructions_18k_alpaca). El chat template Phi va embebido en la clave `tokenizer.chat_template` del GGUF y es compatible con `--jinja`.
+En cuanto al proceso de cuantización, ggufvault emplea el método IQuant de llama.cpp con una matriz de importancia (imatrix) calibrada sobre el corpus `bartowski_v6`, descrito como una mezcla estratificada de chat multi-turno, tool calling, razonamiento matemático CoT y fragmentos de código. La composición concreta citada en la model card incluye `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los tensores de embedding y de salida se mantienen en Q8_0 (`sota_protect`) para preservar precisión en los extremos de la red.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat Phi (roles system, user, assistant, tool).
-- Razonamiento matematico y resolucion de problemas paso a paso (orientacion declarada en tags: math, reasoning).
-- Generacion y asistencia de codigo (tag: code).
-- Soporte de tool calling / function calling mediante el bloque `<|tool|>...<|/tool|>` del template.
-- Razonamiento multi-paso y cadenas de pensamiento, con etiquetas think propias del modelo base.
-- Ventana de contexto larga de 131.072 tokens para conversaciones y documentos extensos.
-- Capacidades multilingues limitadas al ingles.
-- No dispone de vision, audio ni otras modalidades: es un modelo puramente de texto.
+- Generación de texto conversacional en inglés con plantilla Phi.
+- Razonamiento matemático y resolución de problemas paso a paso (capacidad destacada del modelo base).
+- Generación y comprensión de código fuente (Python entre los lenguajes presentes en el corpus de calibración).
+- Soporte de tool calling / function calling mediante marcadores `<|tool|>` integrados en la plantilla de chat.
+- Modo conversacional multi-turno con soporte de mensajes de sistema.
+- Ventana de contexto larga de hasta 131.072 tokens para contextos extensos.
+- No incluye visión, audio ni capacidades multimodales (el modelo base es solo texto).
 
 ## Casos de uso
 
-- Asistente de razonamiento matematico local: resolver problemas de algebra, estadistica o calculo paso a paso en un portatil con GPU de 4-6 GB, usando IQ4_XS (~2,39 GB) y la ventana de 131K para incluir enunciados largos y contexto de curso.
-- Generacion de codigo en entornos sin conexion: integrar el GGUF en un IDE o CLI con llama.cpp para autocompletado y explicacion de fragmentos Python, aprovechando la calibracion sobre instrucciones de codigo.
-- Agente conversacional con tool calling: usar el template Phi con bloques de herramienta para construir agentes que consulten APIs o calculadoras y encadenen pasos de razonamiento.
-- Atencion al cliente automatizada en ingles: desplegar en Ollama con IQ4_NL (~2,49 GB) para gestionar conversaciones multi-turno con contexto largo y coste de inferencia minimo en CPU o GPU de gama media.
-- Analisis de documentos extensos: aprovechar los 131.072 tokens de contexto para resumir o extraer informacion de informes tecnicos, siempre que el contenido este en ingles.
-- Prototipado e investigacion de tecnicas de cuantizacion: comparar IQ4_NL, IQ4_XS e IQ3_M frente a los K-quants estandar (Q4_K_M, Q5_K_M) publicados en el repositorio hermano ggufvault/Phi-4-mini-reasoning-GGUF para medir el impacto de iMatrix en calidad.
-- Educacion y tutoria offline: ejecutar el modelo en aulas o equipos sin acceso a internet mediante LM Studio o Jan, con requisitos de memoria por debajo de 3,1 GB.
+- Tutor de matemáticas offline: desplegado en local con Ollama sobre un portátil, el modelo puede razonar problemas de aritmética y álgebra paso a paso, con independencia de internet y sin enviar preguntas a servicios en la nube.
+- Asistente de código en IDE: integrado mediante llama.cpp server o extensión de LM Studio, puede sugerir y explicar fragmentos de Python en un contexto de programación cotidiano.
+- Evaluación de pipelines de razonamiento en laboratorio: los 3,84B parámetros y la cuantización IQ4_XS permiten ejecutar decenas de experimentos por hora en una RTX 4060 para comparar prompts y estrategias CoT.
+- Procesamiento de documentos largos en inglés: la ventana de 128K permite resumir o analizar documentos técnicos extensos sin trocearlos, usando el contexto completo en una sola llamada.
+- Cadena de herramientas (tool calling): la plantilla Phi con marcadores `<|tool|>` facilita conectar el modelo con funciones locales para automatizar cálculos o consultas a bases de datos en un entorno de escritorio.
+- Prototipado en entornos aireados (sin conexión): el repositorio permite descargar una única variante de ~2,4 GB y ejecutarla en máquinas sin GPU dedicada mediante llama.cpp en modo CPU.
+- Agentes multi-paso ligeros: el modelo puede encadenar razonamiento y llamadas a herramientas para tareas de automatización personal (agenda, cálculos, extracción de datos), siempre que se gestione la tasa de alucinación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que IQ4_NL "supera a Q4_K_S con tamano similar" e IQ3_M "supera a Q3_K_M mediante calibracion por importancia", sin cifras numericas de MMLU, GSM8K, HumanEval ni perplejidad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio cuantizado no incluye tablas de MMLU, HumanEval, GSM8K ni comparativas numéricas con modelos similares. Cualquier cifra de rendimiento del modelo base deberá consultarse en la ficha oficial de microsoft/Phi-4-mini-reasoning.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima estimada segun la tabla del autor: ~3,1 GB para IQ4_NL, ~3,0 GB para IQ4_XS y ~2,8 GB para IQ3_M.
-- Cabe en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM (GTX 1650 4GB, RTX 3050, RTX 4060, RTX 4090), ademas de ejecucion en CPU con 4-8 GB de RAM del sistema.
-- GPU de datacenter (A100, H100) no son necesarias; el modelo es de 3,84B y esta pensado para inferencia local.
-- Opciones de despliegue: llama.cpp (`llama serve -hf ...:IQ4_XS -ngl 99 -fa auto --jinja`), Ollama (`ollama run hf.co/ggufvault/Phi-4-mini-reasoning-i1-GGUF:IQ4_XS`), LM Studio, Jan y Open WebUI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM mínima según cuantización (datos del propio repositorio):
+  - IQ4_NL: ~3,1 GB (tamaño del archivo 2,49 GB).
+  - IQ4_XS: ~3,0 GB (tamaño del archivo 2,39 GB) — recomendado para VRAM ajustada.
+  - IQ3_M: ~2,8 GB (tamaño del archivo 2,17 GB) — mayor compresión, mayor pérdida de calidad.
+- GPU recomendadas: RTX 3050/4060, RTX 2070, Apple M1/M2 son suficientes con IQ4_XS; en GPUs profesionales (A10, L4, A100, H100) el modelo ocupa una fracción mínima de memoria y se puede ejecutar con lotes grandes.
+- Cabe en GPUs de consumo: sí, prácticamente cualquier GPU con al menos 3 GB de VRAM puede cargar IQ4_XS o IQ4_NL; incluso puede ejecutarse en CPU (se recomienda al menos 8 GB de RAM del sistema para margen de contexto).
+- Opciones de despliegue: llama.cpp (`llama serve`, `llama-cli`), Ollama (`hf.co/ggufvault/Phi-4-mini-reasoning-i1-GGUF:IQ4_XS`), LM Studio, Jan y Open WebUI. El repositorio destaca `llama serve --jinja` para el modo chat con tool calling.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Dependerán de cuantización, GPU y longitud de contexto; con IQ4_XS en una RTX 4060 se esperan decenas de tokens por segundo, pero no hay cifras oficiales en el repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Phi-4-mini-reasoning-i1-GGUF (esta ficha) | 3,84B | 131.072 | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | MIT | Cuantizacion iMatrix con proteccion Q8_0 |
-| microsoft/Phi-4-mini-reasoning | 3,84B | 131.072 | safetensors (original) | MIT | Modelo base sin cuantizar |
-| ggufvault/Phi-4-mini-reasoning-GGUF | 3,84B | 131.072 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | MIT | K-quants estaticos estandar del mismo autor |
-| Qwen2.5-3B-Instruct (referencia de categoria) | ~3B | ~32K | safetensors / GGUF | Apache 2.0 | Contexto menor y sin orientacion especifica a razonamiento |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ggufvault/Phi-4-mini-reasoning-i1-GGUF (este) | 3,84B denso | 128K | MIT | GGUF: IQ4_NL, IQ4_XS, IQ3_M |
+| ggufvault/Phi-4-mini-reasoning-GGUF | 3,84B denso | 128K | MIT | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-quants estándar) |
+| microsoft/Phi-4-mini-reasoning (modelo base) | 3,84B denso | 128K | MIT | Safetensors; requiere transformers o conversión a GGUF |
+
+La diferencia principal entre esta ficha y las K-quants estándar es el uso de imatrix con corpus híbrido (chat + tools + código + CoT) y los formatos IQ no lineales, que comprimen más que Q4_K_S con calidad comparable según el propio autor. No hay datos en la información disponible para comparar numéricamente con otras familias como Llama-3.2-3B o Qwen2.5-3B.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- La cuantizacion IQ3_M (~3,66 bpw) puede degradar de forma apreciable la precision en tareas matematicas y de razonamiento; para produccion se recomienda IQ4_XS o IQ4_NL.
-- Riesgo de alucinacion inherente a modelos de ~4B, especialmente en razonamiento de multiples pasos y contextos muy largos (cerca de 131K tokens).
-- Los sesgos del modelo base de Microsoft no estan evaluados en esta publicacion.
-- Licencia MIT: permite uso comercial sin restricciones, pero el autor no ofrece garantias ni soporte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion comunitaria del proceso de cuantizacion.
-- Requiere un runtime actualizado de llama.cpp con soporte de tipos IQ y `--jinja` para que el chat template funcione correctamente.
-- El modelo no dispone de vision ni audio; no debe usarse en tareas multimodales.
+- Idioma: el modelo solo declara soporte para inglés; el rendimiento en castellano puede ser sensiblemente inferior y no está validado.
+- Riesgo de alucinación: como todo modelo de 3,84B parámetros cuantizado en 3–4 bits, puede inventar hechos, ecuaciones o referencias, especialmente en contextos de razonamiento largos. No es apto para uso médico, legal o financiero sin validación humana.
+- Cuantización agresiva: IQ3_M (3,66 bpw) degrada más la calidad que IQ4_XS; en tareas matemáticas o de código conviene preferir IQ4_XS o IQ4_NL.
+- Contexto largo y calidad: aunque la ventana es de 128K tokens, en modelos pequeños la calidad del razonamiento decae notablemente en posiciones largas; no está recomendado para tareas de recuperación en contexto extremo sin pruebas.
+- Licencia MIT: permite uso comercial sin restricciones adicionales, pero conviene conservar el aviso de copyright y el texto de la licencia.
+- Modelo base de Microsoft: la model card cuantizada no reproduce los términos de uso del modelo original; consulte microsoft/Phi-4-mini-reasoning antes de producción crítica.
+- Repositorio cuantizado por terceros: no es un lanzamiento oficial de Microsoft; la reproducibilidad de las métricas depende del script y del corpus de calibración declarado.
+- Advertencia sobre versiones: las K-quants estándar están en un repositorio separado (ggufvault/Phi-4-mini-reasoning-GGUF); no mezclar archivos de ambos al cargar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Phi-4-mini-reasoning-i1-GGUF
+- Repositorio Hugging Face (esta cuantización): https://huggingface.co/ggufvault/Phi-4-mini-reasoning-i1-GGUF
+- Repositorio de K-quants estándar: https://huggingface.co/ggufvault/Phi-4-mini-reasoning-GGUF
+- Perfil del autor ggufvault: https://huggingface.co/ggufvault
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-reasoning
-- Repositorio hermano con K-quants: https://huggingface.co/ggufvault/Phi-4-mini-reasoning-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Descarga directa IQ4_XS: https://huggingface.co/ggufvault/Phi-4-mini-reasoning-i1-GGUF/resolve/main/Phi-4-mini-reasoning.i1-IQ4_XS.gguf
+- llama.cpp (runtime): https://github.com/ggml-org/llama.cpp
+- Descarga directa recomendada (IQ4_XS): https://huggingface.co/ggufvault/Phi-4-mini-reasoning-i1-GGUF/resolve/main/Phi-4-mini-reasoning.i1-IQ4_XS.gguf

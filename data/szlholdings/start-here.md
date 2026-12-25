@@ -1,92 +1,87 @@
 # SZLHOLDINGS/START-HERE
 
 ## Resumen
+SZLHOLDINGS/START-HERE no es un modelo de inteligencia artificial, sino una página índice y de documentación de la organización SZLHOLDINGS en Hugging Face. La model card funciona como perfil de la organización y responde a la confusión habitual al explorar el espacio de nombres: bajo la organización conviven 400 repositorios, pero no todos son modelos cargables y muchos no contienen pesos.
 
-SZLHOLDINGS/START-HERE no es un modelo de IA, sino una pagina de entrada e indice de la organizacion SZLHOLDINGS en Hugging Face. El repositorio contiene unicamente documentacion y no incluye pesos, codigo ejecutable ni artefactos cargables, tal como declara explicitamente su model card bajo la etiqueta `szl-kind:card-only`.
+El sistema de clasificación se basa en etiquetas `szl-kind:*` en el frontmatter de cada card: `full-weights` (pesos completos), `adapter` (pesos adaptadores con `adapter_config.json`), `card-only` (solo documentación, sin pesos), `adapter-config-only` (configuración sin pesos) y `receipts-backup` (copias de custodia de entrenamiento). Esta página lleva la etiqueta `szl-kind:card-only`, lo que confirma que no contiene pesos ni código.
 
-El proposito de esta pagina es orientar a los visitantes sobre como interpretar los 400 repositorios de la organizacion, que mezclan modelos completos, adaptadores, documentacion, registros de auditoria y repositorios de kernels. La organizacion publica modelos como SZL-Khipu-1.5B (en versiones base, GGUF y abstain) y SZL-Forge-1.5B-ReceiptAgent, que son los que realmente contienen pesos descargables.
-
-Es relevante ahora porque la organizacion ha hecho publica una auditoria reproducible de su catalogo (149,7 GB totales, 175 repositorios publicos y 225 privados) y un linter horario que detecta regresiones, como tarjetas que afirman contener pesos que no existen. Para un desarrollador que evalue modelos, este repositorio sirve como guia de navegacion, no como modelo a desplegar.
+Su relevancia es de tipo operativo y de gobernanza: documenta qué repositorios son realmente desplegables, cómo cargar adaptadores Lora/PEFT cuando los archivos residen en subcarpetas, y qué política de auditoría y evaluación aplica la organización. Los repositorios con más descargas indicados son SZL-Khipu-1.5B-GGUF (15.063), SZL-Khipu-1.5B (1.718), SZL-Khipu-1.5B-abstain (1.666) y SZL-Forge-1.5B-ReceiptAgent (1.359), todos con 1,5B parámetros según el nombre, pero sin ficha técnica disponible en esta información.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene modelo) |
+| Arquitectura | no disponible (repositorio card-only, sin pesos) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ninguno (repositorio card-only, sin pesos) |
+| Licencia | apache-2.0 |
+| Formato de pesos | no aplica (no contiene pesos; el repositorio es documentación) |
 
 ## Arquitectura y entrenamiento
+No disponible. El repositorio SZLHOLDINGS/START-HERE no contiene pesos, código de inferencia ni información sobre arquitectura de red, dataset de entrenamiento, número de tokens, procesos de RLHF/DPO o innovaciones técnicas. La model card sí describe, a nivel de organización, un marco de auditoría con un linter horario que verifica regresiones en los 400 repositorios (cards que reclaman pesos inexistentes, adaptadores sin bloque de carga, pesos sin fichero de licencia, configuraciones con rutas de máquina única, etc.) y una puerta de evaluación con umbrales bloqueados que genera recibos con el hash del código de puntuación, el hash del dataset y el modelo base de control.
 
-No aplica. El repositorio START-HERE es una pagina de indice y documentacion de la organizacion SZLHOLDINGS; no contiene arquitectura de red neuronal, datos de entrenamiento ni proceso de ajuste. La model card describe el sistema de etiquetado `szl-kind:*` que clasifica cada repositorio de la organizacion en cinco categorias: `full-weights` (pesos completos cargables con transformers), `adapter` (pesos de adaptador con `adapter_config.json`, cargables con peft), `card-only` (solo documentacion), `adapter-config-only` (configuracion sin pesos) y `receipts-backup` (copias de respaldo de entrenamiento y evidencias).
-
-La innovacion tecnica destacable de esta pagina es el sistema de trazabilidad: la organizacion publica una auditoria reproducible en `SZLHOLDINGS/wave-logs` (ruta `mesh/2026-12-21/org-model-audit/`) con un CSV por repositorio, un manifiesto JSON y un linter horario que verifica que las tarjetas no afirmen pesos inexistentes, que los adaptadores conserven su bloque de carga y que los pesos tengan archivo de licencia.
+También describe el esquema de carga de adaptadores mediante `peft` y `transformers`, con la indicación de que cada card de adaptador incluye una sección "Load" que especifica la subcarpeta exacta (`final/`, `ckpt/step-N/`, etc.) a pasar a `PeftModel.from_pretrained`. Los repositorios del espacio de kernels (14 en total, como `szl-kernels`, `szl-govsign`, `szl-lambda-gate` o `YARQA-ATTN`) declaran soporte CPU-only y ninguno publica kernel GPU; solo `szl-lambda-gate` contiene una implementación de referencia de 7,7 KB en `reference/szl_lambda_v1.py`.
 
 ## Capacidades
+Este repositorio no es un modelo y, por tanto, no tiene capacidades de generación, razonamiento, código, visión ni tool calling. La información disponible permite enumerar únicamente capacidades documentales y de gobernanza:
 
-- Indexacion y clasificacion de los 400 repositorios de la organizacion mediante etiquetas `szl-kind:*`.
-- Documentacion de como cargar adaptadores con `peft`, incluyendo el parametro `subfolder` para adaptadores ubicados en subcarpetas como `final/` o `ckpt/step-N/`.
-- Listado de los repositorios que realmente contienen pesos: SZL-Khipu-1.5B-GGUF (15.063 descargas), SZL-Khipu-1.5B (1.718), SZL-Khipu-1.5B-abstain (1.666) y SZL-Forge-1.5B-ReceiptAgent (1.359).
-- Inventario de 14 repositorios de kernels, compiladores o drivers, todos declarados como CPU-only y sin kernel GPU funcional.
-- Referencia al sistema de evaluacion con umbrales bloqueados y recibos de ejecucion (hash del codigo de scoring, hash del dataset y control del modelo base).
-- No ofrece generacion de texto, razonamiento, codigo ni ninguna capacidad de inferencia: no es un modelo.
+- Clasificación inequívoca de cada repositorio mediantes etiquetas `szl-kind:*`, evitando intentos de carga fallidos de repositorios card-only o adapter-config-only.
+- Instrucciones de carga de adaptadores PEFT con base explícita y subcarpeta indicada.
+- Publicación de auditorías reproducibles de la organización: `ORG_MODEL_AUDIT_20261221.md`, `audit_final.csv`, `ORG_MANIFEST_20261221.json` y `PRODUCTION_LINT_20261221.md`.
+- Descripción de la política de evaluación: slice de desarrollo fijo, umbrales bloqueados y recibos de evidencia (hash de código, hash de dataset y control base) depositados en `SZLHOLDINGS/wave-logs`.
+- Estadísticas agregadas del espacio de nombres: 400 repositorios (175 públicos, 225 privados), 149,7 GB totales, 292 con fichero `LICENSE`, 146 adaptadores, 16 de pesos completos, 230 card o recibo, 14 de kernels y 304 nunca descargados.
+- Canal de contacto del propietario: stephen@szlholdings.com.
 
 ## Casos de uso
-
-- Navegacion del catalogo de la organizacion: un desarrollador que llega a Hugging Face y encuentra 400 repositorios bajo SZLHOLDINGS puede consultar esta pagina para saber cual contiene pesos reales y cual es solo documentacion, evitando intentos fallidos de carga.
-- Integracion de adaptadores en pipelines de ajuste: la pagina documenta el patron exacto de carga con `PeftModel.from_pretrained(..., subfolder=...)` y el ejemplo de codigo con `transformers` y `peft`, util para quien vaya a aplicar un adaptador sobre un modelo base como Qwen/Qwen3.5-9B.
-- Auditoria de procedencia en entornos regulados: el sistema de etiquetas `szl-kind:*` y los recibos de evaluacion permiten verificar que un artefacto es lo que dice ser antes de incorporarlo a un entorno de produccion.
-- Revision de repositorios de kernels: quien busque kernels GPU puede consultar el listado de los 14 repositorios para comprobar que ninguno es ejecutable en GPU y que solo `szl-lambda-gate` contiene una implementacion de referencia de 7,7 KB en `reference/szl_lambda_v1.py`.
-- Monitorizacion de regresiones del catalogo: el linter horario descrito en `PRODUCTION_LINT_20261221.md` sirve como referencia para equipos que quieran replicar un control de calidad de repositorios en su propia organizacion.
-- Punto de contacto y soporte: la pagina centraliza el correo del propietario (stephen@szlholdings.com) para incidencias sobre cualquier repositorio de la organizacion.
+- Selección previa de repositorio antes de descargar: al integrar un modelo SZLHOLDINGS en un pipeline, esta página permite comprobar via la etiqueta `szl-kind:*` si el repositorio es cargable con `transformers`, si requiere `peft` sobre un modelo base concreto o si únicamente contiene documentación.
+- Onboarding de equipos en espacios de nombres mixtos: cualquier organización que publique modelos, adaptadores y recibos en el mismo namespace puede adoptar el esquema de etiquetado `szl-kind:*` para reducir errores de carga y descargas innecesarias.
+- Automatización de auditoría de artefactos: el linter horario descrito (que comprueba pesos sin licencia, cards que reclaman pesos inexistentes o configuraciones con rutas de máquina) sirve como plantilla para pipelines de cumplimiento de repositorios ML internos.
+- Reproducibilidad de evaluación: la política de recibos con hash de código, hash de dataset y modelo base de control permite a un equipo científico reproducir y auditar cada resultado registrado en `SZLHOLDINGS/wave-logs`.
+- Documentación de adaptadores PEFT en subcarpetas: la convención de incluir una sección "Load" con el parámetro `subfolder` es directamente aplicable en produccion cuando los checkpoints se guardan en `final/` o `ckpt/step-N/`.
+- Referencia de consulta para usuarios finales de los modelos SZL-Khipu y SZL-Forge: la página enlaza los cuatro repositorios que concentran casi todo el tráfico de descargas y aclara cuál es el punto de entrada para cada tipo de artefacto.
+- Due diligence sobre licencias y artefactos publicados: los recuentos de licencias, adaptadores, pesos completos y kernels permiten estimar el alcance real del espacio de nombres antes de una integración.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. Este repositorio no contiene modelo ni datos de rendimiento; la model card menciona que las evaluaciones de los modelos de la organizacion se publican en `SZLHOLDINGS/wave-logs` bajo `eval/`, pero no incluye cifras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM para inferencia: no aplica; el repositorio no contiene pesos ni requiere GPU.
-- GPU recomendadas: ninguna; no hay artefactos ejecutables.
-- Cabe en GPU consumer: no aplica.
-- Opciones de despliegue: no aplica. No es cargable con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput: no disponibles.
+- Este repositorio no contiene pesos ni código, por lo que no tiene requisitos de VRAM ni de GPU para su consulta.
+- Los repositorios de kernels del mismo espacio de nombres (`szl-kernels`, `szl-govsign`, `szl-lambda-gate`, etc.) declaran soporte CPU-only y ninguno publica kernel GPU, por lo que no requieren hardware acelerador.
+- Para los repositorios con pesos (SZL-Khipu-1.5B, SZL-Khipu-1.5B-GGUF, SZL-Khipu-1.5B-abstain, SZL-Forge-1.5B-ReceiptAgent) esta página solo indica su existencia y recuento de descargas; la VRAM estimada no está disponible en la información proporcionada.
+- No se documentan opciones de despliegue concretas (vLLM, llama.cpp, Ollama ni TGI) ni latencias o throughput estimados; el único procedimiento técnico descrito es la carga de adaptadores mediante `transformers` y `peft` en `bfloat16` con `device_map="auto"`.
+- Los pesos gestionados por el ejemplo de carga de la card usan el modelo base `Qwen/Qwen3.5-9B` como muestra, pero el conjunto de adaptadores reales indica que cada card describe su base de forma literal.
 
 ## Comparativa con modelos similares
+No procede una comparativa de modelos porque SZLHOLDINGS/START-HERE no es un modelo de lenguaje. Se puede compararlo, en clave de gobernanza de repositorios, con otras páginas índice de organizaciones de Hugging Face, aunque la información disponible no detalla esos casos.
 
-No disponible. No existe una categoria de "modelos similares" para un repositorio de indice y documentacion sin pesos. Como referencia de los artefactos reales de la misma organizacion:
-
-| Repositorio | Tipo | Descargas | Cargable |
+| Aspecto | SZLHOLDINGS/START-HERE | Páginas de organizacion tipicas | Modelo base indicado en el ejemplo |
 |---|---|---|---|
-| SZL-Khipu-1.5B-GGUF | Pesos completos (GGUF) | 15.063 | Si |
-| SZL-Khipu-1.5B | Pesos completos | 1.718 | Si |
-| SZL-Khipu-1.5B-abstain | Pesos completos | 1.666 | Si |
-| SZL-Forge-1.5B-ReceiptAgent | Pesos completos | 1.359 | Si |
-| SZLHOLDINGS/START-HERE | Card-only (indice) | 0 | No |
+| Funcion | Indice y politica de etiquetado del namespace | Presentar auspiciadores | Carga de adaptadores PEFT |
+| Pesos | Ninguno (card-only) | Ninguno | Si |
+| Licencia | apache-2.0 | no disponible | no disponible |
+| Descargas | 0 (tipico de card-only) | no disponible | 15.063 en SZL-Khipu-1.5B-GGUF |
+
+El único comparador interno explícito son los propios repositorios de la organización: 16 con pesos completos, 146 adaptadores, 230 cards o recibos y 14 repositorios de kernels (ninguno ejecutable en GPU).
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene pesos ni codigo; cualquier intento de cargarlo como modelo fallara, y ese fallo es esperado segun la propia model card.
-- La model card advierte de que el espacio de nombres de la organizacion esta mezclado: hay 400 repositorios y no todos son modelos. Hay que leer la etiqueta `szl-kind:*` antes de intentar cargar cualquier repositorio.
-- Si una tarjeta describe pesos pero la etiqueta indica `card-only`, prevalece la etiqueta; la tarjeta tambien lo indica en su cabecera.
-- 304 de los 400 repositorios no se han descargado nunca, lo que sugiere que buena parte del catalogo no ha sido validado por la comunidad.
-- De los 400 repositorios, 225 son privados y 292 tienen archivo LICENSE; el resto son recibos internos sin licencia publica.
-- Los 14 repositorios de kernels declaran soporte CPU-only y ninguno incluye kernel GPU funcional; 13 no contienen artefactos compilados.
-- La licencia Apache 2.0 se aplica a la documentacion de esta pagina, no a los pesos de otros repositorios, que deben verificarse individualmente.
-- Los datos de la auditoria corresponden a la fecha 2026-12-21 y pueden haber cambiado; el linter horario mitiga pero no elimina este desfase.
+- No es un modelo: intentar cargarlo con `AutoModelForCausalLM.from_pretrained` fallará, y la fila `szl-kind:card-only` del frontmatter confirma que no contiene pesos ni código.
+- Si una card describe pesos pero la etiqueta dice `card-only`, prevalece la etiqueta; el encabezado de la propia card lo advierte.
+- No se publican parámetros, contexto, cambios de arquitectura, cuantizaciones ni idiomas soportados de los modelos reales dentro del namespace.
+- Los 14 repositorios de kernels no publican kernel GPU y declaran soporte CPU-only; trece no contienen compilación ni artefacto compilado.
+- 304 de los 400 repositorios no han recibido nunca una descarga, lo que indica que el espacio de nombres está mayoritariamente inactivo.
+- El proceso de auditoría descrito es interno a la organización; su reproducción externa depende de la disponibilidad pública de los ficheros en `SZLHOLDINGS/wave-logs`.
+- Licencia: la página este bajo apache-2.0, pero esa licencia no necesariamente cubre los pesos de los modelos enlazados; debe comprobarse la licencia de cada repositorio.
+- No se dispone de información sobre riesgos de alucinación ni sesgos porque se trata de un repositorio documental.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/START-HERE
+- Página principal: https://huggingface.co/SZLHOLDINGS/START-HERE
 - SZL-Khipu-1.5B-GGUF: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF
 - SZL-Khipu-1.5B: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B
 - SZL-Khipu-1.5B-abstain: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-abstain
 - SZL-Forge-1.5B-ReceiptAgent: https://huggingface.co/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent
-- Repositorio de registros y auditoria: https://huggingface.co/SZLHOLDINGS/wave-logs
-- Repositorios de kernels citados: https://huggingface.co/SZLHOLDINGS/szl-kernels, https://huggingface.co/SZLHOLDINGS/szl-govsign, https://huggingface.co/SZLHOLDINGS/szl-lambda-gate, https://huggingface.co/SZLHOLDINGS/szl-governed-norm, https://huggingface.co/SZLHOLDINGS/szl-blocked, https://huggingface.co/SZLHOLDINGS/szl-block-kv, https://huggingface.co/SZLHOLDINGS/szl-invariants, https://huggingface.co/SZLHOLDINGS/szl-formulas, https://huggingface.co/SZLHOLDINGS/szl-maskmod, https://huggingface.co/SZLHOLDINGS/szl-ouroboros, https://huggingface.co/SZLHOLDINGS/szl-provctl, https://huggingface.co/SZLHOLDINGS/szl-receipt-attn, https://huggingface.co/SZLHOLDINGS/YARQA-ATTN, https://huggingface.co/SZLHOLDINGS/governed-inference-meter
-- Contacto: stephen@szlholdings.com
+- Repositorios de kernels referenciados: https://huggingface.co/SZLHOLDINGS/szl-kernels, https://huggingface.co/SZLHOLDINGS/szl-govsign, https://huggingface.co/SZLHOLDINGS/szl-lambda-gate, https://huggingface.co/SZLHOLDINGS/szl-governed-norm, https://huggingface.co/SZLHOLDINGS/szl-blocked, https://huggingface.co/SZLHOLDINGS/szl-block-kv, https://huggingface.co/SZLHOLDINGS/szl-invariants, https://huggingface.co/SZLHOLDINGS/szl-formulas, https://huggingface.co/SZLHOLDINGS/szl-maskmod, https://huggingface.co/SZLHOLDINGS/szl-ouroboros, https://huggingface.co/SZLHOLDINGS/szl-provctl, https://huggingface.co/SZLHOLDINGS/szl-receipt-attn, https://huggingface.co/SZLHOLDINGS/YARQA-ATTN, https://huggingface.co/SZLHOLDINGS/governed-inference-meter
+- Auditorías y registro: repositorio `SZLHOLDINGS/wave-logs`, rutas `mesh/2026-12-21/org-model-audit/ORG_MODEL_AUDIT_20261221.md`, `audit_final.csv`, `ORG_MANIFEST_20261221.json`, `PRODUCTION_LINT_20261221.md` y `eval/`
+- Contacto del propietario: stephen@szlholdings.com

@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Kanana-OR137-Agent-Decisions es un modelo de clasificación de texto en coreano desarrollado por el usuario orqan137, construido sobre el encoder congelado de kakaocorp/kanana-2-v-decide-3b-2611. El modelo resuelve dos tareas concretas dentro de flujos de agentes: recomendar una herramienta adecuada para una petición en coreano y evaluar si el resultado reportado por un agente se corresponde con lo solicitado. Forma parte del conjunto OR137 Agent Tools, que incluye además utilidades de checklist y revisión documental.
+Kanana-OR137-Agent-Decisions es un modelo de clasificación de texto en coreano desarrollado por el usuario orqan137, construido sobre el modelo base kakaocorp/kanana-2-v-decide-3b-2611 de Kakao. Su propósito es doble: sugerir qué herramienta (tool) utilizar ante una petición en coreano y evaluar el resultado reportado por un agente, lo que lo convierte en una pieza de control para sistemas de agentes basados en MCP (Model Context Protocol).
 
-Técnicamente, se trata de dos cabezas lineales entrenadas sobre características congeladas del encoder Kanana, por lo que el modelo no genera texto libre sino que produce clasificaciones. Está orientado a integraciones mediante MCP (Model Context Protocol) y a la verificación de acciones de agentes, un nicho relevante ahora que los sistemas agénticos necesitan mecanismos fiables para comprobar qué han hecho realmente. El modelo está etiquetado como text-classification, soporta únicamente coreano y se distribuye bajo la licencia kanana-open-license.
+El modelo se entrenó con dos cabezas lineales sobre características congeladas del encoder Kanana, lo que implica que la inferencia del backbone no requiere ajuste fino adicional. Se acompaña de un conjunto de utilidades (A01 Checklist, A02 Desk, A03 Decisions) que permiten revisar borradores, comprobar cifras y verificar enlaces, todo ello orientado al idioma coreano y a tareas de verificación documental.
+
+Es relevante porque aborda un problema práctico poco cubierto: la verificación de las acciones ejecutadas por agentes, reduciendo falsos positivos de finalización (según el autor, de 88 a cero en 400 fallos sintéticos tras añadir una regla) y ofreciendo soporte de tool calling con trazabilidad. El contexto y el número exacto de parámetros activos no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer congelado (Kanana) con dos cabezas lineales de clasificación |
-| Parametros totales | No disponible (el modelo base es de 3B; el repo ocupa 0.0 GB) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer encoder (base: kanana-2-v-decide-3b-2611) con dos cabezas lineales sobre características congeladas |
+| Parametros totales | No disponible (el nombre del base sugiere 3B; no confirmado en la ficha) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible (se menciona una versión cuantizada del modelo base en los tags) |
 | Idiomas soportados | Coreano (ko) |
-| Licencia | kanana-open-license (other) |
-| Formato de pesos | PyTorch y ONNX |
+| Licencia | kanana-open-license |
+| Formato de pesos | PyTorch y ONNX (según tags) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder de Kanana-2-V-Decide-3B-2611 en modo congelado y añade dos cabezas lineales entrenadas para sendas tareas: sugerir una herramienta ante una petición en coreano y evaluar la coherencia del resultado reportado por un agente. No se trata de un modelo generativo, sino de un clasificador que no ejecuta comandos externos, no concede permisos ni realiza escrituras a partir de una predicción.
+El modelo parte del base kakaocorp/kanana-2-v-decide-3b-2611 de Kakao, un encoder de la familia Kanana. Sobre sus características congeladas se entrenaron dos cabezas lineales para realizar dos tareas: (1) clasificación de la herramienta adecuada ante una petición en coreano y (2) evaluación de la coherencia entre el resultado reportado por un agente y la acción solicitada. El proceso de entrenamiento se documenta con datasets como AmazonScience/massive y klue/klue, orientados a clasificación de intenciones y comprensión del lenguaje en coreano.
 
-Los datasets citados en la model card son AmazonScience/massive y klue/klue, ambos en coreano. No se especifican el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO. La model card menciona una evaluación original del modelo de decisiones y una regla posterior basada en casos sintéticos que redujo las finalizaciones falsas de 88 a cero sobre 400 fallos sintéticos, manteniendo 598 aciertos de 600 en ejemplos sintéticos nuevos y 16 de 24 en ejemplos escritos a mano; esa regla es posterior a la evaluación del modelo.
+No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor indica que, tras añadir una regla basada en casos sintéticos de fallo, los falsos positivos de finalización pasaron de 88 a cero en 400 casos, mientras que la exactitud en conteos se mantuvo en 598/600 ejemplo sintéticos y 16/24 ejemplos escritos a mano (la evaluación del modelo es anterior a esa regla). No se describen innovaciones arquitectónicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificación de texto en coreano para recomendar herramientas de agente.
-- Evaluación de si el resultado reportado por un agente coincide con la petición original.
-- Integración con MCP (Model Context Protocol) para conectar servidores de herramientas.
-- Verificación de registros guardados en la herramienta Checklist (combinada con una lectura independiente del registro local).
-- Revisión de borradores en coreano: partículas, formas pasivas redundantes, cifras y conclusiones (a través de las herramientas Desk y paper.cjs).
-- Comprobación de afirmaciones frente a fuentes y clasificación de titulares (a través de Desk).
-- No soporta generación de texto libre, visión, audio ni tool calling generativo.
+- Clasificación de intención y selección de herramienta para peticiones en coreano.
+- Evaluación de resultados reportados por agentes (detección de contradicciones y discrepancias).
+- Integración con MCP (Model Context Protocol) para conectarse a servidores de herramientas.
+- Verificación de borradores y documentos: revisión de partículas, comparación de cifras, coherencia de totales.
+- Revisión de enlaces y clasificación de titulares.
+- Soporte de razonamiento multietapa en la medida en que el flujo del agente encadene llamadas a funciones.
+- Capacidad multilingüe limitada al coreano según la información disponible.
+- Utilidades complementarias en Node.js, Python y HTML para ejecución local sin necesidad de cargar pesos en todos los casos.
 
 ## Casos de uso
 
-- Recomendación de herramientas en agentes MCP: el modelo clasifica una petición en coreano y sugiere qué herramienta del servidor MCP conectado debe invocarse, evitando que el agente elija a ciegas.
-- Verificación de acciones de agentes: tras la ejecución, el modelo evalúa si el resultado reportado corresponde a lo solicitado, lo que permite detectar finalizaciones falsas o incompletas antes de dar por buena una tarea.
-- Revisión de manuscritos en coreano desde terminal: mediante paper.cjs (Node.js 22+) se revisan borradores y solo los párrafos modificados respecto a una versión anterior, sin modificar los archivos del usuario.
-- Corrección de partículas y pasivas redundantes: el flujo review_paper y verify_paper_revision detecta cambios indebidos en cifras o conclusiones, como un recuento que pasa de 84 a 48.
-- Comprobación de cifras copiadas de hojas de cálculo: el verificador offline sheet.html permite pegar un rango de hoja y un borrador en coreano, saltar a la celda fuente de cada afirmación y aplicar correcciones individuales.
-- Clasificación de titulares y comprobación de afirmaciones: Desk clasifica titulares (por ejemplo, deportes) y detecta contradicciones entre fuente y borrador.
-- Inspección de enlaces: URLGate, ejecutado por separado, evalúa señales de enlaces sin descargar la página, útil para filtrar URLs antes de procesarlas.
-- Revisión de informes privados en local: el HTML generado contiene las entradas completas, por lo que el flujo está pensado para mantener informes privados en local y revisar cada sugerencia antes de actuar.
+- **Revisión de borradores en coreano**: el modelo sugiere qué herramienta utilizar (revisión, comparación o verificación) y evalúa la salida generada. Adecuado para flujos de corrección de texto donde se debe comprobar que una modificación no alteró cifras ni conclusiones.
+- **Control de agentes basados en MCP**: conectando solo los servidores MCP necesarios, el modelo decide la herramienta correcta y verifica el resultado reportado, reduciendo ejecuciones no solicitadas o finalizaciones falsas.
+- **Revisión de tablas presupuestarias**: compara tablas de presupuesto coreanas con unidades compartidas, celdas en blanco y marcas de descenso (△), permitiendo revisar importes originales y modificados antes de aceptar un cambio.
+- **Verificación de cifras copiadas de hojas de cálculo**: el chequeo offline permite pegar un rango y un borrador en coreano, saltar a la celda de origen y aplicar correcciones individuales sin instalar dependencias ni subir documentos.
+- **Protección frente a alucinaciones en agentes**: al evaluar lo que el agente afirma haber guardado frente al estado real, se detectan discrepancias entre la acción solicitada y el resultado, útil en pipelines con escrituras controladas por permisos.
+- **Chequeo de enlaces y clasificación de titulares**: útil en tareas de curación de contenido o monitorización donde se requiere clasificar titulares deportivos, detectar contradicciones y marcar enlaces con señal baja.
+- **Prueba de integración de clientes MCP**: el repositorio incluye llamadas de ejemplo para Codex, Neon y Opus sobre un artículo ficticio, que sirven como validación de integración (aunque no estiman exactitud de campo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una evaluación propia del modelo de decisiones y datos de una regla posterior (finalizaciones falsas de 88 a cero sobre 400 fallos sintéticos; 598 de 600 en ejemplos sintéticos nuevos y 16 de 24 en ejemplos escritos a mano), pero no tablas comparativas con MMLU, HumanEval, GSM8K ni métricas estándar.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El autor reporta un dato de evaluación interna: tras añadir una regla basada en casos de fallo sintéticos, los falsos positivos de finalización bajaron de 88 a cero en 400 fallos sintéticos, mientras que los conteos correctos se mantuvieron en 598 de 600 ejemplos sintéticos nuevos y 16 de 24 ejemplos escritos a mano. La evaluación del modelo precede a esa regla.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al derivar de un encoder de 3B con cabezas lineales, la inferencia en CPU es viable según los ejemplos de la model card (se incluyen salidas de CPU en outputs.jsonl).
-- GPU recomendadas: no disponible. El flujo de ejemplo está pensado para ejecutarse en CPU en un entorno Linux con Python 3.12 aislado.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del encoder base (3B), aunque no se especifica VRAM concreta.
-- Opciones de despliegue: PyTorch y ONNX; integración vía MCP; scripts en Python (review_draft.py, try_desk.py) y Node.js 22+ (paper.cjs); verificador offline en navegador (sheet.html).
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada para inferencia**: no disponible con precisión; el modelo base es un encoder de ~3B según su nombre, por lo que en fp16 rondaría los 6-8 GB y en cuantizaciones de 8 bits o 4 bits podría reducirse a 3-4 GB o menos (estimaciones orientativas, no confirmadas por el autor).
+- **GPU recomendadas**: no se especifican. Un encoder de ~3B cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 en cuantizaciones razonables; para lotes grandes se recomendarían A10, L4 o A100.
+- **Compatibilidad con GPU de consumo**: probablemente sí, dado el tamaño del base, aunque no hay confirmación oficial.
+- **Opciones de despliegue**: el repositorio ofrece ejecución mediante Python (pytorch), ONNX Runtime, Node.js 22+, MCP y un HTML offline sin instalación ni pesos. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificadores de decisión de herramientas para agentes en coreano) ni datos de rendimiento que permitan una comparación rigurosa.
+No se dispone de datos de rendimiento ni de modelos comparables documentados en la información proporcionada. Se puede señalar que el modelo base (kanana-2-v-decide-3b-2611) pertenece a la familia Kanana de Kakao, disponible en Hugging Face, y que este derivado añade cabezas de decisión y evaluación para agentes. Otros modelos de clasificación de intenciones en coreano como los basados en KLUE o MASSIVE son referencias de entrenamiento, pero no se ofrecen comparativas numéricas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta coreano; no hay capacidades multilingües declaradas.
-- Es un clasificador, no un generador: no produce texto libre ni ejecuta acciones por sí mismo.
-- La evaluación del modelo de decisiones es anterior a la regla añadida para reducir finalizaciones falsas; los datos de esa regla provienen de casos sintéticos y de un conjunto pequeño de ejemplos escritos a mano (24), por lo que la generalización no está garantizada.
-- La model card advierte de que la comprobación de integración no estima la precisión en campo y que una señal baja no establece la seguridad de un enlace.
-- El HTML generado contiene las entradas completas; los informes privados deben mantenerse en local.
-- Se recomienda revisar cada sugerencia antes de actuar y revisar el código descargado antes de ejecutarlo.
-- Licencia kanana-open-license (other): deben consultarse los términos del archivo LICENSE antes de uso comercial.
-- El repositorio ocupa 0.0 GB y no se detallan los pesos ni su cuantización; la disponibilidad de artefactos debe verificarse en el repositorio.
+- **Idioma**: el modelo está orientado solo al coreano; el rendimiento en otros idiomas no está documentado.
+- **Sesgos**: no se documentan; al entrenarse con datos como KLUE y MASSIVE, podría heredar sesgos de esos corpus.
+- **Alucinación y verificación**: el propio autor advierte que la señal baja en un enlace no garantiza su seguridad y que la integración de prueba no estima exactitud de campo. Toda sugerencia debe revisarse antes de actuar.
+- **Privacidad**: el HTML generado contiene las entradas completas; se recomienda mantener los informes privados en local y no subir documentos sensibles.
+- **Licencia**: la licencia kanana-open-license puede imponer restricciones al uso comercial; revisar el texto de la licencia antes de desplegar en producción.
+- **Estado de evaluación**: los datos de evaluación del modelo son anteriores a la regla añadida posteriormente; extrapolar el rendimiento a otros dominios no está garantizado.
+- **Dependencias**: algunas utilidades requieren Python 3.10+, Node.js 22+ o servidores MCP; se recomienda inspeccionar el código descargado antes de ejecutarlo.
+- **Tamaño del repositorio**: la información indica 0.0 GB, por lo que los pesos podrían no estar incluidos o no reflejarse; comprobar antes de asumir el despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions
-- README en coreano: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions/blob/main/README_KO.md
-- Colección de modelos OR137: https://huggingface.co/collections/orqan137/or137-models
-- Colección Agent Tools: https://huggingface.co/collections/orqan137/or137-agent-tools
-- Instrucciones de agente (paper-agent.md): https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions/resolve/main/paper-agent.md?download=true
-- paper.cjs: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions/resolve/main/paper.cjs?download=true
-- Verificador offline (sheet.html): https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions/resolve/main/sheet.html?download=true
+- Modelo en Hugging Face: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-v-decide-3b-2611
-- Modelo relacionado News Topics: https://huggingface.co/orqan137/Kanana-Korean-News-3B
-- Modelo relacionado Text Inference: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B
-- Modelo relacionado URLGate: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M
-- Referencias arXiv citadas en los tags: arxiv:2406.12045, arxiv:2606.09863
+- Colección OR137 Models: https://huggingface.co/collections/orqan137/or137-models
+- Colección OR137 Agent Tools: https://huggingface.co/collections/orqan137/or137-agent-tools
+- Modelo Kanana-Korean-News-3B: https://huggingface.co/orqan137/Kanana-Korean-News-3B
+- Modelo Kanana-Korean-NLI-3B: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B
+- Modelo URLGate-Init-0.1-0.5M: https://huggingface.co/orqan137/URLGate-Init-0.1-0.5M
+- README en coreano: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions/blob/main/README_KO.md
+- Instrucciones para agente: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions/resolve/main/paper-agent.md
+- Script paper.cjs: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions/resolve/main/paper.cjs
+- Chequeo offline de hojas de cálculo: https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions/resolve/main/sheet.html
+- Papers referenciados en tags: arXiv:2406.12045 y arXiv:2606.09863

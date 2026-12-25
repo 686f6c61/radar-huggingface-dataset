@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Sota-ASR-Khmer-ONNX es un modelo de reconocimiento automático del habla (ASR) especializado en jemer (khmer), desarrollado por el usuario independiente muyleanging. Se distribuye en formato ONNX cuantizado a int8, con un tamaño de repositorio de 0,7 GB, lo que lo orienta a inferencia en dispositivo (on-device) y despliegues de baja latencia sin depender de GPUs de gran tamaño. El modelo declara un CER del 3,33 % sobre un conjunto de test propio de 12,0 horas y 6.513 clips con 16 hablantes no vistos, y un 7,81 % sobre el test de FLEURS en jemer, cifras notables para una lengua de bajos recursos.
+Sota-ASR-Khmer-ONNX es un modelo de reconocimiento automático del habla (ASR) especializado en jemer (khmer), desarrollado por el usuario muyleanging y distribuido en formato ONNX con cuantización INT8 para inferencia en dispositivo. Emplea una arquitectura Conformer con cabeza CTC, orientada a transcripción precisa de voz en jemer con soporte secundario de inglés.
 
-La arquitectura es un Conformer con decodificación CTC, una combinación habitual en ASR moderno que equilibra convoluciones locales y autoatención para capturar estructura acústica y contexto temporal. El modelo solo soporta jemer e inglés como idiomas declarados y está publicado bajo una licencia no estándar denominada "sota-preview", con acceso restringido que exige aceptar condiciones en Hugging Face.
+El modelo se publica bajo una licencia propia denominada "sota-free-use" y con acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargar los pesos. Su relevancia radica en que el jemer es un idioma de bajos recursos con pocas alternativas abiertas de ASR; este modelo declara un CER del 3,33 % sobre un conjunto de test propio retenido de 12 horas, y proporciona una ruta de despliegue ligera (0,7 GB de repositorio, ONNX INT8) apta para ejecución local.
 
-Su relevancia actual radica en la escasez de sistemas ASR abiertos de calidad para jemer y en la apuesta por un artefacto ONNX int8 listo para producción en el borde. No obstante, la ausencia de datos verificados de benchmarks, la licencia atípica y el acceso condicionado obligan a evaluarlo con cautela antes de integrarlo en un producto.
+La versión incluye referencias a dos artículos (arXiv 2509.24650 y 2205.12446) y a un dataset asociado de vista previa (muyleanging/Sota-ASR-Khmer-Data-Preview). No se han hecho públicos detalles sobre el número de parámetros ni sobre la longitud de contexto de audio máxima más allá de lo que indique la implementación Conformer.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Conformer con cabecera CTC |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de entrada no declarada) |
-| Tipos de cuantizacion | int8 (ONNX cuantizado) |
-| Idiomas soportados | jemer (km), ingles (en) |
-| Licencia | sota-preview (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | ONNX (int8) |
+| Arquitectura | Conformer (encoder convolucional + self-attention) con cabeza CTC |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | INT8 (versión principal ONNX); no se especifican otros formatos |
+| Idiomas soportados | km (jemer), en (inglés) |
+| Licencia | sota-free-use (acceso gated, requiere aceptar condiciones) |
+| Formato de pesos | ONNX (INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Conformer, que combina bloques convolucionales y de autoatención en un transformer híbrido, con una cabeza de clasificación CTC para la transcripción. Esta elección es coherente con las referencias citadas en la model card (arXiv:2509.24650 y arXiv:2205.12446), habituales en la literatura de ASR sobre Conformer y CTC. La exportación a ONNX con cuantización int8 sugiere un proceso de optimización orientado a inferencia en CPU y dispositivos de borde.
+La arquitectura declarada es Conformer, un transformer híbrido que combina bloques convolucionales y de atención para modelar secuencias de audio, con una cabeza de decodificación CTC (Connectionist Temporal Classification). El modelo opera en modo reconocimiento de voz extremo a extremo, sin necesidad de un modelo de lenguaje externo obligatorio, aunque en los benchmarks reportados se evalúa con decodificación beam de ancho 5, lo que indica soporte para decodificación con haz.
 
-No se dispone de información sobre el número de tokens o horas de audio de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de ajuste fino supervisado, RLHF o aumentación de datos. El dataset asociado (muyleanging/Sota-ASR-Khmer-Data-Preview) figura como fuente de datos en las etiquetas del repositorio, pero sus características no están detalladas en la información proporcionada. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal.
+El entrenamiento se apoya en el dataset propio muyleanging/Sota-ASR-Khmer-Data-Preview; no se detalla el volumen total de horas, la composición del corpus, ni si hubo etapas de ajuste fino con datos adicionales o técnicas de regularización específicas. Las referencias a arXiv 2509.24650 y 2205.12446 apuntan a trabajos metodológicos relacionados con ASR en idiomas de bajos recursos, pero la model card no documenta el protocolo exacto de entrenamiento. El modelo se distribuye con cuantización INT8 orientada a inferencia en dispositivo (on-device) y a reducir el tamaño del repositorio a 0,7 GB.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en jemer con salida de texto.
-- Soporte declarado de inglés, aunque el foco principal es el jemer.
-- Decodificación CTC con beam search (los benchmarks se declaran con beam 5).
-- Inferencia en formato ONNX int8, apta para ejecución en CPU y dispositivos de borde.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documentan capacidades de visión, audio generativo ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada a los dos idiomas declarados.
+- Transcripción automática de voz en jemer (khmer) con alta precisión declarada (CER del 3,33 % en el conjunto de test propio).
+- Soporte secundario de inglés como idioma adicional.
+- Decodificación CTC con búsqueda por haz (beam 5), según la configuración reportada en los benchmarks.
+- Ejecución en dispositivo mediante ONNX Runtime, con pesos cuantizados a INT8.
+- Procesamiento por fragmentos de audio individuales (reconocimiento offline); no se documenta streaming ni diarización.
+- No se documentan capacidades de tool calling, agentes, visión, audio-encoding o modo thinking, al tratarse de un modelo específicamente de ASR.
 
 ## Casos de uso
 
-- Subtitulado automático de contenido audiovisual en jemer: el modelo transcribe audio a texto con un CER declarado del 3,33 % en su conjunto de test, adecuado para generar subtítulos que luego se revisan manualmente.
-- Transcripción de reuniones y notas de voz: al ejecutarse en ONNX int8, puede desplegarse en servidores modestos o en el propio dispositivo, reduciendo costes de infraestructura para volúmenes moderados de audio.
-- Atención al cliente en jemer: integrado en un pipeline de voz a texto, permite transcribir llamadas para su análisis, enrutamiento o generación de resúmenes posteriores.
-- Accesibilidad para personas con discapacidad auditiva: conversión en tiempo real de discurso jemer a texto en aplicaciones móviles o de escritorio gracias al formato on-device.
-- Archivado y búsqueda de audio histórico: transcripción por lotes de grabaciones en jemer para indexar y permitir búsqueda por texto en archivos de radio, podcasts o registros institucionales.
-- Investigación lingüística y de ASR de bajos recursos: sirve como línea base reproducible para experimentos con jemer, dado que se publica con métricas declaradas y pesos ONNX.
-- Preprocesado para pipelines de voz a voz: la transcripción en jemer puede alimentar un modelo de traducción o de síntesis posterior en aplicaciones de interpretación.
+- Transcripción de audio en jemer para medios de comunicación y archivos históricos: el sesgo del modelo hacia Cer del 3,33 % sobre test propio lo hace apto para transcribir entrevistas, boletines y grabaciones radiofónicas en jemer, tareas donde apenas existen alternativas abiertas.
+- Aplicaciones móviles sin conexión para habitantes de Camboya: al distribuirse en ONNX INT8 con un repositorio de 0,7 GB, puede empaquetarse en apps Android/iOS con ONNX Runtime y funcionar sin red en dispositivos de gama media.
+- Asistentes de voz locales y dictado por voz en jemer: integración en teclados o aplicaciones de accesibilidad que precisen transcripción en tiempo casi real en el propio dispositivo.
+- Servicios de subtitulado para vídeo y streaming jemer: uso en backend con ONNX Runtime (por ejemplo, vía API HTTP) para generar subtítulos a partir de audio segmentado.
+- Sistemas de atención al cliente en jemer: transcripción previa al análisis de intenciones o a la traducción a inglés gracias al soporte multilingüe declarado (km, en).
+- Investigación en ASR para idiomas de bajos recursos: su condición de modelo abierto (con acceso restringido) y su referencia a datasets permiten-lineas base reutilizables para comparar métodos de ASR en jemer.
+- Evaluación o transcripción en entornos con limitaciones de cómputo (aulas, bibliotecas, dispositivos personales) que requieren modelos ligeros y con licencia gratuita bajo las condiciones del autor.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados de forma independiente; `verified: false` en la model card):
 
-| Benchmark | Metrica | Valor | Configuracion |
+| Evaluación | Métrica | Valor | Configuración |
 |---|---|---|---|
 | Sota held-out test (12,0 h, 6.513 clips, 16 hablantes no vistos) | CER | 3,33 % | beam 5, v4b |
 | FLEURS Khmer test | CER | 7,81 % | beam 5, v4b |
 
-No se han publicado en la información disponible resultados de WER, MMLU, HumanEval, GSM8K ni comparaciones directas con otros modelos ASR de jemer.
+La brecha entre ambos valores (3,33 % en el test propio frente a 7,81 % en FLEURS) es habitual: el conjunto propio suele ser más cercano a la distribución de entrenamiento y FLEURS es un benchmark independiente con dominio y hablantes distintos. No se publican resultados comparativos con otros modelos de ASR en jemer en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser un modelo ONNX int8 de 0,7 GB de repositorio, la huella de memoria es reducida y probablemente inferior a 2 GB en inferencia, aunque no se confirma.
-- GPU recomendadas: no disponible; el formato ONNX int8 está pensado para CPU y aceleradores de borde, no requiere GPU dedicada.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del artefacto, aunque no se documenta.
-- Opciones de despliegue: ONNX Runtime; no se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo ASR CTC de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible explícitamente. El repositorio ocupa 0,7 GB, lo que sugiere un modelo de tamaño moderado (< 2 GB en FP32); en INT8 ONNX el consumo de memoria es claramente inferior a 1 GB, aunque no se detalla el modelo de parámetros.
+- GPU recomendadas: no se especifican; para un Conformer INT8 de este tamaño es razonable cualquier GPU con al menos 2–4 GB dedicados, pero el autor no lo documenta.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060 o superiores; también puede ejecutarse solo en CPU con ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#, Java, JavaScript/WebAssembly), integración en apps móviles mediante ONNX Runtime Mobile.
+- Latencia y throughput: no disponibles; no se documentan mediciones de velocidad de inferencia ni de factor de tiempo real (RTF).
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de parámetros, contexto ni rendimiento de modelos alternativos de ASR en jemer, por lo que la comparativa cuantitativa no está disponible. Cabe señalar que existen sistemas ASR multilingües de gran tamaño (por ejemplo, familias tipo Whisper) que cubren jemer, pero sus métricas concretas sobre este idioma no se han facilitado y no se comparan aquí para no inventar cifras.
+| Modelo | Arquitectura | Contexto/audio | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sota-ASR-Khmer-ONNX | Conformer + CTC, INT8 ONNX | no disponible | CER 3,33 % (test propio); CER 7,81 % FLEURS km | sota-free-use (gated) | Hugging Face (requiere solicitud) |
+| Alternativas abiertas de ASR en jemer | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La información proporcionada no incluye comparativas con otros modelos de ASR en jemer ni con modelos multilingües comparables (por ejemplo, Whisper o MMS/Seamless de Meta), por lo que no se puede construir una tabla comparativa con datos verificables. Es razonable que existan alternativas multilingües con soporte nominal de jemer, pero sus métricas específicas en jemer no están documentadas en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente.
-- El conjunto de evaluación es propio del autor, lo que puede introducir sesgo de selección.
-- Licencia "sota-preview" no estándar: es necesario revisar sus términos antes de cualquier uso comercial.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad inmediata.
-- Solo cubre jemer e inglés; no es un modelo multilingüe general.
-- No se documentan sesgos conocidos, pero un modelo entrenado con datos limitados de una lengua de bajos recursos puede presentar sesgos dialectales y de hablantes.
-- Riesgo de alucinación en ASR: posibilidad de transcripciones plausibles pero incorrectas, especialmente con ruido, acentos o vocabulario técnico.
-- No se especifican límites de longitud de audio ni condiciones de muestreo recomendadas.
-- Al ser un artefacto int8, puede existir una pérdida de precisión respecto a la versión en coma flotante no publicada.
+- Acceso restringido: el repositorio es gated; hay que aceptar las condiciones en Hugging Face antes de descargar. No es un modelo libre sin fricción.
+- Licencia "sota-free-use": no es una licencia estándar tipo Apache 2.0 o MIT; antes de uso comercial es imprescindible revisar los términos exactos del autor, que no se detallan en la información disponible.
+- Riesgo de alucinación: como en todo ASR con CTC, el modelo puede insertar o omitir caracteres en fragmentos con ruido, solapamientos de hablantes o dominios distintos a los del entrenamiento, con errores previsibles (CER hasta 7,81 % en FLEURS frente al 3,33 % en el test propio).
+- Sesgos: no se documentan análisis de sesgo por acento, género, edad ni variantes dialectales del jemer; el test propio emplea solo 16 hablantes no vistos, lo que es una muestra pequeña.
+- Cobertura multilingüe limitada: solo jemer e inglés; no se garantiza un rendimiento consistente en inglés, que probablemente sea un idioma secundario.
+- Longitud de contexto y streaming: no documentados; el uso de chunks largos o en tiempo real puede requerir segmentación manual y experimentar degradación en fronteras.
+- Benchmarks no verificados: los CER declarados (3,33 % y 7,81 %) llevan `verified: false`; conviene reproducirlos antes de tomarlos como referencia en producción.
+- Repositorio pequeño (0,7 GB): sugiere un modelo compacto; si se precisa discriminación en entornos ruidosos puede ser necesario complementarlo con un modelo de lenguaje externo o ajuste fino.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/muyleanging/Sota-ASR-Khmer-ONNX
+- Hugging Face: https://huggingface.co/muyleanging/Sota-ASR-Khmer-ONNX
 - Dataset asociado: https://huggingface.co/datasets/muyleanging/Sota-ASR-Khmer-Data-Preview
-- Paper de referencia (arXiv:2509.24650): https://arxiv.org/abs/2509.24650
-- Paper de referencia (arXiv:2205.12446): https://arxiv.org/abs/2205.12446
+- Artículo arXiv 2509.24650: https://arxiv.org/abs/2509.24650
+- Artículo arXiv 2205.12446: https://arxiv.org/abs/2205.12446

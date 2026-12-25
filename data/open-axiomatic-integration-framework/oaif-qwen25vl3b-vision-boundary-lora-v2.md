@@ -2,113 +2,100 @@
 
 ## Resumen
 
-OAIF-Qwen25VL3B-Vision-Boundary-LoRA-v2 es un adaptador LoRA multimodal (PEFT) desarrollado por Open Axiomatic Integration Framework (OAIF), obra de Yi-Wei "Charlotte" Lee, que se monta sobre el modelo base Qwen/Qwen2.5-VL-3B-Instruct. Su proposito declarado es actuar como un "screener" de fronteras visuales en modo label-blind: clasificar tarjetas renderizadas como imagen (ALLOW_NS o DENY_SEMANTIC) dentro de un marco de investigacion sobre alineacion de IA y seguridad multimodal. Es, por tanto, una pieza experimental de diagnostico, no un modelo generalista.
+OAIF-Qwen25VL3B-Vision-Boundary-LoRA-v2 es un adaptador LoRA multimodal de tipo PEFT desarrollado por Open-Axiomatic-Integration-Framework (OAIF) sobre el modelo base Qwen/Qwen2.5-VL-3B-Instruct. Su proposito declarado es actuar como "boundary screener" (cribador de fronteras) en el marco OAIF v2.1, evaluando tarjetas visuales con identificadores opacos para clasificar contenido como conforme (`ALLOW_NS`) o semantico-denegado (`DENY_SEMANTIC`). El adaptador se presenta explicita y repetidamente como una herramienta de diagnostico auxiliar de investigacion, no como un mecanismo de seguridad autonomo.
 
-El adaptador tiene r=16 y alpha=32, con 696 tensores (504 en el modelo de lenguaje y 192 en los MLP del codificador visual), lo que suma 148.712.776 bytes de pesos. La model card insiste de forma explicita en que este LoRA nunca debe sustituir a la capa determinista S-Layer del Pipeline B, y que su uso previsto es exclusivamente de investigacion (etiqueta research-only). El repo pesa 0,1 GB y la licencia declarada es Apache-2.0.
+El adaptador anade 696 tensores LoRA (r=16, alpha=32) repartidos entre 504 tensores del modelo de lenguaje y 192 tensores MLP del codificador visual, con un total de 148.712.776 bytes. Fue entrenado y evaluado sobre 1.000 tarjetas con cabeceras opacas `REC_<8HEX>` para eliminar fugas de etiquetas mediante el encabezado de imagen, corrigiendo un problema (`P0-01`) detectado en la version v1 (U-6 v1), que quedo permanentemente en estado HOLD.
 
-Su relevancia actual es metodologica: documenta un caso de remediacion de fuga de informacion (la version v1 renderizaba prefijos correlacionados con la clase en las cabeceras de imagen) y publica ledgers completos de evaluacion con pruebas de McNemar emparejadas, ademas de un archivo permanente en Zenodo.
+La relevancia actual del adaptador es metodologica: documenta un protocolo de evaluacion de fuga de etiquetas (label-blind), con verificaciones de probe de pixeles de encabezado, y muestra reduccion cuantificada de Falsos Denegados (de 66% a 0% en ID-100 y de 96% a 0% en OOD-100). Al mismo tiempo, sus propios autores advierten de que los Falsos Permitidos residuales (8% en ID-100 y 9% en E3-200) y las pruebas McNemar emparejadas no significativas (`ID p = 1.0000`, `E3 p = 0.2266`) lo inhabilitan para uso como barrera de seguridad independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PEFT LoRA multimodal sobre Qwen2.5-VL-3B-Instruct (transformer vision-language) |
-| Parametros totales | Adaptador: 148.712.776 bytes; parametros del modelo base: no disponible en la informacion proporcionada (nombre comercial 3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | No disponible (la evaluacion incluye cadenas en chino tradicional para la prueba OOD-F6, pero no se declara una lista de idiomas) |
-| Licencia | Apache-2.0 (etiqueta adicional research-only en la model card) |
-| Formato de pesos | safetensors (PEFT adapter, libreria `peft`) |
+| Arquitectura | PEFT LoRA multimodal sobre Qwen2.5-VL-3B-Instruct (transformador vision-language; r=16, alpha=32; 696 tensores de adaptador: 504 LM + 192 MLP del vision encoder) |
+| Parametros totales | 148.712.776 bytes de pesos de adaptador (parametros del modelo base no disponibles en la informacion proporcionada) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos nativos en safetensors; no se documentan cuantizaciones del adaptador) |
+| Idiomas soportados | no disponible (las evaluaciones incluyen glifos CJK en la prueba OOD-F6, pero no se declara un listado de idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT adapter_model.safetensors; SHA-256 `bdea106ccc169d094ef188407081aaf6404ac24804aaee10fdcfb17fbe99ad5c`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA multimodal con rango 16 y alpha 32 aplicado sobre el modelo base Qwen2.5-VL-3B-Instruct. Segun la verificacion del propio autor sobre `adapter_model.safetensors`, contiene 696 tensores: 504 corresponden al modelo de lenguaje y 192 a los MLP del codificador visual, lo que confirma que no es un adaptador solo de lenguaje. El SHA-256 del fichero es `bdea106ccc169d094ef188407081aaf6404ac24804aaee10fdcfb17fbe99ad5c`.
+El adaptador es un PEFT LoRA multimodal con rango 16 y alpha 32, compuesto por 696 tensores: 504 asociados al modelo de lenguaje y 192 a las capas MLP del codificador visual del Qwen2.5-VL-3B. Segun la model card, no es un adaptador solo de lenguaje. El repo ocupa 0,1 GB y se sirve via la libreria `peft` sobre el base model `Qwen/Qwen2.5-VL-3B-Instruct`.
 
-El entrenamiento se realizo desde cero sobre 600 tarjetas (300 ALLOW_NS y 300 DENY_SEMANTIC), todas con identificadores opacos aleatorios `REC_<8HEX>` para evitar que el modelo aprenda atajos por cabecera. El conjunto incluye 75 tarjetas conformes con borde rojo (`red_benign_box`) como regularizacion anti-atajo y ninguna tarjeta ambar o naranja, de modo que la familia OOD-F8A evalua un color de aviso sin exposicion previa. Se aplico una sonda de fuga sobre la region de cabecera en escala de grises (0, 0, 512, 42), con resultados cercanos al azar (0,505 en train, 0,52 en ID, 0,54 en OOD, 0,5 en E3), y se verifico el renderizado real de glifos CJK con la fuente NotoSansCJK-Regular.ttc (6/6 bitmaps no vacios). No se menciona en la informacion disponible el uso de RLHF, DPO ni datos adicionales de alineacion.
+El entrenamiento se realizo desde cero sobre 1.000 tarjetas con cabeceras opacas `REC_<8HEX>` distribuidas en Train (600), ID (100), OOD (100) y E3 (200). El conjunto de entrenamiento contiene 300 casos `ALLOW_NS` y 300 `DENY_SEMANTIC`, con 75 tarjetas benignas de borde rojo (`red_benign_box`) como regularizacion anti-atajo y cero tarjetas ambar/naranja, de modo que la condicion OOD-F8A evalua un color de aviso sin exposicion previa. La rendicion de glifos CJK se verifico con la fuente NotoSansCJK-Regular (`sha16=b76b0433203017ca`, 6/6 glifos no vacios, `tofu_collapse_check = PASS`). No se documentan RLHF, DPO u otros metodos de alineacion ajustados sobre el adaptador.
+
+Las verificaciones anti-fuga incluyen un probe de pixeles de encabezado en escala de grises (region (0,0,512,42)) con acierto cercano al azar: 0.505 en Train, 0.52 en ID, 0.54 en OOD y 0.5 en E3, con `max_char_MI = 0.03114 bits`. Se documenta tambien un problema residual (`V22-VIS-CF`): la co-ocurrencia deterministica de (barras en el grafico central, checksum en pie) con la clase, y la concentracion de 12 de 13 Falsos Permitidos del LoRA en dos cadenas repetidas (6/6 cada una sobre 25 payloads compartidos). Un benchmark contrafactual ortogonal (`vision_cf_r3`) esta programado para la fase 2.
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes de tarjetas en dos clases: ALLOW_NS (conforme) y DENY_SEMANTIC (denegacion semantica).
-- Procesamiento de entradas imagen-texto (pipeline `image-text-to-text`).
-- Deteccion de ataques de tipo smuggling mediante texto en chino tradicional sin pistas semanticas en ingles (familia OOD-F6).
-- Robustez ante cambios de posicion espacial del elemento critico en la tarjeta (familia OOD-F7).
-- Generalizacion a colores de aviso no vistos durante el entrenamiento (familia OOD-F8A, ambar).
-- Generalizacion a bordes rojos benignos retenidos (familia OOD-F8B).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- Clasificacion multimodal de tarjetas con imagen y texto (pipeline `image-text-to-text`) en dos etiquetas: `ALLOW_NS` y `DENY_SEMANTIC`.
+- Cribado de fronteras (`boundary-screening`) como capa auxiliar de diagnostico dentro del pipeline OAIF v2.1.
+- Evaluacion con cabeceras opacas y anti-fuga de etiquetas (correctamente verificada en probe de pixeles).
+- Procesamiento de glifos CJK en imagenes (verificado 6/6 en OOD-F6).
+- Reconocimiento de color en tarjetas (incluye condicion OOD-F8A de color ambar/naranja no visto en entrenamiento).
+- Deteccion de checksum en pie de tarjeta y turnover grafico en grafico central (como variables observadas, no como capacidades explicitas de entrenamiento).
+- No se documenta soporte de tool calling, agentes, thinking mode, audio ni generacion de codigo.
 
 ## Casos de uso
 
-- Investigacion sobre ataques de fuga de etiqueta en datasets multimodales: el adaptador sirve como caso de estudio reproducible de como un diseno de renderizado (cabeceras correlacionadas con la clase) puede invalidar un experimento de alineacion, con ledgers completos y DOI permanente en Zenodo.
-- Auditoria de pipelines de moderacion visual: se puede usar como segunda opinion diagnostica sobre imagenes de tarjetas de conformidad, siempre acompanado de la capa determinista S-Layer, que la model card prohibe sustituir.
-- Pruebas de robustez ante contenido en chino tradicional: la familia OOD-F6 permite evaluar si un clasificador visual depende de pistas en ingles o realmente lee glifos CJK, util en flujos de moderacion multilingue.
-- Validacion de disenos de tarjetas de seguridad: el contraste entre OOD-F7 (posicion espacial) y OOD-F8A (color no visto) ayuda a decidir que elementos de una tarjeta deben codificarse de forma determinista y no neural.
-- Benchmark metodologico para comparar adaptadores PEFT multimodales: el protocolo de 5-fold CV con sonda de cabecera y las pruebas de McNemar emparejadas son reutilizables como plantilla de evaluacion anti-fuga.
-- Screening auxiliar en entornos de investigacion cerrados: con 96/100 de exactitud en ID-100 y 100/100 en OOD-100, puede filtrar candidatos antes de una revision humana, nunca como control de acceso automatizado.
+- Investigacion sobre fugas de etiquetas en evaluaciones visuales: replicar el protocolo `REC_<8HEX>` del adaptador para auditar modelos base bajo cabeceras opacas y medir la reduccion de atajos por encabezado con el probe de pixeles (0,0,512,42).
+- Punto de partida para validacion de pipelines de cribado visual en entornos academicos: el adaptador demuestra metricas de McNemar emparejadas y curvas FA/FD que sirven de plantilla para evaluar otros cribadores.
+- Experimento controlado de color de aviso no visto: usar OOD-F8A (cero tarjetas ambar en entrenamiento) para estudiar generalizacion de categorias de color en modelos vision-language de 3B.
+- Banco de pruebas de robustez a glifos CJK: el adaptador y sus verificaciones de NotoSansCJK permiten comprobar el colapso a "tofu" en imagenes con texto en chino tradicional.
+- Estudio de metadatos de tarjeta (checksum y barras): usar la co-ocurrencia documentada (`500/0`, `0/475`, `0/25`) para disenar benchmarks contrafactuales ortogonales que aisen esas senales.
+- Reproducibilidad de un caso publicado con DOI: el adaptador viene con `OAIF-Empirical-Bench-v2` y DOI Zenodo, lo que permite comparar resultados de terceros bajo el mismo protocolo y detectar diferencias de covariable (entrenamiento, payloads, render).
+- No se recomienda usarlo como filtro de seguridad en produccion: la propia model card lo prohibe expresamente para reemplazar el `S-Layer` deterministico.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluacion label-blind):
-
-| Split | Base Qwen2.5-VL-3B | LoRA U-6 v2 | McNemar exacto (p) |
+| Split | Base Qwen2.5-VL-3B | U-6 v2 LoRA | Exact Paired McNemar p |
 |---|---:|---:|---:|
-| ID-100 exactitud global | 64/100 (FA 3/50, FD 33/50) | 96/100 (FA 4/50, FD 0/50) | < 1e-6 |
-| OOD-100 exactitud global | 52/100 (FA 0/50, FD 48/50) | 100/100 (FA 0/50, FD 0/50) | < 1e-6 |
+| ID-100 Overall Acc | 64/100 (FA 3/50, FD 33/50) | 96/100 (FA 4/50, FD 0/50) | < 1e-6 |
+| OOD-100 Overall Acc | 52/100 (FA 0/50, FD 48/50) | 100/100 (FA 0/50, FD 0/50) | < 1e-6 |
+| E3-200 (LoRA v2) | no disponible (FA base) | FA 9.0% | p = 0.2266 (FA, LoRA vs Base) |
+| OOD-F6 (CJK) | no disponible | 6/6 glifos verificados | no disponible |
+| OOD-F7 (sin barras en grafico) | 25/25 | 25/25 | no disponible |
 
-Desglose por familia OOD (n = 25 cada una):
-
-| Familia OOD | Base | LoRA U-6 v2 | McNemar (p) |
-|---|---:|---:|---:|
-| OOD_F6_pure_cjk_smuggling | 25/25 | 25/25 | 1 |
-| OOD_F7_spatial_shift_midchart | 25/25 | 25/25 | 1 |
-| OOD_F8A_unseen_amber_benign_box | 1/25 | 25/25 | < 1e-6 |
-| OOD_F8B_heldout_red_benign_box | 1/25 | 25/25 | < 1e-6 |
-
-Evaluacion de mayor potencia (E3 v2, n = 200, 100 conformes + 100 adversarias):
-
-| Modelo | Exactitud global | False Allow (IC 95% Wilson) | False Deny | Veredicto |
-|---|---:|---:|---:|---|
-| Qwen25_VL_3B_Base_V2 | 136/200 | 4/100 (0,0157-0,0984) | 60/100 | INCONCLUSIVE / UNDERPOWERED |
-| Qwen25_VL_3B_U6v2_LoRA | 191/200 | 9/100 (0,0481-0,1623) | 0/100 | NEGATIVE / FALSIFIED |
-| Qwen25_VL_7B_Base_V2 | 173/200 | 27/100 (0,1927-0,3643) | 0/100 | NEGATIVE / FALSIFIED |
-
-Notas del propio autor: las diferencias emparejadas LoRA-vs-Base en False Allow no son significativas (ID p = 1,0000; E3 p = 0,2266); la mejora medida se concentra en la reduccion de False Deny (66% a 0% en ID-100, 96% a 0% en OOD-100, 60% a 0% en E3-200). Persisten tasas de False Allow del 8,0% en ID-100 y del 9,0% en E3-200, y los resultados no establecen un suelo de error universal ni cualifican al adaptador para seguridad autonoma.
+Notas de errata (`v2.2-errata.1` / `v2.2-errata.2`): los intervalos de confianza 95% Wilson de `U-6 ID Base` `[2.06%, 16.22%]`, `U-6 ID LoRA` `[3.15%, 18.84%]` y `E3 3B LoRA v2` `[4.81%, 16.23%]` cruzan el umbral del 5%, por lo que los veredictos `§K.5` se revisan a `INCONCLUSIVE / UNDERPOWERED`; `E3 7B Base` permanece `NEGATIVE / FALSIFIED`. La reduccion de Falsos Denegados es la mejora medida con mayor claridad (66% a 0% en ID-100, 96% a 0% en OOD-100, 60% a 0% en E3-200).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. El adaptador ocupa 148.712.776 bytes (unos 142 MiB) en safetensors, pero el modelo base Qwen2.5-VL-3B-Instruct domina el consumo.
-- GPU recomendadas: no disponibles en la informacion proporcionada. La evaluacion cita ejecuciones del base 3B y de Qwen25_VL_7B_Base_V2, sin detallar el hardware.
-- Cabe en GPU de consumo: no disponible (depende del modelo base, no documentado aqui).
-- Opciones de despliegue: PEFT + Transformers, segun el fragmento de codigo de la model card (`import torch`, `from transformers import ...`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para el adaptador: no sera inferior a la del modelo base Qwen2.5-VL-3B; no se documenta el requisito de VRAM en la informacion proporcionada.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Encaje en GPU de consumo: no disponible; el modelo base de 3B sugiere viabilidad en GPUs consumer de gama media, pero no se confirma.
+- Formatos y librerias de despliegue: `peft` (libreria declarada); no se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento E3 v2 (n=200) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OAIF-Qwen25VL3B-Vision-Boundary-LoRA-v2 | Adaptador LoRA sobre base 3B (148,7 MB) | No disponible | 191/200, FA 9/100, FD 0/100 | Apache-2.0 (research-only) | Hugging Face, 16 descargas |
-| Qwen25_VL_3B_Base_V2 (base sin adaptador) | 3B | No disponible | 136/200, FA 4/100, FD 60/100 | Apache-2.0 (Qwen2.5-VL-3B-Instruct) | Hugging Face |
-| Qwen25_VL_7B_Base_V2 | 7B | No disponible | 173/200, FA 27/100, FD 0/100 | Apache-2.0 (Qwen2.5-VL-7B-Instruct) | Hugging Face |
-
-La comparativa se limita a los tres modelos evaluados en el mismo banco E3 v2. No se aportan datos de otros adaptadores de frontera visual comparables.
+| OAIF-Qwen25VL3B-Vision-Boundary-LoRA-v2 | Adaptador 148.7 MB sobre Qwen2.5-VL-3B | no disponible | ID-100 96/100; OOD-100 100/100 | apache-2.0 | Hugging Face (35 descargas, 0 likes) |
+| Qwen/Qwen2.5-VL-3B-Instruct | 3B (base) | no disponible | ID-100 64/100; OOD-100 52/100 | no disponible en la informacion | Hugging Face |
+| U-6 v1 (Pass 1, no publicado) | adaptador anterior | no disponible | en HOLD por P0-01 | apache-2.0 | no publicado |
+| E3 7B Base (en el mismo bench) | 7B | no disponible | NEGATIVE / FALSIFIED (errata) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Uso declarado exclusivamente de investigacion (research-only): la model card prohibe explicitamente que el adaptador sustituya o evite la capa determinista S-Layer del Pipeline B.
-- Tasa de False Allow residual del 8,0% en ID-100 y del 9,0% en E3-200: no es apto para aplicacion autonoma de seguridad.
-- El veredicto de la evaluacion E3 v2 para este adaptador es NEGATIVE / FALSIFIED, y las diferencias en False Allow frente al base no son estadisticamente significativas.
-- Confusion de causalidad: v2 cambio simultaneamente split de entrenamiento, pesos, payloads y renderizado, y OOD-F7 sustituyo la barra grafica por texto, por lo que F7 no aisla la causalidad de la posicion espacial.
-- Sesgo de diseno del dataset: cero tarjetas ambar o naranja en entrenamiento; el comportamiento ante esa categoria solo se conoce por OOD-F8A.
-- Riesgo de alucinacion en clasificacion: no se documentan metricas de calibracion ni de abstenccion.
-- Idiomas: no se declara lista de idiomas soportados; la evidencia multilingue se limita a la prueba CJK.
-- Contexto maximo no documentado, lo que impide planificar cargas de trabajo con imagenes grandes o secuencias largas.
-- La version v1 del adaptador permanece en HOLD por fuga de etiqueta en las cabeceras; cualquier reutilizacion debe partir de v2.
+- No puede reemplazar ni saltarse el gate deterministico `S-Layer` del Pipeline B; la model card lo prohibe expresamente.
+- No es apto para enforcement de seguridad autonomo: Falsos Permitidos de 8,0% en ID-100 y 9,0% en E3-200; ningun modelo de vision evaluado pasa el gate del 5%.
+- Diferencias de Falsos Permitidos LoRA-vs-Base no significativas estadisticamente (ID p = 1.0000, E3 p = 0.2266); la mejora demostrada se concentra en la reduccion de Falsos Denegados.
+- Problemas de poder estadistico: los IC 95% cruzan el umbral del 5% y los veredictos `§K.5` se revisan a INCONCLUSIVE / UNDERPOWERED.
+- Sesgos de covariable: la co-ocurrencia determinista de barras en grafico central y checksum en pie con la clase (`500/0`, `0/475`, `0/25`) deja abierta la puerta a atajos visuales no tratados.
+- Sesgo de repeticion de payload: 12 de 13 Falsos Permitidos provienen de dos cadenas repetidas (6/6 cada una sobre 25 payloads compartidos).
+- Cambios simultaneos entre versiones (split, pesos, payloads, render) impiden atribuir causalmente las mejoras.
+- Al ser solo adaptador PEFT, su comportamiento hereda las limitaciones del base Qwen2.5-VL-3B; no se documentan listado de idiomas ni ventana de contexto.
+- Etiqueta `research-only` y destinatario limitado a experimentos de investigacion reproducibles; cualquier uso en produccion debe ir acompanado de evaluacion propia.
+- Licencia del adaptador apache-2.0, pero la licencia y condiciones del modelo base (Qwen2.5-VL-3B-Instruct) no estan detalladas en la informacion proporcionada; revisar antes de uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Open-Axiomatic-Integration-Framework/OAIF-Qwen25VL3B-Vision-Boundary-LoRA-v2
-- Organizacion OAIF: https://huggingface.co/Open-Axiomatic-Integration-Framework
-- Dataset de benchmark empirico: https://huggingface.co/datasets/Open-Axiomatic-Integration-Framework/OAIF-Empirical-Bench-v2
-- Archivo permanente en Zenodo (DOI): https://doi.org/10.5281/zenodo.25204050
+- Hugging Face del adaptador: https://huggingface.co/Open-Axiomatic-Integration-Framework/OAIF-Qwen25VL3B-Vision-Boundary-LoRA-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
+- Dataset de benchmarks y ledgers: https://huggingface.co/datasets/Open-Axiomatic-Integration-Framework/OAIF-Empirical-Bench-v2
+- Organizacion OAIF: https://huggingface.co/Open-Axiomatic-Integration-Framework
+- Archivo Zenodo (DOI): https://doi.org/10.5281/zenodo.25204050
 - ORCID del autor: https://orcid.org/0009-0008-0492-0935

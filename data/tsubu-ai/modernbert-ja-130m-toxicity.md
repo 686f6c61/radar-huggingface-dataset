@@ -2,70 +2,80 @@
 
 ## Resumen
 
-`tsubu-ai/modernbert-ja-130m-toxicity` es un clasificador binario de toxicidad en japones (`toxic` / `nontoxic`) obtenido mediante fine-tuning de `sbintuitions/modernbert-ja-130m`, un encoder ModernBERT de 132,4 millones de parametros. Lo publica el usuario tsubu-ai y esta pensado para dos escenarios: el filtrado de documentos web largos en corpus de preentrenamiento y la moderacion de publicaciones y comentarios cortos. No requiere MeCab ni ningun otro analizador morfologico, lo que simplifica su despliegue en pipelines de datos y servicios de moderacion.
+`tsubu-ai/modernbert-ja-130m-toxicity` es un clasificador binario de toxicidad en japones (`nontoxic` / `toxic`) desarrollado por tsubu-ai mediante ajuste fino de `sbintuitions/modernbert-ja-130m`, un encoder de la familia ModernBERT con 132.404.226 parametros. Resuelve la deteccion de contenido toxico tanto en documentos web largos (por ejemplo, filtrado de corpus de preentrenamiento) como en publicaciones y comentarios cortos (moderacion), sin necesidad de MeCab ni de ningun analizador morfologico.
 
-Su relevancia practica esta en el rendimiento sobre japones frente a clasificadores multilingues genericos: con 132,4M de parametros alcanza 0,924 de exactitud y F1-macro en documentos web de LLM-jp, frente a 0,689 de `textdetox/bert-multilingual-toxicity-classifier` (177,9M) y 0,778 de `textdetox/xlmr-large-toxicity-classifier-v2` (559,9M), aunque parte de esa diferencia se explica por entrenamiento in-domain. Ademas incluye variantes ONNX (fp32 e int8 dinamica) que reducen el archivo a 133,2 MB y bajan la latencia en CPU a 11,1 ms por texto.
+El modelo se distribuye en formato PyTorch safetensors (fp32 y pesos cuantizados) y tambien en ONNX fp32 e int8 dinamico, lo que permite ejecucion en CPU y en navegador. Su relevancia actual radica en que supera a clasificadores multilingues existentes sobre documentos web japoneses (0,924 de exactitud y F1-macro en el conjunto LLM-jp frente a 0,689-0,778 de los modelos textdetox) con una cuarta parte de los parametros de xlmr-large, y mantiene exactitud competitiva en publicaciones cortas (0,910 en textdetox ja).
 
-La ficha se basa en la model card y los metadatos del Hub; no hay informacion adicional de busqueda web.
+La ventana de contexto efectiva en entrenamiento es de 512 tokens: los textos mas largos se truncan a los primeros 512 tokens, por lo que la model card recomienda trocear y tomar la puntuacion maxima de toxicidad. Solo soporta japones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), fine-tuned para clasificacion de secuencias |
-| Parametros totales | 132.404.226 (132,4M) |
+| Arquitectura | ModernBERT (encoder transformer) |
+| Parametros totales | 132.404.226 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens en entrenamiento (los textos largos se truncan a los primeros 512 tokens) |
-| Tipos de cuantizacion | ONNX int8 dinamica (`onnx/model_quantized.onnx`); fp32 en PyTorch y ONNX |
-| Idiomas soportados | Japones (ja) |
-| Licencia | OpenRAIL++ (pesos); modelo base MIT; datos LLM-jp CC BY 4.0 y textdetox OpenRAIL++ |
-| Formato de pesos | safetensors (PyTorch) y ONNX (`model.onnx`, `model_quantized.onnx`) |
-| Tarea | text-classification (clasificacion binaria: `nontoxic` / `toxic`) |
-| Tamano del repositorio | 1,2 GB |
-| Modelo base | sbintuitions/modernbert-ja-130m |
-| Libreria | transformers (compatible con 4.x y 5.x) |
+| Longitud de contexto | 512 tokens (truncado en entrenamiento) |
+| Tipos de cuantizacion | fp32 (safetensors), ONNX fp32, ONNX int8 dinamico |
+| Idiomas soportados | japones (ja) |
+| Licencia | openrail++ |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de 130M preentrenado en japones por SB Intuitions y reentrenado como cabeza de clasificacion binaria. Al ser un encoder bidireccional, no genera texto: produce una puntuacion de toxicidad por secuencia. La tokenizacion no necesita analizador morfologico, lo que elimina una dependencia habitual en pipelines japoneses basados en MeCab.
+El modelo parte de `sbintuitions/modernbert-ja-130m`, un encoder ModernBERT preentrenado para japones, y se ajusta como tarea de clasificacion de secuencias con dos etiquetas: `nontoxic` y `toxic`. El pipeline es `text-classification` sobre la libreria `transformers` (compatible con las versiones 4.x y 5.x) y no requiere tokenizacion morfologica externa.
 
-El fine-tuning se hizo sobre 5.403 textos: 1.477 documentos de `p1atdev/LLM-jp-Toxicity-Dataset` (mapeando las etiquetas `toxic` y `has_toxic_expression` a `toxic`) y 3.926 publicaciones de `textdetox/multilingual_toxicity_dataset` en japones, con duplicados eliminados. Se entrenaron 3 epocas con learning rate 5e-5, batch 16, longitud maxima 512 y semilla 0, en una Apple M1 Max con backend MPS. El split es determinista (20% estratificado por fuente, semilla 0, nunca visto en entrenamiento) y los scripts `train_classifier.py` y `prep.py` se mencionan en la model card.
+El ajuste fino utiliza dos fuentes de datos: `p1atdev/LLM-jp-Toxicity-Dataset` y `textdetox/multilingual_toxicity_dataset` (subconjunto japones). Los documentos largos se truncan a los primeros 512 tokens durante el entrenamiento. La evaluacion del autor se realiza sobre el 20 % reservado de cada fuente (estratificado, semilla 0, nunca visto en entrenamiento) y los mismos ficheros de test se aplican a todos los modelos comparados. No se documentan tecnicas de RLHF, DPO ni innovaciones de decodificacion; se trata de un ajuste supervisado convencional de un encoder.
 
 ## Capacidades
 
-- Clasificacion binaria de toxicidad en japones con etiquetas `toxic` y `nontoxic`.
-- Procesamiento de documentos web largos (hasta 512 tokens por fragmento; para textos mayores se recomienda trocear y tomar la puntuacion maxima de toxicidad).
+- Clasificacion binaria de toxicidad en japones con las etiquetas `nontoxic` y `toxic`.
+- Procesamiento de documentos web largos mediante troceado en fragmentos de 512 tokens y agregacion por puntuacion maxima.
 - Procesamiento de publicaciones y comentarios cortos para moderacion.
-- Funciona sin analizador morfologico (no requiere MeCab).
-- Inferencia en CPU, GPU o navegador mediante ONNX y Transformers.js (esta ultima no probada por el autor).
-- Compatible con `text-embeddings-inference` y endpoints compatibles segun los tags del Hub.
-- No predice categorias finas (obsceno, discriminatorio, violento, etc.): solo binario.
-- No soporta generacion de texto, tool calling ni razonamiento multi-paso: es un clasificador.
+- Ejecucion sin MeCab ni analizadores morfologicos.
+- Compatibilidad con el pipeline `text-classification` de transformers y con `optimum.onnxruntime` (ORTModelForSequenceClassification).
+- Compatibilidad con text-embeddings-inference y endpoints compatibles segun las etiquetas del Hub.
+- Conjunto de etiquetas unico de dos clases; no es un modelo multietiqueta ni distingue categorias como insulto, odio o autolesion.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Limpieza de corpus de preentrenamiento en japones: aplicar el clasificador a documentos web antes de incorporarlos a un dataset de entrenamiento, descartando aquellos con puntuacion `toxic` alta. La ventana de 512 tokens obliga a trocear documentos largos y agregar por maximo.
-- Moderacion de comentarios en plataformas japonesas: clasificar publicaciones cortas en tiempo real con la variante ONNX int8 (11,1 ms por texto en CPU), lo que permite procesar cientos de textos por segundo en un solo hilo.
-- Filtrado previo a revision humana en foros y comunidades: usar un umbral alto (por ejemplo 0,9) para derivar solo los casos mas claros a revision, reduciendo la carga manual.
-- Deteccion de toxicidad en datos de entrenamiento de asistentes conversacionales en japones: eliminar turnos ofensivos antes de construir datasets de SFT o RLHF.
-- Analisis retrospectivo de contenido almacenado: reprocesar historicos de comentarios en lotes con ONNX fp32 (20,7 ms por texto en CPU) para auditar incidentes.
-- Clasificacion en el navegador mediante Transformers.js: moderar formularios o chats en cliente sin enviar el texto a un servidor, usando el archivo int8 (el autor no lo ha probado en navegador).
-- Pipeline de anonimizacion o curacion de datos para investigacion en ciencias sociales: etiquetar corpus japoneses de forma reproducible con un modelo pequeno y de licencia abierta.
+- Filtrado de corpus de preentrenamiento: el modelo puede puntuar documentos web japoneses y descartar aquellos con puntuacion `toxic` superior a un umbral (por ejemplo, 0,9), lo que resulta adecuado porque fue entrenado sobre el 80 % de LLM-jp Toxicity Dataset y alcanza 0,924 de exactitud en ese dominio.
+- Moderacion de comentarios en foros y redes: permite clasificar publicaciones cortas con 0,910 de exactitud en textdetox ja y solo 0,029 de tasa de falsos positivos sobre publicaciones reales no toxicas.
+- Moderacion en tiempo real en produccion con ONNX int8: el modelo cuantizado a int8 ocupa 133,2 MB y procesa un texto en 11,1 ms por texto en CPU (Apple M1 Max, batch 1), lo que habilitaria filtros previos a la publicacion en servicios con carga alta.
+- Ejecucion en el navegador: al disponer de ONNX int8 de 133,2 MB, puede integrarse mediante Transformers.js para filtrar contenido antes de enviarlo a un servidor; el autor indica que no lo ha probado en navegador.
+- Revision de contenido generado por modelos japoneses: dado que el modelo se valora especificamente en insultos directos y amenazas breves, se puede usar como capa de seguridad sobre las salidas de un LLM en japones.
+- Clasificacion por lotes en pipelines de datos: con soporte de `text-embeddings-inference` y endpoints compatibles, puede desplegarse como servicio HTTP para etiquetar grandes volumenes de texto japones.
+- Ajuste de umbral segun politicas de moderacion: la tabla de precision/recall del autor (por ejemplo, umbral 0,1 da recall 0,958 y umbral 0,9 da recall 0,909 sobre LLM-jp docs) permite calibrar el equilibrio entre falsos positivos y falsos negativos.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el 20% reservado de cada fuente (mismo conjunto de test para todos los modelos):
+Evaluacion sobre el 20 % reservado de cada fuente (estrategia estratificada, semilla 0). Mismos ficheros de test para todos los modelos.
 
 | Modelo | Parametros | LLM-jp docs acc / F1-macro | textdetox ja acc / F1-macro | CPU ms/texto |
 |---|---|---|---|---|
-| tsubu-ai/modernbert-ja-130m-toxicity | 132,4M | 0,924 / 0,924 | 0,910 / 0,910 | 314,6 |
-| tsubu-ai/modernbert-ja-70m-toxicity | 70,2M | 0,895 / 0,893 | 0,914 / 0,914 | 108,7 |
+| tsubu-ai/modernbert-ja-130m-toxicity (este) | 132,4M | 0,924 / 0,924 | 0,910 / 0,910 | 314,6 |
+| tsubu-ai/modernbert-ja-70m-toxicity | 70,2M | 0,908 / 0,907 | 0,916 / 0,916 | 108,7 |
 | textdetox/bert-multilingual-toxicity-classifier | 177,9M | 0,689 / 0,687 | 0,935 / 0,935 | 574,9 |
 | textdetox/xlmr-large-toxicity-classifier-v2 | 559,9M | 0,778 / 0,777 | 0,965 / 0,965 | 805,8 |
 
-Notas del autor: en LLM-jp docs este modelo se entreno con el 80% restante del dataset, mientras que los modelos textdetox no, por lo que parte de la diferencia es in-domain. En textdetox ja los modelos textdetox se entrenaron con ese dataset (probablemente incluyendo esas filas), por lo que sus cifras son optimistas. Los tiempos en CPU se midieron con batch 1, 50 textos cortos y PyTorch en Apple M1 Max; son solo relativos.
+Notas del autor: en LLM-jp docs este modelo entreno con el 80 % restante del dataset mientras los modelos textdetox no, por lo que parte de la diferencia es en dominio; en textdetox ja los modelos textdetox entrenaron con ese dataset (probablemente incluyendo esas filas), por lo que sus resultados ahi son optimistas. Los tiempos en CPU corresponden a batch 1 sobre 50 textos cortos con PyTorch en Apple M1 Max y son solo relativos.
 
-Precision y recall de `toxic` segun umbral (pesos PyTorch, mismos conjuntos de test):
+Insultos directos y publicaciones reales:
+
+| Modelo | Parametros | Insult pairs acc | Insult pairs recall | Insult pairs FPR | Real posts acc | Real posts recall | Real posts FPR |
+|---|---|---|---|---|---|---|---|
+| tsubu-ai/modernbert-ja-70m-toxicity (v2) | 70,2M | 0,794 | 0,765 | 0,176 | 0,934 | 0,655 | 0,037 |
+| tsubu-ai/modernbert-ja-70m-toxicity (v1) | 70,2M | 0,726 | 0,588 | 0,137 | 0,930 | 0,552 | 0,029 |
+| tsubu-ai/modernbert-ja-130m-toxicity (este) | 132,4M | 0,765 | 0,647 | 0,118 | 0,934 | 0,586 | 0,029 |
+| mokolabs/moko-japanese-toxicity-moderation | 111,2M | 0,882 | 0,863 | 0,098 | 0,778 | 0,793 | 0,223 |
+| japan-opendata/ja-toxicity-guard-v1 | 111,2M | 0,843 | 0,824 | 0,137 | 0,762 | 0,759 | 0,238 |
+| textdetox/xlmr-large-toxicity-classifier-v2 | 559,9M | 0,853 | 0,784 | 0,078 | 0,914 | 0,793 | 0,073 |
+| textdetox/bert-multilingual-toxicity-classifier | 177,9M | 0,588 | 0,275 | 0,098 | 0,930 | 0,414 | 0,015 |
+
+El conjunto de insultos son 102 comentarios cortos escritos por Claude antes de introducir datos adicionales de entrenamiento (51 insultos directos o amenazas emparejados con comentarios inocuos de redaccion similar). Las publicaciones reales son 302 publicaciones anotadas por humanos de `inspection-ai/japanese-toxic-dataset` (273 marcadas como no toxicas por todos los anotadores y 29 con mayoria toxica, por lo que el recall se basa en solo 29 casos). La FPR es la proporcion de textos inocuos marcados como toxicos; en modelos multietiqueta se cuenta como toxic si cualquier etiqueta distinta de self_harm supera su umbral.
+
+Elegir umbral (precision / recall de `toxic`):
 
 | Umbral | LLM-jp docs precision | LLM-jp docs recall | textdetox ja precision | textdetox ja recall |
 |---|---|---|---|---|
@@ -75,9 +85,9 @@ Precision y recall de `toxic` segun umbral (pesos PyTorch, mismos conjuntos de t
 | 0,7 | 0,899 | 0,921 | 0,922 | 0,904 |
 | 0,9 | 0,898 | 0,909 | 0,937 | 0,894 |
 
-Comparativa de variantes ONNX y PyTorch (Apple M1 Max, batch 1, tras un warm-up):
+Formatos y latencia (CPU Apple M1 Max, batch 1, tras un calentamiento):
 
-| Variante | Archivo | LLM-jp docs acc | textdetox ja acc | CPU ms/texto |
+| Variante | Fichero | LLM-jp docs acc | textdetox ja acc | CPU ms/texto |
 |---|---|---|---|---|
 | PyTorch fp32 (`model.safetensors`) | 529,6 MB | 0,924 | 0,910 | 66,1 |
 | ONNX fp32 (`onnx/model.onnx`) | 530,1 MB | 0,924 | 0,910 | 20,7 |
@@ -85,40 +95,44 @@ Comparativa de variantes ONNX y PyTorch (Apple M1 Max, batch 1, tras un warm-up)
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo fp32 ocupa unos 530 MB de pesos; en GPU el consumo total con overhead de runtime se situa en torno a 1-2 GB, aunque el autor no publica cifras de VRAM.
-- GPU recomendadas: no hay recomendaciones publicadas; al ser un encoder de 132M, cualquier GPU consumer moderna (RTX 3060 o superior) es mas que suficiente y el modelo cabe tambien en GPU integradas.
-- Cabe en GPU consumer y en CPU: si, sin problema. El autor mide inferencia en CPU Apple M1 Max (66,1 ms por texto en PyTorch fp32, 20,7 ms en ONNX fp32, 11,1 ms en ONNX int8).
-- Opciones de despliegue: `transformers` pipeline, `optimum-onnx` con `onnxruntime`, Transformers.js (no probado por el autor), y los tags del Hub indican compatibilidad con `text-embeddings-inference` y endpoints compatibles.
-- Latencia y throughput estimados: 314,6 ms por texto en la tabla comparativa (medicion distinta a la de la tabla ONNX, con 50 textos cortos y batch 1); con ONNX int8, 11,1 ms por texto en CPU. No se publican cifras de throughput en GPU.
+- El modelo tiene 132,4M de parametros y ocupa 529,6 MB en fp32 (safetensors) y 133,2 MB en ONNX int8, por lo que cabe en cualquier GPU de consumo y tambien en CPU y en navegador.
+- VRAM estimada: aproximadamente 0,5-1 GB en fp32 con batch pequeno; menos de 0,5 GB en int8.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cualquier GPU con al menos 1 GB de VRAM (RTX 3060, RTX 4090, A100, H100) es sobrada.
+- Despliegue: `transformers` (pipeline `text-classification`), `optimum.onnxruntime` con `ORTModelForSequenceClassification`, text-embeddings-inference y endpoints compatibles con el Hub.
+- Latencia (segundos por texto en CPU Apple M1 Max, segun variante): 66,1 ms en PyTorch fp32, 20,7 ms en ONNX fp32 y 11,1 ms en ONNX int8.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | LLM-jp docs acc | textdetox ja acc | Licencia | Disponibilidad |
+| Modelo | Parametros | Licencia | Idiomas | LLM-jp docs acc | textdetox ja acc | Real posts FPR |
 |---|---|---|---|---|---|---|
-| tsubu-ai/modernbert-ja-130m-toxicity | 132,4M | 512 tokens | 0,924 | 0,910 | OpenRAIL++ | Hugging Face, ONNX incluido |
-| tsubu-ai/modernbert-ja-70m-toxicity | 70,2M | 512 tokens | 0,895 | 0,914 | no disponible en la informacion | Hugging Face |
-| textdetox/bert-multilingual-toxicity-classifier | 177,9M | no disponible | 0,689 | 0,935 | no disponible en la informacion | Hugging Face |
-| textdetox/xlmr-large-toxicity-classifier-v2 | 559,9M | no disponible | 0,778 | 0,965 | no disponible en la informacion | Hugging Face |
+| tsubu-ai/modernbert-ja-130m-toxicity (este) | 132,4M | openrail++ | ja | 0,924 | 0,910 | 0,029 |
+| tsubu-ai/modernbert-ja-70m-toxicity | 70,2M | openrail++ (mismo autor) | ja | 0,908 | 0,916 | 0,037 |
+| textdetox/xlmr-large-toxicity-classifier-v2 | 559,9M | no disponible en la informacion | multilingue | 0,778 | 0,965 | 0,073 |
+| textdetox/bert-multilingual-toxicity-classifier | 177,9M | no disponible en la informacion | multilingue | 0,689 | 0,935 | 0,015 |
+| mokolabs/moko-japanese-toxicity-moderation | 111,2M | no disponible en la informacion | ja | no disponible | no disponible | 0,223 |
 
-La comparativa de contexto y licencias de los modelos textdetox no aparece en la informacion proporcionada. El modelo de 130M es 4 veces mas pequeno que xlmr-large y mantiene precision competitiva en publicaciones cortas, con ventaja clara en documentos web japoneses.
+Tradeoff documentado por el autor: los modelos que capturan mas insultos directos (moko-japanese-toxicity-moderation y ja-toxicity-guard-v1) tambien marcan mas publicaciones reales inocuas (FPR 0,223 y 0,238 frente a 0,029 de este modelo). Si el coste de dejar pasar un insulto es mayor que el de una falsa alarma, puede convenir otro modelo.
 
 ## Limitaciones y advertencias
 
-- Insultos cortos y directos sin palabras malsonantes pueden pasar como `nontoxic`: el ejemplo de la model card 「お前みたいなやつは消えろ」 se clasifica como `nontoxic` en el modelo de 70M y en el ONNX int8 de 130M (el PyTorch de 130M le asigna 0,85 de `toxic`). Para moderar comentarios cortos conviene validar con datos propios.
-- Bajar el umbral ayuda poco: la mayoria de puntuaciones estan cerca de 0 o 1, por lo que el umbral es un ajuste fino y no recupera textos que el modelo falla con confianza.
-- Conjunto de entrenamiento pequeno (5,4k textos): son esperables errores en jerga, sarcasmo y dominios no representados (chats de videojuegos, codigo, etc.).
-- La etiqueta `toxic` sigue las definiciones de los dos datasets de origen (obsceno, discriminatorio, violento, ilegal, difamacion de personas o empresas, etc.); no es una valoracion legal. Para moderacion de alto impacto se recomienda revision humana.
-- Solo clasificacion binaria: no predice categorias finas.
-- Textos de mas de 512 tokens se truncan; hay que trocear y agregar manualmente.
-- Licencia OpenRAIL++ heredada de `textdetox/multilingual_toxicity_dataset`, con sus restricciones de uso; conviene revisar las clausulas antes de uso comercial.
-- Solo japones; no hay soporte multilingue.
-- La integracion con Transformers.js no ha sido probada por el autor.
+- Contexto limitado a 512 tokens: los documentos mas largos se truncan en entrenamiento; textos ligeramente superiores a 512 tokens pueden perder indicios de toxicidad si aparecen mas alla del primer fragmento (la model card recomienda trocear y tomar el maximo).
+- Solo japones: no se ha entrenado ni evaluado en otros idiomas.
+- Clasificacion binaria: no distingue categorias de toxicidad; las etiquetas son `nontoxic` y `toxic`.
+- Sensibilidad a insultos breves: recall de 0,647 en insult pairs, inferior al 0,765 de la version v2 de 70m y al 0,863 de moko-japanese-toxicity-moderation, lo que implica posibles falsos negativos en agresiones verbales cortas.
+- Falsos positivos: FPR de 0,029 sobre publicaciones reales inocuas; las puntuaciones se concentran cerca de 0 y 1, por lo que mover el umbral no recupera textos que el modelo omite con confianza.
+- El conjunto de insultos se genero como prueba propia del autor y no es un benchmark publico independiente.
+- El recall en publicaciones reales se sustenta en solo 29 casos toxicos, por lo que las cifras tienen alta incertidumbre.
+- Los modelos textdetox comparados se entrenaron sobre textdetox ja, por lo que su resultado en ese conjunto es optimista; la comparativa en LLM-jp docs favorece a este modelo por entrenamiento en dominio.
+- Licencia openrail++: conviene revisar sus condiciones para uso comercial y redistribucion.
+- Riesgo de sesgo en los datos de entrenamiento y dependencia del dominio de LLM-jp y textdetox; no se documentan analisis de sesgos.
+- No se ha probado en navegador con Transformers.js.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tsubu-ai/modernbert-ja-130m-toxicity
+- Hugging Face: https://huggingface.co/tsubu-ai/modernbert-ja-130m-toxicity
 - Modelo base: https://huggingface.co/sbintuitions/modernbert-ja-130m
-- Dataset LLM-jp Toxicity: https://huggingface.co/datasets/p1atdev/LLM-jp-Toxicity-Dataset
-- Dataset textdetox multilingue: https://huggingface.co/datasets/textdetox/multilingual_toxicity_dataset
-- Documentacion de Transformers.js: https://huggingface.co/docs/transformers.js
-- Modelo comparable de 70M: https://huggingface.co/tsubu-ai/modernbert-ja-70m-toxicity
+- Dataset LLM-jp Toxicity: dataset `p1atdev/LLM-jp-Toxicity-Dataset`
+- Dataset textdetox multilingue: dataset `textdetox/multilingual_toxicity_dataset`
+- Dataset de publicaciones reales: https://github.com/inspection-ai/japanese-toxic-dataset
+- Transformers.js: https://huggingface.co/d<｜begin▁of▁sentence｜>

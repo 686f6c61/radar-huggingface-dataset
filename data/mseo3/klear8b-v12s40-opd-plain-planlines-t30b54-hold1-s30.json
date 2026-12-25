@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "mseo3/klear8b-v12s40-opd-plain-planlines-t30b54-hold1-s30",
+  "slug": "mseo3-klear8b-v12s40-opd-plain-planlines-t30b54-hold1-s30",
+  "author": "mseo3",
+  "url": "https://huggingface.co/mseo3/klear8b-v12s40-opd-plain-planlines-t30b54-hold1-s30",
+  "created_at": "2026-12-25T15:10:47.000Z",
+  "updated_at": "2026-12-25T15:14:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 16392939779,
+  "storage_human": "16.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ZK-Rollups Explained: Zero-Knowledge Rollup Layer 2 Guide",
+      "url": "https://www.okx.com/learn/ethereum/zk-rollups-explained",
+      "snippet": "Nov 2, 2025 · OKX - Learn how zk-rollups scale blockchain with speed, low fees, and privacy. Compare zero-knowledge rollups, top …Read more"
+    }
+  ]
+}

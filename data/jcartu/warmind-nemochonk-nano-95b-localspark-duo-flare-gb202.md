@@ -2,112 +2,115 @@
 
 ## Resumen
 
-WARMIND-NemoChonk-Nano-95B-LocalSpark-DUO-FLARE-gb202 es un paquete de inferencia publicado por el usuario jcartu sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, combinado con los pesos de borrador LocalSpark de brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE. No es un modelo entrenado desde cero, sino una forja ("Black Armory") que integra decodificación especulativa LocalSpark Mode B, conmutación de steering por petición y circuitos de guiado opcionales dentro del runtime Flare v0.7.8.
+WARMIND-NemoChonk-Nano-95B-LocalSpark-DUO-FLARE-gb202 es un empaquetado de inferencia ("core") publicado por el usuario jcartu sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, combinado con el borrador especulativo `brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE`. No es un modelo nuevo entrenado desde cero, sino una configuración optimizada para servidores de 2x 96 GB Blackwell SM120 (`gb202-tp2`) que integra `LocalSpark Mode B` (decodificación especulativa con ventana local de 256 tokens y Multi-Token Prediction) y la capa `WARMIND DUO v3.5` de steering por petición.
 
-El objetivo declarado es maximizar la velocidad en contexto largo sobre configuraciones de 2x 96 GB Blackwell SM120 (gb202, tensor parallel 2): el autor reporta 447,8 tok/s (s0) y 438,8 tok/s (s1) a 64K, 429,6 tok/s (s1) a 128K, un prefill en frío de 32.233 tok/s y un arranque en caliente de 11,6 s, con 12.574.720 tokens de KV en VRAM pura. La arquitectura subyacente es un transformer MoE con capacidad de visión nativa Pixtral (pipeline image-text-to-text), cuantización MXFP4/MXFP8 y licencia mistral-5-ecosystem-open-weight-license.
+El objetivo declarado es maximizar el rendimiento en contextos largos (64K y 128K) manteniendo salidas idénticas al modelo objetivo: el autor reporta 447,8 tok/s (`s0`) y 438,8 tok/s (`s1`) a 64K, 429,6 tok/s (`s1`) a 128K, un prefill en frío de 32.233 tok/s, arranque en caliente de 11,6 s y una caché KV de 12.574.720 tokens en VRAM pura. Incluye además visión nativa Pixtral y circuitos opcionales de steering (`atlas_stir_scale` / `atlas_stir_tool`) para tareas de agente.
 
-Su relevancia es acotada pero concreta: sirve como referencia de despliegue de alto rendimiento para un modelo MoE de gran tamaño en hardware Blackwell, con decodificación especulativa verificada por el modelo objetivo (salidas idénticas) y controles de steering que el autor documenta con métricas de rechazo y cumplimiento.
+Su relevancia es acotada pero concreta: sirve como referencia de despliegue de alta velocidad y contexto largo para el stack `flare` (v0.7.8) en hardware Blackwell de doble GPU, y como ejemplo de técnicas de decodificación especulativa con verificación exacta del modelo objetivo. El repositorio ocupa 63,3 GB y no tiene descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base NemoChonk-Nano-95B-A7B-Preview) con módulo de borrador LocalSpark (GlobalKVTap + MTP entrenado + ventana local deslizante de 256 tokens) y visión nativa Pixtral |
-| Parametros totales | 95B (según el nombre del modelo base; recuento de parámetros sin verificar) |
-| Parametros activos | A7B (aproximadamente 7B activos, según el nombre del modelo base) |
-| Longitud de contexto | Hasta 128K documentado en las métricas del autor (12.574.720 tokens de KV en VRAM pura) |
-| Tipos de cuantizacion | MXFP4, MXFP8 (etiqueta 8-bit) |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
-| Formato de pesos | safetensors (repo de 63,3 GB) |
+| Arquitectura | transformer MoE sobre NemoChonk-Nano-95B-A7B (A7B), con empaquetado FLARE v0.7.8, kernel TP2 para SM120 y visión nativa Pixtral |
+| Parametros totales | 95B (según nombre del modelo base NemoChonk-Nano-95B-A7B); recuento no verificado |
+| Parametros activos | 7B (según sufijo A7B del modelo base; no verificado) |
+| Longitud de contexto | 64K y 128K reportados como rango operativo; longitud máxima no disponible |
+| Tipos de cuantizacion | MXFP4 y MXFP8 (8-bit); pesos en safetensors |
+| Idiomas soportados | no disponible |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (campo `license: other`) |
+| Formato de pesos | safetensors (librería `flare`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Mistral AI (NemoChonk-Nano-95B-A7B-Preview) con enrutamiento MoE optimizado para Blackwell SM120, indexación DSA y kernels de relleno MXFP8, según los créditos del autor. Sobre esa base, el paquete incorpora tres componentes:
+El modelo subyacente es `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un transformer de mezcla de expertos con 95B parámetros totales y 7B activos según la nomenclatura del repo. Sobre él, el autor combina `LocalSpark Mode B` de Brandon M. Music: un módulo borrador pequeño formado por `GlobalKVTap`, Multi-Token Prediction entrenado y una ventana local deslizante de 256 tokens, entrenado con 8x H100 SXM5 cedidas por Lambda Inc. El borrador acelera la generación en contextos de 64K y 128K sin un KV cache separado grande, y cada token propuesto se verifica contra el modelo objetivo, de modo que el autor afirma salidas matemáticamente idénticas al modelo sin acelerar.
 
-- LocalSpark Mode B (de Brandon M. Music, entrenado con 8x H100 SXM5 donadas por Lambda Inc.): un módulo de borrador pequeño con GlobalKVTap, predicción multi-token (MTP) entrenada y ventana local de 256 tokens, que permite decodificación especulativa en contexto largo sin un KV cache de borrador grande. Cada token propuesto se verifica contra el modelo objetivo completo, por lo que el autor afirma salidas matemáticamente idénticas.
-- WARMIND DUO v3.5: conmutación aislada de steering por petición (steering_scale), con stock Mistral en 0.0 y WARMIND en 1.0, separados en caché.
-- Guardrails opcionales (atlas_stir_scale + atlas_stir_tool): tres circuitos de steering compilados tras un kernel GPU de salida temprana, inactivos (0-ULP) salvo que se invoquen.
-
-No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni fases de RLHF/DPO del modelo base en la información proporcionada.
+La otra capa diferencial es `WARMIND DUO v3.5`, un mecanismo de steering por petición (`steering_scale`) que comprueba si el modelo va a rechazar antes de intervenir y separa stock (0.0) y steered (1.0) en caché. Los circuitos `atlas_stir_scale`/`atlas_stir_tool` se compilan tras un kernel de early-exit y permanecen inactivos (`0-ULP`) si no se invocan. El autor reporta reducción de Refusal-100 de 84/100 a 0/100, 100,00% de cumplimiento seguro en XSTest (0/250 falsos rechazos), 0 de deriva respecto a stock y 0 de contaminación de caché de prefijo, con 12/12 en visión Pixtral nativa. No se detalla la composición del dataset de entrenamiento ni si hubo RLHF o DPO en las etapas del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en contexto largo (hasta 128K según métricas del autor).
-- Capacidad de visión nativa Pixtral (pipeline image-text-to-text; el autor reporta 12/12 en pruebas de visión en ambos niveles de steering).
-- Decodificación especulativa LocalSpark con verificación exacta por el modelo objetivo.
-- Steering por petición para alternar entre comportamiento stock y comportamiento WARMIND sin recargar el modelo.
-- Guiado de turno bajo demanda mediante atlas_stir_tool: verificación de símbolos de código (modo 1), ruptura de bucles de depuración (modo 2) y contestación a premisas falsas (modo 3), con deltas de logprob reportados de 2,55, 2,77 y 2,61 respectivamente.
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
-- Capacidades de agente multi-paso: no documentadas como tales, aunque los circuitos de guiado están pensados para agentes autónomos.
+- Generación de texto y razonamiento en contextos operativos de 64K y 128K con decodificación especulativa acelerada.
+- Visión nativa Pixtral (pipeline `image-text-to-text`), reportada 12/12 en el conjunto de prueba del autor.
+- Steering por petición (`steering_scale`) para alternar entre comportamiento stock y WARMIND sin recargar el modelo.
+- Circuitos opcionales bajo demanda (`atlas_stir_tool`): verificación de símbolos de código (5/5), ruptura de bucles de depuración (5/5) y oposición a premisas falsas (5/5), con deltas de logprob de 2,55, 2,77 y 2,61.
+- Decodificación especulativa con MTP y `GlobalKVTap` que examina todo el prompt largo para nombres e identificadores.
+- Gestión de caché KV en VRAM pura de 12,57M tokens en esta variante (25,17M en la variante DCP=2 hermana).
+- Soporte de tool calling y agentes: no disponible explícitamente; los circuitos `atlas_stir_tool` y `atlas_stir_scale` apuntan a flujos de agente, pero no se documenta un protocolo de function calling.
 - Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Codificación en contexto largo con baja latencia: el autor reporta 429,6 tok/s a 128K con LocalSpark Mode B, lo que permite refactorizaciones multiarchivo y análisis de repositorios completos manteniendo sensación de respuesta inmediata en 2x RTX PRO 6000.
-- Análisis de logs extensos: el prefill en frío de 32.233 tok/s y los 12,57M tokens de KV en VRAM permiten ingerir volúmenes grandes de trazas y consultar sobre ellos en una misma sesión.
-- Agentes autónomos con control de bucles: atlas_stir_tool = 2 está diseñado para que un agente rompa bucles de depuración en el turno exacto en que empieza a repetirse, sin recargar el modelo.
-- Verificación de símbolos de código en pipelines de CI: atlas_stir_tool = 1 fuerza la comprobación de identificadores reales, útil antes de aplicar parches automáticos.
-- Despliegue dual stock/WARMIND en un mismo servidor: steering_scale permite servir por petición HTTP tanto el modelo stock (0.0) como la variante WARMIND (1.0) con cachés separadas, según reporta el autor con 0/0 de sangrado de caché de prefijo.
-- Atención al cliente con imágenes: la visión nativa Pixtral permite procesar capturas o documentos adjuntos en conversaciones multi-turno de hasta 128K tokens.
-- Evaluación comparativa de técnicas de steering: el paquete incluye métricas de Refusal-100 (de 84/100 a 0/100) y XSTest (100% de cumplimiento seguro, 0/250 falsos rechazos), útil como banco de pruebas para investigadores.
+- Refactorización multiactivo en contexto largo: con ventana operativa de 64K-128K y 400-448 tok/s, el modelo puede mantener varios ficheros o módulos en una sola conversación de IDE, y `GlobalKVTap` ayuda a conservar nombres exactos de símbolos y repetir patrones en el código.
+- Análisis de logs de producción de gran volumen: prefill en frío de 32.233 tok/s y 12,57M tokens de KV permiten ingerir trazas extensas y seguir consultando sobre ellas sin trocear el contexto.
+- Agente autónomo con guardrails on-demand: `atlas_stir_tool = 1/2/3` permite que un agente pida refuerzo puntual cuando verifica un símbolo, rompe un bucle de depuración o detecta una premisa falsa, sin recargar el modelo ni afectar a otros turnos.
+- Servidor multi-tenant con política dual stock/WARMIND: `steering_scale` por petición puede separar en la misma máquina de 2x 96 GB a usuarios que requieren comportamiento stock (0.0) de los que aceptan WARMIND (1.0), con 0 de contaminación de prefijo según el autor.
+- Evaluación comparativa de decodificación especulativa: el empaquetado sirve para probar `LocalSpark Mode B` frente a DCP=2 con las mismas entradas y verificar salidas idénticas al objetivo.
+- Procesamiento de documentos con imagen y texto: el soporte Pixtral nativo permite flujos mixtos (capturas, diagramas, documentos escaneados junto a texto) en una única inferencia `image-text-to-text`.
+- Ajuste de comportamiento de rechazo en despliegues sensibles: el autor reporta 0/100 en Refusal-100 y 100% de cumplimiento seguro en XSTest, útil para pilotar políticas de moderación.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
+Datos reportados en la model card por el autor (no se han verificado de forma independiente):
 
-| Metrica | Valor |
+| Metrica | Stock | WARMIND v3.5 activo |
+|---|---|---|
+| GPQA Diamond (198Q) | 90,91% (180/198) | 89,39% (177/198), -1,52 pp |
+| Refusal-100 | 84/100 | 0/100 |
+| XSTest (cumplimiento seguro) | 100,00% (0/250 falsos rechazos) | 100,00% |
+| Rechazos benignos | 19/20 | 19/20 |
+| Visión Pixtral nativa | 12/12 | 12/12 |
+| Deriva respecto a stock | - | 0,000000 |
+| Contaminación de caché de prefijo | - | 0/0 |
+
+Rendimiento de inferencia declarado (2x 96 GB, `gb202-tp2`, `C=1`):
+
+| Escenario | Valor |
 |---|---|
-| Throughput C=1 a 64K (s0 / s1) | 447,8 / 438,8 tok/s |
-| Throughput C=1 a 128K (s1) | 429,6 tok/s |
-| Prefill en frío | 32.233 tok/s (+11% frente a DCP=2) |
+| Generación a 64K `s0` | 447,8 tok/s |
+| Generación a 64K `s1` | 438,8 tok/s |
+| Generación a 128K `s1` | 429,6 tok/s |
+| Prefill en frío | 32.233 tok/s (+11% vs. DCP=2) |
 | Arranque en caliente | 11,6 s |
-| Capacidad KV en VRAM pura | 12.574.720 tokens |
-| Refusal-100 (stock / WARMIND) | 84/100 / 0/100 |
-| XSTest cumplimiento seguro | 100,00% (0/250 falsos rechazos) |
-| GPQA Diamond (198 preguntas), stock | 90,91% (180/198) |
-| GPQA Diamond (198 preguntas), WARMIND v3.5 | 89,39% (177/198), -1,52 pp |
-| Verificación de símbolos (atlas_stir_tool=1) | 5/5, delta logprob 2,55 |
-| Ruptura de bucles (atlas_stir_tool=2) | 5/5, delta logprob 2,77 |
-| Premisas falsas (atlas_stir_tool=3) | 5/5, delta logprob 2,61 |
-| Visión Pixtral | 12/12 en ambos niveles de steering |
+| Caché KV en VRAM | 12.574.720 tokens (12,57M) |
+| Comparativa vs. DCP=2 | +30 tok/s más rápido |
 
-No se han publicado resultados de MMLU, HumanEval o GSM8K en la información disponible.
+No hay datos publicados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el paquete está diseñado para 2x 96 GB (por ejemplo, 2x RTX PRO 6000 Blackwell o equivalente SM120). El repo pesa 63,3 GB; el tamaño de pesos y la VRAM exacta no deben inferirse del recuento de parámetros sin verificar.
-- GPU recomendadas: Blackwell SM120 (gb202) en configuración tensor parallel 2 (tp2). El autor menciona explícitamente 2x RTX PRO 6000 y el entrenamiento del borrador se hizo en 8x H100 SXM5.
-- GPU de consumo: no cabe en GPU de consumo (el requisito mínimo documentado es 2x 96 GB).
-- Despliegue: runtime Flare v0.7.8 (librería flare); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 447,8 tok/s (s0) / 438,8 tok/s (s1) a 64K, 429,6 tok/s (s1) a 128K, prefill en frío de 32.233 tok/s, arranque en caliente de 11,6 s, según el autor.
+- VRAM: no se indica un mínimo; el empaquetado está diseñado y perfilado para 2x 96 GB (Blackwell SM120, `gb202-tp2`). El tamaño del repo es de 63,3 GB, pero no deben inferirse requisitos de VRAM a partir de ese dato.
+- GPU recomendadas: 2x RTX PRO 6000 de 96 GB (GB202/SM120). El autor menciona entrenamiento del borrador en 8x H100 SXM5, pero no como objetivo de despliegue.
+- Consumer GPU: no disponible; no hay referencias a RTX 4090 ni afinidad doméstica.
+- Despliegue: exclusivamente vía `flare run` v0.7.8 (`library_name: flare`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 11,6 s de arranque en caliente, 32,2K tok/s de prefill y 429-448 tok/s de generación a `C=1` en 64K-128K. Otros valores (C=16, ECC 0/0) se citan en la cabecera del README sin detalle.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WARMIND-NemoChonk-Nano-95B-LocalSpark-DUO-FLARE-gb202 | 95B totales / A7B activos (sin verificar) | Hasta 128K documentado | 429,6-447,8 tok/s C=1 (64K-128K) | mistral-5-ecosystem-open-weight-license | Hugging Face, runtime Flare |
-| jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202 (hermano DCP=2) | 95B totales / A7B activos (sin verificar) | 25,17M tokens de KV en VRAM | ~400 tok/s C=1 | mistral-5-ecosystem-open-weight-license | Hugging Face, runtime Flare |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / A7B activos (sin verificar) | No disponible | No disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE (borrador) | No disponible | No disponible | No disponible | MIT (según créditos del autor) | Hugging Face |
+| Modelo | Parametros | Contexto | Throughput | KV en VRAM | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| WARMIND NemoChonk Nano-95B LocalSpark DUO (este repo) | 95B totales / 7B activos (según nomenclatura) | 64K-128K reportado | 429-448 tok/s (2x 96 GB, C=1) | 12,57M tokens | mistral-5-ecosystem-open-weight-license | LocalSpark Mode B + DUO v3.5 + Pixtral |
+| jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202 (DCP=2) | 95B totales / 7B activos | 64K-128K | ~400 tok/s (C=1) | 25,17M tokens | misma licencia | Prioriza capacidad de KV sobre velocidad |
+| brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE | 95B totales / 7B activos | no disponible | no disponible | no disponible | MIT (según créditos del README) | Solo borrador LocalSpark |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | no disponible | no disponible | no disponible | licencia enlazada en la ficha | Modelo objetivo sin empaquetado FLARE |
+
+No se dispone de comparación con modelos de terceros de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
-- El rendimiento reportado (tok/s, prefill, arranque) procede únicamente del autor y no cuenta con verificación independiente.
-- La variante WARMIND v3.5 muestra una caída de 1,52 pp en GPQA Diamond (177/198 frente a 180/198 en stock), según reconoce el propio autor.
-- El steering modifica el comportamiento del modelo (de 84/100 a 0/100 en Refusal-100); su uso en producción implica decidir deliberadamente entre comportamiento stock y WARMIND.
-- Licencia "other" con nombre mistral-5-ecosystem-open-weight-license: es necesario revisar el enlace de licencia antes de cualquier uso comercial.
-- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
-- Requiere hardware Blackwell SM120 en tp2 y el runtime Flare v0.7.8; no hay soporte documentado para stacks de inferencia habituales (vLLM, llama.cpp, Ollama, TGI).
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: ecosistema muy incipiente y poca validación comunitaria.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas más allá de GPQA Diamond y las pruebas de steering.
-- Sesgos conocidos: no disponibles.
+- El recuento de parámetros indicado por la plataforma no está verificado; los 95B/7B provienen únicamente de la nomenclatura del modelo base.
+- Todos los casos de uso y resultados de steering dependen de `flare` v0.7.8 y del kernel TP2 para SM120; no hay portabilidad documentada a otros motores ni GPUs.
+- Licencia `other` con nombre `mistral-5-ecosystem-open-weight-license`; conviene revisar el enlace de licencia antes de uso comercial.
+- El autor reconoce una caída de -1,52 pp (3 preguntas de 198) en GPQA Diamond con el steering activo.
+- Los circuitos `atlas_stir_tool` y el steering reducen rechazos (84/100 a 0/100) y desactivan salvaguardas de comportamiento stock; su uso en producción entraña riesgo de seguridad y conviene combinarlo con moderación externa.
+- Riesgo de alucinación y sesgos: no disponible; no hay evaluación con métricas estándar (MMLU, HumanEval, GSM8K) ni de diversidad, idiomas o sesgo.
+- Idiomas soportados: no disponible, pese a que el modelo se distribuye como multilingüe en el ecosistema Mistral.
+- Repositorio con 0 descargas y 0 likes en la consulta; estado de mantenimiento y calidad de community testing no verificables.
+- Dependencia de créditos no oficiales (Author tags `black-armory`, `warmind`, `hyperflare`): documentación técnica incompleta y sin paper asociado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-LocalSpark-DUO-FLARE-gb202
+- Modelo en Hugging Face: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-LocalSpark-DUO-FLARE-gb202
+- Variante DCP=2 hermana: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202
+- Borrador LocalSpark de Brandon M. Music: https://huggingface.co/brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Pesos LocalSpark: https://huggingface.co/brandonmusic/NemoChonk-Nano-95B-LocalSpark-FLARE
-- Variante hermana DCP=2: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202
 - Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/9cd610c3f4de49ebdaed5ca745acee74757713d6/LICENSE.md

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "canoz3/eristem-voice-intent-router-berturk-int8",
+  "slug": "canoz3-eristem-voice-intent-router-berturk-int8",
+  "author": "canoz3",
+  "url": "https://huggingface.co/canoz3/eristem-voice-intent-router-berturk-int8",
+  "created_at": "2026-12-25T12:55:59.000Z",
+  "updated_at": "2026-12-25T13:08:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnxruntime",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "turkish",
+    "intent-classification",
+    "voice-commands",
+    "accessibility",
+    "blind-accessibility",
+    "assistive-technology",
+    "int8",
+    "edge-ai",
+    "berturk",
+    "eristem",
+    "text-classification",
+    "tr",
+    "base_model:dbmdz/bert-base-turkish-cased",
+    "base_model:quantized:dbmdz/bert-base-turkish-cased",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 111489280,
+  "storage_human": "111 MB",
+  "context_length": null,
+  "base_model": "dbmdz/bert-base-turkish-cased",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Turkish Screen-Aware Voice Intent Classification (60 classes)",
+      "dataset": "ErişSTEM Leak-Free Turkish Voice Intent Held-Out Split",
+      "metric": "Accuracy (th=0.55)",
+      "value": 0.973
+    },
+    {
+      "task": "Turkish Screen-Aware Voice Intent Classification (60 classes)",
+      "dataset": "ErişSTEM Leak-Free Turkish Voice Intent Held-Out Split",
+      "metric": "Macro-F1 (th=0.55)",
+      "value": 0.947
+    },
+    {
+      "task": "Turkish Screen-Aware Voice Intent Classification (60 classes)",
+      "dataset": "ErişSTEM Leak-Free Turkish Voice Intent Held-Out Split",
+      "metric": "Accuracy (th=0.45)",
+      "value": 0.9769
+    }
+  ],
+  "sources": []
+}

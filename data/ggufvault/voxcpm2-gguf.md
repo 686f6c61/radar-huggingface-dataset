@@ -2,89 +2,81 @@
 
 ## Resumen
 
-VoxCPM2-GGUF es la version cuantizada en formato GGUF del modelo openbmb/VoxCPM2, un modelo multimodal de sintesis de voz (text-to-speech) con capacidades de clonacion de voz y diseno de voz, desarrollado originalmente por OpenBMB. Esta conversion, realizada por ggufvault mediante llama.cpp, distribuye pesos en cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) para facilitar el despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI sin necesidad de GPU de gama alta.
+VoxCPM2-GGUF es la version cuantizada en formato GGUF de VoxCPM2, un modelo multimodal de sintesis de voz (text-to-speech) con capacidades de clonacion de voz y diseno de voz, desarrollado originalmente por OpenBMB bajo licencia Apache 2.0. La cuantizacion la ha realizado ggufvault mediante llama.cpp con metodos K-Quant estaticos (Q8_0, Q6_K, Q5_K_M y Q4_K_M), lo que permite ejecutar el modelo en local con Ollama, llama.cpp, LM Studio, Jan o Open WebUI.
 
-El modelo base emplea una arquitectura de difusion aplicada a audio, con 2.29 mil millones de parametros segun la model card del cuantizador (los metadatos del Hub reportan 1.471.744.128 parametros de pesos completos, discrepancia que conviene verificar contra el modelo original). Soporta ocho idiomas (chino, ingles, arabe, birmano, danes, neerlandes, finlandes y frances) y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial.
+El modelo base cuenta con aproximadamente 2,29 mil millones de parametros activos segun la model card (los metadatos del Hub reportan 1.471.744.128 parametros en los pesos completos, lo que puede reflejar una arquitectura con componentes separados o discrepancias entre la documentacion del cuantizador y los tensores reales). VoxCPM2 combina un componente de tipo transformer con difusion para generar audio y soporta ocho idiomas: chino, ingles, arabe, birmano, danes, neerlandes, finlandes y frances.
 
-Su relevancia actual radica en que permite ejecutar TTS multilingue con clonacion y diseno de voz en hardware de consumo, algo historicamente reservado a infraestructura en la nube. El repositorio acumula 1.380 descargas y ocupa 4,9 GB en total.
+Su relevancia radica en que ofrece TTS de calidad con clonacion y diseno de voz en un paquete lo bastante pequeno (0,95 GB en Q4_K_M) como para caber en GPUs de consumo, eliminando la necesidad de depender de APIs de voz en la nube para aplicaciones sensibles a la privacidad o con requisitos de baja latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion aplicada a audio (modelo base VoxCPM2); conversion GGUF para llama.cpp |
-| Parametros totales | 2,29B (segun model card); 1.471.744.128 en metadatos del Hub |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 8.192 tokens (configuracion recomendada en los ejemplos de ejecucion) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); IQ4_NL, IQ4_XS, IQ3_M en repositorio i1-GGUF separado |
+| Arquitectura | Modelo base VoxCPM2 con componente de difusion para audio; no se detalla la topologia exacta en la informacion disponible |
+| Parametros totales | 2,29B (segun model card); 1.471.744.128 segun metadatos del Hub |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8192 tokens (valor sugerido en los ejemplos de ejecucion del cuantizador; no confirmado por el autor del modelo base) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticos); IQ4_NL, IQ4_XS, IQ3_M disponibles en el repo ggufvault/VoxCPM2-i1-GGUF |
 | Idiomas soportados | zh, en, ar, my, da, nl, fi, fr |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base VoxCPM2 utiliza un enfoque de difusion para la generacion de audio, orientado a sintesis de voz (TTS) con soporte de clonacion de voz y diseno de voz. La conversion a GGUF se ha realizado con llama.cpp aplicando cuantizacion estatica K-Quant en cuatro niveles (Q8_0, Q6_K, Q5_K_M y Q4_K_M). La calibracion se hizo con el corpus `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con 40 chunks de 512 tokens (unos 20.480 tokens de calibracion).
+VoxCPM2 es un modelo orientado a la sintesis de voz, tal como indican sus etiquetas (text-to-speech, voice-cloning, voice-design, diffusion, audio). La combinacion de transformers con difusion sugiere que el modelo utiliza un componente autorregresivo o de representacion linguistica junto a un decodificador de difusion para la generacion de audio. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La plantilla de chat embebida es ChatML, copiada del modelo base, con tokens de parada `<|im_end|>` y `<|im_start|>`, compatible con `--jinja`. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo original, la composicion del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+La cuantizacion realizada por ggufvault emplea K-Quant estaticos via llama.cpp con un corpus de calibracion hibrido llamado bartowski_v6, que mezcla datos de conversacion multiturno, tool calling, matemáticas con chain-of-thought y codigo (Bartowski calibration_datav5, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca). El proceso uso 40 chunks de 512 tokens (unos 20.480 tokens de calibracion). Cabe senalar que este corpus de calibracion esta orientado a texto y codigo, no especificamente a audio, lo que podria afectar ligeramente la fidelidad del decodificador de voz en las cuantizaciones mas agresivas.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) multilingue en ocho idiomas: chino, ingles, arabe, birmano, danes, neerlandes, finlandes y frances.
+- Sintesis de voz (text-to-speech) multilingue en ocho idiomas (zh, en, ar, my, da, nl, fi, fr).
 - Clonacion de voz a partir de muestras de referencia.
-- Diseno de voz (voice design), es decir, generacion de voces sinteticas con caracteristicas configurables.
+- Diseno de voz, es decir, generacion de perfiles de voz a partir de descripciones.
 - Generacion de audio mediante difusion.
-- Soporte de plantilla de chat ChatML y modo conversacional.
-- Compatibilidad con endpoints OpenAI mediante llama-server.
-- No se documentan capacidades de vision, tool calling ni razonamiento multi-paso en la informacion disponible.
+- Plantilla de chat ChatML con tokens de parada `<|im_end|>` y `<|im_start|>`.
+- Compatible con endpoints tipo OpenAI y modo conversacional.
+- Compatibilidad declarada con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
 
-- Audiolibros y narracion automatizada: el modelo puede sintetizar texto en ocho idiomas con voces clonadas o disenadas, adecuado para producir contenido narrado de forma local sin depender de APIs de pago.
-- Asistentes de voz en aplicaciones de escritorio: integrado via Ollama o llama.cpp, permite dotar de salida de voz a asistentes locales manteniendo los datos en el dispositivo.
-- Doblaje y localizacion de contenido: la clonacion de voz facilita mantener la identidad vocal de un hablante al generar versiones en otros idiomas soportados.
-- Prototipado de interfaces conversacionales: con la plantilla ChatML y el servidor compatible con OpenAI, se puede conectar a frameworks de agentes conversacionales para pruebas de concepto.
-- Generacion de voces para videojuegos y multimedia: el diseno de voz permite crear personajes con timbres consistentes sin grabar actores.
-- Accesibilidad: conversion de texto a voz para lectores de pantalla o sistemas de asistencia en los idiomas soportados, ejecutable en equipos modestos gracias a las cuantizaciones Q4_K_M y Q5_K_M.
-- Investigacion en TTS: punto de partida cuantizado para experimentar con difusion aplicada a audio en entornos con recursos limitados.
+- Audiolibros y locuciones en local: el modelo puede generar narraciones en cualquiera de sus ocho idiomas sin enviar texto a servicios en la nube, lo que resulta adecuado para editoriales o creadores con requisitos de privacidad.
+- Atencion al cliente con voz sintetica: integrado mediante llama-server u Ollama, puede servir como backend de TTS para agentes conversacionales, aprovechando su soporte de plantilla ChatML y el endpoint compatible con la API de OpenAI.
+- Clonacion de voz para accesibilidad: permite generar locuciones con la voz de un usuario que la haya cedido previamente, util para personas que pierden capacidad vocal.
+- Prototipado rapido de experiencias de voz: con el archivo Q4_K_M de 0,95 GB, un desarrollador puede probar flujos de diseno de voz en un portatil con GPU de consumo en minutos.
+- Generacion de contenido multilingue para marketing: permite producir variantes en frances, neerlandes, danes, finlandes, arabe o birmano a partir de un unico guion, sin contratar locutores por idioma.
+- Integracion en pipelines de CI/CD para pruebas de audio: al ser un GGUF servido con llama.cpp, puede levantarse en contenedores para validar la calidad de voces sintetizadas de forma automatizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador no incluye metricas de MOS, WER, MMLU ni comparativas de calidad de audio para las distintas cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima estimada segun cuantizacion: Q8_0 unos 2,2 GB; Q6_K unos 1,9 GB; Q5_K_M unos 1,7 GB; Q4_K_M unos 1,5 GB.
-- Cabe holgadamente en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) puede ejecutar las cuantizaciones Q4_K_M y Q5_K_M con offload completo (`-ngl 99`).
-- GPU de datacenter (A100, H100) no son necesarias; el modelo esta pensado para despliegue local.
-- Opciones de despliegue: llama.cpp (`llama serve`, `llama-cli`, `llama-server`), Ollama (`ollama run hf.co/ggufvault/VoxCPM2-GGUF:Q4_K_M`), LM Studio, Jan, KoboldCpp y Open WebUI.
-- Se recomienda activar Flash Attention (`-fa auto`) y `--jinja` para la plantilla de chat.
+- Q4_K_M (0,95 GB): minimo ~1,5 GB de RAM/VRAM; recomendado como opcion diaria (~4,85 bpw). Cabe holgadamente en cualquier GPU de consumo reciente (RTX 3060 12 GB, RTX 4070, RTX 4090) e incluso en portatiles con 8 GB de RAM.
+- Q5_K_M (1,09 GB): minimo ~1,7 GB de RAM/VRAM.
+- Q6_K (1,25 GB): minimo ~1,9 GB de RAM/VRAM.
+- Q8_0 (1,57 GB): minimo ~2,2 GB de RAM/VRAM; calidad practicamente equivalente a BF16 segun el cuantizador.
+- GPUs recomendadas: al tratarse de un modelo de ~1,5-2,3B parametros, cualquier GPU consumer con 4 GB o mas de VRAM es suficiente; para produccion de audio con cierta concurrencia se recomienda A100, H100 o L40S.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama serve`), Ollama (`ollama run hf.co/ggufvault/VoxCPM2-GGUF:Q4_K_M`), LM Studio, Jan, KoboldCpp y Open WebUI. Soporta descarga offline con Flash Attention (`-fa auto`) y offload completo a GPU (`-ngl 99`).
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| VoxCPM2-GGUF | 2,29B (model card) | 8.192 | 8 | Apache 2.0 | GGUF | Cuantizacion de openbmb/VoxCPM2; TTS con clonacion y diseno de voz |
-| openbmb/VoxCPM2 | no disponible | no disponible | 8 | Apache 2.0 | safetensors | Modelo base sin cuantizar |
-| ggufvault/VoxCPM2-i1-GGUF | 2,29B | no disponible | 8 | Apache 2.0 | GGUF (iQuants) | Variante con cuantizaciones ponderadas IQ4_NL, IQ4_XS, IQ3_M |
-
-No se dispone de datos de benchmarks ni de otros modelos TTS comparables en la informacion proporcionada para establecer comparaciones de rendimiento.
+No se dispone de datos de benchmarks ni de modelos comparables de TTS con clonacion de voz en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, el modelo compite en la categoria de TTS open source con clonacion de voz a partir de 2B parametros, pero no se aportan cifras de calidad (MOS) ni de velocidad que permitan contrastarlo con alternativas.
 
 ## Limitaciones y advertencias
 
-- Discrepancia en el recuento de parametros: la model card indica 2,29B mientras que los metadatos del Hub reportan 1.471.744.128; conviene verificar contra el modelo base antes de dimensionar infraestructura.
-- La cuantizacion introduce perdida de precision respecto al modelo base; Q4_K_M prioriza velocidad y memoria sobre fidelidad.
-- No hay benchmarks publicados que respalden la calidad de la sintesis ni la retencion de calidad tras la cuantizacion.
-- La calibracion se realizo con un corpus orientado a chat, codigo y matematicas, no especificamente a audio o voz, lo que podria afectar la fidelidad de las capas relacionadas con audio.
-- Riesgo de alucinacion y artefactos en la sintesis de voz no cuantificado en la informacion disponible.
-- La clonacion de voz plantea riesgos de uso indebido (suplantacion, deepfakes); la licencia Apache 2.0 no restringe tecnicamente estos usos, por lo que la responsabilidad recae en el desplegador.
-- El pipeline declarado en el Hub es `text-generation`, lo que puede generar confusion al integrarlo en herramientas que esperan un modelo de texto puro en lugar de un modelo de audio.
-- Cobertura idiomatica limitada a ocho idiomas; el resto no estan soportados.
+- La cuantizacion en GGUF puede introducir degradacion audible en el decodificador de difusion de audio, especialmente en Q4_K_M, dado que el corpus de calibracion no esta orientado a audio.
+- Riesgo de alucinacion y artefactos en la prosodia, entonacion o pronunciacion en idiomas menos representados (birmano, danes, finlandes).
+- Las etiquetas de pipeline del repositorio indican `text-generation`, aunque el modelo es de TTS; es posible que la integracion con llama.cpp no exponga toda la funcionalidad de generacion de audio del modelo base.
+- Sea cuidadoso con la clonacion de voz: la licencia Apache 2.0 permite uso comercial, pero el uso de voces de terceros exige consentimiento explicito y puede estar restringido por legislacion local (por ejemplo, el AI Act europeo).
+- El modelo tiene una ventana de contexto sugerida de 8192 tokens, lo que limita guiones muy largos sin troceado.
+- La discrepancia entre los 2,29B declarados en la model card y los ~1,47B reportados por el Hub debe tenerse en cuenta al planificar el despliegue.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/VoxCPM2-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/VoxCPM2-GGUF
 - Modelo base: https://huggingface.co/openbmb/VoxCPM2
-- Variante iQuant: https://huggingface.co/ggufvault/VoxCPM2-i1-GGUF
+- Repositorio de cuantizaciones iQuants: https://huggingface.co/ggufvault/VoxCPM2-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Proyecto llama.cpp: https://github.com/ggml-org/llama.cpp

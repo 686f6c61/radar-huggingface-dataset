@@ -57,6 +57,25 @@
   "removal_pattern": null,
   "renamed_to": "billingsmoore/trocr-small-tibetan-ocr-drutsa-betsug",
   "renamed_at": "2026-12-24T07:30:40.990Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Drutsa + Betsug (joint handwriting)",
+      "metric": "CER",
+      "value": 0.3044
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Drutsa + Betsug (joint handwriting)",
+      "metric": "SER",
+      "value": 0.4241
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Drutsa + Betsug (joint handwriting)",
+      "metric": "BoTok-SWER",
+      "value": 0.5271
+    }
+  ],
   "sources": []
 }

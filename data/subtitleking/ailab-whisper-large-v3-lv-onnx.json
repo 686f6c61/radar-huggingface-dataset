@@ -5,7 +5,7 @@
   "author": "subtitleking",
   "url": "https://huggingface.co/subtitleking/ailab-whisper-large-v3-lv-onnx",
   "created_at": "2026-11-07T12:58:43.000Z",
-  "updated_at": "2026-11-07T13:01:41.000Z",
+  "updated_at": "2026-12-18T20:54:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 6,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,16 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "openai/whisper-large-v3 · Hugging Face",
-      "url": "https://huggingface.co/openai/whisper-large-v3",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "subtitleking/ivrit-whisper-large-v3-turbo-onnx · Hugging Face",
-      "url": "https://huggingface.co/subtitleking/ivrit-whisper-large-v3-turbo-onnx",
-      "snippet": "Hebrew speech recognition (default), Whisper large-v3-turbo fine-tuned by ivrit.ai, converted to ONNX for in-browser inference with Transformers.js on WebGPU (used by SubtitleKing). All credit for the model goes to ivrit.ai; please cite their work. This repository only changes the file format ..."
-    }
-  ]
+  "sources": []
 }

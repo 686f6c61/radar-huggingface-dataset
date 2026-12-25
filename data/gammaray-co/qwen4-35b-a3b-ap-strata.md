@@ -2,102 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AP-Strata es un paquete de artefactos precompilados para ejecutar el modelo Qwen4-35B-A3B (en cuantizacion Q8_0) sobre el motor de inferencia Strata. Lo publica el usuario gammaray-co y deriva del repositorio agentionai/Qwen4-35B-A3B-AP-GGUF (revision f5d8ab2fb633755a7531d3236b68cac5ac26e4fd), del que copia sin modificar los pesos PLE y el tower de vision. El nombre indica una arquitectura MoE con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, aunque el autor no detalla la arquitectura en la model card.
+Qwen4-35B-A3B-AP-Strata es un paquete de artefactos preconstruidos para ejecutar la cuantizacion Q8_0 del modelo Qwen4-35B-A3B (arquitectura MoE con 35.037.607.040 parametros totales, de los cuales 3.000 millones estan activos por token segun la denominacion A3B) sobre el motor de inferencia Strata. Lo publica el usuario gammaray-co en Hugging Face como derivado del repositorio agentionai/Qwen4-35B-A3B-AP-GGUF, que a su vez cuantiza el modelo original Qwen/Qwen4-35B-A3B. No se re-cuantizan los pesos: los GGUF de origen se reempaquetan en una vista de tronco, un pack `iq_pack v3`, un runtime de borrador MTP y perfiles de expertos.
 
-El interes practico del repositorio no es el modelo en si, sino el empaquetado: incluye una vista "trunk" del GGUF Q8_0, un pack iq_pack v3, un drafter MTP para decodificacion especulativa, un perfil de expertos STRP y la configuracion de servidor lista para Docker. El autor valida el despliegue en una unica RTX A6000 de 48 GB con 262.144 tokens de contexto, KV en int8, modo thinking activado por defecto y vision habilitada, reportando 141-155 tok/s en decodificacion. Es relevante porque demuestra como servir un MoE grande con contexto muy largo en hardware de gama profesional de 48 GB, algo que con un despliegue convencional requeriria mas VRAM.
+La relevancia del paquete es operativa: permite servir el modelo con una ventana de contexto de 262.144 tokens, KV en int8, modo de razonamiento activado por defecto, decodificacion especulativa MTP, tabla PLE bloqueada en RAM, expertos residentes y torre de vision habilitada, todo validado en una unica GPU NVIDIA RTX A6000 de 48 GB. El repositorio ocupa 61,7 GB y esta licenciado bajo Apache 2.0, lo que facilita su uso comercial siempre que se respeten las condiciones de atribucion.
+
+La ficha es especialmente util para equipos que necesiten desplegar un MoE de 35B con contexto de 256K y capacidades multimodales en hardware de gama profesional sin recurrir a un cluster multi-GPU, asumiendo la dependencia de un motor propietario empaquetado en imagen Docker con digest fijado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (segun la nomenclatura A3B; detalles no disponibles) |
-| Parametros totales | 35.000 millones (segun nomenclatura del nombre) |
-| Parametros activos | ~3.000 millones (segun nomenclatura del nombre) |
-| Longitud de contexto | 262.144 tokens (validado en la configuracion Strata) |
-| Tipos de cuantizacion | Q8_0 (pesos); KV cache en int8; vision tower en F16 (mmproj) |
+| Arquitectura | Transformer MoE (según etiquetas del repo: qwen4, moe) |
+| Parametros totales | 35.037.607.040 (35,04B) |
+| Parametros activos | 3B (según la denominación A3B del modelo base; no se detalla en la model card) |
+| Longitud de contexto | 262.144 tokens (validado en A6000 con KV int8) |
+| Tipos de cuantizacion | Q8_0 (cuantizacion original de agentionai, sin re-cuantizar); torre de vision en F16; KV cache en int8 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (Q8_0), pack iq_pack v3, drafter MTP, mmproj F16 |
-| Tamano del repo | 2,6 GB (el conjunto completo de artefactos requiere >= 120 GB en disco) |
-| Motor de inferencia | Strata 0.1.89 (imagen ghcr.io/niko1221/strata:0.2.37-cuda13) |
-| API | Compatible con OpenAI en /v1 |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (tronco `trunk40.gguf`, tabla PLE en GGUF, `mmproj-F16.gguf`) más pack `iq_pack v3` y runtime MTP en formato propietario de Strata |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento del modelo base; solo indica que se trata de Qwen4-35B-A3B, un MoE con 35B totales y ~3B activos segun la nomenclatura. Los artefactos de este repositorio reorganizan los pesos para el motor Strata: un "trunk" de 37.305.294.272 bytes extraido del GGUF Q8_0, un pack iq_pack v3 con indice y tokenizador, un runtime MTP (multi-token prediction) que actua como drafter para decodificacion especulativa, un perfil de expertos STRP de 40x256 entradas (81.944 bytes) para la cache de expertos y un vocabulario de draft de 425.196 bytes. El tower de vision (mmproj-F16.gguf, 899.283.392 bytes) y la tabla PLE (21.760.490.368 bytes) son copias sin modificar del repositorio original.
+El modelo base es un transformer con mezcla de expertos (MoE) de la familia Qwen4 con 35B de parametros totales y 3B activos por token, etiquetado como A3B. El repositorio Strata no aporta detalles sobre datos de entrenamiento, número de tokens, composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponderia al modelo original Qwen/Qwen4-35B-A3B y no esta disponible en la documentacion proporcionada.
 
-La innovacion tecnica destacable es el propio empaquetado: el perfil de expertos STRP y los 10.240 slots de cache de expertos permiten mantener el MoE en 48 GB de VRAM con 262.144 tokens de contexto y KV en int8, apoyandose en decodificacion especulativa MTP. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La innovacion del paquete es de despliegue, no de entrenamiento: los pesos Q8_0 se reorganizan en una vista de tronco (`trunk40.gguf`, 37.305.294.272 bytes), una tabla PLE separada en RAM de 21.760.490.368 bytes, un pack `iq_pack v3` con `dense.bin`, indice y tokenizador, un runtime MTP de decodificacion especulativa (`mtp-rt/` con `experts.bin`, `dense.bin` y vocabulario propio) y un perfil de expertos STRP 40x256 de 81.944 bytes. La torre de vision (`mmproj-F16.gguf`, 899.283.392 bytes) se copia sin modificar del repositorio original. El motor Strata explota esa estructura para mantener 10.240 slots de cache de expertos residentes, tabla PLE respaldada en RAM y decodificacion especulativa MTP.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking activado por defecto (se puede desactivar por peticion con `enable_thinking: false`).
-- Capacidad de vision: el tower mmproj-F16 esta habilitado (`images: true` en el estado estacionario del servidor).
-- Razonamiento matematico: 195/200 en GSM8K (97,5%) segun la validacion del autor.
-- Generacion de codigo: 317/328 en HumanEval (96,65%).
-- Decodificacion especulativa mediante drafter MTP integrado.
-- API compatible con OpenAI en `/v1`, lo que facilita el uso de clientes existentes.
+- Generacion de texto conversacional con API compatible con OpenAI en `/v1`.
+- Modo de razonamiento activado por defecto; se desactiva por peticion con `enable_thinking: false`.
+- Vision habilitada: soporte de entrada de imagenes mediante la torre `mmproj-F16.gguf`.
+- Razonamiento multi-paso mediante modo thinking y decodificacion especulativa MTP.
+- Ventana de contexto de 262.144 tokens, adecuada para documentos largos y conversaciones extensas.
+- Hasta 10.240 slots de cache de expertos en el perfil validado.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling y agentes: no documentado en la model card.
+- Soporte de tool calling y function calling: no disponible en la documentacion proporcionada.
+- Soporte de agentes: no detallado explicitamente; el modelo base se asocia a la familia Qwen4 y el repo esta clasificado como `conversational`.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262.144 tokens de contexto validados, el modelo puede mantener conversaciones multi-turno con historial extenso y documentos adjuntos sin truncar, usando la API compatible con OpenAI para integrarse en backends existentes.
-- Analisis de documentos largos con vision: al tener el tower de vision habilitado y contexto de 262K, es adecuado para extraer informacion de informes, facturas o capturas combinando imagen y texto en una misma peticion.
-- Generacion de codigo en produccion: el 96,65% en HumanEval y la API OpenAI-compatible permiten integrarlo en pipelines de CI/CD o asistentes de IDE, con thinking desactivable por peticion para reducir latencia en tareas simples.
-- Razonamiento matematico asistido: el 97,5% en GSM8K lo hace util para tutoria o resolucion de problemas paso a paso con el modo thinking activado.
-- Servicio de inferencia self-hosted en un unico servidor: el paquete Docker con digest fijado y configuracion lista permite desplegar un endpoint de 262K de contexto en una A6000 de 48 GB sin ajustar manualmente el motor.
-- Procesamiento por lotes de alto rendimiento: con 141-155 tok/s en decodificacion y ~2.780 tok/s de prefill a 43,6K tokens, es viable para tareas batch de resumen o clasificacion sobre corpus grandes.
-- Evaluacion de motores de inferencia: el repositorio sirve como referencia reproducible (build.sh, manifest.json con sha256) para comparar Strata frente a vLLM o llama.cpp en cargas MoE con contexto largo.
+- Atencion a cliente automatizada con conversaciones multi-turno largas: la ventana de 262.144 tokens y la cache de conversacion de 10.240 MiB permiten mantener historial extenso sin truncar; el modo thinking es configurable por peticion.
+- Analisis de documentos extensos con vision: el modelo acepta imagenes via `mmproj-F16.gguf` y texto con contexto de 256K, adecuado para revision de contratos, informes con figuras o capturas de pantalla.
+- Razonamiento sobre codigo y especificaciones: el modo thinking por defecto favorece tareas de resolucion de problemas complejos en un unico turno.
+- Asistentes agenticos en produccion con SLA de latencia: el TTFT p95 medido de 0,93 s sobre A6000 y los 3.681/3.681 peticiones sin errores en la prueba de soak indican estabilidad para cargas sostenidas.
+- Despliegue on-premise con una unica GPU de 48 GB: una RTX A6000 con 48 GB de RAM de sistema ejecuta el modelo cuantizado Q8_0 con contexto completo, lo que resulta util cuando no se dispone de un cluster.
+- Generacion aumentada por recuperacion (RAG) con contexto muy grande: 256K tokens permiten insertar numerosos fragmentos recuperados en una sola peticion sin dividir el prompt.
+- Evaluacion comparativa de cuantizaciones: el paquete esta orientado a reproducir exactamente una configuracion validada, con `manifest.json` de bytes y SHA256, lo que sirve para auditoria de versiones en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| GSM8K | 195/200 (97,5%) | Validado en A6000, 2026-12-21/22 |
-| HumanEval | 317/328 (96,65%) | Validado en A6000 |
-| Decodificacion | 141-155 tok/s | MTP, thinking off |
-| Prefill | ~2.780 tok/s | A 43,6K tokens |
-| Soak test | 3.080/3.080 peticiones, 0 errores | 120 minutos, VRAM estable |
+No se han publicado resultados de benchmarks de razonamiento o codigo (MMLU, HumanEval, GSM8K) en la informacion disponible. El repositorio si publica metricas operativas validadas en una RTX A6000 de 48 GB con `strata:0.2.41-cuda13`:
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Prueba de soak con swap off | 3.681/3.681 peticiones, 0 errores, 0 peticiones atascadas |
+| TTFT p95 global | 0,93 s |
+| VRAM en estado estable | ~41,75 GiB |
+| Arranque tras reinicio (reboot -> healthy) | 102,665 s (1m 42,665s) |
+| Arranque del contenedor Docker -> healthy | ~69,9 s |
+| Slots de cache de expertos | 10.240 |
+| Contrato de thinking | 7/7 |
+| Smoke test de texto tras reinicio | 391 / stop |
+| Smoke test de vision (thinking off y on) | 9 / stop en ambos casos |
 
 ## Requisitos de hardware
 
-- VRAM: >= 48 GB (validado en RTX A6000, sm_86); estado estacionario ~42,8 GiB.
-- RAM del sistema: 64 GiB.
-- Disco: >= 120 GB para los artefactos completos.
-- GPU recomendadas: RTX A6000 48 GB (validada); GPUs con >= 48 GB como A100 80 GB o H100 son compatibles por VRAM, aunque no estan validadas en la model card.
-- No cabe en GPUs de consumo (RTX 4090 24 GB, 3090 24 GB) con esta configuracion de 262K de contexto y Q8_0.
-- Despliegue: Docker + NVIDIA container toolkit con la imagen ghcr.io/niko1221/strata:0.2.37-cuda13 (digest fijado); no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 141-155 tok/s de decodificacion y ~2.780 tok/s de prefill a 43,6K tokens; arranque saludable en ~2 minutos (~5 tras reinicio en frio).
-- Variables de entorno obligatorias: `STRATA_PLE_COMPACT=0` en versiones 0.2.x con engine >= 0.1.84.
+- GPU NVIDIA con al menos 48 GB de VRAM; validado en una RTX A6000 (sm_86) con ~41,75 GiB en estado estable.
+- 48 GB de RAM de sistema (tabla PLE respaldada en RAM) y swap desactivado en el host validado.
+- Al menos 120 GB de disco para los artefactos; el repo de Hugging Face ocupa 61,7 GB.
+- Docker con NVIDIA container toolkit y `--ulimit memlock=-1`.
+- Imagen fijada por digest: `ghcr.io/niko1221/strata@sha256:c68fb8aff36cdc62dd0691d28fbf1c1b915db94ee6d9d6b860740c8484df8a65` (motor 0.1.93).
+- Opciones de despliegue: solo servidor Strata con API compatible OpenAI (`serve.server --engine strata`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; los ficheros del repo son especificos del motor Strata (pack `iq_pack v3`, runtime MTP, perfil STRP).
+- Latencia: TTFT p95 de 0,93 s en la prueba de soak. El throughput en tokens por segundo no está disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no, con 48 GB de VRAM minima no cabe en RTX 4090 (24 GB) ni en GPU con menos memoria.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa rigurosa: la model card no incluye benchmarks de modelos alternativos y la licencia del modelo base no esta indicada. Como referencia estructural, el propio autor enlaza agentionai/Qwen4-35B-A3B-AP-GGUF, que es la fuente de los pesos; este repositorio anade el empaquetado para Strata y no modifica el modelo.
+| Modelo | Parametros | Contexto | Licencia | Formato / motor | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-AP-Strata | 35,04B totales, 3B activos | 262.144 | Apache 2.0 | GGUF + pack Strata, motor Strata | Hugging Face, 1.219 descargas |
+| agentionai/Qwen4-35B-A3B-AP-GGUF | 35,04B totales, 3B activos | no disponible | Apache 2.0 | GGUF Q8_0 | Hugging Face (revision `f5d8ab2fb633755a7531d3236b68cac5ac26e4fd`) |
+| Qwen/Qwen4-35B-A3B | 35,04B totales, 3B activos | no disponible | Apache 2.0 | pesos originales | Hugging Face |
 
-| Aspecto | Qwen4-35B-A3B-AP-Strata | agentionai/Qwen4-35B-A3B-AP-GGUF |
-|---|---|---|
-| Contenido | Artefactos Strata + copias de pesos | Pesos GGUF originales |
-| Contexto validado | 262.144 tokens | no disponible |
-| Motor | Strata 0.1.89 | Generico (GGUF) |
-| Licencia | no disponible | no disponible |
+El paquete Strata es un derivado empaquetado de las otras dos variantes; no se dispone de modelos de otros fabricantes de caracteristicas comparables con datos verificados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; hay que consultar el repositorio original antes de desplegar en produccion.
-- El paquete esta verificado unicamente contra el engine 0.1.89; actualizar la imagen Docker puede romper el formato del pack, segun advierte el autor.
-- Requiere >= 48 GB de VRAM y >= 120 GB de disco, lo que excluye GPUs de consumo.
-- La variable `STRATA_PLE_COMPACT=0` es obligatoria para evitar una regresion de prefill en engines >= 0.1.84.
-- `/health` y `/metrics` no estan autenticados; hay que mantener el bind en loopback o aplicar firewall.
-- La clave API es el unico secreto del despliegue y no debe registrarse en logs.
-- Los benchmarks reportados (GSM8K, HumanEval) provienen de una unica validacion del autor, no de una evaluacion independiente.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
-- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingue sin verificar el modelo base.
+- El despliegue depende de un motor propietario empaquetado en una imagen Docker con digest fijado (`strata:0.2.41-cuda13`); no hay soporte documentado para motores estandar como llama.cpp, vLLM u Ollama.
+- Los ficheros del pack (`pack-q8/`, `mtp-rt/`, `trunk40.gguf`) solo funcionan con el motor Strata; no son GGUF directamente intercambiables.
+- La configuracion de serve asume rutas fijas (`/work`, `/models`) y variables de entorno especificas; la model card advierte de no añadir `STRATA_PLE_READAHEAD` ni `STRATA_QWEN4_STRP_PROFILE` al recrear el contenedor.
+- `/health` y `/metrics` no estan autenticados; hay que mantener el bind a loopback o aplicar cortafuegos.
+- Requisitos estrictos de hardware: 48 GB de VRAM, 48 GB de RAM y swap desactivado; en GPUs de 24 GB no es viable con esta configuracion.
+- La API key es el unico secreto del contenedor; no debe registrarse en logs.
+- El modelo base Qwen4-35B-A3B puede alucinar y tener sesgos; no se documentan evaluaciones de sesgo ni de seguridad en la informacion proporcionada.
+- Idiomas soportados no disponibles: no se puede confirmar cobertura multilingue.
+- No hay resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) ni de tool calling; la validacion se limita a metricas operativas.
+- El repositorio tiene 0 likes y apenas 1.219 descargas; su madurez comunitaria es baja y no se documenta soporte a largo plazo.
+- La licencia Apache 2.0 permite uso comercial, con atribucion y aviso de modificaciones; el motor Strata en si mismo queda fuera de esa licencia y su regimen no esta disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/gammaray-co/Qwen4-35B-A3B-AP-Strata
-- Modelo original (pesos GGUF): https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF
-- Revision de origen: f5d8ab2fb633755a7531d3236b68cac5ac26e4fd
-- Imagen Docker: ghcr.io/niko1221/strata:0.2.37-cuda13 (digest sha256:ad71fd6c40d177e0b6bc4c84bdc5bfe47e0689c33fdce7f6b810ac4fe2c7ecb7)
+- Repositorio en Hugging Face: https://huggingface.co/gammaray-co/Qwen4-35B-A3B-AP-Strata
+- Modelo base GGUF (agentionai): https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Imagen Docker Strata: `ghcr.io/niko1221/strata:0.2.41-cuda13` (digest `sha256:c68fb8aff36cdc62dd0691d28fbf1c1b915db94ee6d9d6b860740c8484df8a65`)
+- Otros enlaces (papers, blogs, repos, demos): no disponible en la informacion proporcionada.

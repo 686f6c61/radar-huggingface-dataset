@@ -2,86 +2,88 @@
 
 ## Resumen
 
-ggufvault/ggufvault es un repositorio de la organizacion ggufvault que funciona como catalogo y punto de entrada de una coleccion de cuantizaciones GGUF de modelos open-weight, no como un modelo de lenguaje con pesos propios. La model card describe a ggufvault como "an autonomous quantization house" que publica versiones GGUF de modelos en tendencia, verificadas y calibradas para ejecutarse en runtimes locales como llama.cpp, Ollama y LM Studio.
+GGUFVAULT no es un modelo de lenguaje, sino un repositorio y marca de publicacion de cuantizaciones GGUF operada por el autor ggufvault. Su proposito es redistribuir pesos cuantizados de modelos open-weight populares en formatos listos para ejecutarse en runtimes locales como llama.cpp, Ollama y LM Studio, aplicando calibracion mediante imatrix y verificacion de integridad de los ficheros antes y despues de la subida.
 
-El valor del repositorio reside en el proceso de produccion de las cuantizaciones: distribuye K-quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) e i-quants calibradas con matrices de importancia (IQ4_NL, IQ4_XS, IQ3_M, IQ2_M), con verificacion de cabecera magica y tamano de fichero antes y despues de la subida. La model card incluye tablas de encaje en VRAM y tamanos reales de fichero por cuantizacion, y declara explicitamente que no publica benchmarks inventados.
+La informacion disponible describe la operativa de la marca: publica cuantizaciones K-quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) y i-quants con ponderacion imatrix (IQ4_NL, IQ4_XS, IQ3_M, IQ2_M), acompanadas de fichas con tamanos reales de fichero y tablas de encaje en VRAM. La cuenta acumula 257 repositorios, unos 327.760 descargas y 15 likes segun los distintivos de su model card.
 
-En el momento de la consulta, el repositorio registra 0 descargas y 0 likes, y la organizacion declara 257 repositorios, 327.760 descargas y 15 likes agregados. No se dispone de informacion sobre arquitectura, parametros, contexto ni idiomas porque el repositorio no corresponde a un modelo concreto.
+La relevancia de esta ficha es fundamentalmente practica: quien llegue a este repositorio debe entender que no encontrara aqui una arquitectura propia ni unos parametros de modelo, sino un catalogo de artefactos derivados de terceros. La licencia declarada, ggufvault-brand, es una licencia propia que conviene revisar antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de cuantizaciones GGUF, no un modelo) |
+| Arquitectura | no disponible (repositorio de cuantizaciones, no un modelo con arquitectura propia) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | K-quants: Q8_0, Q6_K, Q5_K_M, Q4_K_M; i-quants (repos i1): IQ4_NL, IQ4_XS, IQ3_M, IQ2_M |
+| Tipos de cuantizacion | K-quants: Q8_0, Q6_K, Q5_K_M, Q4_K_M; i-quants con imatrix: IQ4_NL, IQ4_XS, IQ3_M, IQ2_M |
 | Idiomas soportados | no disponible |
-| Licencia | ggufvault-brand (campo `license: other`, enlace a https://huggingface.co/ggufvault) |
-| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio) |
+| Licencia | ggufvault-brand (licencia propia, etiquetada como "other"; enlace: https://huggingface.co/ggufvault) |
+| Formato de pesos | GGUF (compatible con llama.cpp, Ollama y LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal asociada a este identificador: ggufvault/ggufvault es un repositorio de distribucion de artefactos GGUF generados a partir de modelos open-weight de terceros. La model card no especifica que modelos se cuantizan en este repositorio concreto, ni el numero de tokens de entrenamiento, ni si hubo RLHF, DPO o cualquier otra fase de alineamiento, porque esas fases pertenecen a los modelos originales y no al proceso de cuantizacion.
+No existe arquitectura ni entrenamiento propios: GGUFVAULT es una factoria de cuantizacion que toma modelos open-weight de terceros y genera versiones GGUF en distintos niveles de precision. Los K-quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) siguen el esquema estandar de llama.cpp, rapido en CPU y GPU; los i-quants (IQ4_NL, IQ4_XS, IQ3_M, IQ2_M) se generan con ponderacion imatrix, es decir, matrices de importancia calculadas sobre un corpus de calibracion para minimizar la perdida de calidad a bajos bits.
 
-La innovacion tecnica declarada por el autor esta en el pipeline de cuantizacion: uso de imatrix (matrices de importancia) para las variantes i-quant, verificacion de la cabecera magica y del tamano en bytes de cada fichero `.gguf` antes y despues de la subida, y publicacion de tablas de encaje en VRAM y tamanos reales por cuantizacion en lugar de cifras estimadas. La model card indica que los quants nuevos se generan a partir de un "trending radar" diario y que se aceptan peticiones de modelos o tamanos de cuantizacion mediante discusiones en el repositorio.
+El proceso de publicacion incluye verificacion de cada fichero .gguf (comprobacion de cabecera magica y tamano en bytes) antes y despues de la subida, y la generacion de fichas con tamanos de fichero medidos reales y tablas de encaje en VRAM por cuantizacion. La marca declara explicitamente que no publica benchmarks inventados. No se dispone de datos sobre el corpus de calibracion empleado, el numero de tokens de calibracion ni los modelos base concretos de este repositorio.
 
 ## Capacidades
 
-- Distribucion de pesos GGUF en formatos K-quant e i-quant para ejecucion en CPU y GPU.
-- Compatibilidad declarada con llama.cpp, Ollama y LM Studio.
-- Calibracion con imatrix en las variantes i-quant (IQ4_NL, IQ4_XS, IQ3_M, IQ2_M).
-- Verificacion de integridad de los ficheros `.gguf` (cabecera magica y tamano en bytes) antes y despues de la subida.
-- Publicacion de tablas de encaje en VRAM y tamanos reales de fichero por cuantizacion.
-- Generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes o capacidades multilingues: no disponibles a nivel de este repositorio, dependen del modelo base cuantizado en cada caso.
+- Distribucion de pesos GGUF cuantizados en niveles K-quant e i-quant para ejecucion local.
+- Compatibilidad con llama.cpp, Ollama y LM Studio, segun los tags del repositorio.
+- Calibracion con imatrix para las variantes i-quant (IQ4_NL, IQ4_XS, IQ3_M, IQ2_M).
+- Verificacion de integridad de los ficheros .gguf antes y despues de la subida.
+- Fichas con tamanos de fichero reales medidos y tablas de encaje en VRAM por cuantizacion.
+- Capacidades de generacion de texto, razonamiento, codigo, vision o tool calling: no disponibles en este repositorio, ya que dependen del modelo base cuantizado, no especificado.
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo sin GPU dedicada: las variantes K-quant Q4_K_M y Q5_K_M permiten ejecutar modelos open-weight en CPU con llama.cpp, reduciendo el tamano en disco frente a los pesos en precision completa.
-- Ejecucion en GPU de consumo con VRAM limitada: las tablas de encaje en VRAM publicadas por el autor permiten seleccionar la cuantizacion que cabe en una GPU concreta antes de descargar el fichero.
-- Integracion con Ollama y LM Studio: los ficheros GGUF son el formato nativo de estos runtimes, por lo que pueden importarse directamente sin conversion intermedia.
-- Ajuste de calidad frente a tamano en entornos con presupuesto de memoria ajustado: las variantes i-quant (IQ4_XS, IQ3_M, IQ2_M) calibradas con imatrix ofrecen una alternativa de menor huella cuando Q4_K_M no cabe.
-- Evaluacion comparativa de cuantizaciones: al publicar tamanos reales de fichero y no inventar benchmarks, el repositorio sirve como referencia para medir la degradacion de calidad por nivel de cuantizacion en un modelo dado.
-- Pipeline de distribucion interna de modelos: la verificacion de cabecera magica y tamano antes y despues de la subida permite usar el flujo como modelo de control de integridad en un catalogo corporativo de GGUF.
-- Solicitud de cuantizaciones bajo demanda: el autor indica que se pueden pedir modelos o tamanos de cuantizacion mediante discusiones en el repositorio, lo que encaja en flujos de trabajo que necesitan una cuantizacion concreta de un modelo reciente.
+- Despliegue local en CPU: descargar una variante Q4_K_M o Q5_K_M y ejecutarla con llama.cpp en equipos sin GPU dedicada, aprovechando que los K-quants estan optimizados para CPU.
+- Inferencia en GPU de consumo: seleccionar la cuantizacion cuyo tamano de fichero encaje en la VRAM disponible segun las tablas de encaje publicadas en cada ficha.
+- Integracion en Ollama o LM Studio: importar el .gguf directamente en estos runtimes para prototipar aplicaciones de chat o RAG en local sin depender de APIs externas.
+- Optimizacion de memoria en servidores modestos: usar i-quants como IQ4_XS o IQ3_M cuando el presupuesto de VRAM es ajustado y se prioriza calidad por bit mediante la ponderacion imatrix.
+- Evaluacion comparativa de cuantizaciones: descargar varias variantes del mismo modelo base y medir calidad y velocidad para elegir el punto de equilibrio entre precision y recursos.
+- Automatizacion de pipelines de cuantizacion: seguir el flujo de verificacion de cabecera magica y tamano en bytes para validar artefactos GGUF en procesos propios de CI/CD.
+- Distribucion de pesos a equipos sin acceso a GPUs de datacenter: al ser ficheros GGUF estandar, se pueden compartir y cargar en estaciones de trabajo convencionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente que el autor no publica benchmarks inventados y que las tarjetas incluyen tamanos reales de fichero y tablas de encaje en VRAM en lugar de cifras de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la marca no publica benchmarks inventados y que las fichas incluyen tamanos de fichero medidos reales y tablas de encaje en VRAM, no metricas de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible a nivel de repositorio; depende del modelo base y de la cuantizacion seleccionada. El autor publica tablas de encaje en VRAM por cuantizacion en cada release.
-- GPU recomendadas: no disponible. La compatibilidad declarada es con llama.cpp, Ollama y LM Studio, que cubren tanto CPU como GPU.
-- Cabe en GPU de consumo: no disponible como dato concreto; la seleccion depende del modelo base cuantizado y del nivel de cuantizacion (Q4_K_M, IQ4_XS, IQ3_M, IQ2_M, etc.).
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio, segun los tags del repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma generica, porque depende del modelo base cuantizado y del nivel de cuantizacion; cada ficha del catalogo incluye tablas de encaje en VRAM por cuantizacion.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no disponible; debe consultarse la tabla de encaje de cada repositorio concreto.
+- Opciones de despliegue: llama.cpp, Ollama y LM Studio (segun los tags del repositorio).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Repositorio | Tipo | Formatos | Calibracion | Verificacion de integridad | Licencia |
-|---|---|---|---|---|---|
-| ggufvault/ggufvault | Catalogo de cuantizaciones GGUF | K-quants e i-quants | imatrix en i-quants | Cabecera magica y tamano antes y despues de subida | ggufvault-brand |
-| Repositorios GGUF de terceros (p. ej. cuantizaciones comunitarias en Hugging Face) | Cuantizaciones GGUF de modelos concretos | Habitualmente K-quants; i-quants en algunos casos | Variable; no siempre declarada | No disponible de forma generalizada | Depende del modelo base |
-| Pesos originales del modelo base (safetensors) | Pesos en precision completa o BF16 | safetensors | No aplica | No aplica | La del modelo base |
+| Aspecto | ggufvault/ggufvault | Repositorios de cuantizacion comparables | Modelos base originales |
+|---|---|---|---|
+| Naturaleza | Catalogo de cuantizaciones GGUF propias | No disponible | Pesos originales en safetensors u otros formatos |
+| Parametros | no disponible | no disponible | no disponible |
+| Contexto | no disponible | no disponible | no disponible |
+| Rendimiento | Sin benchmarks publicados | no disponible | no disponible |
+| Licencia | ggufvault-brand (other) | no disponible | no disponible |
+| Disponibilidad | Hugging Face, 257 repos, 327.760 descargas | no disponible | no disponible |
 
-No se dispone de datos de parametros, contexto ni rendimiento de este repositorio porque no corresponde a un modelo concreto.
+No se dispone de informacion sobre modelos comparables concretos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo: no tiene arquitectura, parametros, contexto ni capacidades propias; cualquier evaluacion de calidad debe hacerse sobre el modelo base cuantizado.
-- La licencia `ggufvault-brand` (campo `license: other`) no detalla terminos de uso comercial en la informacion disponible; es necesario consultar el enlace de licencia antes de un uso en produccion.
-- Los modelos base cuantizados pueden tener licencias distintas de la del repositorio; la cuantizacion no altera ni sustituye las obligaciones de la licencia original.
-- Las cuantizaciones de baja precision (IQ3_M, IQ2_M, Q4_K_M) introducen degradacion de calidad frente a los pesos originales; el grado exacto no esta documentado con benchmarks en este repositorio.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de uso ni de validacion por parte de la comunidad.
-- La model card no enumera los modelos base incluidos en este identificador concreto, por lo que no se puede determinar que artefactos contiene sin inspeccionar los ficheros.
-- Riesgo de alucinacion y sesgos: no disponibles a nivel de repositorio; dependen del modelo base.
-- Idiomas soportados: no disponibles.
+- El repositorio no contiene un modelo propio: los parametros, el contexto y las capacidades reales dependen del modelo base cuantizado, que no se identifica en la informacion disponible.
+- La licencia ggufvault-brand es una licencia propia etiquetada como "other"; es imprescindible revisar sus terminos en https://huggingface.co/ggufvault antes de cualquier uso comercial o redistribucion.
+- La cuantizacion introduce perdida de precision respecto a los pesos originales; las variantes de 2 y 3 bits (IQ2_M, IQ3_M) son las mas agresivas en ese sentido.
+- No se publican benchmarks de calidad, por lo que no es posible verificar el impacto real de cada cuantizacion sin evaluaciones propias.
+- El repositorio registra 0 descargas y 0 likes en la informacion de la ficha, frente a las cifras agregadas de la marca (257 repositorios y 327.760 descargas); conviene verificar la trazabilidad del artefacto concreto.
+- No se dispone de informacion sobre idiomas soportados ni sobre sesgos del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ggufvault/ggufvault
-- Organizacion ggufvault: https://huggingface.co/ggufvault
-- Enlace de licencia declarado: https://huggingface.co/ggufvault
-- Recursos de marca citados en la model card: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png
+- Cuenta del autor y catalogo de releases: https://huggingface.co/ggufvault
+- Enlace de licencia declarado en la model card: https://huggingface.co/ggufvault
+- Assets de marca referenciados en la model card: https://huggingface.co/datasets/ggufvault/brand-assets

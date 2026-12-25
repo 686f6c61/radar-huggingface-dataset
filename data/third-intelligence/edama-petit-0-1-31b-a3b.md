@@ -2,91 +2,97 @@
 
 ## Resumen
 
-edama-petit-0.1-31b-a3b es un modelo de lenguaje de razonamiento entrenado desde cero por Third Intelligence (Kan Hatakeyama, Holy-fox y Atsushi Saito), con foco en japones e ingles. Se trata de un Mixture-of-Experts hibrido que combina Mamba-2, atencion y capas MoE siguiendo la arquitectura NVIDIA Nemotron 3 Nano (`NemotronHForCausalLM`). Cuenta con 31,2 mil millones de parametros totales y aproximadamente 3,2 mil millones activos por token, lo que reduce de forma notable el coste computacional por token frente a un modelo denso del mismo tamano.
+edama-petit-0.1-31b-a3b es un modelo de lenguaje de razonamiento entrenado desde cero por Third Intelligence (Kan Hatakeyama, Holy-fox y Atsushi Saito), centrado en japones e ingles. Emplea una arquitectura hibrida Mamba-2 + atencion + Mixture-of-Experts basada en la arquitectura NVIDIA Nemotron 3 Nano (`NemotronHForCausalLM`), con 31,2 mil millones de parametros totales y aproximadamente 3,2 mil millones activos por token.
 
-El modelo se publica como research preview en diciembre de 2026 bajo licencia Apache 2.0, con pesos en BF16 y un repositorio de 62,4 GB. Su interes radica en que es un entrenamiento desde cero en japones e ingles con post-entrenamiento via SFT y RL, y en que expone un modo de razonamiento con presupuesto de tokens, soporte de tool calling en formato OpenAI y una ventana de contexto recomendada de 64K tokens (aunque `max_position_embeddings` es 262.144).
+El modelo se distribuye como vista previa de investigacion (research preview) bajo licencia Apache 2.0, con pesos en BF16 y formato safetensors. Su interes radica en combinar eficiencia computacional de los modelos MoE (solo ~10 % de los parametros activos por token) con capas Mamba-2 que reducen el coste de atencion en contextos largos, lo que permite desplegarlo en una unica GPU de 80 GB pese a sus 31,2B de parametros.
 
-Al ser un research preview, el propio autor advierte que no ha sido validado para uso en produccion ni para decisiones que afecten a salud, seguridad, derechos o finanzas.
+La ventana de contexto recomendada es de 64 000 tokens, aunque `max_position_embeddings` en `config.json` alcanza 262 144. El modelo esta orientado a generacion de texto, razonamiento con modo de pensamiento (etiquetas think) y llamada a funciones (tool calling), y no ha sido validado para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-2 + atencion + MoE (NemotronHForCausalLM) |
-| Parametros totales | 31,2B |
-| Parametros activos | ~3,2B por token |
-| Longitud de contexto | 262.144 en config; 64K recomendados y validados |
-| Tipos de cuantizacion | BF16 (algunos parametros pequenos en FP32); no se documentan otras |
-| Idiomas soportados | Japones e ingles principalmente |
+| Arquitectura | Hibrida Mamba-2 + atencion + MoE (NemotronHForCausalLM, 52 capas: 23 Mamba-2, 23 MoE, 6 atencion) |
+| Parametros totales | 31.224.242.496 (~31,2B) |
+| Parametros activos | ~3,2B por token (128 expertos enrutados + 1 compartido, 6 expertos activos por token) |
+| Longitud de contexto | Recomendada 64K tokens (max_position_embeddings: 262.144) |
+| Tipos de cuantizacion | No disponible en la model card (pesos publicados en BF16; compatibilidad con cuantizacion GGUF/AWQ/GPTQ no confirmada) |
+| Idiomas soportados | Principalmente japones (ja) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (BF16, algunos parametros pequenos en FP32) |
 
-Datos adicionales de arquitectura: 52 capas (23 Mamba-2, 23 MoE, 6 de atencion), 128 expertos enrutados mas 1 experto compartido, 6 expertos enrutados activos por token, hidden size 2.688 y vocabulario de 65.280 tokens basado en el tokenizer de CyberAgent CALM3-22B con tokens especiales anadidos para tool calling.
+Datos adicionales de arquitectura: hidden size 2.688; tokenizer basado en CALM3-22B de CyberAgent con tokens especiales anadidos para tool calling; vocabulario de 65.280; tamano del repositorio 62,4 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer hibrido con capas Mamba-2 (state space model) alternadas con capas MoE y un pequeno numero de capas de atencion completa (6 de 52). El enrutado MoE activa 6 de 128 expertos enrutados por token, ademas de un experto compartido, lo que da los ~3,2B parametros activos. Este diseno busca combinar la eficiencia de Mamba-2 en secuencias largas con la capacidad expresiva de la atencion y la escalabilidad del MoE.
+Arquitectura hibrida que combina capas Mamba-2 (modelo de espacio de estados) con capas de atencion y capas MoE, siguiendo el diseno NVIDIA Nemotron 3 Nano (referencia arxiv:2405.21060). El bloque tiene 52 capas, hidden size 2.688, 128 expertos enrutados mas un experto compartido y 6 expertos activos por token. El tokenizer parte del de CyberAgent CALM3-22B (vocabulario 65.280) con tokens especiales para tool calling.
 
-El entrenamiento se realizo desde cero sobre corpus publicos en japones e ingles seleccionados conforme a la legislacion japonesa. El post-entrenamiento incluye supervised fine-tuning (SFT) y reinforcement learning (RL). El tokenizer deriva de CALM3-22B con tokens especiales para tool calling. No se detallan el numero exacto de tokens de pre-entrenamiento ni la composicion del dataset en la informacion disponible.
+El entrenamiento se realizo desde cero sobre corpus publicos de japones e ingles seleccionados conforme a la legislacion japonesa. El post-entrenamiento incluye SFT y reinforcement learning (RL). Precision de inferencia: BF16 con algunos parametros pequenos en FP32.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento activado por defecto mediante etiquetas think.
-- Presupuesto de razonamiento configurable: se recomienda limitar el thinking a 32.768 tokens y forzar el cierre con `\n\n\n` para que el modelo emita respuesta final (hasta 4.096 tokens adicionales).
-- Tool calling / function calling en formato OpenAI, con soporte en vLLM mediante `--enable-auto-tool-choice --tool-call-parser qwen3_coder`.
-- Razonamiento multi-paso y uso en agentes, segun el diseno de research preview orientado a "Models and Agents".
-- Capacidades multilingues centradas en japones e ingles.
-- Modo sin razonamiento mediante `enable_thinking=False` en los argumentos del chat template.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Generacion de texto conversacional en japones e ingles.
+- Razonamiento con modo de pensamiento activado por defecto (etiquetas think en el chat template); se puede desactivar con `enable_thinking=False`.
+- Presupuesto de pensamiento controlado: 32.768 tokens; si no ha terminado, forzar cierre con etiquetas de cierre y dejar hasta 4.096 tokens de respuesta.
+- Tool calling en formato OpenAI, con vLLM usando `--reasoning-parser nemotron_v3` y `--tool-call-parser qwen3_coder`, que devuelve `tool_calls`.
+- Soporte de agentes y razonamiento multi-paso mediante tool calling.
+- Contexto largo (64K recomendado; hasta 262K configurado, no validado).
+- Capacidades multilingues limitadas a japones e ingles.
+- No dispone de vision, audio ni modalidades adicionales.
 
 ## Casos de uso
 
-- Atencion al cliente en japones e ingles: con 64K tokens de contexto validados y modo de pensamiento desactivable, el modelo puede gestionar conversaciones multi-turno con historial extenso y responder sin el coste adicional del razonamiento cuando no se necesita.
-- Agentes con tool calling: integrado en vLLM con parser de tool calls, puede encadenar llamadas a funciones (por ejemplo, consulta de clima, APIs internas) y devolver resultados estructurados en `tool_calls`, adecuado para prototipos de agentes.
-- Evaluacion de investigacion en modelos hibridos Mamba-2/MoE: al ser un research preview entrenado desde cero con foco en japones, sirve para estudiar el comportamiento de arquitecturas hibridas en idiomas no ingleses.
-- Generacion de codigo asistida con razonamiento: el modo think permite resolver problemas de programacion paso a paso antes de emitir codigo, util en entornos de desarrollo con presupuesto de tokens controlado.
-- Procesamiento de documentos largos en japones: la ventana de 64K tokens permite resumir o extraer informacion de contratos, informes o articulos extensos en japones.
-- Clasificacion y analisis de texto con razonamiento acotado: usando `enable_thinking=False` se obtiene una respuesta directa de bajo coste para tareas de etiquetado o extraccion donde no se requiere cadena de pensamiento.
-- Prototipado de asistentes bilingues ja/en: el modelo cubre ambos idiomas de forma nativa y puede servir como base para asistentes conversacionales en entornos de investigacion.
+- Atencion al cliente en japonés: el modelo cubre conversaciones multi-turno con hasta 64K tokens de contexto y responde en japones de forma nativa, adecuado para agentes conversacionales en mercados japoneses.
+- Asistentes de codigo con tool calling: puede invocar funciones mediante el parser `qwen3_coder` para ejecutar herramientas como consultas de clima o APIs internas en un pipeline de desarrollo.
+- Razonamiento matemático o lógico con presupuesto de pensamiento: el modo think y el limite de 32.768 tokens permiten resolver problemas complejos antes de dar una respuesta final.
+- Extraccion y estructuración de información en documentos largos en japonés: la combinación Mamba-2 + contexto de 64K reduce el coste frente a transformers puros con atencion completa.
+- Sistemas de agentes en investigación: apto para prototipado en entornos de laboratorio donde se necesita un modelo abierto Apache 2.0 con tool calling y razonamiento.
+- Traducción japonés-inglés dentro de flujos de trabajo de agentes: cubre la pareja de idiomas principal del modelo de forma directa.
+- Evaluación y benchmarking de arquitecturas híbridas Mamba-MoE: útil como referencia para comparar rendimiento y eficiencia en contextos largos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las evaluaciones se realizaron en una NVIDIA B200 (178 GB) por modelo, sin mensaje de sistema, pero no incluye tablas de resultados numericos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en BF16: aproximadamente 62 GB para los pesos (31,2B x 2 bytes).
-- Cabe en una GPU de 80 GB (por ejemplo A100 80GB o H100 80GB), pero solo quedan unos 10 GB para KV cache y activaciones, lo que limita la longitud de contexto y el numero de peticiones en paralelo.
-- GPU recomendadas: NVIDIA B200 (178 GB), usada por el autor para todas las evaluaciones; H100 80GB o A100 80GB con contexto reducido.
-- No cabe en GPU de consumo (RTX 4090 de 24 GB) en BF16; no se documentan cuantizaciones GGUF ni versiones de menor precision en la informacion disponible.
-- Despliegue: vLLM (`vllm serve` con `--max-model-len 65536`, `--reasoning-parser nemotron_v3`, `--enable-auto-tool-choice --tool-call-parser qwen3_coder`); compatible con transformers via `NemotronHForCausalLM`. No se documentan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Pesos BF16: ~62 GB (31,2B parametros × 2 bytes). Caben en una GPU de 80 GB, aunque solo dejan ~10 GB para KV cache y activaciones, lo que limita el contexto y las peticiones paralelas.
+- GPU recomendada por el autor: NVIDIA B200 (178 GB) para evaluaciones; funciona en una sola GPU de 80 GB (A100/H100) con contexto reducido.
+- Consumer GPU: no cabe en tarjetas de 24 GB (RTX 4090) en BF16 sin cuantización; no se han publicado cuantizaciones GGUF/4-bit.
+- Despliegue: vLLM (configuración recomendada en la model card), transformers. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Prompt de serve recomendado de vLLM:
+  `vllm serve third-intelligence/edama-petit-0.1-31b-a3b --max-model-len 65536 --reasoning-parser nemotron_v3 --enable-auto-tool-choice --tool-call-parser qwen3_coder`
+- Hyperparametros de muestreo recomendados: temperature 1.0, top_p 0.95, top_k 20, presence_penalty 0.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada. Como referencia estructural, el modelo sigue la arquitectura NVIDIA Nemotron 3 Nano, que seria el comparable directo en diseno (hibrido Mamba-2/atencion/MoE), pero no se aportan cifras de parametros, contexto ni benchmarks de ese modelo en la informacion disponible para establecer una comparativa cuantitativa.
+| Modelo | Parametros | Activos | Contexto | Licencia | Idiomas | Disponibilidad |
+|---|---|---|---|---|---|---|
+| edama-petit-0.1-31b-a3b | 31,2B | ~3,2B | 64K recomendado (262K max) | Apache 2.0 | Ja, En | Hugging Face, vLLM |
+| NVIDIA Nemotron 3 Nano (arquitectura de referencia) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible en esta informacion |
+| CyberAgent CALM3-22B (tokenizer de referencia) | 22B | No disponible | No disponible | No disponible | Ja, En | No disponible en esta informacion |
+| Otros MoE abiertos tipo Qwen3-30B-A3B | 30B aprox. | ~3B | 128K aprox. | Apache 2.0 | Multilingue | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| edama-petit-0.1-31b-a3b | 31,2B totales / ~3,2B activos | 64K recomendados (262.144 en config) | Apache 2.0 | Hugging Face, research preview |
-| NVIDIA Nemotron 3 Nano | no disponible | no disponible | no disponible | no disponible |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+Nota: los datos de los modelos comparables no han sido verificados en la informacion proporcionada y se listan solo como referencia de categoría.
 
 ## Limitaciones y advertencias
 
-- Research preview: no validado para produccion; el autor desaconseja su uso en decisiones que afecten a salud, seguridad, derechos o finanzas.
-- Riesgo de alucinacion no cuantificado; no se publican benchmarks que permitan estimarlo.
-- En problemas dificiles el modelo puede seguir razonando sin cerrar el bloque de pensamiento; se recomienda truncar a 32.768 tokens y forzar el cierre.
-- En tool calling el modelo a veces responde en texto plano en lugar de emitir `tool_calls`; se recomienda comprobar `msg.tool_calls` y proporcionar siempre `description` en cada funcion.
-- Contexto: aunque `max_position_embeddings` es 262.144, solo se ha verificado calidad y estabilidad hasta ~64K tokens; contextos mayores no estan soportados en esta preview.
-- Idiomas: cobertura principal japones e ingles; el rendimiento en otros idiomas no esta documentado.
-- El chat template anade un mensaje de sistema por defecto ("You are edama, a language model developed by Third Intelligence.") si no se proporciona uno; los resultados y la longitud del razonamiento pueden variar considerablemente segun el mensaje de sistema.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero la condicion de research preview limita su idoneidad para produccion.
-- No se documentan cuantizaciones alternativas (GGUF, AWQ, GPTQ), lo que dificulta el despliegue en hardware de menor VRAM.
+- No es apto para producción: es un research preview sin validación para decisiones que afecten a salud, seguridad, derechos o finanzas.
+- Contexto estable comprobado solo hasta ~64K tokens; ventanas mayores no están soportadas en esta versión pese a `max_position_embeddings` de 262.144.
+- Con problemas difíciles el modelo puede seguir generando razonamiento sin cerrar el bloque think; se recomienda forzar el cierre a los 32.768 tokens y dejar 4.096 tokens para la respuesta.
+- Tool calling no fiable en ocasiones: el modelo puede responder en texto plano en vez de emitir `tool_calls`; hay que comprobar y dar `description` a todas las funciones.
+- Idiomas limitados a japonés e inglés; no se ha documentado cobertura multilingüe amplia.
+- Riesgo de alucinación inherente a modelos de razonamiento entrenados con RL, sin datos publicados de mitigación.
+- Sesgos: no disponibles en la model card.
+- La licencia Apache 2.0 permite uso comercial, pero las advertencias de "research preview" limitan recomendaciones de producción.
+- Tamaño de repo de 62,4 GB; requiere almacenamiento y ancho de banda considerables.
+- No se han publicado benchmarks; la comparación con alternativas es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b
-- Paper de referencia de la arquitectura Nemotron 3 Nano (arxiv:2512.20848): https://arxiv.org/abs/2512.20848
-- Paper de referencia Mamba-2 (arxiv:2405.21060): https://arxiv.org/abs/2405.21060
+- Hugging Face: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b
+- Paper de referencia Nemotron 3 / arquitectura: arxiv:2405.21060 (mencionado en tags)
+- Paper de referencia adicional: arxiv:2512.20848 (mencionado en tags)
+- Tokenizer de referencia CALM3-22B: CyberAgent (no se proporciona URL directa en la información disponible)
+- Repositorio vLLM: no se proporciona URL directa en la información disponible

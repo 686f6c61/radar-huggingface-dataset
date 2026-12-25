@@ -2,106 +2,101 @@
 
 ## Resumen
 
-FutbolEye detector es un modelo de detección de objetos basado en la arquitectura YOLO26, desarrollado por FrankImLate como parte del proyecto FutbolEye. Su función es detectar jugadores, porteros, árbitros y el balón en grabaciones de fútbol retransmitidas por televisión, así como posibles puntos clave del campo. El modelo está pensado para integrarse en un pipeline que convierte clips cortos de retransmisiones en vídeo anotado, un radar de posiciones y un resumen textual.
+FutbolEye detector es un modelo de detección de objetos basado en YOLO26, desarrollado por el usuario FrankImLate, especializado en identificar jugadores, porteros, árbitros y el balón en grabaciones de fútbol broadcast. Forma parte del proyecto FutbolEye, una pipeline que transforma clips cortos de fútbol televisado en vídeo anotado y un resumen.
 
-El modelo se entrenó a partir de la variante `yolo26s.pt` sobre el conjunto de datos público `roboflow-jvuqo/football-players-detection-3zvbc` (versión 20), exportado en formato YOLO26 y con anotaciones bajo licencia CC BY 4.0. Es un modelo de tamaño pequeño (variante "s") orientado a inferencia en tiempo real sobre vídeo, con un rendimiento destacado en la detección de jugadores (mAP50 del 98,9 %) pero con margen de mejora en la detección del balón (recall del 63,3 %).
+El modelo resuelve la tarea de detección de entidades en escenas deportivas, distinguiendo cuatro clases (ball, goalkeeper, player y referee) sobre imágenes de 1280 píxeles. Se entrenó sobre la versión 20 del dataset público de Roboflow `football-players-detection-3zvbc`, exportado en formato YOLO26, con 100 épocas y un tamaño de lote de 16.
 
-Su relevancia actual radica en que demuestra un caso de uso aplicado de visión por computador en el dominio deportivo, con pesos publicados abiertamente bajo AGPL-3.0 y un pipeline reproducible. No obstante, su alcance es acotado: está diseñado exclusivamente para retransmisiones de fútbol y no se ha validado en otros contextos.
+Es relevante para desarrolladores que necesitan un detector especializado en fútbol con métricas públicas verificables (mAP50 de 90,7 % y mAP50-95 de 61,3 % en el split de test) y con pesos disponibles en Hugging Face bajo licencia AGPL-3.0. El autor lo orienta a uso de portfolio e investigación, y advierte explícitamente contra usos de apuestas o vigilancia de personas reales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 (variante small, `yolo26s.pt`) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (el modelo no procesa texto) |
+| Arquitectura | YOLO26 (base `yolo26s.pt`, Ultralytics) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (detección de objetos sobre imagen) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (modelo de visión; etiquetas de clase en inglés) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | pesos de Ultralytics (`.pt`), librería `ultralytics` |
-| Tamaño de imagen de entrenamiento | 1280 px |
-| Pipeline | object-detection |
-| Clases detectadas | ball, goalkeeper, player, referee |
-| Tamaño del repositorio | 0.0 GB (solo pesos) |
+| Formato de pesos | Ultralytics (`library_name: ultralytics`, repo de 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO26 en su variante small, una familia de detectores de objetos de una sola etapa orientada a inferencia en tiempo real. Se entrenó durante 100 épocas con parada temprana (paciencia de 20), tamaño de imagen de 1280 píxeles, tamaño de lote de 16, semilla 0 y probabilidad de volteo horizontal de 0,5. Los registros de entrenamiento se enviaron a Weights & Biases, que solo almacena métricas escalares sin subir imágenes del conjunto de datos.
+El modelo emplea la arquitectura YOLO26 en su variante `s`, una familia de detectores de objetos de una sola etapa del ecosistema Ultralytics. Se entrenó con tamaño de imagen 1280 durante 100 épocas, con parada temprana de paciencia 20, tamaño de lote 16, semilla 0 y probabilidad de flip horizontal de 0,5. El resultado es un detector de cuatro clases: ball, goalkeeper, player y referee.
 
-El conjunto de entrenamiento es la versión 20 del dataset `roboflow-jvuqo/football-players-detection-3zvbc`, exportado en formato `yolo26`. Los fotogramas provienen del DFL Bundesliga Data Shootout de Kaggle, cuyos datos están marcados como "Competition-Use Only"; la licencia CC BY 4.0 cubre las anotaciones pero no modifica los términos de esos fotogramas. El repositorio solo contiene los pesos, no las imágenes. No se documenta el uso de técnicas de aumento de datos más allá del volteo horizontal, ni de entrenamiento con refuerzo o ajuste fino adicional.
+Los datos de entrenamiento proceden de la versión 20 del dataset de Roboflow Universe `roboflow-jvuqo/football-players-detection-3zvbc`, exportado en formato YOLO26. Los fotogramas originales provienen del DFL Bundesliga Data Shootout de Kaggle, cuyo uso está marcado como "Competition-Use Only". La licencia CC BY 4.0 del dataset cubre las anotaciones, no las imágenes. No hay información sobre técnicas de aumentación adicionales más allá del flip horizontal, ni de procesos de RLHF o DPO (no aplicables a un detector).
 
 ## Capacidades
 
-- Detección de objetos en vídeo de fútbol retransmitido: jugadores, porteros, árbitros y balón.
-- Detección de puntos clave del campo (pitch keypoints), según la model card.
-- Inferencia sobre fotogramas individuales o secuencias de vídeo mediante la librería `ultralytics`.
-- Salida con cajas delimitadoras y etiquetas de clase para cada objeto detectado.
-- Integración en pipelines de análisis deportivo (anotación de vídeo, generación de radar de posiciones, resúmenes).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al ser un modelo de visión puro.
+- Detección de objetos en fotogramas de vídeo de fútbol broadcast.
+- Identificación de cuatro clases: `ball`, `goalkeeper`, `player` y `referee`.
+- Localización con cajas delimitadoras y puntuaciones de confianza.
+- Integración directa con la librería Ultralytics para inferencia y entrenamiento.
+- Uso como módulo de la pipeline FutbolEye para anotar vídeo y generar resúmenes.
+- Inferencia sobre imágenes fijas o secuencias de vídeo extraídas a 1280 píxeles de entrada.
 
 ## Casos de uso
 
-- Anotación automática de vídeo de fútbol: el modelo detecta jugadores, árbitros y balón en cada fotograma y permite superponer cajas y etiquetas sobre el vídeo original, generando clips anotados para análisis posterior.
-- Generación de radares de posición: a partir de las cajas detectadas y de los puntos clave del campo, se pueden proyectar las posiciones de los jugadores sobre un esquema táctico 2D, útil para visualizar la disposición de un equipo durante una jugada.
-- Análisis táctico y scouting amateur: con un mAP50 del 98,9 % en jugadores, el modelo es adecuado para extraer métricas de ocupación de espacios y movimiento de jugadores en clips de retransmisión, aunque las velocidades calculadas aguas abajo no están validadas.
-- Investigación en visión por computador deportiva: el modelo sirve como línea base reproducible para experimentos de detección de objetos en vídeo deportivo, con pesos abiertos y métricas publicadas sobre un split de test.
-- Procesamiento de clips para resúmenes automáticos: integrado en el pipeline FutbolEye, alimenta la generación de resúmenes textuales de jugadas a partir de las detecciones.
-- Detección de eventos puntuales (presencia del balón): aunque con un recall del 63,3 %, puede usarse para localizar fotogramas con balón en clips cortos, con la cautela de que se perderán detecciones en situaciones de oclusión o movimiento rápido.
-- Docencia y demostraciones de despliegue de modelos Ultralytics: el modelo ilustra el flujo completo de entrenamiento, evaluación y publicación de un detector YOLO en Hugging Face.
+- Análisis de grabaciones de fútbol amateur: el modelo permite etiquetar jugadores y árbitros en vídeo de clubes modestos, como hace la demo de FutbolEye con grabaciones de un club de categorías inferiores, aunque el autor advierte que no hay etiquetas para evaluar su precisión en ese dominio.
+- Generación de estadísticas de presencia en clips: sobre vídeos cortos de transmisión, la detección de ball y player permite cuantificar cuántos jugadores aparecen por fotograma y si el balón está visible, un paso previo a un resumen automático.
+- Investigación académica en visión por computador deportiva: con métricas públicas (mAP50 de 90,7 %, mAP50-95 de 61,3 %) y un split de test definido, sirve como línea base reproducible frente a otros detectores de la misma tarea.
+- Prototipado de portafolio técnico: un desarrollador puede cargar los pesos con Ultralytics y obtener bounding boxes sobre un clip en pocas líneas, lo que resulta adecuado para demostraciones de portfolio tal como indica el autor.
+- Etiquetado asistido de nuevos datasets de fútbol: las cajas generadas sirven como propuesta inicial para anotadores humanos, con la salvedad de la baja recall del balón (63,3 %) y de que la precisión sobre kits o iluminación poco frecuentes puede degradarse.
+- Análisis de ángulos de cámara y planos de transmisión: comparando la tasa de detección de player, referee y goalkeeper entre planes (cámara aérea, plano medio, repetición), se puede estudiar qué planos dificultan la detección.
+- Monitorización en tiempo real de partidos propios: al ser un detector YOLO, puede ejecutarse en GPU consumer, lo que permite montar un pipeline local de publicación de resúmenes automáticos; el autor excluye explícitamente su uso para apuestas o vigilancia de personas.
 
 ## Benchmarks y rendimiento
 
-Los resultados provienen del split de test reservado del dataset de entrenamiento.
+Datos tomados del split de test retenido del dataset:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | mAP50 | 90,7 % |
 | mAP50-95 | 61,3 % |
 | Recall del balón | 63,3 % |
 
-| Clase | mAP50 | mAP50-95 | Precisión | Recall |
+| Clase | mAP50 | mAP50-95 | Precision | Recall |
 |---|---|---|---|---|
 | ball | 72,0 % | 31,5 % | 88,4 % | 63,3 % |
 | goalkeeper | 93,1 % | 69,3 % | 91,4 % | 89,5 % |
 | player | 98,9 % | 76,5 % | 96,9 % | 98,6 % |
 | referee | 98,7 % | 67,8 % | 91,5 % | 96,4 % |
 
-No se han publicado resultados comparativos con otros modelos en la información disponible.
+No se publican comparativas frente a otros modelos en la ficha del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; al tratarse de una variante small de YOLO26 con entrada de 1280 px, es esperable que quepa en GPUs de consumo, aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: no disponible. Por el tamaño de la variante small, cabría esperar funcionamiento en GPUs de consumo como RTX 3060 o superiores, pero no está confirmado en la documentación.
-- Cabe en GPU de consumo: probablemente sí, sin datos oficiales que lo confirmen.
-- Opciones de despliegue: librería `ultralytics` (PyTorch); no se documentan exportaciones a ONNX, TensorRT, OpenVINO ni otros formatos.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la información del modelo. Al tratarse de una variante `s` de YOLO a 1280 píxeles, la memoria necesaria es moderada y cabe previsiblemente en GPU consumer, pero no hay cifras confirmadas.
+- GPU recomendadas: no disponibles. El uso típico de Ultralytics admite GPU con soporte CUDA; GPU datacenter como A100 o H100 no aportan ventaja señalada en la información.
+- Cabe en GPU consumer: no confirmado de forma explícita; el modelo no cuantifica sus requisitos.
+- Opciones de despliegue: Ultralytics como librería principal (`library_name: ultralytics`), exportación a formatos compatibles con Ultralytics (no se especifican formatos concretos). No se menciona soporte verificado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada. Como referencia cualitativa, la familia YOLO (YOLOv8, YOLO11, YOLO26) comparte el mismo enfoque de detección en una etapa, pero no se han publicado comparativas numéricas en esta ficha. Otros detectores específicos de fútbol disponibles en Roboflow Universe o Hugging Face podrían ser alternativas, pero no se dispone de sus métricas para comparar.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Familia | Clases | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FutbolEye detector (YOLO26s) | no disponible | no aplica | mAP50 90,7 % | AGPL-3.0 | Hugging Face |
-| Alternativas YOLO genéricas | no disponible | no aplica | no disponible | AGPL-3.0 (Ultralytics) | Hugging Face / Ultralytics |
-| Otros detectores de fútbol | no disponible | no aplica | no disponible | variable | Roboflow Universe |
+| FutbolEye detector (FrankImLate/detector) | YOLO26s | ball, goalkeeper, player, referee | imagen 1280 px | AGPL-3.0 | Hugging Face, 289 descargas |
+| Otros modelos de detección de jugadores en HF | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Detector genérico COCO (YOLO26s base) | YOLO26s | 80 clases COCO (incluye person y sports ball) | imagen | AGPL-3.0 | Ultralytics |
+
+El dataset público `roboflow-jvuqo/football-players-detection-3zvbc` y la variante base `yolo26s.pt` son referencias directas para replicar el entrenamiento; no se dispone de comparativas de rendimiento publicadas por el autor.
 
 ## Limitaciones y advertencias
 
-- Solo se ha validado en retransmisiones de fútbol; no se probaron configuraciones de cámara tácticas ni amateur.
-- El conjunto de datos es pequeño, por lo que equipaciones poco frecuentes, condiciones de iluminación adversas y ángulos de cámara inusuales pueden degradar el rendimiento.
-- No existe verdad de referencia para la velocidad, por lo que las velocidades calculadas aguas abajo son estimaciones no validadas.
-- El recall del balón es bajo (63,3 %), lo que limita su uso en aplicaciones que dependan de la detección fiable del balón en todos los fotogramas.
-- La licencia AGPL-3.0 de Ultralytics implica que, si el modelo se ejecuta en un servicio en red, se debe ofrecer el código fuente de ese servicio a sus usuarios.
-- Los fotogramas de entrenamiento provienen de un dataset de Kaggle marcado como "Competition-Use Only"; la licencia CC BY 4.0 solo cubre las anotaciones, no las imágenes.
-- Uso previsto limitado a portfolio e investigación; el autor desaconseja explícitamente su uso para apuestas, vigilancia de jugadores o toma de decisiones sobre personas reales.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en la detección, especialmente en la clase balón.
-- No se documentan sesgos específicos más allá de los derivados de la composición del dataset de entrenamiento.
+- Las métricas del modelo solo cubren fotogramas de fútbol broadcast. La demo de FutbolEye se ejecuta sobre grabaciones de un club de categorías inferiores, pero no hay etiquetas para medir la precisión en ese dominio.
+- El balón es la clase más débil: recall de 63,3 % en test y mAP50-95 de 31,5 %. El autor advierte de que la caja del balón con mayor confianza en un fotograma suele ser un zapato brillante.
+- El dataset es pequeño, por lo que equipaciones poco frecuentes, condiciones de iluminación inusuales y ángulos de cámara atípicos pueden resolverse mal.
+- Licencia AGPL-3.0: si se usa en un servicio en red, la licencia obliga a ofrecer el código fuente de ese servicio a sus usuarios.
+- Los fotogramas originales del dataset provienen del DFL Bundesliga Data Shootout, marcado "Competition-Use Only"; la licencia CC BY 4.0 solo cubre las anotaciones, no las imágenes. El repositorio contiene únicamente los pesos.
+- Uso prohibido por el autor: apuestas deportivas, vigilancia de jugadores y decisiones sobre personas reales.
+- No hay información sobre cuantización, latencia ni idiomas; el modelo no procesa texto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FrankImLate/detector
-- Repositorio del proyecto FutbolEye: https://github.com/francoMarini/futbol-eye
-- Dataset de entrenamiento: https://universe.roboflow.com/roboflow-jvuqo/football-players-detection-3zvbc
-- DFL Bundesliga Data Shootout (Kaggle): no disponible como enlace directo en la información proporcionada
+- Modelo en Hugging Face: https://huggingface.co/FrankImLate/detector
+- Proyecto FutbolEye: https://github.com/francoMarini/futbol-eye
+- Dataset de Roboflow: `roboflow-jvuqo/football-players-detection-3zvbc` (versión 20)
+- DFL Bundesliga Data Shootout en Kaggle: https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout
+- Ultralytics (framework): https://github.com/ultralytics/ultralytics

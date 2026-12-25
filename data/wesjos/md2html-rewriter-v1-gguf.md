@@ -2,100 +2,104 @@
 
 ## Resumen
 
-MD2HTML-rewriter-v1-GGUF es la version cuantizada en formato GGUF de wesjos/MD2HTML-rewriter-v1, un ajuste fino de Qwen3.5-4B desarrollado por el usuario wesjos. Su tarea es muy concreta: recibe como entrada una pregunta del usuario junto con la respuesta en texto plano de un asistente y devuelve un unico fragmento HTML semantico (`<div class="ai-view">…</div>`) que re-renderiza esa respuesta como una tarjeta visual, preservando hechos, numeros, formulas, tablas, listas y codigo sin anadir ni eliminar informacion.
+MD2HTML-rewriter-v1-GGUF es la version cuantizada en formato GGUF de MD2HTML-rewriter-v1, un ajuste fino de Qwen3.5-4B desarrollado por el usuario wesjos. Su tarea es acotada y poco convencional: re-renderizar la respuesta en texto plano de un asistente como un unico fragmento HTML semantico (un `<div class="ai-view">…</div>`), sin anadir ni eliminar informacion. El modelo recibe la pregunta del usuario y la respuesta original, y devuelve solo marcado HTML.
 
-El modelo tiene 4.205.751.296 parametros (etiqueta 4.2B), arquitectura Qwen3.5 con 32 bloques y dimension oculta de 2560, y un contexto nativo de 262.144 tokens. El repo ofrece dos cuantizaciones: Q4_K_M (2,55 GiB) y Q8_0 (4,17 GiB), ambas generadas con Unsloth y compatibles con llama.cpp mediante la arquitectura `qwen35`.
+La relevancia practica reside en que permite integrar una capa de presentacion basada en HTML en interfaces de chat como Hermes, Open WebUI u OpenCode, sustituyendo el Markdown nativo por tarjetas HTML con clases como `.card`, `.callout` o `.summary` que el desarrollador puede estilizar con su propio CSS. Al estar disponible en GGUF, se ejecuta con llama.cpp en hardware de consumo.
 
-Es relevante porque aborda un problema practico de producto: convertir respuestas de LLM en interfaces HTML estructuradas sin un pipeline de renderizado aparte. Se distribuye bajo licencia Apache 2.0, con soporte de ingles y chino, y el chat template de Qwen3.5 va embebido en los ficheros GGUF.
+La arquitectura heredada es Qwen3.5 (identificador `qwen35`), con 4.205.751.296 parametros totales segun los metadatos del Hub, 32 bloques, dimension oculta de 2560 y una ventana de contexto nativa de 262.144 tokens. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (transformer denso, `general.architecture = qwen35`), 32 bloques, hidden 2560 |
-| Parametros totales | 4.205.751.296 (4.2B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens (nativo, `qwen35.context_length`) |
-| Tipos de cuantizacion | Q4_K_M (2,55 GiB), Q8_0 (4,17 GiB) |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors bf16 (3 shards, 8,46 GiB) |
+| Arquitectura | Transformer Qwen3.5 (`general.architecture = qwen35`), 32 bloques, hidden 2560, 378 tensores |
+| Parametros totales | 4.205.751.296 (etiqueta de tamano: 4.2B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 262.144 tokens nativos (`qwen35.context_length`) |
+| Tipos de cuantizacion | Q4_K_M (2,55 GiB) y Q8_0 (4,17 GiB) |
+| Idiomas soportados | Ingles y chino (en, zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base dispone de safetensors bf16 en 3 shards, 8,46 GiB |
+| Tamano del repo | 7,2 GB |
+| Descargas | 1376 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y se entrena en dos fases. La primera es un SFT de ajuste completo sobre 2.464 filas con tope de secuencia de 8192, batch global 32, learning rate 1e-5 con decaimiento coseno hasta 1e-6, weight decay 0.1 y optimizador Adafactor; se selecciona el checkpoint del paso 60 (epoca 0,78), con perdida de validacion de 0,0368 y de entrenamiento aproximada de 0,021. La segunda fase es GRPO con LoRA r16, alpha 32 y base cuantizada a 4 bits, group size 4, batch 4, learning rate 1e-5 coseno, beta 0.04, temperatura 1.0, top_p 0.95 y maximo de 3072 tokens de completion; se detiene en el paso 390 de 500 y los pesos se fusionan desde el checkpoint 350.
+El modelo es un ajuste fino de Qwen3.5-4B según la model card. No se ha entrenado desde cero: segun la informacion disponible, el checkpoint derivado es la combinacion de una etapa SFT-60 seguida de un entrenamiento con GRPO (checkpoint-350), y los pesos GGUF son una cuantizacion de ese checkpoint, no un reentrenamiento. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo DPO o RLHF adicional.
 
-Las recompensas del GRPO las proporciona StartLux-Decision-v1.1-9B con puntuacion sobre 4 y peso igual para dos senales: `reward_info`, que mide la retencion de informacion comparando la respuesta original con el texto plano de la tarjeta renderizada, y `reward_visual`, que evalua la estetica de una captura de pagina completa de 940 px de la tarjeta. Un formato invalido anula ambas recompensas. La media de recompensa en la ventana de entrenamiento pasa de 1,467 (pasos 1-50) a un pico de 1,569 (251-300) y baja a 1,499 (351-390), con KL estable en 0,003-0,004.
-
-El dataset consta de unas 2.610 tuplas `(user_prompt, assistant_answer, html)`, con 2.481 de entrenamiento y 129 de validacion estratificadas por subconjunto (gsm8k, code, lima, zh). La entrada no es una pregunta suelta: el chat template embebido admite dos formas, el par plegado (mensajes de usuario y asistente colapsados en etiquetas `user_prompt` y `assistant_answer`) o la forma larga con ambas etiquetas en un unico mensaje de usuario, insertando el system prompt de entrenamiento y con `enable_thinking` a False por defecto.
+Un elemento tecnico distintivo es la plantilla de chat modificada. El system prompt integrado instruye al modelo como "HTML card renderer" y define un formato de entrada con las etiquetas `<user_prompt>` y `<assistant_answer>`: la primera aporta contexto y nunca debe responderse; la segunda es el texto que hay que re-renderizar. Las reglas exigen fidelidad de contenido total (conservar cada dato, numero, formula, fila de tabla, elemento de lista y bloque de codigo), mantener el idioma de la respuesta original, emitir unicamente el fragmento HTML sin vallas Markdown ni comentarios y usar etiquetas bien formadas y balanceadas. La plantilla incrusta tambien etiquetas think, de modo que el modelo emite el HTML dentro de esa estructura y por defecto con `enable_thinking` a False. La plantilla es byte a byte identica a `chat_template.jinja` del repositorio base.
 
 ## Capacidades
 
-- Re-renderizado de texto a HTML semantico: genera un unico fragmento `<div class="ai-view">…</div>` a partir de una pregunta y una respuesta en texto plano.
-- Preservacion de contenido: mantiene hechos, numeros, formulas, tablas, listas y bloques de codigo sin anadir ni eliminar elementos.
-- Soporte bilingue: ingles y chino, con ejemplos en la model card para ambos idiomas.
-- Generacion directa de HTML sin modo de razonamiento (thinking desactivado por defecto).
-- Compatible con la API conversacional de llama.cpp y con endpoints compatibles con OpenAI (`/v1/chat/completions`).
-- No incluye vision: el GGUF es solo texto y no se distribuye proyector `mmproj`.
-- No se documenta soporte de tool calling ni de agentes multi-paso.
+- Re-renderizado de texto plano a HTML semantico: convierte la respuesta de un asistente en un unico fragmento `<div class="ai-view">…</div>` para su insercion en una interfaz web.
+- Fidelidad de contenido: conserva hechos, cifras, formulas, filas de tablas, elementos de lista y bloques de codigo segun las reglas de la plantilla.
+- Deteccion del idioma de salida: el modelo responde en el mismo idioma que la respuesta original (en y zh en la informacion disponible).
+- Uso como paso intermedio de un pipeline de dos modelos: un LLM generador responde en texto plano y este modelo actua como capa de presentacion.
+- Conversacional: el pipeline del Hub es `text-generation` y la biblioteca `llama.cpp`.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` figura entre los tags del repositorio.
+- No dispone de capacidades de vision en el GGUF: no se distribuye proyector `mmproj` y la torre de vision del modelo padre es la original de Qwen3.5-4B.
+- No se documentan capacidades de tool calling, function calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Renderizado de respuestas en interfaces de chat: el modelo recibe la respuesta en texto plano de un LLM y devuelve una tarjeta HTML lista para insertar en el frontend, con estilos propios del cliente (`.ai-view`, `.card`, `.callout`, `.summary`).
-- Generacion de documentacion tecnica: convierte explicaciones con tablas, listas y formulas en fragmentos HTML estructurados para wikis o portales internos.
-- Respuestas matematicas y cientificas: preserva formulas y pasos intermedios en tarjetas legibles, util en asistentes educativos en ingles y chino.
-- Presentacion de codigo en portales de desarrolladores: mantiene bloques de codigo y listas de parametros en HTML semantico sin post-procesado adicional.
-- Integracion en pipelines de llama.cpp: se sirve con `llama-server --jinja` y se consume desde clientes compatibles con OpenAI, con decodificacion greedy (`temperature: 0`) para resultados deterministas.
-- Prototipado de asistentes bilingues en/zh: el soporte nativo de ambos idiomas cubre casos de atencion en chino e ingles con el mismo modelo.
-- Evaluacion de calidad de renderizado: el modelo puede usarse como base para medir retencion de informacion entre respuesta original y tarjeta generada en experimentos internos.
+- Interfaz de chat en Open WebUI u Hermes: se envia la pregunta y la respuesta del LLM generador en el sobre `<user_prompt>`/`<assistant_answer>`, y el modelo devuelve una tarjeta HTML que la interfaz inserta directamente. Es adecuado porque el modo por defecto emite HTML sin razonamiento intermedio, lo que reduce latencia de presentacion.
+- Generacion de informes con tablas y listas: las respuestas largas de un analisis, con tablas comparativas y enumeraciones, se convierten en HTML con clases `.card`, `.callout` y `.summary` que el frontend puede estilizar sin parsear Markdown.
+- Exportacion de respuestas a documentos web: se puede usar como fase final de un pipeline de generacion de articulos o documentacion, produciendo fragmentos HTML listos para incrustar en una pagina existente con una hoja de estilos propia.
+- Presentacion de explicaciones didacticas: preguntas tipo "que es GNU" o explicaciones sobre ResNet, tal como aparecen en las capturas de demostracion del repositorio, se transforman en tarjetas con callouts y destacados sin alterar el contenido tecnico.
+- Integracion en un agente de codigo: como el modelo conserva bloques de codigo y numeros de una respuesta original, puede re-renderizar salidas de un asistente de programacion en paneles HTML con sintaxis semantica y bloques diferenciados.
+- Normalizacion de salidas heterogeneas: si un backend produce respuestas mezclando Markdown y HTML, este modelo las homogeneiza a un unico fragmento HTML bien formado, lo que simplifica el saneamiento y el renderizado en el cliente.
+- Prototipado rapido en hardware de consumo: con 2,55 GiB en Q4_K_M puede ejecutarse en una GPU de gama media o en CPU mediante llama.cpp para pruebas de interfaz con volumen bajo.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden al modelo padre y se evaluan sobre una validacion reservada de 16 prompts estratificados (gsm8k 4, code 4, lima 4, zh 4), con el checkpoint SFT-60 como linea base.
+Los resultados son los del modelo padre, evaluados sobre un conjunto de validacion reservado de 16 prompts estratificados (gsm8k 4, codigo 4, lima 4, chino 4). La linea base es el checkpoint SFT-60.
 
-| Protocolo | SFT-60 base | MD2HTML-rewriter-v1 | Delta |
+| Protocolo | SFT-60 base | MD2HTML-rewriter-v1 | Diferencia |
 |---|---|---|---|
-| Greedy (T=0), score /8 | 6,267 (gate 15/16) | 6,249 (gate 16/16) | -0,018 (no significativo) |
-| Muestreo T=1.0, G=4 (64 muestras), normalizado 0-2 | 1,400 | 1,440 | +0,040, t pareado 0,70, IC 95% [-0,083; +0,163] (no significativo) |
+| Decodificacion voraz (T=0), puntuacion sobre 8 | 6,267 (gate 15/16) | 6,249 (gate 16/16) | -0,018 (no significativa) |
+| Muestreo T=1,0, G=4 (64 muestras), normalizado 0-2 | 1,400 | 1,440 | +0,040, t pareado 0,70, IC 95% [-0,083, +0,163] (no significativa) |
 
-El autor indica que la etapa de RL produjo mejoras pequenas y no estadisticamente significativas en esta validacion reducida; la unica mejora clara es la correccion de una tarjeta con `<div>` desbalanceado (gate de formato de 15/16 a 16/16). No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+El autor reconoce que la etapa de RL produjo ganancias pequenas y no estadisticamente significativas en ese pequeno holdout; el unico resultado claro que se menciona en la model card es el gate de 16/16 frente a 15/16 en decodificacion voraz. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2,6-3 GiB para Q4_K_M y 4,2-4,5 GiB para Q8_0, mas la memoria de la cache KV segun la longitud de contexto utilizada.
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM es suficiente para Q4_K_M; Q8_0 requiere 6 GB o mas. Para contextos largos cercanos a 262.144 tokens se necesita una GPU con mucha mas memoria (A100, H100 o configuraciones multi-GPU).
-- Cabe en GPU consumer: si, en tarjetas como RTX 3060 12 GB, RTX 4070, RTX 4090 o equivalentes.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), con soporte de arquitectura `LLM_ARCH_QWEN35` en master; tambien es posible usar el modelo base en safetensors con transformers. No se documenta compatibilidad con vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Requisito de cliente: `--jinja` para activar el chat template embebido.
+- VRAM estimada: aproximadamente 2,6 GiB para Q4_K_M (fichero de 2,55 GiB) y aproximadamente 4,2 GiB para Q8_0 (fichero de 4,17 GiB), mas el espacio del contexto KV cache.
+- Cabe en GPU de consumo: si, en ambas cuantizaciones, tanto en tarjetas de 6-8 GB como en superiores; Q4_K_M es la opcion para equipos mas ajustados.
+- GPU recomendadas: no hay recomendaciones especificas publicadas; por tamano, cualquier GPU consumer con 8 GB o mas es suficiente para Q8_0, y con 4-6 GB para Q4_K_M. Se puede ejecutar tambien en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (`llama-server` o `llama-cli` con `--jinja` y la arquitectura `LLM_ARCH_QWEN35`), compatible con los formatos de etiqueta del Hub (`-hf wesjos/MD2HTML-rewriter-v1-GGUF:Q8_0`), y servidor compatible con la API de vLLM/OpenAI en `/v1/chat/completions` segun los ejemplos de la model card. No se ha informado de soporte para Ollama ni para TGI.
+- Latencia y throughput: no disponibles.
+- Para cargar el modelo es necesaria una version de llama.cpp que reconozca `LLM_ARCH_QWEN35`; la model card indica que la rama master actual lo hace.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MD2HTML-rewriter-v1-GGUF | 4,2B | 262.144 | Texto a HTML semantico | apache-2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4,2B | 262.144 | Generacion de texto general, vision | no disponible en la informacion | safetensors en Hugging Face |
-| wesjos/MD2HTML-rewriter-v1 (padre) | 4,2B | 262.144 | Texto a HTML semantico | apache-2.0 | safetensors bf16 (3 shards, 8,46 GiB) |
+No dispone de datos de benchmarks propios del modelo que permitan una comparativa cifrada. Por arquitectura y tamano, los modelos mas cercanos serian los propios Qwen3.5 de tamano similar (no disponibles como referencia en la informacion proporcionada) y el checkpoint base del que deriva. La model card cita como motivacion los ajustes finos previos del autor que respondian directamente en HTML, pero no aporta datos de esos modelos.
 
-No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
+|---|---|---|---|---|
+| MD2HTML-rewriter-v1-GGUF | 4,2B | 262.144 | Re-renderizado texto a HTML | Apache 2.0 |
+| MD2HTML-rewriter-v1 (base bf16) | 4,2B | 262.144 | Identico, pesos sin cuantizar | Apache 2.0 |
+| Qwen3.5-4B original | 4,2B | 262.144 | Modelo generalista multilingue (segun arquitectura heredada) | no disponible en la informacion |
+| Ajustes finos previos del autor con salida HTML | no disponible | no disponible | Responder en HTML, con perdida de tokens e "inteligencia" segun el autor | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; al derivar de Qwen3.5-4B hereda los sesgos del modelo base.
-- Riesgo de alucinacion: el entrenamiento penaliza la adicion de informacion (`reward_info`), pero no hay garantia formal de fidelidad; conviene validar el HTML generado en produccion.
-- Idiomas: solo ingles y chino; no se documenta soporte para castellano ni otros idiomas.
-- Formato de salida: el modelo emite solo marcado HTML; el CSS de las clases `.ai-view`, `.card`, `.callout` y `.summary` debe aportarlo el cliente.
-- Contexto: aunque el contexto nativo es de 262.144 tokens, el entrenamiento uso un tope de secuencia de 8192, por lo que el comportamiento en entradas muy largas no esta validado.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B puede tener condiciones adicionales que deben revisarse en su repositorio.
-- Calidad: el autor describe el modelo como una linea base v1, con mejoras de RL no significativas estadisticamente; no debe presentarse como una mejora sustancial sobre el checkpoint SFT.
-- Vision: el GGUF no incluye proyector multimodal; el modelo solo procesa texto.
-- Encaje en llama.cpp: requiere una version que conozca la arquitectura `qwen35` (master actual la soporta); versiones antiguas no cargaran los ficheros.
+- Sesgos: no se documentan sesgos conocidos especificos; al ser un ajuste de un modelo base con datos de entrenamiento no detallados, los sesgos del modelo original pueden persistir.
+- Alucinacion: el modelo esta instruido para no anadir ni eliminar contenido, pero no hay garantia mecanica de fidelidad; las evaluaciones disponibles se basan en 16 prompts, una muestra muy pequena.
+- Limitaciones de idioma: solo se declaran ingles y chino; no se garantiza el rendimiento en castellano u otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B, cuya licencia no figura en la informacion proporcionada.
+- El modelo no responde preguntas: si se le pasa una pregunta sin el sobre `<assistant_answer>`, no es su tarea y no se ha evaluado ese uso.
+- Salida solo de marcado: no incluye CSS; las clases `.ai-view`, `.card`, `.callout` y `.summary` dependen de la hoja de estilos del consumidor. Todo el HTML generado debe saneatizarse antes de insertarlo en un frontend publico.
+- Es text-only: no hay proyector multimodal en el GGUF.
+- La plantilla de chat modificada es imprescindible: sin `--jinja` o sin aplicar el sobre de entrada, el comportamiento no esta garantizado.
+- El autor indica que la decodificacion recomendada es voraz (`temperature: 0`), coherente con la evaluacion.
+- Soporte de arquitectura: requiere una build reciente de llama.cpp con `LLM_ARCH_QWEN35`; versiones antiguas no podran cargar el modelo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/wesjos/MD2HTML-rewriter-v1-GGUF
-- Modelo base en safetensors: https://huggingface.co/wesjos/MD2HTML-rewriter-v1
+- Repositorio base (bf16 safetensors): https://huggingface.co/wesjos/MD2HTML-rewriter-v1
 - Fichero Q4_K_M: https://huggingface.co/wesjos/MD2HTML-rewriter-v1-GGUF/resolve/main/MD2HTML-rewriter-v1.Q4_K_M.gguf
 - Fichero Q8_0: https://huggingface.co/wesjos/MD2HTML-rewriter-v1-GGUF/resolve/main/MD2HTML-rewriter-v1.Q8_0.gguf
-- Demo en ingles (GNU): https://huggingface.co/wesjos/MD2HTML-rewriter-v1-GGUF/resolve/main/demo/en_gnu.png
-- Demo en chino (Minecraft): https://huggingface.co/wesjos/MD2HTML-rewriter-v1-GGUF/resolve/main/demo/zh_minecraft.png
+- Demo en ingles ("what is GNU"): https://huggingface.co/wesjos/MD2HTML-rewriter-v1-GGUF/resolve/main/demo/en_gnu.png
+- Demo en chino ("por que Minecraft usa Java"): https://huggingface.co/wesjos/MD2HTML-rewriter-v1-GGUF/resolve/main/demo/zh_minecraft.png

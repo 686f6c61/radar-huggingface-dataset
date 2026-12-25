@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 95,
+  "downloads_30d": 109,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -94,11 +94,5 @@
       "value": 60.08
     }
   ],
-  "sources": [
-    {
-      "title": "Best Crypto Bridges for Cross-Chain Transactions in 2026 (UPDATED)",
-      "url": "https://coindoo.com/best-crypto-bridges/",
-      "snippet": "Jan 27, 2025 · Explore the top crypto bridges for seamless cross-chain transactions. Discover the tools to connect blockchains …"
-    }
-  ]
+  "sources": []
 }

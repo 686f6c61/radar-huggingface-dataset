@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Modelo especializado en astronomía de radio publicado por el autor independiente ambitionmagician (Dr. Brent Allen Jensen, Radical Blueprinting Research). Se trata de un ajuste (adapter fusionado) del modelo base HuggingFaceTB/SmolLM3-3B-Base, cuantizado a GGUF Q4_K_M, orientado a responder preguntas en inglés sobre radiotelescopios, interferómetros, espectro radioeléctrico, púlsares, cuásares, fondo cósmico de microondas y SETI.
+`ambitionmagician/drbrentallenjensen-radio-astronomy` es un modelo especializado en radioastronomía publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se construye a partir del modelo base `HuggingFaceTB/SmolLM3-3B-Base` (3.075.098.624 parámetros), sobre el que se fusiona un adaptador especializado y se distribuye en formato GGUF cuantizado Q4_K_M.
 
-El modelo se presenta como una demo gratuita de un producto comercial más amplio ("Pro kits" con biblioteca de referencia consultable). Su propuesta diferencial es el funcionamiento completamente offline en hardware modesto (el fichero GGUF ocupa unos 1,9 GB), sin dependencia de la nube ni de cuentas de usuario. La licencia es Apache-2.0 y el idioma declarado es únicamente inglés.
+El modelo responde en inglés a preguntas sobre radiotelescopios e interferómetros, antenas y receptores, espectro y líneas espectrales, púlsares, cuásares, fondo cósmico de microondas, SETI y metodología de observación radioastronómica. Su propuesta es ejecutarse totalmente offline en hardware convencional sin dependencia de la nube.
 
-La relevancia actual es limitada: se trata de un modelo de nicho, con 0 descargas y 0 likes en el momento de la consulta, y el propio autor advierte que es un modelo pequeño que "puede ser fluido y estar equivocado". Los datos de evaluación se limitan a un examen sintético interno de 160 preguntas.
+Es relevante ahora porque el autor publica una métrica de evaluación verificable (un examen retenido de 160 preguntas con F1 medio de 0,3340 frente a 0,2056 del modelo base, delta +0,1284), aunque el propio autor aclara que la mejora se demuestra sobre una distribución sintética y no implica dominio del tema en el mundo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B-Base) |
-| Parametros totales | 3.075.098.624 (≈3,08 B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (modelo derivado de SmolLM3-3B-Base; no se detalla en la model card) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tambien disponible el modelo base en safetensors en el Hub) |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
+| Modelo base | HuggingFaceTB/SmolLM3-3B-Base |
+| Libreria | gguf |
+| Tamano del repo | 1,9 GB |
+| Tag de tarea | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB.SmolLM3-3B-Base, un transformer decoder-only de 3.075.098.624 parámetros. Sobre esa base, el autor fusiona un adapter especializado en astronomía de radio y publica el resultado cuantizado en GGUF Q4_K_M (aproximadamente 1,9 GB). No se detalla en la información disponible la arquitectura interna (número de capas, cabezas de atención, tipo de atención, posición de embeddings) ni la longitud de contexto nativa de SmolLM3-3B-Base.
+No se detalla la arquitectura interna del modelo en la información disponible. La ficha del autor indica que el modelo parte de `HuggingFaceTB/SmolLM3-3B-Base` (3.075.098.624 parámetros), al que se fusiona un adaptador especializado en el dominio de radioastronomía, y que el resultado se cuantiza a GGUF Q4_K_M.
 
-El entrenamiento del adapter se realizó, según el autor, con un conjunto variado de preguntas y respuestas sintéticas (no drills con plantilla). El autor declara que el pre-entrenamiento permaneció congelado y que midió fugas de datos: 0/0 de coincidencia literal y un Jaccard máximo de 4-gramas de prompt de 0,12. No se especifica el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documenta ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.).
+El conjunto de ajuste se describe como "Q&A sintético variado", no como ejercicios plantillados. El autor declara evaluar el modelo sobre un examen retenido de 160 preguntas de radioastronomía con un F1 medio de token-set de 0,3340 frente a 0,2056 del base (delta +0,1284), con un umbral fijado en delta >= +0,05. Se reporta también ausencia de fuga literal de datos (0/0) y un máximo de Jaccard de 4-gramas de prompt de 0,12. No se mencionan RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre temas de astronomía de radio: radiotelescopios, interferómetros, antenas, receptores, espectro radioeléctrico y líneas espectrales, púlsares, cuásares, fondo cósmico de microondas y SETI.
-- Explicación de conceptos a distintos niveles de profundidad (explicación sencilla, comparación de opciones, ejemplos resueltos).
-- Resolución de cálculos conceptuales de frecuencia, longitud de onda, resolución y sensibilidad (según declara el autor, sin garantía de exactitud).
-- Generación de preguntas tipo examen y modo de repaso ("quiz") para estudio.
-- Funcionamiento offline: no requiere conexión a internet ni cuenta de usuario.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no; solo inglés.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto en inglés orientada a preguntas técnicas de radioastronomía.
+- Explicación de conceptos: funcionamiento de un radiotelescopio, comparación entre observación con plato único e interferometría.
+- Resolución de cálculos conceptuales de frecuencia, longitud de onda, resolución y sensibilidad.
+- Apoyo al estudio: petición de explicaciones simplificadas, comparación de opciones, recorrido de ejercicios resueltos y cuestionarios de repaso.
+- Uso offline: el modelo está diseñado para ejecutarse sin conexión, en el campo o en entornos sin red.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso estructurado, modo "thinking" ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Estudio y repaso de asignaturas de radioastronomía: el modelo puede generar preguntas tipo examen y explicar conceptos como la síntesis de apertura o la relación entre frecuencia y resolución angular, útil para estudiantes que preparan exámenes sin conexión.
-- Consulta de campo en observatorios o zonas remotas: al ejecutarse offline con Ollama o llama.cpp, permite resolver dudas sobre configuración de antenas o interpretación de espectros donde no hay cobertura de red.
-- Preparación de preguntas para un astrónomo profesional: el modelo ayuda a formular preguntas mejor planteadas antes de contactar con expertos, tal como sugiere el autor.
-- Comparación de técnicas de observación: peticiones del tipo "compara observaciones con antena única frente a interferómetro" para obtener una síntesis inicial de ventajas e inconvenientes.
-- Apoyo a la docencia y divulgación: generación de explicaciones introductorias sobre púlsares, cuásares o el fondo cósmico de microondas para materiales didácticos, siempre con verificación posterior frente a fuentes primarias.
-- Prototipado de asistentes de nicho en local: como demo de cómo fusionar un adapter especializado sobre SmolLM3-3B-Base y servir el resultado en GGUF, sirve de plantilla para experimentos similares de especialización de dominio.
-- Primer borrador de guiones o notas técnicas: redacción de resúmenes divulgativos sobre SETI o líneas espectrales que luego se revisan con documentación de observatorios.
+- Estudio universitario de radioastronomía: servir como tutor de repaso que explica conceptos de interferometría y sensibilidad con preguntas encadenadas y ejemplos resueltos.
+- Preparación de exámenes: generar cuestionarios de práctica y pedir comparativas entre observaciones de plato único y de interferómetro.
+- Formación de preguntas para especialistas: refinar las dudas antes de consultar a un astrónomo o a la документаción de un observatorio.
+- Trabajo de campo sin conectividad: consulta en el emplazamiento de la antena o durante viajes donde no hay acceso a internet.
+- Cálculos preliminares de frecuencia, longitud de onda y resolución: comprobación rápida de órdenes de magnitud en tareas de planificación de observación.
+- Material didáctico de divulgación: borradores de explicaciones introductorias sobre púlsares, cuásares, fondo cósmico de microondas y SETI.
 
 ## Benchmarks y rendimiento
 
-El único dato de evaluación publicado por el autor es un examen interno de 160 preguntas sobre astronomía de radio, con métrica de F1 media sobre conjuntos de tokens (mean token-set F1):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato reportado por el autor es una evaluación propia:
 
-| Evaluacion | Base | Tuned | Delta |
+| Evaluacion | Modelo base | Modelo ajustado | Delta |
 |---|---|---|---|
-| Examen interno de radioastronomía (160 preguntas, F1 token-set) | 0,2056 | 0,3340 | +0,1284 |
+| Examen retenido de radioastronomia (160 preguntas), F1 medio de token-set | 0,2056 | 0,3340 | +0,1284 |
 
-El autor indica que el umbral exigido era un delta mayor o igual a +0,05. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El propio autor advierte que este delta demuestra aprendizaje sobre la distribución sintética empleada, no dominio real de la materia.
+Advertencia del autor: el delta demuestra aprendizaje sobre la distribución sintética de la evaluación, no dominio real de la materia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 2 GB con la cuantización GGUF Q4_K_M publicada (fichero de 1,9 GB), más el overhead del runtime (contexto KV cache).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM es suficiente; también funciona en CPU.
-- Cabe en GPU consumer: sí, en tarjetas como RTX 3050, RTX 4060, RTX 4090 o superiores; incluso en equipos sin GPU dedicada mediante inferencia en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-radio-astronomy`), llama.cpp y cualquier runner compatible con GGUF. El tag `endpoints_compatible` del Hub sugiere compatibilidad con la API de endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponible (no se publican mediciones).
+- VRAM estimada para inferencia: aproximadamente 2 GB en cuantización GGUF Q4_K_M (fichero de 1,9 GB); con overhead de contexto y runtime, el consumo real será algo mayor, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: no se indica ninguna en la información disponible. Por tamaño del modelo, es compatible con GPU de consumo como RTX 3060, RTX 4060 o RTX 4090, y también con CPU.
+- Cabe en GPU de consumo: sí, el formato Q4_K_M de 1,9 GB permite ejecución en GPU de consumo con al menos ~2-3 GB de VRAM disponible, y en CPU sin GPU discreta.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-radio-astronomy`), o cualquier runner compatible con llama.cpp cargando el GGUF. No se menciona soporte de vLLM ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-radio-astronomy | 3,08 B | no disponible | Especialista en radioastronomía (adapter sobre SmolLM3-3B-Base) | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| HuggingFaceTB/SmolLM3-3B-Base | 3,08 B | no disponible en esta ficha | Modelo base generalista en inglés | Apache-2.0 | Hugging Face |
-| Modelos generalistas de ~3 B (p. ej. Qwen o Llama de tamaño similar) | ~3 B | variable | Uso general, multilingüe | variable | Hugging Face, Ollama |
+No se han identificado modelos comparables especializados en radioastronomía en la información proporcionada.
 
-La comparativa directa con alternativas especializadas en astronomía de radio no está disponible en la información proporcionada. Frente al modelo base, la única diferencia documentada es el ajuste de dominio y la cuantización GGUF, con la mejora de F1 descrita en la sección de benchmarks.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ambitionmagician/drbrentallenjensen-radio-astronomy | 3,075 B | no disponible | Apache-2.0 | GGUF, Ollama, Hugging Face |
+| HuggingFaceTB/SmolLM3-3B-Base (modelo base) | 3,075 B | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explícitamente de que es un modelo pequeño que "puede ser fluido y estar equivocado"; recomienda verificar cualquier dato crítico contra fuentes primarias y documentación de observatorios.
-- Riesgo de alucinación relevante en cifras, fórmulas y normativa de seguridad de radiofrecuencia (RF safety rules).
-- La evaluación se realizó sobre un examen sintético interno de 160 preguntas; el delta de F1 mide aprendizaje sobre esa distribución sintética, no dominio real de la materia.
-- Idioma limitado a inglés; no hay soporte multilingüe declarado.
-- Longitud de contexto no documentada en la información disponible.
-- Uso previsto como ayuda de investigación y educación; no apto como fuente autoritativa en producción sin verificación humana.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base SmolLM3-3B-Base.
-- Modelo de nicho con 0 descargas y 0 likes en el momento de la consulta; sin comunidad ni mantenimiento documentado más allá de la fecha de actualización (22 de diciembre de 2026).
-- El modelo se presenta como demo gratuita de un producto comercial ("Pro kits"); no se documenta qué incluye la versión de pago ni sus métricas.
+- El propio autor advierte de que es un modelo pequeño de demostración: "puede ser fluido e incorrecto".
+- Riesgo elevado de alucinación en datos técnicos, cifras y referencias: se recomienda verificar cualquier contenido crítico contra fuentes primarias y documentación de observatorios.
+- Limitado al inglés; no se documenta soporte de otros idiomas.
+- La evaluación publicada se realiza sobre preguntas sintéticas generadas por el autor; no acredita dominio del tema en condiciones reales.
+- Chivo de uso: investigación y ayuda educativa únicamente; se debe verificar contra documentación de observatorio y normativa de seguridad de radiofrecuencia (RF safety).
+- Licencia Apache-2.0: permite uso comercial, sin restricciones específicas adicionales indicadas por el autor.
+- Modelo "demo": el autor remite a sus kits Pro de pago para un especialista mayor con biblioteca de referencia consultable.
+- Longitud de contexto no disponible: no se puede garantizar qué ventana de contexto soporta el GGUF.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-radio-astronomy
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-radio-astronomy
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-radio-astronomy
+- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-radio-astronomy
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
-- Página del autor (producto comercial): https://drbrentallenjensen.gumroad.com
+- Kits Pro del autor: https://drbrentallenjensen.gumroad.com

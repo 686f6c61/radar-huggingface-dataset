@@ -2,76 +2,81 @@
 
 ## Resumen
 
-NeuTTS-mini-1 es un modelo de conversion de texto a voz (TTS) publicado por Neuphonic, disenado para inferencia en dispositivo (on-device) con soporte de clonacion de voz y nueve idiomas. Se distribuye en formato GGUF y cuenta con aproximadamente 37 millones de parametros, lo que lo situa en la categoria de modelos ligeros capaces de ejecutarse en hardware modesto, incluidos dispositivos de borde.
+neuTTS-mini-1 es un modelo de síntesis de voz (text-to-speech) con capacidad de clonación de voz, desarrollado por Neuphonic y publicado en Hugging Face bajo el identificador `neuphonic/neutts-mini-1`. Con 37.043.409 parámetros de pesos completos y un repositorio de solo 0,4 GB, esta diseñado para ejecución on-device en entornos con recursos limitados, algo poco habitual en la categoría de TTS con clonación de voz.
 
-El modelo aborda el problema de generar voz sintetica natural y personalizable sin depender de infraestructura en la nube, un requisito habitual en aplicaciones de privacidad, accesibilidad y asistentes embebidos. Su relevancia actual radica en la combinacion de clonacion de voz, multilingueidad (en, fr, de, es, pt, it, ko, zh, ja) y un tamano reducido que facilita el despliegue local.
+El modelo resuelve el problema de generar voz natural y personalizada sin depender de APIs en la nube, facilitando despliegues en dispositivos locales y escenarios con requisitos de privacidad. Su relevancia actual reside en la combinación de tres factores: tamaño reducido (compatible con hardware de consumo), soporte para nueve idiomas (en, fr, de, es, pt, it, ko, zh, ja) y distribución en formato GGUF, lo que simplifica la integración con motores de inferencia ligeros.
 
-El acceso al modelo esta restringido (gated): es necesario aceptar las condiciones de uso en Hugging Face antes de descargarlo. La licencia es la neutts-open-license-1.0, una licencia propia del autor.
+La versión 1 se publicó el 15 de diciembre de 2026 y se actualizó el 22 de diciembre de 2026. El acceso está restringido: requiere aceptar las condiciones de la licencia `neutts-open-license-1.1` en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de text-to-speech, pesos en GGUF) |
-| Parametros totales | 37.043.409 (~37 M) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo de síntesis de voz, pesos en formato GGUF) |
+| Parametros totales | 37.043.409 |
+| Parametros activos | no aplica (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles de cuantizacion concretos no disponibles) |
-| Idiomas soportados | en, fr, de, es, pt, it, ko, zh, ja |
-| Licencia | neutts-open-license-1.0 |
+| Tipos de cuantizacion | GGUF (variantes de cuantizacion no especificadas) |
+| Idiomas soportados | en, fr, de, es, pt, it, ko, zh, ja (9 idiomas) |
+| Licencia | neutts-open-license-1.1 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Los metadatos indican que se trata de un modelo de text-to-speech con pesos en formato GGUF y aproximadamente 37 millones de parametros, orientado a ejecucion on-device. No se especifican el tipo de backbone (transformer, codec neuronal, difusion, etc.), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en los metadatos del Hub. El modelo pertenece a la familia neuTTS-mini de Neuphonic y se distribuye en formato GGUF, lo que indica compatibilidad con motores de inferencia que consumen este formato.
 
-Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa o mecanismos de atencion lineal. Cualquier detalle adicional sobre el proceso de entrenamiento debe consultarse en la model card oficial o en la documentacion de Neuphonic.
+Dado su tamaño de 37 millones de parámetros y su orientación on-device, se trata de un modelo diseñado para inferencia local en CPU o GPU de gama baja. No se han publicado detalles sobre el dataset de entrenamiento, el número de tokens de audio, la composición de las voces ni si se emplearon técnicas de ajuste (RLHF/DPO equivalentes para audio) en la información proporcionada.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto en nueve idiomas: ingles, frances, aleman, espanol, portugues, italiano, coreano, chino y japones.
-- Clonacion de voz (voice-cloning), segun los tags del repositorio.
-- Inferencia on-device gracias al formato GGUF y al reducido numero de parametros.
-- Multilingueidad integrada en un unico modelo.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documentan capacidades de vision, audio de entrada ni modo de razonamiento (thinking mode).
+- Síntesis de voz (text-to-speech) en nueve idiomas: inglés, francés, alemán, español, portugués, italiano, coreano, chino y japonés.
+- Clonación de voz (voice cloning) a partir de muestras de referencia.
+- Ejecución on-device optimizada para recursos limitados.
+- Generación de audio a partir de texto (pipeline text-to-speech).
+- Compatibilidad con el formato GGUF para despliegue en motores ligeros.
+- No se dispone de información sobre soporte de tool calling, agentes, vision o audio adicional.
 
 ## Casos de uso
 
-- Asistentes de voz embebidos en dispositivos: el modelo puede ejecutarse localmente en moviles, Raspberry Pi o dispositivos IoT para generar respuestas habladas sin conexion a la nube, lo que reduce la latencia y preserva la privacidad del usuario.
-- Lectura de contenido en aplicaciones de accesibilidad: integracion en lectores de pantalla o aplicaciones para personas con discapacidad visual que necesiten sintetizar texto en varios idiomas con una voz personalizada.
-- Clonacion de voz para contenido personalizado: generacion de audiolibros, podcast o respuestas de un asistente con la voz del propio usuario, aprovechando la capacidad de voice-cloning del modelo.
-- Atencion al cliente con voz sintetica: generacion de respuestas habladas en centros de contacto multilingues, donde el modelo produce audio en el idioma del cliente (es, fr, de, pt, etc.) con baja latencia al ejecutarse en local.
-- Localizacion de contenido multimedia: doblaje o narracion automatica de videos y tutoriales en los nueve idiomas soportados sin recurrir a servicios externos de TTS.
-- Prototipado rapido de interfaces conversacionales: desarrolladores que necesiten anadir salida de voz a un chatbot o agente en fase de pruebas pueden desplegar el modelo en local con llama.cpp u otro runtime compatible con GGUF.
-- Aplicaciones de privacidad reforzada: escenarios sanitarios o legales en los que el texto no puede salir del dispositivo y la sintesis de voz debe realizarse integramente en el entorno local.
+- **Síntesis de voz en aplicaciones móviles sin conexión**: el modelo puede ejecutarse en el dispositivo gracias a su tamaño de 37 millones de parámetros y formato GGUF, permitiendo generar voz en apps de navegación o lectura sin enviar texto a servicios en la nube y sin costes de API.
+- **Lectores de pantalla y accesibilidad**: integración en lectores de pantalla locales para leer textos largos en alguno de los nueve idiomas soportados, con clonación de voz para que el usuario mantenga una voz familiar.
+- **Generación de voz en pipelines de vídeo o pódcast**: uso en producción de contenido para generar narraciones en distintas lenguas con voces clonadas a partir de muestras cortas, reduciendo la dependencia de grabaciones adicionales.
+- **Asistentes de voz en entornos privados**: despliegue en dispositivos de domótica o equipos personales donde los datos no deben salir del dispositivo, aprovechando el soporte multilingüe y la ejecución local.
+- **Prototipado de interfaces conversacionales**: sustitución de servicios TTS de pago durante el desarrollo de chatbots o asistentes, con coste cero de inferencia y latencia controlada localmente.
+- **Localización de contenido**: generación automática de audios en español, francés, alemán, italiano, portugués, coreano, chino o japonés a partir de un mismo guion, manteniendo coherencia de voz con clonación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~37 M de parametros en GGUF, la huella de memoria es muy reducida; con cuantizacion de 4 bits el peso ronda decenas de MB, aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: no se especifican; por su tamano es apto para GPU consumer de gama baja (por ejemplo, GTX 1650, RTX 3050) e incluso para CPU.
-- Cabe en GPU consumer: si, previsiblemente en practicamente cualquier GPU consumer moderna, asi como en CPU y dispositivos de borde.
-- Opciones de despliegue: al estar en formato GGUF, es compatible con runtimes como llama.cpp; no se documentan integraciones especificas con vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; con 37 millones de parámetros y formato GGUF, el modelo debería caber en menos de 1 GB en cuantizaciones habituales.
+- GPU recomendadas: no disponible. Por tamaño, es compatible con GPU de consumo (RTX 3060, RTX 4090, etc.) y probablemente con CPU.
+- Cabe en GPU de consumo: sí, por tamaño de parámetros y formato GGUF.
+- Opciones de despliegue: motores compatibles con GGUF (por ejemplo, llama.cpp, Ollama u otros motores GGUF). No se confirma compatibilidad con vLLM o TGI desde la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia cualitativa, modelos TTS ligeros de otros proveedores (por ejemplo, variantes on-device de Piper o Kokoro) comparten la orientacion a inferencia local, pero no se dispone de datos verificados para comparar parametros, contexto, rendimiento o licencia en esta ficha.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| neuTTS-mini-1 | 37.043.409 | no disponible | 9 | neutts-open-license-1.1 | GGUF |
+| Alternativas TTS ligeras | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de modelos comparables en la información proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo TTS con clonacion de voz, existe riesgo de uso indebido para suplantacion, por lo que debe revisarse la neutts-open-license-1.0 antes de cualquier despliegue.
-- Riesgo de alucinacion: no aplica en el sentido habitual de modelos de lenguaje, pero la calidad de la sintesis puede degradarse con textos fuera de dominio o idiomas poco representados.
-- Limitaciones de contexto o idioma: no se especifica longitud de contexto; el soporte multilingue cubre nueve idiomas, sin datos sobre calidad relativa entre ellos.
-- Restricciones de licencia: la licencia neutts-open-license-1.0 es una licencia propia; es imprescindible revisar sus terminos para uso comercial. Ademas, el acceso al modelo esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Caveats para produccion: no se documentan latencias, throughput ni requisitos de hardware oficiales; conviene validar el rendimiento en el hardware objetivo antes de desplegar. El numero de descargas (355) y likes (0) es bajo, lo que sugiere un modelo reciente con poca validacion comunitaria.
+- Acceso restringido: requiere aceptar las condiciones de la licencia en Hugging Face antes de descargar los pesos.
+- Licencia `neutts-open-license-1.1`: es una licencia personalizada, no estándar; es imprescindible revisar sus términos para uso comercial y redistribución antes de integrarla en producción.
+- No se dispone de información sobre sesgos conocidos, calidad de voz por idioma ni evaluaciones de naturalidad.
+- Riesgo de mala pronunciación o artefactos en textos fuera de dominio, propio de modelos TTS pequeños; no se han publicado métricas que lo cuantifiquen.
+- Riesgo de uso indebido de la clonación de voz: conviene aplicar controles de consentimiento y marcas de agua o detección de audio sintético en producción.
+- No se especifica la longitud máxima de texto por inferencia ni la duración máxima de audio soportada.
+- Falta de detalles sobre arquitectura, entrenamiento y benchmarks que permitan extrapolar rendimiento frente a alternativas comerciales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/neuphonic/neutts-mini-1
-- Licencia: neutts-open-license-1.0 (referenciada en la model card del repositorio)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/neuphonic/neutts-mini-1
+- No se encontraron otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

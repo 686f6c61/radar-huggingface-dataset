@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/TinyLlama-NoPE-1.1B-GGUF",
+  "slug": "mradermacher-tinyllama-nope-1-1b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/TinyLlama-NoPE-1.1B-GGUF",
+  "created_at": "2025-01-04T15:05:51.000Z",
+  "updated_at": "2026-12-25T20:24:11.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:AntNLP/TinyLlama-NoPE-1.1B",
+    "base_model:quantized:AntNLP/TinyLlama-NoPE-1.1B",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 179,
+  "trending_score": 0,
+  "parameters": 1100048384,
+  "parameters_human": "1.10B",
+  "storage_bytes": 9811212160,
+  "storage_human": "9.8 GB",
+  "context_length": 2048,
+  "base_model": "AntNLP/TinyLlama-NoPE-1.1B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

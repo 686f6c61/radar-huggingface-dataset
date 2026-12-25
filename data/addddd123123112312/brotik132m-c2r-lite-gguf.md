@@ -1,89 +1,100 @@
 # addddd123123112312/Brotik132M-C2R-LITE-GGUF
 
 ## Resumen
+Brotik132M-C2R-LITE-GGUF es un modelo de lenguaje de 132,1 millones de parametros publicado por el usuario addddd123123112312 en Hugging Face, derivado de una arquitectura propia denominada BrotikLM (revision v4, variante C2R-LITE). Se distribuye como GGUF cuantizado en Q8_0 (135,2 MB) para su uso con llama.cpp, con tokenizador propio incluido en el repositorio. Esta especializado en ruso (idioma unico declarado) y en generacion de texto con soporte de razonamiento (etiquetas think) y llamada a herramientas.
 
-Brotik132M-C2R-LITE-GGUF es una distribucion en formato GGUF (cuantizacion Q8_0) de BrotikLM, un modelo de lenguaje ruso de arquitectura propia y muy reducida (~132 millones de parametros) publicado por el usuario addddd123123112312. El modelo esta disenado para generacion de texto en ruso con soporte de tool calling y razonamiento estructurado mediante etiquetas think, y se distribuye junto a su tokenizador y al codigo fuente de la arquitectura y el motor en el repositorio brotik-open-code.
+El modelo resuelve el nicho de inferencia ultraligera en entornos con recursos muy limitados, incluyendo GPU consumer de gama baja como una GTX 1050 Ti, donde el autor reporta alrededor de 170,5 tok/s. Destaca por su tamano de ventana de 4096 tokens, vocabulario de 24K y un enfoque de entrenamiento orientado a instrucciones y uso de herramientas en ruso.
 
-La relevancia de esta ficha es acotada: se trata de un modelo experimental de autor independiente, con cero descargas y cero likes en el momento de la consulta, orientado a inferencia ultrarrapida y enrutamiento de herramientas en lugar de razonamiento complejo. Su interes tecnico reside en la combinacion de un tamano minimo (135,2 MB en Q8_0), una ventana de contexto de 4096 tokens y un esquema de separacion de registros (estilo conversacional frente a modo tecnico) que el autor reporta como validado en su propia evaluacion interna.
+Es relevante ahora por la proliferacion de modelos sub-200M orientados a despliegues locales y agentes sencillos, y porque el autor publica mediciones reales de benchmarks en ruso junto al modelo. El repositorio tiene 135 descargas y 0 likes en el momento de la consulta, y fue creado el 22 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BrotikLM (transformer con RMSNorm, RoPE con rope_theta=100000, GQA y SwiGLU) |
-| Parametros totales | ~132M |
+| Arquitectura | Transformer decoder-only BrotikLM (RMSNorm, RoPE con rope_theta=100000, GQA, SwiGLU), revision v4 (v2_mat_anchored) |
+| Parametros totales | 132.148.992 (~132,1M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4096 tokens (max_seq_len) |
-| Tipos de cuantizacion | Q8_0 (GGUF); no se documentan otras variantes |
+| Tipos de cuantizacion | GGUF Q8_0 (135,2 MB) |
 | Idiomas soportados | Ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); tokenizer.json y tokenizer_config.json incluidos |
+| Formato de pesos | GGUF para llama.cpp; tokenizer.json y tokenizer_config.json incluidos en el repositorio |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura transformer decoder-only propia llamada BrotikLM, de aproximadamente 132,1 millones de parametros. La model card especifica RMSNorm para normalizacion, RoPE con rope_theta=100000 para codificacion posicional, GQA (Grouped Query Attention) y SwiGLU como funcion de activacion en el bloque feed-forward. El vocabulario es de 24.000 tokens y la longitud maxima de secuencia es de 4096 tokens. La revision publicada es la v4, con la variante interna "v2_mat_anchored".
 
-BrotikLM es un transformer de arquitectura propia con normalizacion RMSNorm, codificacion posicional rotatoria RoPE con rope_theta=100000, atencion con query grouping (GQA) y capa feed-forward SwiGLU. El vocabulario declarado es de 24K tokens y la longitud maxima de secuencia es de 4096 tokens. La revision publicada corresponde a la build interna v2_mat_anchored (etiquetada como v4 en la model card) y el archivo Q8_0 ocupa 135,2 MB.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones como decodificacion especulativa. La unica innovacion declarada por el autor es la separacion de registros: un estilo conversacional con lenguaje coloquial (incluido lenguaje malsonante) restringido estrictamente al system prompt STYLE_SYS, con una fuga del 0 % declarada hacia los modos SYS_SMART y SYS_TOOLS. El codigo de la arquitectura y del motor se publica en el repositorio addddd123123112312/brotik-open-code.
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El autor hace referencia a una fase de "polish" (ajuste posterior) cuyos efectos se reflejan en la comparativa de benchmarks entre la revision "Before polish" y la release Q8_0. Los tags del repositorio indican que el modelo esta orientado a tool calling y razonamiento, con una sintaxis especifica de etiquetas think y de llamada a herramientas.
 
 ## Capacidades
-
-- Generacion de texto en ruso con estilos diferenciados por system prompt (conversacional frente a tecnico).
-- Razonamiento estructurado mediante etiquetas think, con el formato declarado "think Ц|Ф|И" (etiquetas think).
-- Tool calling mediante etiquetas tool_call, con las herramientas web_search, fetch_url, calc y get_time.
-- Enrutamiento de herramientas y respuestas de baja latencia, orientado a modelos de 132M.
-- Capacidad de contexto largo dentro de los 4096 tokens, con una prueba interna declarada de long_ctx_3k.
-- No se documentan capacidades de vision, audio, codigo especializado ni multilingues fuera del ruso.
+- Generacion de texto conversacional en ruso.
+- Razonamiento con etiquetas think (formato `think` + `<tool_call>` segun la model card).
+- Tool calling con cuatro funciones declaradas: web_search, fetch_url, calc y get_time.
+- Soporte de razonamiento multi-paso orientado a agentes sencillos.
+- Generacion de codigo: el autor enlaza un repositorio independiente con codigo y reportes en bruto (brotik-open-code), aunque no se detallan metricas de codigo en esta ficha.
+- Capacidad de procesar contexto de hasta 4096 tokens, con mediciones del autor en long_ctx_3k (2.393 tokens procesados en 1,80 s sobre GTX 1050 Ti).
+- No se mencionan capacidades de vision, audio ni multimodalidad.
+- Multilingue: no disponible; el unico idioma declarado es ruso (ru).
 
 ## Casos de uso
-
-- Enrutamiento de herramientas en un asistente local: el modelo decide que herramienta invocar (web_search, fetch_url, calc, get_time) y emite la etiqueta tool_call correspondiente, con un coste de inferencia minimo de 135 MB en disco.
-- Clasificacion y enrutado de intenciones en pipelines de agentes: por su tamano reducido puede actuar como primera etapa que decide si una consulta requiere razonamiento adicional o una llamada a herramienta antes de delegar en un modelo mayor.
-- Asistente conversacional en ruso para entornos con recursos limitados: la separacion entre STYLE_SYS y SYS_SMART permite alternar entre registro coloquial y tecnico sin cambiar de modelo.
-- Prototipado de agentes multi-paso con etiquetas think: el esquema de estructura de razonamiento permite inspeccionar y depurar la traza intermedia en aplicaciones de investigacion.
-- Inferencia en GPU de gama baja o equipos antiguos: el autor reporta ~170,5 tok/s en una GTX 1050 Ti con llama.cpp CUDA, lo que lo hace viable en hardware de consumo modesto.
-- Experimentacion con arquitecturas propias: al publicarse el codigo de arquitectura y motor en brotik-open-code, sirve como banco de pruebas reproducible para estudiar transformers pequenos con GQA y RoPE.
-- Tareas de calculo y consulta de hora: las herramientas calc y get_time cubren consultas deterministas sin necesidad de un modelo mayor.
+- Atencion al cliente automatizada en ruso: el modelo puede mantener conversaciones multi-turno dentro de su ventana de 4096 tokens, adecuado para flujos de soporte acotados en entornos con hardware minimo.
+- Agentes ligeros con acceso a herramientas: las funciones web_search, fetch_url, calc y get_time permiten construir asistentes que consultan la web, calculan y recuperan la hora dentro de un pipeline de agentes.
+- Despliegue en hardware embebido o GPU de gama baja: al ocupar 135,2 MB en Q8_0 y ejecutarse en una GTX 1050 Ti a ~170 tok/s, sirve para prototipos locales y aplicaciones offline.
+- Automatizacion de tareas de calculo y consulta puntual: el uso de la herramienta calc y get_time lo hace util para asistentes de escritorio o bots de chat con necesidades deterministicas.
+- Investigacion academica sobre modelos sub-200M en ruso: el autor publica benchmarks comparativos frente a ruGPT3-small y BrotikLM-100M-Base, lo que permite reproducir estudios sobre modelos pequenos en ruso.
+- Evaluacion de tecnicas de razonamiento estructurado (etiquetas think): el modelo expone un formato de razonamiento explicito que puede usarse para investigar la calidad del razonamiento en modelos muy pequenos.
+- Integracion en pipelines de generacion de texto con llama.cpp: sirve como base para experimentos de inferencia local con llama-server y comparaciones de cuantizacion.
 
 ## Benchmarks y rendimiento
+El autor publica dos conjuntos de mediciones en la model card.
 
-El autor publica una evaluacion interna propia (v4, T=0, GGUF Q8_0), sin comparacion con modelos de referencia externos:
+Tabla 1: evaluacion final v4 con T=0 y GGUF Q8_0
 
-| Prueba | Resultado |
-|---|---|
-| STYLE | 18/18 |
-| ANTI-REF | 8/8 |
-| TOOLS | 11/12 |
-| COG (estricto) | 14/18 (incluye long_ctx_3k = 73915) |
-| KYaM (estructura de etiquetas think) | 18/18 |
-| UNSEEN | 11/14 |
-| Velocidad en GTX 1050 Ti (llama.cpp CUDA) | ~170,5 tok/s |
+| Revision | STYLE | ANTI-REF | TOOLS | COG (strict) | КЯМ | UNSEEN |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Before polish | 18/18 | 7/8 | 12/12 | 13/18 | 18/18 | 9/14 |
+| Release (Q8_0) | 18/18 | 8/8 | 11/12 | 14/18 | 18/18 | 11/14 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Tabla 2: benchmarks en ruso y EN Tiny ML (base S2/S1 v4)
+
+| Modelo | Params | ruWiki byte PPL ↓ | ruOpenBookQA (norm) | ruWorldTree (norm) | PARus (norm) | Belebele (norm) | Avg 4-MC (norm) | BLiMP (67K) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Brotik132M-C2R-LITE-S2 | 132.1M | 1.5949 | 28.96 | 31.30 | 59.00 | 29.78 | 37.26 | 60.61 |
+| BrotikLM-v4-132M-S1 | 132.1M | 1.5112 | 29.00 | 24.35 | 55.00 | 29.22 | 34.39 | 66.87 |
+| ruGPT3-small (ref) | 125.2M | 1.4155 | 32.12 | 27.83 | 53.00 | 30.56 | 35.88 | no disponible |
+| BrotikLM-100M-Base | 101.5M | 2.1381 | 27.59 | 19.13 | 48.00 | 25.89 | 30.15 | 53.89 |
+
+Nota: los resultados corresponden a las variantes base S2/S1 v4, no necesariamente a la variante C2R-LITE publicada aqui. El autor enlaza a un archivo BENCHMARKS.md con tablas adicionales (ru_bench, tiny_ml y comparativa brotik_engine vs HF) no incluidas en esta ficha.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el archivo Q8_0 pesa 135,2 MB, por lo que la inferencia cabe en menos de 1 GB de VRAM incluyendo cache KV para 4096 tokens.
-- GPU recomendadas: cualquier GPU con CUDA y al menos 1 GB de VRAM; el autor reporta medidas en una GTX 1050 Ti.
-- Compatible con GPU de consumo: si, practicamente cualquier GPU consumer moderna o de generaciones antiguas.
-- Opciones de despliegue: llama.cpp (llama-server con -c 4096 -ngl 99), y por extension cualquier runtime compatible con GGUF.
-- Latencia y throughput: ~170,5 tok/s en GTX 1050 Ti con llama.cpp CUDA; no se documentan medidas en CPU ni en otras GPU.
+- VRAM estimada: aproximadamente 135 MB para los pesos en Q8_0 mas el estado KV de 4096 tokens; no se especifica memoria adicional.
+- GPU recomendadas: no se indican GPU de gama alta; el autor reporta ejecucion en GTX 1050 Ti a ~170,5 tok/s.
+- Cabe en cualquier GPU consumer actual e incluso en CPU, dado el tamano de 135,2 MB.
+- Opciones de despliegue: llama.cpp mediante llama-server (ejemplo: `llama-server -m Brotik132M-C2R-LITE-Q8_0.gguf -c 4096 -ngl 99 --port 8080`). No se mencionan integraciones con vLLM, Ollama o TGI.
+- Latencia y throughput reportados: ~170,5 tok/s en GTX 1050 Ti; en long_ctx_3k, 2.393 tokens procesados en 1,80 s.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas en la informacion disponible. El autor indica unicamente que el modelo es inferior a modelos de 0.6B o superiores en razonamiento complejo y hechos poco frecuentes. No se dispone de datos de contexto, licencia ni rendimiento de alternativas comparables en la informacion proporcionada.
+| Modelo | Params | Contexto | Avg 4-MC (norm) | Licencia | Disponibilidad |
+| --- | ---: | ---: | ---: | --- | --- |
+| Brotik132M-C2R-LITE-GGUF | 132,1M | 4096 | no disponible para esta variante (S2: 37,26) | Apache 2.0 | Hugging Face (GGUF) |
+| BrotikLM-v4-132M-S1 | 132,1M | no disponible | 34,39 | no disponible | no disponible |
+| ruGPT3-small (ref) | 125,2M | no disponible | 35,88 | no disponible | no disponible |
+| BrotikLM-100M-Base | 101,5M | no disponible | 30,15 | no disponible | no disponible |
+
+La comparativa se apoya en los datos de la propia model card; no se dispone de informacion de contexto ni licencia para los modelos de referencia.
 
 ## Limitaciones y advertencias
-
-- Tamano muy reducido (132M): el propio autor advierte que rinde peor que modelos de 0.6B o mayores en razonamiento complejo y conocimiento de hechos poco frecuentes.
-- Riesgo de alucinacion elevado en conocimiento factual y tareas de razonamiento largo, inherente a un modelo de 132M con vocabulario de 24K.
-- Soporte unicamente en ruso; no se documenta capacidad multilingue.
-- Contexto limitado a 4096 tokens.
-- Registro coloquial con lenguaje malsonante: la build conserva lenguaje malsonante natural en el modo STYLE_SYS; debe revisarse el system prompt antes de desplegar en produccion.
-- Evaluacion exclusivamente interna del autor, con pruebas de pocos items (8 a 18 casos por categoria) y sin terceros independientes; los resultados no son comparables con benchmarks estandar.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar los terminos del repositorio de codigo brotik-open-code, no incluidos en la informacion disponible.
+- Idioma: unico idioma declarado es ruso; el rendimiento en castellano o ingles no esta documentado.
+- Riesgo de alucinacion: al ser un modelo de 132M, la fiabilidad factual es limitada; no hay evaluaciones de factualidad publicadas.
+- Contexto de 4096 tokens: insuficiente para tareas con documentos extensos o conversaciones largas.
+- Sesgos: no se documentan sesgos conocidos, pero el entrenamiento en un corpus restringido puede introducir sesgos propios del contenido en ruso utilizado.
+- Licencia Apache 2.0: permite uso comercial con atribucion; no se indican restricciones adicionales.
+- Estado del repositorio: 0 likes y 135 descargas, creado el 22 de diciembre de 2026; no hay historial amplio de uso comunitario.
+- Los benchmarks publicados corresponden a variantes base S1/S2 v4 y no directamente a la variante C2R-LITE; los resultados de esta ultima deben validarse.
+- No se documentan datos de entrenamiento, proceso de ajuste ni composicion del dataset, lo que limita la evaluacion de riesgos de reproduccion.
+- El ejemplo de llama.cpp incluye `-ngl 99`, asumiendo descarga completa a GPU; en entornos sin GPU se requiere configuracion adicional.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/addddd123123112312/Brotik132M-C2R-LITE-GGUF
-- Codigo de arquitectura y motor: https://huggingface.co/addddd123123112312/brotik-open-code
+- Repositorio de codigo y reportes: https://huggingface.co/addddd123123112312/brotik-open-code
+- BENCHMARKS.md: https://huggingface.co/addddd123123112312/Brotik132M-C2R-LITE-GGUF/blob/main/BENCHMARKS.md

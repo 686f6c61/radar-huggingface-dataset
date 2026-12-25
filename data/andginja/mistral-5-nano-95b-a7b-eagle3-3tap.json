@@ -43,31 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mistral 5. Nano and Flash",
-      "url": "https://mistral.ai/news/mistral-5/",
-      "snippet": "4 days ago · Mistral AI unveils the NemoChonks — Mistral 5 Nano and Flash — two ultra-efficient open models delivering frontier- …"
-    },
-    {
-      "title": "Mistral 5 Nano and Flash: Features and Benchmarks | DataCamp",
-      "url": "https://www.datacamp.com/blog/mistral-5-nano-and-flash",
-      "snippet": "4 days ago · An overview of Mistral 5 Nano and Flash, including parameter counts, benchmark scores, hardware requirements, and …"
-    },
-    {
-      "title": "Mistral 5 Flash vies for the crown as top open AI model outside China ...",
-      "url": "https://www.tomshardware.com/tech-industry/artificial-intelligence/mistral-5-flash-vies-for-the-crown-as-top-open-ai-model-outside-china-with-nvidias-help-smaller-95b-nano-fits-on-a-single-h100-and-beats-mistrals-own-1t-flagship",
-      "snippet": "4 days ago · Mistral 5 Flash and Nano, pretrained with Nvidia, score 40.4 and 35.6 on Artificial Analysis’ index, and Nano runs on …"
-    },
-    {
-      "title": "Mistral 5 surprises with Nano and Flash models that outperform its ...",
-      "url": "https://venturebeat.com/technology/mistral-5-surprises-with-nano-and-flash-models-that-outperform-its-prior-flagship-at-1-11-to-2-5-the-size-and-nano-runs-on-a-single-gpu",
-      "snippet": "4 days ago · Even with the $1 billion commercial licensing threshold and Nano's high reasoning verbosity, Mistral 5 narrows the gap …"
-    },
-    {
-      "title": "Mistral 5 Flash scores 40 on the Intelligence Index, the leading open ...",
-      "url": "https://artificialanalysis.ai/articles/mistral-5-flash-and-nano",
-      "snippet": "4 days ago · Mistral 5 Flash and Mistral 5 Nano are now available in preview, and both rank in the top 5 open weights models on the …"
-    }
-  ]
+  "sources": []
 }

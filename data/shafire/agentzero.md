@@ -1,89 +1,90 @@
 # shafire/AgentZero
 
 ## Resumen
+AgentZero es un fine-tune del modelo google/gemma-2-9b-it publicado por el usuario shafire en Hugging Face. El repositorio contiene dos artefactos diferenciados: un checkpoint completo con los cuatro shards de safetensors que replican, verificados por SHA-256, los ficheros originales del modelo base de Google, y un adaptador LoRA separado (`adapter_model.safetensors`, 0,22 GB) que es donde residen realmente los pesos entrenados. Para obtener el modelo ajustado es necesario cargar el Gemma 2 9B IT original y aplicar el adaptador PEFT encima.
 
-AgentZero es un ajuste fino (fine-tune) mediante LoRA del modelo google/gemma-2-9b-it, publicado por el usuario shafire en Hugging Face. El proyecto explora si el entrenamiento con notas de investigación y ejemplos matemáticos modifica las respuestas del modelo a preguntas de razonamiento. El repositorio contiene tanto un checkpoint completo (con los cuatro shards originales de Gemma 2 9B sin modificar) como un adaptador LoRA separado que contiene los pesos entrenados.
+El proyecto se presenta como una exploración de si el entrenamiento con notas de investigación y ejemplos matemáticos modifica las respuestas a preguntas de razonamiento, aunque la propia model card advierte de que las comprobaciones incluidas no miden ese efecto. El repositorio fue restaurado el 15 de diciembre de 2026 y redistribuye los pesos bajo los términos de Gemma, incluida la sección 3.2 sobre usos restringidos.
 
-El modelo hereda la arquitectura y las capacidades de Gemma 2 9B IT: un transformer decoder-only con 9.241 millones de parámetros, ventana de contexto de 8.192 tokens y soporte multilingüe. La relevancia de este repositorio es limitada: se trata de un experimento de investigación personal con 0 descargas y 3 likes, cuya propia model card advierte que las comprobaciones realizadas no miden el efecto del entrenamiento sobre el razonamiento.
-
-Es importante señalar que los cuatro shards safetensors del repositorio coinciden por SHA-256 con los archivos originales de google/gemma-2-9b-it: cargar solo esos shards equivale a cargar el modelo base. Para usar los pesos entrenados hay que aplicar el adaptador LoRA separado sobre el modelo base correspondiente.
+Con apenas 158 descargas y 3 likes, se trata de un experimento de comunidad de escasa tracción, relevante solo como caso de estudio de fine-tuning con AutoTrain y PEFT sobre la familia Gemma 2, o para quien quiera inspeccionar la mezcla de datos matemáticos y notas de investigación aplicada a un modelo de 9B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 2), con embeddings atados (tied embeddings) |
-| Parametros totales | 9.241 millones (9B), segun el modelo base google/gemma-2-9b-it |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens (heredada de Gemma 2 9B) |
-| Tipos de cuantizacion | GGUF F16 y Q8_0 (con fallback F16) publicados en repositorios separados; safetensors en precision completa del checkpoint |
-| Idiomas soportados | No disponible en la informacion proporcionada (el modelo base Gemma 2 soporta multiples idiomas) |
-| Licencia | Gemma (Gemma Terms of Use, incluidas las restricciones de uso de la seccion 3.2) |
-| Formato de pesos | Safetensors (4 shards, 464 tensores, 18.483.411.968 bytes) y adaptador PEFT/LoRA separado; GGUF en repositorios derivados |
+| Arquitectura | Transformer decoder-only (Gemma 2) con fine-tuning LoRA/PEFT |
+| Parametros totales | 18.483.411.968 bytes en los cuatro shards del checkpoint base; el adaptador LoRA pesa 0,22 GB |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible (el modelo base Gemma 2 9B IT soporta 8K tokens, dato no declarado en esta ficha) |
+| Tipos de cuantizacion | Adaptadores GGUF F16 y Q8_0 con fallback F16 en repositorios separados; cuantizacion completa del modelo no disponible en este repo |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma (incluye restricciones de uso de la seccion 3.2) |
+| Formato de pesos | Safetensors (checkpoint completo en 4 shards) + adaptador LoRA en safetensors; GGUF para el adaptador |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de google/gemma-2-9b-it, un transformer decoder-only denso con embeddings atados (*tied embeddings*). El repositorio no introduce cambios estructurales: los cuatro ficheros `model-*.safetensors` son byte a byte los shards originales de Google, y el índice añadido mapea los 464 tensores a sus ficheros, con verificación de claves y formas documentada en `shard-check.json`.
 
-El modelo se basa en Gemma 2 9B IT de Google, un transformer decoder-only de 9.241 millones de parametros con embeddings atados, ventana de contexto de 8.192 tokens y entrenamiento post-entrenamiento para instrucciones (IT). Sobre esta base se aplico un ajuste fino mediante LoRA (PEFT), gestionado con AutoTrain segun las etiquetas del repositorio.
-
-La model card indica que el proyecto explora si el entrenamiento con notas de investigacion y ejemplos matematicos cambia las respuestas a preguntas de razonamiento, pero advierte explicitamente que las comprobaciones del paquete no miden ese efecto. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, hiperparametros del LoRA ni si hubo RLHF o DPO adicional. La configuracion y el indice de archivos fueron restaurados el 15 de diciembre de 2026, y el indice anade el mapeo de los 464 tensores a sus archivos con verificacion de claves y formas.
+El ajuste se realizó mediante LoRA gestionado con AutoTrain y PEFT, según las etiquetas del repositorio. No se declaran en la información disponible ni el número de tokens de entrenamiento, ni la composición exacta del dataset, ni si hubo fases de RLHF o DPO. La única descripción del propósito del entrenamiento es la nota del proyecto original: explorar el efecto de entrenar con notas de investigación y ejemplos matemáticos sobre las respuestas a preguntas de razonamiento.
 
 ## Capacidades
-
-- Generacion de texto conversacional en formato de chat (pipeline text-generation, etiqueta conversational).
-- Razonamiento y matematicas: el fine-tune se entreno supuestamente con ejemplos matematicos y notas de investigacion, aunque el efecto no esta medido.
-- Capacidades heredadas de Gemma 2 9B IT: generacion de codigo, comprension lectora y respuesta a instrucciones.
-- Soporte multilingue heredado del modelo base (no se detallan los idiomas en la informacion disponible).
-- Compatible con endpoints de Hugging Face (etiqueta endpoints_compatible) y text-generation-inference.
-- No se menciona soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion proporcionada.
+- Generación de texto conversacional en formato de chat, con plantilla de mensajes tipo `user`/`assistant` (el widget de ejemplo usa ese formato).
+- Razonamiento y matemáticas: el entrenamiento se orienta explícitamente a ejemplos matemáticos y razonamiento, aunque no se aportan métricas que cuantifiquen la mejora.
+- Uso de notas de investigación como dominio de ajuste declarado por el autor.
+- Compatibilidad con PEFT: el adaptador se carga sobre el modelo base con `PeftModel.from_pretrained`.
+- Compatibilidad con text-generation-inference y endpoints compatibles, según las etiquetas del repositorio.
+- Capacidades adicionales del Gemma 2 9B IT subyacente (multilingüismo, código, tool calling): no verificadas ni declaradas en esta ficha.
 
 ## Casos de uso
-
-- Experimentacion academica sobre fine-tuning con LoRA: el repositorio sirve como ejemplo reproducible de como aplicar un adaptador PEFT sobre Gemma 2 9B IT usando AutoTrain, con verificacion de integridad de shards incluida.
-- Evaluacion de tecnicas de entrenamiento con datos matematicos: investigadores pueden cargar el adaptador sobre el modelo base y comparar respuestas antes y despues del ajuste en tareas de razonamiento.
-- Base para nuevos fine-tunes: el checkpoint completo con indice restaurado y el adaptador separado permiten partir de una configuracion verificada de Gemma 2 9B para experimentos propios.
-- Despliegue local con cuantizacion GGUF: los repositorios AgentZero-F16-GGUF y AgentZero-Q8_0-GGUF permiten usar el adaptador junto a un Gemma 2 9B IT GGUF sin modificar en entornos con llama.cpp.
-- Investigacion sobre verificacion de artefactos: el archivo shard-check.json y la comparacion SHA-256 con el modelo upstream documentan un flujo de auditoria de pesos que puede reutilizarse en otros proyectos.
-- Prototipado conversacional: al heredar el formato de chat de Gemma 2 IT, puede usarse en demos de generacion de texto con transformers y text-generation-inference, aunque sin garantias de mejora sobre el base.
+- Asistencia en problemas matemáticos de nivel académico: cargando el Gemma 2 9B IT base más el adaptador LoRA, se puede usar en un cuaderno de evaluación para comparar respuestas antes y después del ajuste, que es el caso de uso original del proyecto.
+- Investigación reproducible sobre fine-tuning: el repositorio permite replicar el flujo AutoTrain + PEFT sobre un Gemma 2 9B IT con verificación de integridad de shards, útil como plantilla metodológica.
+- Prototipado de asistentes de razonamiento con notas técnicas: el ajuste sobre notas de investigación sugiere experimentos de question-answering sobre documentación propia, siempre que se valide empíricamente la ganancia.
+- Servicio de inferencia con TGI: las etiquetas indican compatibilidad con text-generation-inference, por lo que puede desplegarse en un endpoint de generación de texto estándar, aunque con la limitación de que primero hay que fusionar o cargar el adaptador.
+- Distribución vía BitTorrent para entornos con conectividad limitada: el repositorio oferta torrent y magnet URI con web seed de Hugging Face, útil en réplicas académicas con ancho de banda restringido.
+- Experimentación con adaptadores GGUF F16 y Q8_0: los repositorios AgentZero-F16-GGUF y AgentZero-Q8_0-GGUF permiten probar el adaptador en llama.cpp junto a un Gemma 2 9B IT GGUF sin modificar.
+- Evaluación comparativa de licencias Gemma en producción: útil para estudiar cómo aplicar las restricciones de la sección 3.2 antes de integrar un modelo derivado.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de ningun otro conjunto de evaluacion, y advierte que las comprobaciones realizadas no miden el efecto del entrenamiento sobre el razonamiento.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el checkpoint en safetensors ocupa 18,48 GB (aproximadamente 17,2 GiB), por lo que en precision completa requiere del orden de 18-20 GB de VRAM; con cuantizacion Q8_0 se reduce aproximadamente a la mitad y con F16 GGUF se mantiene en torno a los 18 GB.
-- GPU recomendadas: A100 40GB, H100, L40S o cualquier GPU con 24 GB o mas para precision completa; para cuantizacion Q8_0, GPUs de 16-24 GB como RTX 4090 o RTX A6000.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en precision completa o cuantizado; en GPUs de 16 GB solo con cuantizacion Q8_0 o inferior.
-- Opciones de despliegue: transformers con PeftModel.from_pretrained sobre el base, text-generation-inference (etiqueta text-generation-inference), llama.cpp con los GGUF publicados (AgentZero-F16-GGUF y AgentZero-Q8_0-GGUF), y endpoints de Hugging Face (endpoints_compatible).
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia del modelo base con el adaptador en BF16: del orden de 18 a 20 GB (el checkpoint ocupa 18,48 GB en safetensors BF16, más overhead de activaciones y KV cache). Estimación orientativa; no declarada en el repositorio.
+- En cuantización de 8 bits: aproximadamente 10 a 11 GB de VRAM; en 4 bits: aproximadamente 6 a 7 GB. Son estimaciones por tamaño de pesos, no medidas publicadas.
+- GPU recomendadas para BF16: A100 40GB, H100 80GB, L40S 48GB o RTX 4090 24GB (esta última con margen ajustado para contexto largo).
+- Consumer GPU: cabe en RTX 4090 24GB en BF16 y con holgura en 8 o 4 bits; en RTX 3090 24GB igual escenario. Una RTX 4080 16GB solo sería viable con cuantización de 8 o 4 bits.
+- Opciones de despliegue: transformers con PEFT (carga base + adaptador), text-generation-inference según etiquetas, llama.cpp/Ollama mediante los adaptadores GGUF F16 o Q8_0 sumados a un Gemma 2 9B IT GGUF. vLLM no está declarado en el repositorio.
+- Latencia y throughput: no disponibles. El autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| AgentZero (shafire) | 9B (base Gemma 2 9B IT + LoRA) | 8.192 tokens | Sin benchmarks publicados | Gemma | Hugging Face, 0 descargas |
-| google/gemma-2-9b-it | 9B | 8.192 tokens | Benchmarks publicados por Google (no incluidos aqui) | Gemma | Hugging Face, modelo oficial |
-| Gemma 2 9B IT + LoRA generico | 9B | 8.192 tokens | Depende del adaptador | Gemma | Multiples repositorios en Hugging Face |
+| shafire/AgentZero (este) | ~9B en base + LoRA 0,22 GB | No disponible en esta ficha | Gemma (restricciones 3.2) | Fine-tune sobre notas de investigación y matemáticas | Hugging Face, torrent, adaptadores GGUF |
+| google/gemma-2-9b-it | ~9B | 8K (según la ficha del modelo base de Google) | Gemma | Instrucción generalista de Google | Hugging Face |
+| Mistral 7B Instruct (v0.3) | ~7B | 32K | Apache 2.0 | Instrucción generalista | Hugging Face |
+| Llama 3.1 8B Instruct | ~8B | 128K | Llama 3.1 Community License | Instrucción generalista, uso comercial permitido con condiciones | Hugging Face |
 
-Frente al modelo base google/gemma-2-9b-it, AgentZero no aporta mejoras documentadas: los shards son identicos por SHA-256 y el unico cambio son los pesos del adaptador LoRA, cuyo efecto no esta medido. Cualquier alternativa basada en Gemma 2 9B comparte arquitectura, contexto y licencia; la diferencia esta en la calidad y documentacion del fine-tune, donde el modelo oficial parte con ventaja de soporte y evaluacion.
+La ventaja diferencial de AgentZero es el dominio de ajuste declarado; su desventaja es la ausencia total de evaluación, la licencia Gemma con restricciones y el requisito de cargar base + adaptador. Alternativas como Mistral 7B o Llama 3.1 8B ofrecen contextos mucho mayores y licencias más permisivas en el caso de Mistral.
 
 ## Limitaciones y advertencias
-
-- Los cuatro shards safetensors son identicos a los del modelo base google/gemma-2-9b-it: cargarlos solos no aplica el fine-tune; es obligatorio cargar el adaptador LoRA separado con PeftModel.
-- La propia model card advierte que las comprobaciones del paquete no miden el efecto del entrenamiento sobre el razonamiento: no hay evidencia de mejora frente al base.
-- No hay benchmarks publicados, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinacion inherente a Gemma 2 9B IT, sin evaluacion especifica para este fine-tune.
-- Licencia Gemma con restricciones de uso en la seccion 3.2 de los Gemma Terms of Use: revisar antes de cualquier uso comercial.
-- Repositorio con 0 descargas y 3 likes, creado en octubre de 2024 y con configuracion restaurada en diciembre de 2026: madurez y mantenimiento limitados.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni datos de entrenamiento del adaptador.
-- El despliegue con GGUF requiere combinar el adaptador con un Gemma 2 9B IT GGUF sin modificar, lo que anade complejidad operativa.
+- El checkpoint completo del repositorio no contiene el fine-tune: los cuatro shards son idénticos a los de google/gemma-2-9b-it. Quien cargue solo esos ficheros obtiene el modelo base sin ajustar.
+- No hay benchmarks, evaluaciones HumanEval/MMLU/GSM8K ni comparación antes/después del ajuste; no hay evidencia publicada de mejora en razonamiento.
+- El propio autor advierte de que las comprobaciones del paquete "no miden ese efecto", lo que deja sin validar la hipótesis del proyecto.
+- Licencia Gemma con restricciones de uso en la sección 3.2; cualquier uso comercial debe revisar dicha cláusula y conservar los términos y avisos incluidos con los pesos.
+- Idiomas soportados no disponibles; el comportamiento multilingüe no está verificado.
+- Riesgo de alucinación sin cuantificar: no hay datos de evaluación que acoten la tasa de respuestas incorrectas.
+- El adaptador LoRA es pequeño (0,22 GB) y el dataset de entrenamiento se desconoce; una ganancia de dominio limitada es esperable.
+- Uso muy bajo (158 descargas, 3 likes) y restauraciones recientes del repositorio; la reproducibilidad depende de fijar revisiones concretas.
+- El tamaño total del repo (18,7 GB) incluye el modelo base duplicado, lo que complica el almacenamiento y la descarga; se recomienda descargar solo `config.json`, `model-*.safetensors`, `model.safetensors.index.json`, `tokenizer*` y `special_tokens_map.json`, o directamente el adaptador junto al base de Google.
 
 ## Enlaces
-
-- Repositorio principal: https://huggingface.co/shafire/AgentZero
+- Repositorio Hugging Face: https://huggingface.co/shafire/AgentZero
 - Modelo base: https://huggingface.co/google/gemma-2-9b-it
-- Shards upstream de referencia: https://huggingface.co/google/gemma-2-9b-it/tree/11c9b309abf73637e4b6f9a3fa1e92e615547819
+- Árbol de ficheros del modelo base: https://huggingface.co/google/gemma-2-9b-it/tree/11c9b309abf73637e4b6f9a3fa1e92e615547819
+- Adaptador LoRA: https://huggingface.co/shafire/AgentZero/resolve/0e833fb73b95d4bf8b7082df54fdd6168ebc3077/adapter_model.safetensors
+- Torrent del adaptador: https://huggingface.co/shafire/AgentZero/resolve/main/adapter_model.safetensors.torrent?download=true
+- Magnet URI: https://huggingface.co/shafire/AgentZero/raw/main/adapter_model.magnet.txt
+- Academic Torrents: https://academictorrents.com/details/c227c8d2ccd425e0991c5e3ffb48fcf315c29919
 - Adaptador GGUF F16: https://huggingface.co/shafire/AgentZero-F16-GGUF
-- Adaptador GGUF Q8_0: https://huggingface.co/shafire/AgentZero-Q8_0-GGUF
-- Model card anterior con imagenes y descripcion del entrenamiento: https://huggingface.co/shafire/AgentZero/blob/1fb34817e57ebd763a13ba56d7fe4358fff43237/README.md
-- Terminos de Gemma: https://huggingface.co/shafire/AgentZero/blob/main/GEMMA-TERMS.md
+- Adaptador GGUF Q8_0 con fallback F16: https://huggingface.co/shafire/AgentZero-Q8_0-GGUF
+- Model card anterior con descripción de entrenamiento e imágenes: https://huggingface.co/shafire/AgentZero/blob/1fb34817e57ebd763a13ba56d7fe4358fff43237/README.md
+- Verificación de shards: https://huggingface.co/shafire/AgentZero/blob/main/shard-check.json
+- Términos de Gemma: https://huggingface.co/shafire/AgentZero/blob/main/GEMMA-TERMS.md

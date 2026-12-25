@@ -2,107 +2,110 @@
 
 ## Resumen
 
-LocateAnything-3B-QC es una compilación cuantizada y pre-empaquetada en binarios de contexto QNN Hexagon HTP v68 del modelo vision-language nvidia/LocateAnything-3B, orientada a su ejecución sobre el SoC Qualcomm QCS6490 DragonWing. El modelo original, desarrollado por NVIDIA dentro de la familia Eagle VLM, está especializado en grounding visual: localización precisa de objetos, detección densa, grounding de expresiones referenciales, elementos de interfaz gráfica y texto en imagen. Su innovación principal es Parallel Box Decoding (PBD), que predice las coordenadas completas de una caja delimitadora en un solo paso paralelo en lugar de decodificar token a token, lo que según el autor permite hasta 2,5× más throughput que enfoques previos.
+LocateAnything-3B-QC es una distribucion precompilada para el acelerador Hexagon HTP v68 de Qualcomm del modelo de vision-lenguaje NVIDIA LocateAnything-3B, especializado en grounding visual (localizacion de objetos y elementos mediante cajas delimitadoras). El paquete lo publica Xylolabs y convierte los pesos originales en binarios de contexto QNN ejecutables con ONNX Runtime QNN sobre la plataforma QCS6490 DragonWing.
 
-La versión QC mantiene el encoder MoonViT + MLP1 a resolución 336×336 en W8A16 (144 tokens visuales) y reparte el decoder de grounding de 36 capas en cuatro shards W4A16 con ventana de contexto de 1024 tokens, más una LM head W8A16 en dos partes sobre dos FastRPC PDs. El paquete ocupa 4,5 GB en el repositorio y está pensado para despliegue en el borde (edge), no en GPU de datacenter. La licencia NVIDIA restringe el uso a investigación académica y sin ánimo de lucro, lo que condiciona cualquier evaluación en producción.
+El modelo resuelve tareas de grounding de expresiones referenciales, deteccion densa de multiples objetos, localizacion de elementos de interfaz grafica (GUI) y localizacion de texto en imagenes, tareas propias de agentes multimodales en entornos de escritorio y robotica. Su innovacion principal es Parallel Box Decoding (PBD), que predice las coordenadas completas de una caja delimitadora en un unico paso paralelo en lugar de decodificar token a token.
+
+La relevancia de esta variante concreta es que permite ejecutar un modelo de 3.000 millones de parametros en hardware Qualcomm de bajo consumo energetico: el encoder visual MoonViT + MLP1 opera en W8A16 y el decodificador de 36 capas se reparte en cuatro fragmentos W4A16, con un consumo de memoria residente medido de 390,8 MB y una temperatura maxima de 46,9 C en la placa QCS6490. La version disponible incorpora el script de ejecucion, los binarios compilados y benchmarks medidos en vivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer: encoder MoonViT + MLP1 y decoder de grounding de 36 capas con Parallel Box Decoding (PBD) |
-| Parametros totales | 3B (según el nombre del modelo base nvidia/LocateAnything-3B) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | 1024 tokens en el decoder compilado (ctx=1024) |
-| Tipos de cuantizacion | W8A16 (encoder y LM head), W4A16 con AR=64 y AR=1 (decoder en 4 shards) |
-| Idiomas soportados | no disponible |
-| Licencia | nvidia-license (uso académico y no comercial únicamente) |
-| Formato de pesos | ONNX / QNN context binaries (onnxruntime-qnn), no safetensors ni GGUF |
+| Arquitectura | Vision-lenguaje transformer: encoder visual MoonViT + MLP1 y decodificador de 36 capas con Parallel Box Decoding |
+| Parametros totales | 3.000 millones (modelo base LocateAnything-3B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1024 tokens en los fragmentos del decodificador |
+| Tipos de cuantizacion | W8A16 (encoder y head) y W4A16 (decodificador, AR=64 y AR=1) |
+| Idiomas soportados | No disponible |
+| Licencia | NVIDIA License (uso no comercial, investigacion y evaluacion academicas) |
+| Formato de pesos | Binarios de contexto QNN Hexagon HTP v68 (`soc_model=93`, `vtcm_mb=2`), distribuidos en repo de 4,5 GB |
+
+Detalles adicionales del despliegue: entrada visual de 336x336 que produce 144 tokens visuales; cuatro fragmentos del decodificador con `ctx=1024`; head LM en dos partes W8A16; ejecucion sobre dos dominios PD de FastRPC.
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina un encoder visual MoonViT que procesa imágenes de 336×336 y produce 144 tokens visuales, seguido de un MLP1 de proyección y un decoder de grounding de 36 capas que genera salidas estructuradas con etiquetas de referencia y cajas delimitadoras (gramática del tipo `<ref>...<box>`). La innovación central es Parallel Box Decoding (PBD), que sustituye la decodificación autorregresiva de coordenadas por una predicción paralela de la caja completa en un único paso, preservando la consistencia geométrica y reduciendo la latencia. El entrenamiento del modelo original se realizó sobre un dataset multi-dominio a gran escala de 12M de imágenes, más de 138M de consultas y 785M de cajas delimitadoras, cubriendo escenas naturales, robótica, conducción, interacción con GUI y comprensión de documentos. No se detalla en la información disponible si hubo fases de RLHF o DPO.
+LocateAnything es un modelo de vision-lenguaje de la familia Eagle VLM de NVIDIA. La entrada visual se procesa con un encoder MoonViT seguido de un adaptador MLP1 que comprime la imagen a 144 tokens visuales a resolucion 336x336. El decodificador es un transformer de 36 capas que genera las salidas de grounding; su componente diferenciador es Parallel Box Decoding (PBD), que sustituye la generacion autoregresiva de coordenadas por una prediccion paralela de la caja completa en un unico paso, manteniendo consistencia geometrica y ofreciendo hasta 2,5 veces mas throughput que enfoques previos.
 
-La variante QC no reentrena el modelo: exporta y compila los grafos a binarios QNN para el Hexagon HTP v68 con `soc_model=93` y `vtcm_mb=2`, cuantizando el encoder a W8A16 y el decoder a W4A16 en cuatro shards con relación de aspecto AR=64/AR=1. La verificación de calidad reportada por el autor indica una similitud coseno de 0,9723 frente a FP32 en el encoder y una gramática válida de referencia y caja en la decodificación.
+El modelo base se entreno sobre un corpus multimodal a gran escala de 12 millones de imagenes, mas de 138 millones de consultas y 785 millones de cajas delimitadoras, cubriendo escenas naturales, robotica, conduccion, interaccion con GUI y comprension de documentos. La model card no detalla el uso de RLHF/DPO ni la composicion exacta del dataset por dominio. En esta distribucion concreta no se entrena ningun modelo nuevo: solo se cuantiza y compila el modelo base a formatos QNN para el acelerador Hexagon.
 
 ## Capacidades
 
-- Grounding visual: localización de objetos mediante expresiones referenciales y cajas delimitadoras.
-- Detección densa multi-objeto en escenas complejas y con clutter.
-- Grounding de elementos de interfaz gráfica (GUI) y de texto en imagen.
-- Localización basada en puntos, además de cajas delimitadoras.
-- Generación de texto conversacional en pipeline image-text-to-text.
-- Salida estructurada con gramática de referencia y caja (`<ref>...<box>`).
-- Decodificación paralela de cajas (PBD) para mayor eficiencia.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Tool calling / function calling: no disponible.
-- Modo thinking explícito: no disponible.
+- Generacion de texto condicionada a imagen (pipeline `image-text-to-text`).
+- Grounding de expresiones referenciales: localizacion de un objeto descrito en lenguaje natural mediante cajas delimitadoras.
+- Deteccion densa de multiples objetos en escenas complejas y con clutter.
+- Grounding de elementos de interfaz grafica (GUI): botones, campos de texto y controles de aplicaciones y navegadores.
+- Localizacion de texto en imagenes y documentos.
+- Localizacion basada en puntos (point-based localization).
+- Salidas con sintaxis de etiquetas de referencia y caja (`ref` y `box`), con gramatica validada en los benchmarks del autor.
+- Modo conversacional (tag `conversational` en Hugging Face).
+- Capacidades multilingues: no disponibles.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Robótica de borde sobre QCS6490: el modelo cabe en el SoC DragonWing con 390,8 MB de RSS y pico de 46,9 °C, permitiendo grounding de objetos en tiempo real para brazos manipuladores o navegación sin depender de la nube.
-- Automatización de GUI en dispositivos embebidos: la capacidad de grounding de elementos de interfaz permite localizar botones y campos en capturas de pantalla para agentes de computer use en hardware de bajo consumo.
-- Inspección visual en conducción asistida: la detección densa multi-objeto y el grounding por expresión referencial sirven para identificar peatones, señales o vehículos en flujos de cámara a bordo.
-- Digitalización de documentos con localización de campos: el modelo puede señalar la posición de texto y campos clave en documentos escaneados, útil en pipelines de extracción en dispositivos de campo.
-- Evaluación académica de PBD: investigadores pueden medir el impacto de la decodificación paralela de cajas frente a decodificación autorregresiva en un entorno reproducible de bajo coste.
-- Prototipado de agentes multimodales en el borde: con 1024 tokens de contexto y salida estructurada, encaja en flujos de percepción y acción de un solo turno en dispositivos con NPU Hexagon.
-- Benchmarking de cuantización W4A16/W8A16: el paquete incluye scripts de verificación y transcripciones, útil para estudiar degradación de calidad en cuantización de VLMs.
+- Automatizacion de agentes de escritorio: el modelo identifica la posicion de botones y campos en capturas de pantalla, lo que permite a un agente generar clics o entradas de texto en la interfaz; el grounding de elementos GUI y la salida con cajas delimitadoras lo hacen adecuado para pipelines de computer use.
+- Robotica de bajo consumo en el borde: el despliegue sobre QCS6490 con 390,8 MB de RSS permite integrar deteccion de objetos en robots o drones con presupuesto de memoria y potencia limitados.
+- Asistencia visual en movilidad: dada una imagen de camara y una instruccion del tipo "encuentra la salida", el modelo devuelve la caja del objeto objetivo para superponerla en una interfaz accesible.
+- Extraccion de campos en documentos: la localizacion de texto y la deteccion densa permiten recuperar la caja de cada campo en facturas, formularios o recibos antes de aplicar OCR o una segunda fase de extraccion.
+- Automatizacion de pruebas de interfaz: el modelo localiza elementos a partir de una descripcion en lenguaje natural, lo que sustituye selectores fragiles en pruebas end-to-end de aplicaciones moviles o web.
+- Analisis de imagenes de conduccion: la deteccion de multiples objetos y su entrenamiento sobre datos de conduccion lo hacen util para localizar peatones, senales y vehiculos en flujos de inspeccion offline.
+- Asistente de accesibilidad para personas con discapacidad visual: las consultas referenciales sobre una captura responden con la ubicacion concreta del objeto, lo que sirve para la navegacion asistida.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en QCS6490 DragonWing (ONNX Runtime 1.32.0 con onnxruntime-qnn 2.9.0 / QNN 2.53.0):
+El autor de la distribucion publica mediciones en vivo sobre QCS6490 DragonWing (modo burst, ONNX Runtime 1.32.0 con `onnxruntime-qnn` 2.9.0 y QNN 2.53.0, 390,8 MB de RSS, pico termico de 46,9 C).
 
-| Etapa | Precision | Tamano binario | QCS6490 DragonWing | Quality Check |
+| Fase | Precision | Tamano del binario | QCS6490 DragonWing | Control de calidad |
 |---|---|---:|---:|---|
-| MoonViT + MLP1 (336x336, 144 tokens) | W8A16 | 617,8 MB | 994,0 ms mediana (carga 1.506,2 ms) | cos 0,9723 vs FP32 |
-| Decoder 36L prefill (pp128) | W4A16 (4 shards) | 1.484,9 MB | 259,55 tok/s | VQA pp 215,18 tok/s |
-| Decoder 36L decode (tg32) | W4A16 + W8 head | 1.783,4 MB | 8,23 tok/s | Gramática `<ref>...<box>` válida |
+| MoonViT + MLP1 (336x336, 144 tokens) | W8A16 | 617,8 MB | 994,0 ms mediana (carga 1.506,2 ms) | coseno 0,9723 frente a FP32 |
+| Prefill del decodificador de 36 capas (pp128) | W4A16 (4 fragmentos) | 1.484,9 MB | 259,55 tok/s | VQA `pp` 215,18 tok/s |
+| Decode del decodificador de 36 capas (tg32) | W4A16 + head W8 | 1.783,4 MB | 8,23 tok/s | Gramatica `ref`/`box` valida |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, RefCOCO, etc.) en la información disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros de grounding) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC Qualcomm QCS6490 DragonWing con Hexagon HTP v68 (soc_model=93, vtcm_mb=2).
-- Memoria: 390,8 MB de RSS en ejecución, con pico térmico de 46,9 °C medido.
-- Almacenamiento: repositorio de 4,5 GB; binarios individuales de 617,8 MB (encoder), 1.484,9 MB (decoder prefill) y 1.783,4 MB (decoder decode + head).
-- GPU de datacenter (A100, H100, RTX 4090): no aplica; los binarios QNN están compilados para Hexagon y no son ejecutables en CUDA.
-- Despliegue: ONNX Runtime con onnxruntime-qnn 2.9.0 y QNN 2.53.0; el paquete incluye `run_locateanything_qcs6490.py`.
-- Throughput: 259,55 tok/s en prefill y 8,23 tok/s en decode sobre QCS6490; latencia del encoder de 994,0 ms mediana.
-- vLLM, llama.cpp, Ollama o TGI: no disponibles para este formato QNN.
+- VRAM/RAM estimada: el despliegue de referencia ocupa 390,8 MB de RSS y los binarios suman aproximadamente 617,8 MB (encoder) + 1.484,9 MB (prefill del decodificador) + 1.783,4 MB (decode con head), dentro de un repo de 4,5 GB que incluye todos los ficheros.
+- GPU recomendadas: no aplica; el paquete esta compilado para el acelerador Hexagon HTP v68 de Qualcomm (`soc_model=93`, `vtcm_mb=2`) y usa ONNX Runtime QNN.
+- Hardware objetivo: placa QCS6490 DragonWing con Hexagon, ejecutando el acelerador en dos dominios PD de FastRPC.
+- Cabe en GPU de consumo: no procede; los binarios QNN no son portables a GPU NVIDIA/AMD ni al backend CUDA de ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime con `onnxruntime-qnn`, mediante el script `run_locateanything_qcs6490.py` incluido en el repo. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 994,0 ms de mediana en el encoder visual; 259,55 tok/s en prefill y 8,23 tok/s en decode del decodificador sobre QCS6490.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LocateAnything-3B-QC | 3B | 1024 | ONNX/QNN para Hexagon | nvidia-license (no comercial) | Hugging Face, 20 descargas |
-| nvidia/LocateAnything-3B | 3B | no disponible | Pesos originales (no detallado) | nvidia-license (no comercial) | Hugging Face |
-| Alternativas de grounding visual de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado datos de rendimiento de modelos comparables (por ejemplo, otros modelos de grounding como Molmo, Ferret o Qwen2-VL) en la informacion disponible, por lo que la comparativa numerica no esta disponible.
 
-No se dispone en la información proporcionada de datos comparativos de rendimiento frente a otros modelos de grounding visual.
+| Modelo | Parametros | Contexto | Licencia | Encaje en hardware Qualcomm | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/LocateAnything-3B-QC | 3.000 M | 1024 | NVIDIA License (no comercial) | Si, binarios QNN HTP v68 | Hugging Face, 59 descargas, 0 likes |
+| nvidia/LocateAnything-3B | 3.000 M | No disponible | NVIDIA License (no comercial) | No sin exportacion previa a QNN | Hugging Face Spaces y NVIDIA |
+| Otros modelos de grounding | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia NVIDIA: uso permitido solo para investigación académica y sin ánimo de lucro; el uso comercial está prohibido salvo para NVIDIA y sus afiliados.
-- Los binarios QNN están compilados específicamente para Hexagon HTP v68 con `soc_model=93` y `vtcm_mb=2`; no son portables a otras NPU ni a GPU.
-- Ventana de contexto limitada a 1024 tokens en el decoder compilado, lo que restringe conversaciones multi-turno largas.
-- Calidad degradada por cuantización: coseno de 0,9723 en el encoder frente a FP32; el impacto en precisión de cajas no se detalla.
-- Throughput de decode bajo (8,23 tok/s), adecuado para grounding de una sola consulta pero no para generación extensa.
-- Riesgo de alucinación y de cajas mal formadas fuera de la gramática esperada; el autor reporta gramática válida en la prueba, pero no se cuantifica la tasa de fallo.
-- Sesgos del modelo base no documentados en la información disponible.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
-- Proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm; marcas Qualcomm, Dragonwing y Hexagon son propiedad de Qualcomm Incorporated.
-- El modelo base está marcado por NVIDIA como solo para investigación y desarrollo.
+- Licencia restrictiva: los pesos y los binarios derivados se distribuyen con la NVIDIA License, que limita el uso a investigacion academica y sin animo de lucro; no esta permitido el uso comercial.
+- Especificidad de hardware: los binarios QNN estan compilados para `soc_model=93` y HTP v68; no son portables a otros SoC Qualcomm ni a GPU o x86.
+- Contexto corto: el decodificador compilado trabaja con `ctx=1024`, lo que limita el numero de tokens visuales y de texto combinados por peticion.
+- Fase de decode muy limitada: 8,23 tok/s en el decodificador en QCS6490 restringe las tareas con salidas textuales largas; el uso previsto son cajas, no generacion extensa.
+- Paridad de calidad con FP32: la cuantizacion W4A16 del decodificador no reporta coseno frente a FP32; solo el encoder visual reporta coseno 0,9723.
+- Idiomas: no hay informacion sobre los idiomas cubiertos; las consultas referenciales fuera del ingles no estan validadas.
+- Riesgo de alucinacion y localizaciones erroneas en escenas con clutter u objetos ocluidos: no se publican tasas de fallo ni metricas de recall.
+- Sesgos: no se documentan analisis de sesgo del modelo base.
+- Proyecto comunitario: Xylolabs indica que no esta afiliado a Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
+- Tamano del repo de 4,5 GB y proceso de compilacion/benchmarks medido con versiones muy concretas de ONNX Runtime (1.32.0), onnxruntime-qnn (2.9.0) y QNN (2.53.0); otras versiones pueden comportarse de forma distinta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/LocateAnything-3B-QC
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/LocateAnything-3B-QC
 - Modelo base: https://huggingface.co/nvidia/LocateAnything-3B
 - Demo online: https://huggingface.co/spaces/nvidia/LocateAnything
-- Código GitHub (NVlabs/Eagle, carpeta Embodied): https://github.com/NVlabs/Eagle/tree/main/Embodied
-- Paper: https://arxiv.org/abs/2605.27365
-- Licencia NVIDIA: https://huggingface.co/nvidia/LocateAnything-3B/blob/main/LICENSE
-- Repositorio de assets y scripts de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: BENCHMARKS.md dentro del repositorio de Hugging Face
+- Codigo: https://github.com/NVlabs/Eagle/tree/main/Embodied
+- Paper principal: https://arxiv.org/abs/2605.27365
+- Papers referenciados en los tags: arXiv:2504.07491, arXiv:2109.10852, arXiv:2510.12798, arXiv:2303.05499, arXiv:1405.0312, arXiv:1908.03195, arXiv:2504.07981
 - Familia Eagle VLM: https://github.com/NVlabs/EAGLE
+- Repositorio de herramientas del autor (enlaces de assets y NOTICE): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia: https://huggingface.co/nvidia/LocateAnything-3B/blob/main/LICENSE
 - Nemotron: https://www.nvidia.com/en-us/ai-data-science/foundation-models/nemotron/
 - Cosmos: https://www.nvidia.com/en-us/ai/cosmos/

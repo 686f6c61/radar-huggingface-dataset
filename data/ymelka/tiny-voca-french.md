@@ -2,96 +2,102 @@
 
 ## Resumen
 
-tiny-voca-french (v2) es un modelo de síntesis de voz (text-to-speech) en francés desarrollado por el usuario ymelka sobre el framework tiny-voca. Se trata de un modelo muy compacto, con 2.530.726 parámetros, diseñado para inferencia en entornos con recursos muy limitados: la model card reporta unos 265× tiempo real en un único hilo de CPU con ONNX y unos 21× tiempo real en JavaScript puro con GGUF Q8_0 de 6,1 MB, sin WASM ni librerías externas.
+tiny-voca-french es un sistema de síntesis de voz (text-to-speech) en francés desarrollado por ymelka, construido sobre el proyecto open source tiny-voca. Combina un modelo acústico de 2,53 millones de parámetros con cinco voces (F1, M1, GF2, NM y SW) entrenado desde cero con 55,6 horas de audio en francés a 24 kHz mono, y un módulo neuronal de conversión grafema-fonema (FrenchG2P) que elimina por completo la dependencia de eSpeak NG.
 
-La versión v2 sustituye el modelo cepstral de 4,53 M parámetros de v1 por una arquitectura asimétrica Tier 2 con un vocoder armónico de FIR espectral denominado `pulse_vocos` (2,53 M parámetros, un 44 % menos). Se entrenó desde cero durante 115.000 pasos sobre 55,6 horas de habla francesa en una NVIDIA L4 en bf16, sin pesos preentrenados. Ofrece cinco voces (F1, M1, GF2, NM y SW) y salida mono a 24 kHz.
+La relevancia del proyecto reside en su huella mínima: el paquete completo acústico más G2P cabe en un único archivo GGUF de 7,47 MB que se ejecuta íntegramente en JavaScript puro a unas 20-24 veces el tiempo real, con un arranque en frío de 21 ms, sin WASM, sin ONNX Runtime Web y sin componentes con licencia GPL. Esto lo hace apto para entornos de navegador, dispositivos con recursos muy limitados y despliegues donde el tamaño y las licencias son restrictivos. Todo el proyecto se publica bajo licencia Apache-2.0.
 
-Su relevancia radica en la combinación de tamaño mínimo, licencia Apache-2.0 y despliegue en navegador o dispositivos sin GPU, lo que lo hace adecuado para TTS embebido en francés donde los modelos convencionales de cientos de millones de parámetros resultan inviables.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tier 2 asimétrica con vocoder `pulse_vocos` (FIR espectral armónico); `synth_fft=512`, `synth_hop=128`, `vocos_band=[8, 42]` |
-| Parametros totales | 2.530.726 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantizacion | FP32 (PyTorch y ONNX), INT8 dinámico (ONNX, tronco por canal; cabezas y DSP en FP32), GGML Q8_0 (GGUF) |
+| Arquitectura | Acústica `pulse_vocos` (vocoder neural) + G2P neuronal CTC no autorregresivo (ConvNeXt + RoPE Stack) |
+| Parametros totales | 2.530.726 (acústica) + 1.249.789 (G2P v2 ancho) = ~3,78 millones en total; variante compacta con G2P de 903.357 parámetros |
+| Parametros activos | No es una arquitectura MoE; no aplica |
+| Longitud de contexto | No disponible (procesamiento a nivel de frase en el G2P, sin ventana de contexto definida) |
+| Tipos de cuantizacion | GGML Q8_0; ONNX FP32, ONNX INT8 dinámico per-channel; PyTorch float32 |
 | Idiomas soportados | Francés (fr) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pt), ONNX (opset 17), GGUF v3 |
-| Voces | F1 (femenina), M1 (masculina), GF2 (femenina), NM (masculina), SW (femenina) |
-| Frecuencia de salida | 24 kHz mono |
-| Entrada | Texto convertido a fonemas con eSpeak NG 1.51 (`fr`) y reglas francesas v3 |
-| Entrenamiento | 115.000 pasos desde cero, 55,6 h de habla francesa, 1 × NVIDIA L4, bf16 |
-| Pesos preentrenados | Ninguno |
+| Formato de pesos | GGUF (all-in-one y standalone G2P), ONNX, PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura asimétrica Tier 2 que sustituye el enfoque cepstral de v1 por un vocoder `pulse_vocos` basado en FIR espectral armónico, con parámetros de síntesis `synth_fft=512`, `synth_hop=128` y `vocos_band=[8, 42]`. Según la model card, este cambio elimina el zumbido en voces graves (70–105 Hz) que afectaba a las voces M1 y NM en la versión anterior. El modelo no es un transformer generativo de texto: es un sistema TTS que recibe fonemas y produce audio.
+El sistema se divide en dos componentes. El modelo acústico v2 (`pulse_vocos`) tiene 2.530.726 parámetros, con configuración `synth_fft=512`, `synth_hop=128` y `vocos_band=[8, 42]`, y genera audio a 24 kHz mono. Se entrenó desde cero con 55,6 horas de voz en francés y produce cinco voces: F1 (femenina), M1 (masculina), GF2 (femenina) y NM (masculina), todas voces sintéticas diseñadas a partir de descripción textual mediante Qwen3-TTS y Gemini TTS, más SW (femenina), aprendida de grabaciones de una hablante real procedentes de la base SIWIS French Speech Synthesis Database bajo CC BY 4.0.
 
-El entrenamiento se realizó íntegramente desde cero (sin pesos preentrenados) durante 115.000 pasos sobre 55,6 horas de habla francesa, con una única NVIDIA L4 en precisión bf16. Las voces F1, M1, GF2 y NM son sintéticas, diseñadas a partir de descripciones textuales (Qwen3-TTS y Gemini TTS), mientras que SW se aprendió de grabaciones de estudio de un hablante real procedente de la base SIWIS French Speech Synthesis Database (CC BY 4.0). No se menciona uso de RLHF ni DPO.
+El módulo FrenchG2P v2, de 1.249.789 parámetros (`g2p_4blk_wide_v2`, C=192, FF=512), emplea CTC no autorregresivo a nivel de frase con 125 clases conjuntas de fonema, acento, puntuación y pausa, combinado con un sistema determinista de normalización textual (Micro-TN v4). Existe una variante compacta de 903.357 parámetros (C=160, FF=448). Según la model card, la versión G2P más ancha alcanza 270/272 (99,26 %, PER 0,10 %) en el benchmark adversarial E01, PER 0,049 % y exact_full 98,42 % sobre 4.996 frases naturales no vistas, y 98,89 % sobre el consenso CNRS Lexique383 y IPA-Dict de Wiktionary. La variante compacta obtiene 266/272 (97,79 %) en E01.
 
 ## Capacidades
 
-- Síntesis de voz en francés a partir de texto, con conversión previa a fonemas mediante eSpeak NG 1.51 y reglas francesas v3.
-- Cinco voces diferenciadas: tres femeninas (F1, GF2, SW) y dos masculinas (M1, NM).
-- Control de velocidad de habla (`--speed`), desplazamiento de tono (`--pitch-shift`, en escala log F0) y rango de tono (`--pitch-range`).
-- Salida de audio mono a 24 kHz.
-- Inferencia en CPU muy rápida: aproximadamente 265× tiempo real en un hilo y 450× en cuatro hilos con ONNX; aproximadamente 21× tiempo real en JavaScript puro con GGUF Q8_0.
-- Ejecución en navegador mediante la demo de Hugging Face Spaces.
-- No dispone de tool calling, razonamiento multi-paso, visión, audio de entrada ni capacidades multilingües más allá del francés.
+- Síntesis de voz en francés con cinco voces seleccionables.
+- Conversión grafema-fonema neuronal con manejo de puntuación, acentos y pausas a nivel de frase.
+- Normalización textual determinista (Micro-TN v4) previa al G2P.
+- Ejecución completamente offline en JavaScript puro sobre un único GGUF de 7,47 MB.
+- Inferencia en el navegador sin eSpeak NG, sin WASM, sin ONNX Runtime Web y sin Pyodide.
+- Ejecución en Python con `--g2p` sin dependencias de eSpeak NG.
+- Exportación a ONNX FP32/INT8 para integración en pipelines con runtimes estándar.
+- Rendimiento aproximado de 20-24 veces el tiempo real en JS puro, con arranque en frío de 21 ms.
+- No es un modelo de lenguaje: no ofrece tool calling, razonamiento ni agentes.
 
 ## Casos de uso
 
-- Lectura de notificaciones y avisos en aplicaciones web en francés: el modelo puede sintetizar mensajes cortos en el navegador con el GGUF Q8_0 de 6,1 MB en JavaScript puro, sin WASM ni dependencias externas, lo que permite integrarlo en frontends ligeros.
-- Asistentes de voz embebidos en dispositivos sin GPU: al ejecutarse a ~265× tiempo real en un solo hilo de CPU con ONNX, es viable en Raspberry Pi o dispositivos IoT que necesiten respuestas habladas en francés.
-- Accesibilidad para personas con discapacidad visual: conversión de contenido textual (artículos, correos, documentación) a audio en francés con cinco voces seleccionables según preferencia del usuario.
-- Sistemas de megafonía y anuncios automatizados: generación de avisos pregrabados en transporte, comercio o industria donde se requiere baja latencia y no se justifica un modelo grande.
-- Prototipado de interfaces conversacionales en francés: permite iterar sobre guiones de voz y variaciones de tono y velocidad sin coste de GPU, gracias a los controles `--speed`, `--pitch-shift` y `--pitch-range`.
-- Generación de audiolibros o pódcasts de bajo coste: la velocidad de ~450× tiempo real en cuatro hilos permite procesar horas de texto en minutos en una CPU convencional.
-- Pruebas de localización y doblaje sintético: las voces sintéticas F1, M1, GF2 y NM no imitan a personas reales, lo que reduce riesgos de derechos de imagen en materiales de demostración.
+- Narración en el navegador: el GGUF de 7,47 MB y la ejecución en JS puro permiten reproducir textos en francés dentro de una página web sin servidor ni peticiones de red, manteniendo el tiempo de arranque en 21 ms.
+- Lectura de noticias o artículos en aplicaciones web de accesibilidad: el modelo vocodea texto a 24 kHz dentro del propio cliente, útil para usuarios con discapacidad visual en sitios francófonos.
+- Generación de audio para contenidos educativos o de e-learning en francés: las cinco voces y la salida mono a 24 kHz permiten producir material de audio desde guiones de texto sin servicios externos.
+- Asistentes offline en dispositivos empotrados: el tamaño combinado inferior a 8 MB y la ausencia de dependencias pesadas permiten desplegar TTS en hardware muy restringido.
+- Pruebas automáticas de calidad de pronunciación: el G2P standalone en ONNX o GGUF puede compararse contra transcripciones de referencia para validar pipelines de voz.
+- Evaluación de CFG/TTS en investigación: al ser Apache-2.0 y ofrecer checkpoints PyTorch, el sistema sirve como línea base reproducible para experimentos de síntesis en francés.
+- Subtitulado y locución en tiempo real para aplicaciones francófonas: el rendimiento de 20-24 veces el tiempo real en JS permite transcodificar lotes de texto en cliente sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Conjunto de evaluación | Resultado | Observaciones |
+|---|---|---|
+| E01 adversarial francés (G2P v2 ancho) | 270/272 (99,26 %) | PER 0,10 %; 9 de 10 categorías al 100 % |
+| E01 adversarial francés (G2P v2 compacto) | 266/272 (97,79 %) | Variante de 903k parámetros |
+| 4.996 frases naturales no vistas | exact_full 98,42 % | PER 0,049 %, acento 99,98 %, puntuación 100,0 % |
+| Consenso Lexique383 + IPA-Dict (3.868 palabras) | 98,89 % | Referencia independiente CNRS/Wiktionary |
+| Comparativa frente a eSpeak NG 1.51 + reglas v4 | 267/272 en E01 | El G2P v2 lo supera (270/272) |
+| Paridad ONNX/GGUF/PyTorch (E01) | 0/272 diferencias | FP32, INT8 y Q8_0 sin divergencias |
 
-La model card únicamente reporta métricas de rendimiento de inferencia: ~265× tiempo real en 1 hilo de CPU y ~450× en 4 hilos con ONNX, y ~21× tiempo real en JavaScript puro con GGUF Q8_0. No se proporcionan métricas de calidad subjetiva (MOS) ni comparativas numéricas con otros sistemas TTS.
+No se han publicado resultados de benchmarks acústicos (MOS, WER de ASR sobre la síntesis) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está pensado para CPU. Con 2,53 M parámetros, los pesos ocupan entre 5,83 MB (ONNX INT8) y 12,72 MB (ONNX FP32).
-- GPU recomendadas: no se requiere GPU. El entrenamiento se realizó en una NVIDIA L4, pero la inferencia está optimizada para CPU.
-- Cabe en cualquier GPU consumer y en dispositivos sin GPU; el tamaño de pesos es inferior a 13 MB en todos los formatos.
-- Opciones de despliegue: PyTorch (`tiny_voca.infer`), ONNX Runtime (FP32 o INT8), GGUF v3 con JavaScript puro (sin WASM), y demo en Hugging Face Spaces.
-- Latencia y throughput: ~265× tiempo real en 1 hilo de CPU y ~450× en 4 hilos (ONNX); ~21× tiempo real en JavaScript puro (GGUF Q8_0). Requiere eSpeak NG 1.51 instalado para la fonemización.
-- Repo de 0,1 GB; ficheros individuales: `tiny-voca-french.pt` 10,18 MB, `onnx/model.onnx` 12,72 MB, `onnx/model_int8.onnx` 5,83 MB, `gguf/tiny-voca-french-f32.gguf` 10,14 MB, `gguf/tiny-voca-french-q8_0.gguf` 6,09 MB.
+- Inferencia acústica + G2P: menos de 50 MB de memoria en cuantización Q8_0 (el GGUF combinado pesa 7,47 MB y el PyTorch FP32 10,18 MB).
+- No requiere GPU: la ejecución en JS puro se documenta a 20-24 veces el tiempo real sin aceleración.
+- Cabe holgadamente en cualquier GPU de consumo (RTX 3090, RTX 4090, RTX 2080, integradas, etc.), aunque no necesita ninguna.
+- Cabe en CPU, teléfonos móviles y microcontroladores con asignación de memoria superior a ~10 MB.
+- Opciones de despliegue: JavaScript puro (demo en Hugging Face Spaces), Python con `--g2p`, ONNX Runtime (FP32 o INT8), llama.cpp/GGUF con soporte GGML Q8_0.
+- Latencia: 21 ms de arranque en frío en JS puro; throughput de 20-24 veces el tiempo real en JS; no se informan cifras concretas de latencia por frase en Python o ONNX.
+- No se dispone de cifras de vLLM, TGI ni llama.cpp en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos de benchmarks en la información proporcionada. A continuación se comparan únicamente características estructurales conocidas de la ficha:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tiny-voca-french v2 | 2,53 M | no aplica (TTS) | Apache-2.0 | PyTorch, ONNX, GGUF | Francés, 5 voces, 24 kHz, CPU/navegador |
-| tiny-voca-french v1 | 4,53 M | no aplica (TTS) | Apache-2.0 | PyTorch (revisión `v1`) | Modelo cepstral anterior; zumbido en voces graves |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de otros modelos TTS en la información disponible |
+| tiny-voca-french | ~3,78 M (acústica + G2P) | No aplica (frase) | E01 99,26 % (G2P v2) | Apache-2.0 | HF + demo JS |
+| eSpeak NG 1.51 + reglas v4 | Reglas deterministas | No aplica | E01 267/272 | GPL-3.0 | Open source |
+| Sistemas TTS neuronales grandes (p. ej. VITS, XTTS) | Decenas a cientos de millones | Variable | No disponible en esta ficha | Apache/MIT u otras | Varía por proyecto |
+
+No se proporcionan datos suficientes para comparar con modelos TTS neuronales de tamaño similar (Piper, Mimic3, etc.) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta francés; no hay capacidades multilingües.
-- Requiere eSpeak NG 1.51 y las reglas francesas v3 para la fonemización; sin esa dependencia no se puede alimentar texto directamente.
-- Las voces F1, M1, GF2 y NM son sintéticas y no imitan a personas reales; SW se basa en grabaciones de un hablante real bajo CC BY 4.0, por lo que su uso debe respetar la atribución correspondiente.
-- La model card no documenta sesgos, tasas de error de pronunciación ni evaluación de calidad (MOS); no hay datos objetivos de fidelidad.
-- Al ser un modelo de 2,53 M parámetros entrenado con 55,6 h de audio, la cobertura de nombres propios, siglas, números y extranjerismos depende de las reglas de eSpeak NG y puede degradarse.
-- La licencia Apache-2.0 permite uso comercial, pero la atribución de la base SIWIS (CC BY 4.0) debe verificarse para la voz SW.
-- No dispone de clonación de voz, control emocional ni síntesis en streaming documentada.
-- La versión v2 requiere la rama `exp/tier2-asymmetric` del repositorio `yoch/tiny-voca`; la instalación desde PyPI no está documentada en la información disponible.
+- Solo admite francés; no hay soporte multilingüe documentado.
+- No es un modelo de lenguaje: no genera texto ni razona.
+- Cuatro de las cinco voces (F1, M1, GF2, NM) son sintéticas y no imitan a personas reales; la voz SW se aprende de una hablante real bajo CC BY 4.0, por lo que es necesario mantener la atribución correspondiente.
+- El G2P compacto tiene una tasa de acierto inferior (266/272 frente a 270/272 en E01); elegir la variante compacta implica una pérdida medible de precisión.
+- Riesgo de alucinación fonética en palabras técnicas, siglas o extranjerismos no cubiertos por Micro-TN v4 o el G2P; no se han documentado tasas de error específicas para esos casos.
+- El proyecto depende del ecosistema tiny-voca y de su rama `french`; cambios en el código base pueden afectar la reproducibilidad.
+- Aunque la licencia del modelo es Apache-2.0, la voz SW arrastra la obligación de atribución de CC BY 4.0 por el audio de origen.
+- El modelo acústico v1 (4,53 M, cepstral, paso 90.351) queda solo disponible en la revisión `v1` de Hugging Face y no se recomienda para nuevos despliegues.
+- No hay métricas de calidad perceptual (MOS) publicadas, por lo que la calidad subjetiva de las voces no puede evaluarse objetivamente con los datos disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ymelka/tiny-voca-french
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/ymelka/tiny-voca-french
-- Repositorio de código: https://github.com/yoch/tiny-voca (rama `exp/tier2-asymmetric` para v2; etiqueta `french-v1` para v1)
-- Framework tiny-voca: https://github.com/n4ze3m/tiny-voca
-- Revisión v1: https://huggingface.co/ymelka/tiny-voca-french/tree/v1
+- Repositorio de código (rama `french`): https://github.com/yoch/tiny-voca
+- Proyecto base tiny-voca: https://github.com/n4ze3m/tiny-voca
+- Revisión v1 en Hugging Face: https://huggingface.co/ymelka/tiny-voca-french/tree/v1
+- Base de datos SIWIS French Speech Synthesis Database (fuente de la voz SW, CC BY 4.0; enlace no incluido en la información proporcionada)
+- Lexique383 e IPA-Dict (referencias de evaluación; enlaces no incluidos en la información proporcionada)

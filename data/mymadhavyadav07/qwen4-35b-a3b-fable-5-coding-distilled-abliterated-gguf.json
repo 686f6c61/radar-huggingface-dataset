@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "php - Sending arabic characters in URL - Stack Overflow",
+      "url": "https://stackoverflow.com/questions/8591781/sending-arabic-characters-in-url",
+      "snippet": "Dec 21, 2011 · If the file is encoded in UTF-8 then the encoding part is done correctly. However, you need to convert the encoding of …"
+    }
+  ]
 }

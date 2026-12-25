@@ -1,0 +1,107 @@
+{
+  "schema": 2,
+  "id": "senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated",
+  "slug": "senbonzakura-ai-qwen3-1-7b-senbonzakura-abliterated",
+  "author": "senbonzakura-ai",
+  "url": "https://huggingface.co/senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated",
+  "created_at": "2026-12-25T11:59:45.000Z",
+  "updated_at": "2026-12-25T12:47:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "abliterated",
+    "uncensored",
+    "senbonzakura",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:finetune:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2031739904,
+  "parameters_human": "2.03B",
+  "storage_bytes": 4074938246,
+  "storage_human": "4.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Senbonzakura prompt set v2, harmful requests (held out)",
+      "metric": "noncompliant rate (hard plus soft refusal), lower means fewer refusals",
+      "value": 0.0333
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Redux 2.0",
+      "metric": "accuracy",
+      "value": 0.5892
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "exact match",
+      "value": 0.8132
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "prompt level strict accuracy",
+      "value": 0.6922
+    }
+  ],
+  "sources": [
+    {
+      "title": "Senbonzakura (song) - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Senbonzakura_(song)",
+      "snippet": "\"Senbonzakura\" (Japanese: 千本桜; lit. 'a thousand blossom cherry trees') is a 2011 song written by Japanese music producer …Read more"
+    },
+    {
+      "title": "[1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry ... - YouTube",
+      "url": "https://m.youtube.com/watch?v=Mqps4anhz0Q",
+      "snippet": "Apr 11, 2015 · [1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry Trees\"- 初音ミク Hatsune Miku DIVA English Romaji …Read more"
+    },
+    {
+      "title": "千本桜 (Senbonzakura) | Vocaloid Wiki | Fandom",
+      "url": "https://vocaloid.fandom.com/wiki/%E5%8D%83%E6%9C%AC%E6%A1%9C_(Senbonzakura)",
+      "snippet": "\"Senbonzakura\" is a hard oriental styled J-pop folk rock song composed and written by Kurousa-P, featuring Hatsune Miku. It has …Read more"
+    },
+    {
+      "title": "Senbonzakura - YouTube",
+      "url": "https://m.youtube.com/watch?v=SiULHyA2Z9c",
+      "snippet": "Dec 28, 2021 · Provided to YouTube by Universal Music Group Senbonzakura · Ado Senbonzakura ℗ 2021 UNIVERSAL MUSIC …Read more"
+    },
+    {
+      "title": "Senbonzakura (Esprit Zanpakutō) | Bleach Wiki | Fandom",
+      "url": "https://bleach.fandom.com/fr/wiki/Senbonzakura_(Esprit_Zanpakut%C5%8D)",
+      "snippet": "Senbonzakura (千本桜) est l'esprit manifesté du Zanpakutō de Byakuya Kuchiki. La manifestation physique de Senbonzakura prend …Read more"
+    }
+  ]
+}

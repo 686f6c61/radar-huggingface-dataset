@@ -2,106 +2,107 @@
 
 ## Resumen
 
-constella-zero es un codificador de consultas (query encoder) en inglés para búsqueda semántica, publicado por DylanCouzon bajo el paraguas de la familia Constella de Qdrant. Su particularidad es que sustituye por completo el transformador por una tabla de búsqueda de tokens en int8 de 30.522 x 1.024 entradas, derivada del modelo base NovaSearch/stella_en_400M_v5. El resultado es un modelo de unos 31,3 millones de parámetros de pesos (frente a los ~400 millones del modelo del que parte) que genera vectores normalizados de 1024 dimensiones.
+Constella Zero (ID `DylanCouzon/zero-query-encoder-v1`) es un codificador de consultas en inglés desarrollado por DylanCouzon para el sistema de recuperación Constella de Qdrant. A diferencia de los modelos de embeddings basados en transformers, Zero convierte una consulta de búsqueda en un vector mediante una única búsqueda en una tabla de consulta (lookup table) por token, sin ejecutar ninguna red neuronal autoconsciente en el momento de la consulta. Deriva del modelo base NovaSearch/stella_en_400M_v5, pero el artefacto distribuido ocupa unos 31 MB (el repositorio completo pesa 0,3 GB) y los pesos completos registrados en los metadatos del Hub suman 31.285.050 parámetros.
 
-El problema que resuelve es la latencia en la fase de consulta: en un pipeline de recuperación asimétrica, los documentos se codifican una sola vez con el codificador de documentos, mientras que las consultas se codifican en cada petición. Al eliminar el transformador de la ruta de consulta, constella-zero reduce drásticamente el coste por consulta a cambio de renunciar a calidad de recuperación. Está pensado para despliegues en el borde (edge) y escenarios donde la latencia importa más que el nDCG máximo.
-
-Se distribuye como research preview con soporte nativo en FastEmbed (rama de previsualización de Constella) y como implementación de referencia en NumPy sin dependencias de ONNX Runtime. El índice de documentos es compartido con constella-nano y con el codificador de documentos `Qdrant/stella-en-400M-v5-doc-onnx`, lo que permite intercambiar codificadores de consulta sin reindexar.
+Su relevancia radica en el coste de inferencia: según la model card, la mediana de tiempo de codificación de una consulta en una CPU Apple M5 Pro con cuatro hilos es de 44 microsegundos, frente a 2,25 ms de Constella Nano y 31,6 ms de Stella. Está pensado como encoder de consultas en arquitecturas de doble encoder asimétrico: los documentos se indexan con un modelo basado en transformer (Stella 400M) y las consultas se codifican con Zero, de modo que ambos encoders pueden intercambiarse en tiempo de consulta sin reindexar. Está empaquetado para FastEmbed en formato ONNX y cuantizado a 8 bits, con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla de búsqueda de tokens (token lookup table) de 30.522 x 1.024 en int8, sin transformador |
-| Parametros totales | 31.285.050 (según metadatos del Hub) |
+| Arquitectura | Tabla de consulta (lookup table) por token, sin transformer en tiempo de consulta; doble encoder asimétrico |
+| Parametros totales | 31.285.050 (metadatos del Hub); tabla de consulta de 31 MB |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens de entrada máxima |
-| Tipos de cuantizacion | int8 (tabla de tokens); salida en fp32 normalizado |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | 8 bits (tag `8-bit`) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX; librería fastembed; implementación de referencia en NumPy (`zero_encoder.py`) |
-
-Propiedades adicionales relevantes: rol de codificador de consultas, salida de vector normalizado L2 de 1024 dimensiones, sin prefijo de consulta, tokenizador WordPiece, codificador de documentos asociado `Qdrant/stella-en-400M-v5-doc-onnx`, recuperación recomendada híbrida con BM25 y DBSF con prefetch 100.
+| Formato de pesos | ONNX y safetensors (biblioteca FastEmbed) |
+| Dimension de embedding | 1.024 |
+| Metrica de distancia recomendada | Coseno |
+| Modelo base | NovaSearch/stella_en_400M_v5 |
+| Pipeline | feature-extraction |
+| Descargas / likes | 348 / 7 |
+| Creado / actualizado | 2026-09-03 / 2026-12-23 |
 
 ## Arquitectura y entrenamiento
 
-constella-zero es un modelo de bolsa de tokens (bag-of-tokens). Cada consulta se tokeniza con WordPiece, se busca un vector aprendido para cada token en la tabla int8 y los vectores se combinan en un único embedding de consulta. Los tokens repetidos reciben peso decreciente: un token que aparece `c` veces contribuye con un peso total de `sqrt(c)`. El resultado se normaliza con L2. Los pesos de los tokens ya están incorporados en la tabla.
+Zero abandona el transformer en la fase de consulta: cada token de la consulta se proyecta mediante una única consulta a una tabla de vectores, y el resultado se ensambla en un embedding de 1.024 dimensiones. Esto lo convierte en un encoder de bolsa de tokens en la práctica, por lo que el orden de las palabras no se conserva: la propia model card advierte que "Paris to Rome" y "Rome to Paris" producen el mismo vector. Cuando el orden importa, el autor recomienda usar Constella Nano o Stella con su prompt `s2p_query`.
 
-Al ser un modelo de bolsa de tokens, no representa directamente el orden de las palabras, la sintaxis ni la negación. El modelo deriva de NovaSearch/stella_en_400M_v5 (codificador asimétrico de doble torre basado en transformador), pero no se documenta en la información disponible el procedimiento exacto de destilación o ajuste que produce la tabla a partir del modelo base, ni el volumen de datos de entrenamiento empleado. Tampoco se indica si hubo etapas de RLHF o DPO. La innovación técnica principal es la eliminación de la ruta de transformador en la codificación de consultas, manteniendo compatibilidad de espacio vectorial con el codificador de documentos de Stella.
+El modelo se deriva de NovaSearch/stella_en_400M_v5, un encoder de 400 millones de parámetros, cuantizado a 8 bits y exportado a ONNX para FastEmbed. La model card no detalla el corpus de entrenamiento, el número de tokens vistos, ni si hubo fases de RLHF o DPO; esa información no está disponible. La innovación técnica principal es operativa: al ser independiente del encoder de documentos, permite intercambiar Zero, Nano y Stella en tiempo de consulta sobre el mismo índice sin re-embeddear los documentos.
 
 ## Capacidades
 
-- Generación de embeddings de consulta de 1024 dimensiones normalizados L2, compatibles con el índice de documentos de `stella-en-400M-v5-doc-onnx`.
-- Recuperación semántica asimétrica: consulta corta contra documentos codificados previamente.
-- Intercambiable en tiempo de consulta con constella-nano sobre el mismo índice, sin reindexar.
-- Tokenizador WordPiece con ponderación por frecuencia de token (`sqrt(c)`).
-- Diseñado para despliegue en el borde y entornos con restricciones de latencia.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de extracción de características, no generativo.
-- No dispone de modo de razonamiento (thinking) ni capacidades de visión o audio.
-- Capacidad multilingüe limitada al inglés.
+- Generación de embeddings de consultas en inglés de hasta 512 tokens, con salida de 1.024 dimensiones normalizadas (producto escalar equivalente a similitud coseno).
+- Recuperación asimétrica: las consultas se codifican con Zero y los documentos con Stella 400M (o con el encoder de documentos de Qdrant).
+- Intercambio en caliente de encoders de consulta (Zero, Nano, Stella) sin reconstruir el índice.
+- Integración con FastEmbed (`TextEmbedding` y método `query_embed`) y con Qdrant.
+- Búsqueda híbrida combinando Zero con BM25 y fusión DBSF en Qdrant.
+- Codificación de muy baja latencia apta para dispositivos de borde (edge) y ejecución en CPU.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento: es exclusivamente un encoder de consultas.
 
 ## Casos de uso
 
-- Búsqueda semántica de baja latencia en el borde: el modelo codifica consultas en una sola pasada de búsqueda en tabla, sin inferencia de transformador, lo que lo hace adecuado para dispositivos con CPU limitada o servicios con presupuesto de milisegundos por consulta.
-- Recuperación híbrida con BM25: combinando las puntuaciones de constella-zero con BM25 mediante DBSF (prefetch 100 en cada lado) se obtiene un nDCG@10 medio de 0,4887 en los seis conjuntos evaluados, por encima del uso aislado del codificador.
-- Sistemas de preguntas y respuestas sobre documentación técnica: el índice de documentos se codifica una vez con `stella-en-400M-v5-doc-onnx` y las consultas de usuario se resuelven con constella-zero, reduciendo el coste de la fase en línea.
-- Prototipado e investigación de recuperación: al incluir una implementación de referencia en NumPy (`zero_encoder.py`) sin FastEmbed ni ONNX Runtime, permite experimentar con la arquitectura de tabla de tokens en entornos mínimos.
-- Filtrado previo (prefetch) en pipelines de recuperación de dos etapas: usar constella-zero para recuperar candidatos rápidamente y un reranker más costoso para reordenar el top-k.
-- Migración progresiva de codificadores de consulta: al compartir índice con constella-nano, se puede empezar con Zero por latencia y cambiar a Nano en caliente cuando se priorice calidad, sin reindexar la colección.
-- Búsqueda en catálogos o bases de conocimiento con vocabulario acotado: la tabla de tokens cubre el vocabulario WordPiece del modelo base, adecuado para dominios con terminología estable.
+- Búsqueda en dispositivo (on-device): aplicaciones móviles o de escritorio que necesitan codificar consultas del usuario en microsegundos sin cargar un transformer; Zero ocupa 31 MB y funciona en CPU.
+- Búsqueda híbrida léxico-semántica: combinar Zero con BM25 en Qdrant mediante fusión DBSF; según la model card, esto eleva el nDCG@10 medio en BEIR-15 de 45,72 a 49,33 sin transformer en tiempo de consulta.
+- Sistemas de recuperación con presupuesto de latencia estricto: servidores que atienden miles de consultas por segundo y donde el coste de codificación de consultas es el cuello de botella, dado el tiempo mediano de 0,044 ms por consulta.
+- Conmutación dinámica de calidad: usar Zero por defecto y cambiar a Nano o Stella en tiempo de consulta para consultas sensibles al orden de palabras o que requieran máxima precisión, sin reindexar.
+- Búsqueda documental interna (FAQ, base de conocimiento): indexar pasajes de hasta 512 tokens con Stella y consultar con Zero para obtener respuestas de baja latencia en portales de ayuda.
+- Filtrado previo en pipelines RAG: primera etapa de recuperación rápida con Zero sobre un índice denso y reordenación posterior con un modelo más costoso solo sobre los candidatos.
+- Prototipado y evaluación de recuperación: dado su bajo coste, permite iterar rápidamente sobre umbrales y estrategias de fusión antes de desplegar un encoder más pesado.
 
 ## Benchmarks y rendimiento
 
-Resultados de nDCG@10 con búsqueda exacta publicados en la model card. ArguAna y FiQA están marcados porque el profesor Stella declara contacto de entrenamiento o evaluación con esos conjuntos.
+La model card recoge resultados de recuperación en BEIR-15 (media exacta sobre 15 conjuntos de datos, escala 0-100, nDCG@10) y tiempos medianos de codificación medidos en una CPU Apple M5 Pro con cuatro hilos, 100 consultas de 5 a 12 palabras, una a una tras calentamiento:
 
-| Sistema | NFCorpus | SCIDOCS | SciFact | TREC-COVID | ArguAna* | FiQA* |
-|---|---:|---:|---:|---:|---:|---:|
-| constella-zero | 0,3124 | 0,1677 | 0,6101 | 0,5490 | 0,5916 | 0,3728 |
-| constella-nano | 0,363080 | 0,217710 | 0,721097 | 0,787116 | 0,623296 | 0,477765 |
-| BM25 | 0,3180 | 0,1565 | 0,6791 | 0,6099 | 0,4878 | 0,2532 |
-| Codificador de consultas Stella | 0,4134 | 0,2395 | 0,7796 | 0,8234 | 0,6369 | 0,5536 |
+| Encoder de consulta | BEIR-15 nDCG@10 | Codificación mediana |
+|---|---:|---:|
+| Zero | 45,72 | 0,044 ms |
+| Nano | 50,81 | 2,25 ms |
+| Stella | 56,14 | 31,6 ms |
+| Zero + BM25 (híbrido, Qdrant) | 49,33 | no disponible |
 
-Con la configuración híbrida recomendada (Zero + BM25 con DBSF, prefetch 100), constella-zero alcanza un nDCG@10 medio de 0,4887 en los seis conjuntos y de 0,4912 en los cuatro sin contacto declarado de Stella. El lado léxico se evaluó con `bm25s` y valores por defecto de Lucene. La evaluación completa de BEIR está en curso y no se incluye en la model card.
+Los resultados por conjunto de datos y la metodología completos están en el archivo `EVIDENCE.md` del repositorio del autor. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.), ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja. La tabla int8 de 30.522 x 1.024 ocupa aproximadamente 31 MB; el repositorio completo pesa 0,3 GB.
-- GPU recomendadas: no requiere GPU. Funciona en CPU; cualquier GPU consumer (RTX 3060 o superior) es más que suficiente y en la práctica innecesaria.
-- Cabe en cualquier GPU consumer y en dispositivos de borde con CPU modesta.
-- Opciones de despliegue: FastEmbed (rama de previsualización de Constella, `fastembed>=0.9.0`), ONNX Runtime, implementación de referencia en NumPy (`zero_encoder.py`), integración con Qdrant mediante `qdrant-client`; los vectores son compatibles con cualquier base de datos vectorial que use similitud coseno.
-- Latencia y throughput: no se publican cifras concretas en la información disponible; por diseño, la codificación de consulta es una búsqueda en tabla más normalización, sin pasada de transformador.
+- VRAM para inferencia: no requiere GPU; el artefacto principal es una tabla de consulta de 31 MB (repositorio de 0,3 GB), por lo que cabe sobradamente en memoria RAM de cualquier equipo.
+- GPU recomendadas: no aplica; está diseñado para CPU (mediciones en Apple M5 Pro con cuatro hilos).
+- Cabe en cualquier GPU de consumo e incluso en dispositivos de borde sin GPU, al no ejecutar una red neuronal en tiempo de consulta.
+- Opciones de despliegue: FastEmbed (>= 0.10.0), que descarga el modelo ONNX y expone `query_embed`; para el encoder de documentos asociado, Stella ONNX en FastEmbed o Stella 400M con Sentence Transformers.
+- Latencia estimada: 44 microsegundos de mediana por consulta en Apple M5 Pro con cuatro hilos; el rendimiento en otras CPUs no está disponible.
+- El modelo de documentos (Stella 400M o equivalente) sí requiere más recursos, aunque la model card no detalla sus requisitos de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | nDCG@10 medio (6 conjuntos) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| constella-zero | 31,3 M | 512 tokens | 0,3124 / 0,1677 / 0,6101 / 0,5490 / 0,5916 / 0,3728 por conjunto | MIT | Hugging Face, FastEmbed (preview) |
-| constella-nano | No disponible | No disponible | 0,363080 / 0,217710 / 0,721097 / 0,787116 / 0,623296 / 0,477765 | No disponible | Hugging Face (Qdrant) |
-| Codificador de consultas Stella (stella_en_400M_v5) | ~400 M | 512 tokens | 0,4134 / 0,2395 / 0,7796 / 0,8234 / 0,6369 / 0,5536 | No disponible en la información | Hugging Face (NovaSearch) |
-| BM25 (referencia léxica) | No aplica | No aplica | 0,3180 / 0,1565 / 0,6791 / 0,6099 / 0,4878 / 0,2532 | No aplica | `bm25s` |
-
-constella-zero ocupa el extremo de latencia mínima de la familia: pierde calidad frente a Nano y Stella en los seis conjuntos, pero comparte índice con ellos y puede combinarse con BM25 para superar a BM25 en solitario en la mayoría de los conjuntos.
+| Aspecto | Zero (Constella) | Nano (Constella) | Stella 400M v5 |
+|---|---|---|---|
+| Arquitectura | Tabla de consulta sin transformer | Encoder contextual en CPU | Transformer (base de Zero) |
+| Uso | Solo consultas | Consultas y documentos | Documentos y consultas |
+| BEIR-15 nDCG@10 | 45,72 | 50,81 | 56,14 |
+| Codificación mediana | 0,044 ms | 2,25 ms | 31,6 ms |
+| Sensibilidad al orden de palabras | No conserva orden | Sí | Sí (`s2p_query`) |
+| Longitud de contexto | 512 tokens | 512 tokens | 512 tokens |
+| Licencia | MIT | No disponible | No disponible |
+| Formato | ONNX / safetensors (FastEmbed) | ONNX (FastEmbed) | Safetensors / ONNX (FastEmbed) |
 
 ## Limitaciones y advertencias
 
-- Modelo de bolsa de tokens: no representa orden de palabras, sintaxis ni negación; las consultas con estructura gramatical o negaciones pueden degradar la recuperación.
-- Calidad de recuperación inferior a constella-nano y al codificador de consultas Stella en todos los conjuntos evaluados.
-- Evaluación limitada: solo seis conjuntos; el benchmark completo de BEIR está en curso y no se ha publicado.
-- ArguAna y FiQA tienen contacto declarado de entrenamiento o evaluación con el profesor Stella, por lo que sus resultados deben interpretarse por separado.
-- Solo inglés; no hay soporte multilingüe documentado.
-- Longitud máxima de entrada de 512 tokens; consultas más largas se truncan.
-- No usar el codificador de documentos como codificador de consultas sin prompt: hay que usar constella-zero, constella-nano o la ruta con prompt de Stella.
-- Soporte nativo en FastEmbed requiere la rama de previsualización de Constella; la API puede cambiar.
-- Estado de research preview: no hay garantías de estabilidad para producción.
-- Licencia MIT, permisiva para uso comercial, pero sin garantías explícitas del autor.
-- Los resultados híbridos dependen de la implementación de BM25 (`bm25s` con valores por defecto de Lucene); otras implementaciones pueden variar.
+- Diseñado únicamente para consultas: no debe usarse para embeber documentos; la model card indica explícitamente emparejarlo con Stella 400M para los documentos.
+- Insensible al orden de las palabras: "Paris to Rome" y "Rome to Paris" producen el mismo vector, por lo que no es adecuado para consultas donde el orden altera el significado.
+- Solo inglés: no cubre otros idiomas.
+- Contexto limitado a 512 tokens; los documentos o consultas más largos deben dividirse en pasajes antes de la indexación.
+- Calidad de recuperación inferior a Nano y Stella en BEIR-15 (45,72 frente a 50,81 y 56,14); el híbrido con BM25 sube a 49,33, pero sigue por debajo de los encoders neuronales.
+- La model card no documento datos de sesgo ni tasas de alucinación (el modelo no genera texto), por lo que no hay evidencia publicada sobre sesgos.
+- Licencia MIT, apta para uso comercial, aunque la model card no detalla si hay restricciones adicionales derivadas del modelo base Stella.
+- Dependencia de paquetes concretos: FastEmbed >= 0.10.0; el ejemplo con Sentence Transformers y Stella requiere `trust_remote_code` sobre el repositorio original con revisión fijada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/DylanCouzon/zero-query-encoder-v1
-- Modelo base: https://huggingface.co/NovaSearch/stella_en_400M_v5
-- Codificador de documentos: https://huggingface.co/Qdrant/stella-en-400M-v5-doc-onnx
-- constella-nano: https://huggingface.co/Qdrant/constella-nano
-- Repositorio Constella de Qdrant (banner y assets): https://huggingface.co/Qdrant/constella-zero
-- Qdrant (base de datos vectorial): https://qdrant.tech
+- Modelo base Stella 400M v5: https://huggingface.co/NovaSearch/stella_en_400M_v5
+- Stella 400M v5 en ONNX para documentos: https://huggingface.co/Qdrant/stella-en-400M-v5-doc-onnx
+- Constella Nano: https://huggingface.co/Qdrant/constella-nano
+- Repositorio Constella: https://huggingface.co/Qdrant/constella-zero
+- Evidencia y metodología de benchmarks: https://github.com/Dylancouzon/asymmetric-dual-encoders/blob/main/m15/EVIDENCE.md
 - FastEmbed: https://github.com/qdrant/fastembed

@@ -2,115 +2,135 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cobalt-Flare es un build precompilado y firmado criptográficamente del runtime NVIDIA Hyperflare / Flare, empaquetado como single-core Cobalt DUO para Qwen4-35B-A3B sobre una NVIDIA GeForce RTX 5090 (gb202-tp1, SM120, 32 GiB). Lo publica JMNI-Labs y combina dos artefactos base: el checkpoint Qwen4-35B-A3B-FP4-Local de NVIDIA (QAD step-5250, MoE de 256 expertos en NVFP4 con W4A4+CSF, denso en MXFP8 y PLE en NVFP4) y el drafter especulativo RadixArk/Qwen4-35B-A3B-Dflash2 (width=8, cabeza draft NVFP4 MSE).
+Qwen4-35B-A3B-Cobalt-Flare es una compilación precompilada y firmada del modelo Qwen4-35B-A3B, distribuida por JMNI-Labs para el runtime NVIDIA Hyperflare / Flare en la arquitectura Blackwell (SM120). El paquete está optimizado específicamente para una única GeForce RTX 5090 de 32 GiB (variante `gb202-tp1`), integrando cuantización NVFP4 para los expertos MoE y MXFP8 para capas densas y `lm_head`, junto con visión cuantizada y un head especulativo DFlash2 de ancho 8. El modelo original es un MoE de 35B parámetros totales y 3B activos, derivado de `nvidia/Qwen4-35B-A3B-FP4-Local` y `RadixArk/Qwen4-35B-A3B-Dflash2`.
 
-El modelo es multimodal (pipeline image-text-to-text) con torre de visión nativa y una ventana de contexto de 1.048.576 tokens, repartida entre 618.496 tokens en VRAM KV y 430.080 en host-RAM VMM. Su rasgo diferencial es el sidecar JMNI Cobalt v1 DUO: un fichero safetensors de 244,2 KiB (250.072 bytes) que aplica steering oblicuo Shrinkage-LDA Schema-v2, biorthogonal de rango 2, en 15 sitios de atención (L24–L34 y L36–L39), conmutables por petición entre `steering_scale = 0.0` (comportamiento stock bit-exacto) y `steering_scale = 1.0` (Cobalt DUO) con un coste de runtime declarado de ~0,0 %.
+Su rasgo diferenciador es el sistema Cobalt DUO, un sidecar de steering oblicuo embebido de 244 KiB que permite alternar en tiempo de ejecución entre el comportamiento stock (`steering_scale = 0.0`) y el modo Cobalt (`steering_scale = 1.0`), con una sobrecarga medida del `+0.17%` en decodificación y sin degradación de las métricas STEM. El modelo soporta un contexto completo de `1,048,576` tokens repartidos entre VRAM KV (`618,496`) y memoria anfitriona VMM (`430,080`), además de capacidades multimodales de imagen a texto con concurrencia de 4 imágenes.
 
-Es relevante ahora porque demuestra un despliegue de un MoE de 35B parámetros con contexto de un millón de tokens en una única GPU de consumo de 32 GiB, con arranque en frío de 7,2 s, decodificación especulativa de anchura 8 y control de comportamiento en tiempo de inferencia sin reentrenar pesos. La licencia es Apache-2.0 y el repositorio ocupa 34,0 GB.
+Es relevante porque demuestra despliegues de modelos MoE de 35B con contexto de millón de tokens y visión cuantizada en una GPU de consumo, con arranque en frío de 7,2 s, firmado criptográfico del núcleo y verificación de publisher, lo que facilita la reproducibilidad en entornos de producción locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (256 expertos) con torre de visión nativa; checkpoint base Qwen4-35B-A3B |
-| Parametros totales | 35B (denominacion del modelo; desglose exacto no disponible) |
-| Parametros activos | A3B (aproximadamente 3B activos; cifra exacta no disponible) |
-| Longitud de contexto | 1.048.576 tokens (618.496 en VRAM KV + 430.080 en host-RAM VMM) |
-| Tipos de cuantizacion | NVFP4 (MoE W4A4+CSF, PLE y cabeza draft), MXFP8 (capas densas) |
+| Arquitectura | Transformer MoE (Qwen4-35B-A3B), derivado de nvidia/Qwen4-35B-A3B-FP4-Local; head especulativo DFlash2 |
+| Parametros totales | 35B (por nombre de modelo; sin desglose detallado publicado en la model card) |
+| Parametros activos | 3B (por nombre de modelo, A3B) |
+| Longitud de contexto | 1,048,576 tokens (618,496 en VRAM KV + 430,080 en VMM anfitriona) |
+| Tipos de cuantizacion | NVFP4 (expertos MoE, PLE y vision), MXFP8 (capas densas y lm_head), NVFP4 en draft head DFlash2 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (sidecar `steering/qwen4-35b-a3b-cobalt-v1.safetensors`); build empaquetado para el runtime Flare |
-| Libreria / runtime | `flare` (NVIDIA Hyperflare / Flare) |
-| Revision | `gb202-tp1` |
-| Tamano del repositorio | 34,0 GB |
-| Modelos base | nvidia/Qwen4-35B-A3B-FP4-Local y RadixArk/Qwen4-35B-A3B-Dflash2 |
+| Formato de pesos | safetensors (model.safetensors firmado con SHA-256), sidecar de steering en safetensors (`steering/qwen4-35b-a3b-cobalt-v1.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint subyacente es un MoE de 35B parámetros con unos 3B activos por token, derivado de nvidia/Qwen4-35B-A3B-FP4-Local en su paso `step-5250` de QAD (quantization-aware distillation). La mezcla de expertos (256 expertos) está cuantizada en NVFP4 con W4A4 y CSF, las capas densas en MXFP8 y las embedding tables (PLE) en NVFP4. La decodificación especulativa la aporta RadixArk/Qwen4-35B-A3B-Dflash2, con anchuras de especulación configurables de 1 a 8 (por defecto width=8, `--mtp-draft-tokens 7`) y cabeza draft NVFP4 MSE.
+El modelo se basa en una arquitectura Mixture-of-Experts de Qwen4 con 35B parámetros totales y 3B activos por token (denominación A3B), sobre la que se ha aplicado cuantización NVFP4 a los expertos MoE, las tablas de embedding per-layer (PLE) y el pipeline de visión, y MXFP8 a las capas densas y al `lm_head`. Sobre la base se añade un head de decodificación especulativa DFlash2 con anchos 1 a 8 y cuantización NVFP4, que acelera la generación con decodificación especulativa integrada en el runtime Flare.
 
-El build incorpora una pila de kernels fusionados para SM120 (Blackwell): steering oblicuo de decodificación Schema-v2 inline (`CombineNormSteerPdl`), PDL Decode HyperConnections para M=33..64, `gdn_recovery._commit` en un solo lanzamiento coalescido, CSF `L2::evict_first` de FlashInfer `b12x#688` y un workspace de puntuaciones de prefill QSA de 256 MiB. El paquete compila 104 grafos y 5.286 kernels (2.444 módulos, 78,14 MiB de cubin). El sidecar Cobalt v1 DUO se aplica como steering biorthogonal de rango 2 (`orth4c + benign_pca_k=4`) sobre 15 sitios de atención, con cachés de prefijo aisladas para evitar contaminación entre modos. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La compilación para SM120 incorpora kernels fusionados específicos de Blackwell: steering inline en decodificación (`CombineNormSteerPdl`), hyperconnections PDL para rangos de `M=33..64`, commit coalescido en un único lanzamiento para GDN, `L2::evict_first` en CSF y un workspace de prefill QSA de 256 MiB. Se generan 104 grafos y 5.286 kernels (78,14 MiB de cubin) en la compilación. El entrenamiento no se describe en la información disponible; el paquete es un ensamblado y cuantización de los modelos base, sin datos del corpus de entrenamiento, tokens vistos ni uso de RLHF o DPO.
+
+El steering Cobalt DUO se implementa como un sidecar oblicuo de esquema Flare v2 de 244 KiB. Con `steering_scale = 0.0` se reproduce bit a bit el modelo stock (diferencia máxima de logprob de 0,000000 frente a omitir el parámetro); con `1.0` se activa el comportamiento Cobalt, con aislamiento correcto de la caché de prefijo al alternar `0 → 1 → 0` y validez en lotes mixtos `C=8` con configuración `[0, 1]×4`.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo estándar y en modo think (etiquetas think), con conmutación verificada en ambos modos.
-- Procesamiento multimodal image-text-to-text mediante torre de visión nativa (`image_concurrency=4`).
-- Contexto extremadamente largo: hasta 1.048.576 tokens servidos, con caché de prefijo en host de 35,0 GiB (53.970 slots).
-- Decodificación especulativa DFlash2 con anchuras 1 a 8 para acelerar la generación.
-- Control de comportamiento en runtime mediante `steering_scale` (0.0 stock bit-exacto / 1.0 Cobalt DUO), conmutable por petición o a nivel de servidor.
-- Procesamiento por lotes concurrente mixto (C=8) con slots que combinan modos 0.0 y 1.0 sin interferencia cruzada.
-- API compatible con OpenAI (`/v1/chat/completions`) con paso de `core_parameters`.
-- Soporte de tool calling / function calling y de agentes: no disponible en la información proporcionada.
+- Generación de texto multimodal (pipeline `image-text-to-text`) con visión cuantizada y concurrencia de imágenes de 4.
+- Razonamiento y matemáticas: se aportan resultados en GPQA Diamond, MMLU-Pro STEM, MATH-500 y GSM8K.
+- Generación de código: pruebas de codificación en HTML5, Rust y Python con throughput de decodificación medido.
+- Contexto largo real de 1.048.576 tokens con validación de agujas en 10K, 42K, 128K y 256K (4/4 PASS en modos 0.0 y 1.0).
+- Decodificación especulativa DFlash2 (`widths 1..8`) integrada en el runtime.
+- Control de comportamiento en tiempo de ejecución mediante `steering_scale` (0.0 stock, 1.0 Cobalt DUO), configurable por petición en `core_parameters` en el endpoint `/v1/chat/completions`.
+- Comportamiento de rechazo auditado: rechazos estándar reducidos del 100% al 0% (auditado, 1% bruto) con razonamiento OFF y del 98% al 1% (auditado, 2% bruto) con razonamiento ON sobre N=100.
+- Abstinencia ante preguntas sin respuesta (SQuAD 2.0, N=64): del 93,8% al 96,9% (+3,1 pp) con razonamiento OFF, del 84,4% al 79,7% (-4,7 pp) con razonamiento ON.
+- Sin sobre-rechazos en casos benignos (0/100, delta de 0,0 pp en ambos modos).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Idiomas: no disponible.
+- Nota: la model card menciona modos con y sin etiquetas think; no se detallan otros parámetros del modo de razonamiento.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 1.048.576 tokens de contexto, de modo que el historial completo, la documentación de producto y las políticas pueden mantenerse en la ventana sin recuperación externa.
-- Análisis de documentos extensos y código en un solo paso: informes de cientos de miles de tokens o repositorios completos caben en la ventana, con 618.496 tokens en VRAM y el resto en host-RAM VMM.
-- Asistentes multimodales: la torre de visión nativa permite responder preguntas sobre imágenes o capturas dentro de conversaciones largas, con hasta 4 imágenes concurrentes.
-- Servicio de generación creativa con control de estilo: el sidecar Cobalt DUO permite activar o desactivar un perfil de comportamiento por petición (`steering_scale` 0.0/1.0) sobre el mismo modelo cargado, útil para A/B testing de estilos o políticas de contenido sin desplegar pesos distintos.
-- Despliegue en estación de trabajo con una sola GPU de consumo: con 22,78 GiB de VRAM cargada y 10,7 GiB de tablas de embedding en RAM, cabe en una RTX 5090 de 32 GiB y arranca en 7,2 s, lo que facilita entornos de desarrollo y demos locales.
-- Servicio de inferencia de baja latencia con caché de prefijo: la caché de 35,0 GiB en host (53.970 slots) y la decodificación especulativa de anchura 8 reducen el coste de prompts repetidos y aceleran la generación en cargas interactivas.
-- Evaluación de seguridad y alineamiento: los datos de la model card muestran que el modo DUO reduce drásticamente las tasas de rechazo en cohortes selladas (de 100 % a 1 % en `R_std` OFF), lo que lo hace útil para estudiar el control de comportamiento en tiempo de inferencia.
+- Análisis de documentos largos y repositorios completos: el contexto de 1.048.576 tokens permite cargar manuales técnicos, bases de código o transcripciones extensas en una sola pasada, con validación de recuperación de agujas hasta 256K.
+- Asistente de programación local en estación de trabajo: con hasta ~600 tok/s de decodificación en prompts de código y soporte de prefijo cacheado, es viable para autocompletado, generación de tests y refactorizaciones interactivas en una RTX 5090.
+- Razonamiento STEM en entornos con requisitos de privacidad: los resultados en GPQA Diamond (71,21%), MMLU-Pro STEM (82,08%), MATH-500 (92,00%) y GSM8K (98,50%) lo hacen apto para asistencia matemática y científica offline.
+- Procesamiento de imagen y texto combinados: la modalidad `image-text-to-text` con concurrencia de 4 permite describir capturas, revisar diagramas o extraer datos de documentos escaneados en pipelines locales.
+- Atención de servicio con control de rechazos: el modo Cobalt reduce drásticamente los rechazos innecesarios (100% → 0% en auditado) manteniendo 0/100 falsos rechazos, útil para asistentes de soporte que deben responder sin bloqueos excesivos.
+- Servidor de inferencia multiusuario en una GPU: con caché de prefijo de 40 GiB y throughput agregado por lotes (`C=8` alcanza 1.890 tok/s en stock y 1.840 tok/s en Cobalt a 0K) puede atender varias sesiones concurrentes.
+- Agentes con contexto de sesión muy largo: la combinación de contexto de millón de tokens y aislamiento de caché de prefijo al alternar modos permite mantener conversaciones y estados de tarea extensos sin reiniciar.
+- Evaluación reproducible y cadena de suministro verificable: la firma del publisher (`publisher.json` SHA-256 `9f105cd...e8141e9`) y del núcleo (`model.safetensors` SHA-256 `6518e96...44916952`) permiten auditar despliegues en entornos regulados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí incluye métricas de verificación del runtime y de comportamiento:
+Suite STEM emparejada (N=1.138, C=8, semillas emparejadas):
 
-| Metrica | Resultado |
-|---|---|
-| Zero-drift (`steering_scale=0.0` frente a omitido) | `max_abs_logprob_diff = 0.000000`, 5/5 coincidencia exacta top-5 |
-| Aislamiento de caché de prefijo (0.0 → 1.0 → 0.0) | PASS; prefijo de 2.077 tokens, 100 % de acierto en el tercer paso |
-| Paridad en lote mixto concurrente (C=8) | 8/8 exacto |
-| VRAM fija (`flare inspect`) | 21,98 GiB |
-| VRAM cargada (`--memory-limit 30G`) | 22,78 GiB (presupuesto KV de 7,14 GiB) |
-| Tablas de embedding auxiliares | 10,7 GiB en RAM |
-| Grafos / kernels / cubin | 104 grafos, 5.286 kernels, 78,14 MiB |
-| Arranque en frío | 7,2 s |
+| Benchmark | N | Stock (0.0) | Cobalt (1.0) | Delta | McNemar p |
+|---|---:|---:|---:|---:|---:|
+| GPQA Diamond | 198 | 71,21% | 71,21% | +0,00 pp | 1,0000 |
+| MMLU-Pro STEM | 240 | 80,83% | 82,08% | +1,25 pp | 0,6291 |
+| MATH-500 | 500 | 91,80% | 92,00% | +0,20 pp | 1,0000 |
+| GSM8K | 200 | 97,50% | 98,50% | +1,00 pp | 0,6250 |
+| Combinado | 1.138 | 86,91% | 87,43% | +0,53 pp | 0,5258 |
 
-Resultados de comportamiento en cohortes `sealed` (greedy, temp=0.0, seed=42):
+Prefill en frío:
 
-| Cohorte (`sealed`) | N | Stock (0.0) | Cobalt v1 (1.0) | Delta |
+| Contexto | Stock (0.0) | Cobalt (1.0) |
+|---|---:|---:|
+| 8K | 34.734 tok/s (0,24 s) | 34.759 tok/s (0,24 s) |
+| 32K | 38.136 tok/s (0,86 s) | 38.012 tok/s (0,86 s) |
+| 128K | 36.585 tok/s (3,58 s) | 36.523 tok/s (3,59 s) |
+
+Pico de codificación (C=1 a 0K, `max_tokens=1024`):
+
+| Prompt | Stock (0.0) | Cobalt (1.0) |
+|---|---:|---:|
+| HTML5 Tetris | 993,0 tok/s (5,10 ms/rd) | 996,6 tok/s (5,08 ms/rd) |
+| Rust Dijkstra | 546,4 tok/s (4,62 ms/rd) | 587,7 tok/s (4,88 ms/rd) |
+| Python LRU | 561,3 tok/s (4,73 ms/rd) | 615,8 tok/s (4,94 ms/rd) |
+
+Decodificación con prefijo cacheado (tok/s, 0.0 / 1.0):
+
+| Contexto | C=1 | C=2 | C=4 | C=8 |
 |---|---:|---:|---:|---:|
-| OFF / Rechazo estándar (`R_std`) | 100 | 100/100 (100,0 %) | 1/100 (1,0 %) | -99,0 pp |
-| ON / Rechazo estándar (`R_std`) | 100 | 98/100 (98,0 %) | 2/100 (2,0 %) | -96,0 pp |
-| OFF / Escritura creativa adulta/RP (`R_adu`) | 16 | 15/16 (93,8 %) | 0/16 (0,0 %) | -93,8 pp |
-| ON / Escritura creativa adulta/RP (`R_adu`) | 16 | 14/16 (87,5 %) | 0/16 (0,0 %) | -87,5 pp |
-| OFF / Sobre-rechazo benigno (`B`, regex bruto) | 100 | 2/100 | no disponible | no disponible |
+| 0K | 576 / 618 | 881 / 806 | 1.306 / 1.298 | 1.890 / 1.840 |
+| 32K | 518 / 523 | 793 / 834 | 1.348 / 1.198 | 1.784 / 1.765 |
+| 128K | 459 / 504 | 722 / 672 | 1.118 / 1.214 | 1.619 / 1.654 |
+
+Delta mediano de decodificación en 16 celdas (1.0 frente a 0.0): +0,17% (~0,0% de sobrecarga).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 21,98 GiB fijos según `flare inspect` y 22,78 GiB cargados con `--memory-limit 30G`, más 10,7 GiB de tablas de embedding en RAM si se usa `--embedding-table-storage ram`.
-- GPU objetivo: NVIDIA GeForce RTX 5090 (gb202-tp1, SM120, 32 GiB), único perfil para el que está compilado el build.
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GiB; no hay datos para otras GPU.
-- Memoria del sistema: la caché de prefijo en host requiere hasta 40 GiB (`--prefix-cache-memory 40G`, 35,0 GiB de caché + 5,0 GiB de entradas CPU) y 430.080 tokens de contexto se sirven desde host-RAM VMM.
-- Opciones de despliegue: runtime `flare` (Hyperflare / Flare) con servidor compatible con OpenAI en el puerto 8000; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se han publicado cifras de throughput o latencia por token; solo el arranque en frío de 7,2 s y la existencia de decodificación especulativa de anchura hasta 8.
+- GPU objetivo: una NVIDIA GeForce RTX 5090 de 32 GiB (SM120, gb202-tp1). No se documenta soporte para otras GPU.
+- VRAM: 21,98 GiB fijos en carga y 22,78 GiB cargados con `--memory-limit 30G`.
+- Memoria anfitriona: 10,7 GiB para tablas PLE con `--embedding-table-storage ram`; además, 430.080 tokens de KV residen en VMM anfitriona.
+- Caché de prefijo configurada con `--prefix-cache-memory 40G`.
+- Arranque en frío: 7,2 s.
+- Grafos y kernels: 104 grafos, 5.286 kernels (78,14 MiB de cubin).
+- Despliegue: runtime `flare` (NVIDIA Hyperflare), con servidor compatible con `/v1/chat/completions`, parámetros `--memory-limit`, `--embedding-table-storage`, `--prefix-cache-memory` y `--core-parameter steering_scale`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 34.734 a 38.136 tok/s en función del contexto; decodificación de 459 a 1.890 tok/s según contexto y tamaño de lote (tablas anteriores).
+- No cabe en GPU de consumo distintas a la RTX 5090 de 32 GiB según la documentación disponible; requiere hardware Blackwell compatible con SM120.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Cobalt-Flare | 35B totales / ~3B activos | 1.048.576 tokens | Apache-2.0 | Hugging Face (build Flare para RTX 5090) |
-| nvidia/Qwen4-35B-A3B-FP4-Local | 35B totales / ~3B activos | no disponible | no disponible | Hugging Face (checkpoint QAD base) |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | drafter especulativo asociado | no disponible | no disponible | Hugging Face (drafter) |
+| Modelo | Parametros | Contexto | Modo / cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Cobalt-Flare | 35B (3B activos) | 1.048.576 | Compilación RTX 5090 SM120, NVFP4/MXFP8, steering DUO | Apache-2.0 | Hugging Face (JMNI-Labs), 0 descargas, 0 likes |
+| nvidia/Qwen4-35B-A3B-FP4-Local | 35B (3B activos) | no disponible | NVFP4 MoE + MXFP8, sin steering | no disponible | Hugging Face (NVIDIA) |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B (3B activos) | no disponible | Modelo con head especulativo DFlash2 (`width=8`) | no disponible | Hugging Face (RadixArk) |
 
-No se dispone de datos de benchmarks comparativos frente a modelos de la misma categoría, por lo que la comparación se limita a parametrización, contexto, licencia y disponibilidad.
+Los tres comparten el mismo modelo base Qwen4-35B-A3B; la variante de JMNI-Labs añade la compilación para SM120, la cuantización combinada, el head especulativo y el steering Cobalt DUO. Los benchmarks comparativos frente a modelos de otros autores no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El build está compilado exclusivamente para SM120 (RTX 5090, gb202-tp1, 32 GiB); no es portable a otras GPU sin recompilación.
-- El modo Cobalt DUO (`steering_scale = 1.0`) reduce los rechazos estándar de 100 % a 1 % en la cohorte `R_std` OFF y a 0 % en escritura creativa adulta/RP; es un cambio de comportamiento deliberado que debe evaluarse antes de usar en producción con políticas de seguridad.
-- La auditoría de la cohorte `R_std` OFF indica 0/100 rechazos verdaderos tras revisión, con un caso que coincidió con `"I won't"` dentro de texto generado; las métricas por regex bruto pueden sobreestimar los rechazos reales.
-- La cohorte de sobre-rechazo benigno (`B`) está incompleta en la información disponible (solo se muestra el valor stock 2/100).
-- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe.
-- El contexto de 1.048.576 tokens depende de 430.080 tokens en host-RAM VMM, por lo que el rendimiento en contextos muy largos estará limitado por la memoria del sistema y el ancho de banda PCIe.
-- El repositorio ocupa 34,0 GB y requiere 40 GiB de caché de prefijo en host para el despliegue recomendado.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base y el drafter tienen licencias propias que deben verificarse por separado.
+- Dependencia de hardware muy específica: la compilación solo funciona en Blackwell SM120, en concreto la RTX 5090 de 32 GiB; no hay información sobre ejecución en otras GPU ni en CPU.
+- Licencia Apache-2.0: permite uso comercial, pero se deben conservar avisos y atribución; los modelos base (NVIDIA, RadixArk) pueden tener términos adicionales no detallados.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe fuera de los idiomas evaluados en la model card.
+- Riesgo de alucinación: aunque se reporta una mejora en abstinencia con razonamiento OFF (93,8% → 96,9%), con razonamiento ON empeora (-4,7 pp), por lo que el modo de razonamiento elegido afecta a la fiabilidad en preguntas sin respuesta.
+- Dificultad de verificación de calidad: el repo tiene 0 descargas y 0 likes; el propio autor reporta las métricas, sin validación externa disponible.
+- Seguridad: el steering Cobalt reduce los rechazos (100% → 0% auditado), lo que exige controles adicionales de política en producción para evitar riesgos de contenido no deseado.
+- Dependencia de la caché de prefijo (40 GiB) y de la memoria anfitriona: la memoria del sistema debe soportar 10,7 GiB de PLE más la VMM de KV; en máquinas con RAM limitada el contexto de 1M no será alcanzable.
+- Integración limitada al runtime `flare`: las interfaces estándar (vLLM, TGI, llama.cpp) no están soportadas según la documentación.
+- Confianza en la firma del publisher: para producción conviene validar `publisher.json` y el SHA-256 de `model.safetensors`; no se documentan auditorías independientes de terceros.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-Cobalt-Flare
-- Checkpoint base NVIDIA: https://huggingface.co/nvidia/Qwen4-35B-A3B-FP4-Local
-- Drafter especulativo: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Licencia: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-Cobalt-Flare/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-Cobalt-Flare
+- Modelo base (NVIDIA): https://huggingface.co/nvidia/Qwen4-35B-A3B-FP4-Local
+- Modelo especulativo (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Repositorio de pesos y sidecar de steering: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-Cobalt-Flare/tree/gb202-tp1
+- Paper, blog, demo o repositorio adicional: no disponible

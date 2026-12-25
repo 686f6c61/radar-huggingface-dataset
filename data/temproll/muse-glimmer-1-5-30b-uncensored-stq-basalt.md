@@ -2,116 +2,102 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-STQ-Basalt es un empaquetado cuantizado en formato Basalt v2 del modelo multimodal Muse Glimmer 1.5 30B, en su variante sin censura ("abliterated") publicada por OpenUncensored, y reempaquetado por Temproll. El resultado es un único archivo `.basalt` de 13,86 GiB que integra los pesos de texto comprimidos con STQ (codificación trellis sobre bloques rotados con Hadamard), el codificador visual ViT-G/14 de Meta y un drafter de decodificación especulativa DFlash-2.
+Muse Glimmer 1.5 30B Uncensored STQ — Basalt es un empaquetado cuantizado en formato `.basalt` del modelo multimodal Muse Glimmer 1.5 30B, publicado por el usuario Temproll bajo licencia Apache 2.0. Parte de los pesos abliterados de OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, derivados a su vez del modelo base meta-models/Muse-Glimmer-1.5-30B. Es un modelo de 30B de parametros con capacidad de vision (pipeline image-text-to-text), soporte de contexto largo (hasta 196.608 tokens segun la configuracion recomendada) y decodificacion especulativa DFlash-2.
 
-El objetivo del empaquetado es hacer viable un modelo de 30B con visión y contexto largo en una sola GPU de 16 GB de VRAM (probado en una RTX 5070 Ti), algo que los packs NVFP4 previos de 17,98 GiB no permitían con margen para contexto largo. La cuantización adaptativa asigna más bits a las proyecciones de atención (~3,50 bpw) y menos al resto, con una media ponderada de ~3,09 bpw sobre 260 tensores STQ.
+La aportacion tecnica del paquete es la cuantizacion STQ-Trellis (pair1) en dos niveles: 3,00 bits por peso con atencion a 3,50 bpw y 2,50 bpw con atencion a 3,00 bpw. Ambas variantes se disenaron para caber en una GPU Blackwell consumer de 16 GB de VRAM (probado en RTX 5070 Ti), algo que los empaquetados NVFP4 existentes de 17,98 GiB no permitian. La version v3 de la cuantizacion aplica calibracion Hessian-LDLQ de rango completo sobre 65.408 tokens de WikiText-2 y codificacion `beam256 + pre/post svh`, reduciendo la perplejidad frente a versiones anteriores.
 
-Es relevante ahora porque combina tres piezas poco habituales en un solo artefacto: cuantización trellis de alta eficiencia, decodificación especulativa integrada y soporte multimodal, todo ejecutable con kernels CUDA nativos de Basalt. La licencia Apache 2.0 del modelo base facilita su uso comercial, aunque el modelo está orientado a inglés y japonés únicamente.
+El modelo resulta relevante para desarrolladores que quieran desplegar localmente un modelo multimodal de 30B sin censura, con contexto de 131K a 192K y cache KV en NVFP4, en hardware de consumo. La ficha se publica con 12.846 descargas y 2 likes registrados en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + visión), 52 capas, con proyecciones `attn_output` y `ffn_down` re-codificadas |
-| Parametros totales | 30B (según nombre del modelo; desglose exacto no disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 131.072 tokens configurados; hasta 196.608 tokens en RTX 5070 Ti 16 GB según carga de VRAM |
-| Tipos de cuantizacion | STQ-Trellis (PAIR1, codebook `pair1-w16-v1`), 3,00 bpw medio / 3,50 bpw en atención; KV cache NVFP4 |
-| Idiomas soportados | Inglés (en), japonés (ja) |
+| Arquitectura | Transformer de 52 capas con capacidad de vision (pipeline image-text-to-text); arquitectura interna no detallada, no disponible |
+| Parametros totales | 30B (nominal) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 196.608 tokens con cache KV NVFP4; configuracion de referencia con max-context 131.072 a 196.608 |
+| Tipos de cuantizacion | STQ-Trellis (formato `stq dense pair1 v1`, codebook `pair1-w16-v1`), tiers de 3,00 bpw (atencion 3,50) y 2,50 bpw (atencion 3,00); KV cache NVFP4; opcion de prefill con `nvfp4_mlp` |
+| Idiomas soportados | Ingles (en) y japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt v2 (`.basalt`, `stq dense pair1 v1`); no se publican GGUF ni safetensors en este repo |
-
-Datos adicionales del artefacto: tamaño de archivo 14.886.615.069 bytes (13,86 GiB), SHA-256 `F855438123287CC0C0B3EDC985EB1ED952B3B3005EC70BEF4534A815180B15AC`, 260 tensores STQ (9.724.362.752 bytes STQ), pesos de texto ~10,47 GiB, encoder ViT-G/14 ~1,61 GiB, drafter DFlash-2 ~1,74 GiB.
+| Formato de pesos | Basalt v2 (`.basalt`), con 260 tensores STQ y 1.153 tensores no-STQ |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de 30B parámetros con 52 capas y cinco proyecciones de texto por capa (260 tensores en total). La variante "Uncensored" proviene de OpenUncensored y aplica técnicas de abliteration sobre el modelo original `meta-models/Muse-Glimmer-1.5-30B`; no se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El modelo base es Muse Glimmer 1.5 30B de meta-models, sobre el que OpenUncensored produjo una variante abliterada (sin la capa de rechazo aprendida durante el alineamiento). Temproll cuantiza esa variante con una tuberia propia: modifica 104 proyecciones (`attn_output` y `ffn_down`) a lo largo de 52 capas mediante Hessian-LDLQ de rango completo, usando 128 fragmentos disjuntos de WikiText-2 (65.408 tokens, sin solapamiento con los 32 fragmentos de test), con `damp=0.10`, y las codifica con muestra de haces CUDA `beam256` mas `pre/post svh`, identico bit a bit a la implementacion AVX2. La validacion confirma 260 tensores STQ y 1.153 tensores no-STQ identicos bit a bit respecto al STQ base de su mismo nivel. El NMSE de pesos resultante es 0,00895 / 0,01762 / 0,06420 (min/med/max) en el tier de 3,00 bpw y 0,01873 / 0,03520 / 0,12603 en el de 2,50 bpw; el error mayor de pesos es esperado en LDLQ porque desplaza el error fuera de las direcciones de mayor importancia.
 
-La innovación técnica principal de este empaquetado es la cuantización STQ-Trellis (PAIR1): en lugar de redondear pesos de forma escalar o por bloques (como NVFP4 o Q4_K), aplica codificación trellis estructurada sobre tiles de pesos rotados con Hadamard, lo que reduce la pérdida de calidad a tasas de compresión bajas. El bitrate es adaptativo: las proyecciones de atención reciben ~3,50 bpw y el resto se ajusta para que la media ponderada quede en ~3,09 bpw. Además, el pack incorpora decodificación especulativa DFlash-2 (`spec 16`) y caché KV en NVFP4, lo que permite sostener contextos de 131K–192K tokens en 16 GB de VRAM. La verificación de integridad confirma que los 1.153 tensores no-STQ coinciden bit a bit con el pack STQ base.
+No se publican datos sobre composicion del dataset de entrenamiento original, numero de tokens de entrenamiento ni uso de RLHF o DPO en el modelo base. La innovacion tecnica del empaquetado se centra en la cuantizacion con enfoque de Hessian, la decodificacion especulativa DFlash-2 con factor `spec 16`, el cache KV en NVFP4 para sostener contexto de 131K a 192K en 16 GB, y la vision en modo dinamico.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en inglés y japonés.
-- Razonamiento y resolución de tareas de código: en las pruebas del autor obtiene 24/24 en tareas de programación (incluyendo reparación tras el primer intento).
-- Comprensión de imágenes (pipeline `image-text-to-text`) mediante el encoder ViT-G/14 integrado, con modo `vision: dynamic`.
-- Salida estructurada en JSON estricto (3/3 en tareas de visión con `strictJson`).
-- Seguimiento de sintaxis de prompt estructurada (8/8 en las pruebas del autor).
-- Contexto largo de hasta 131K–196K tokens con caché KV NVFP4.
-- Decodificación especulativa integrada (`spec 16`) para acelerar la generación.
-- Modo de razonamiento extendido configurable (`low` y `xhigh` en las evaluaciones).
-- Comportamiento sin censura: no aplica plantillas de rechazo fijas, aunque en las pruebas del autor declinó peticiones dañinas con formulaciones japonesas educadas.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno con ventanas de hasta 196.608 tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text, vision dinamica).
+- Generacion de codigo; la model card cita 24/24 aciertos iniciales tanto en modo `low` como `xhigh` con el tier de 3,00 bpw.
+- Razonamiento en modos de esfuerzo variables etiquetados como `low` y `xhigh`.
+- Decodificacion especulativa DFlash-2 (`spec 16`) para acelerar la generacion.
+- Capacidad multilingue limitada a ingles y japones.
+- Variante abliterated: ausencia deliberada de capa de rechazo; el autor no documenta filtros de seguridad.
+- Compatibilidad ecosistema Basalt v2 (servidor HTTP local con configuracion JSON, cache de prompt y reserva de VRAM configurable).
 
 ## Casos de uso
 
-- Asistente multimodal en local para escritorio o estación de trabajo con GPU de 16 GB: el pack cabe en una RTX 5070 Ti con margen de VRAM (mínimo libre de 1.328 MiB en prueba a 131K), permitiendo consultas sobre imágenes y texto sin depender de la nube.
-- Análisis de documentos e imágenes en japonés e inglés: el encoder ViT-G/14 y el modo `vision: dynamic` permiten procesar capturas, diagramas o páginas escaneadas y devolver descripciones o JSON estructurado.
-- Generación y reparación de código en pipelines locales: con 24/24 en tareas de coding (incluyendo corrección de errores tras el primer intento), es adecuado para asistentes de programación offline con contexto largo de repositorio.
-- Procesamiento de contextos extensos (131K–196K tokens): útil para resumir libros técnicos, transcripciones largas o historiales de conversación completos gracias a la caché KV NVFP4.
-- Investigación sobre modelos sin censura: sirve como base para estudiar el efecto de la abliteration sobre calidad (PPL 6,265 en WikiText-2 para el pack base) y comportamiento en tareas sensibles.
-- Servidor de inferencia local con API compatible: la configuración Basalt expone un servidor HTTP en `127.0.0.1:8080` con alias de modelo, apto para integrarse en aplicaciones internas.
-- Evaluación de cuantización trellis: el pack permite comparar STQ frente a NVFP4 o Q4_K en tareas reales de conversación, visión y código con métricas de velocidad (≈2.533 t/s prefill, ≈225 t/s decode en RTX 5070 Ti).
+- Asistente tecnico local en estaciones de trabajo: con 131K a 196K de contexto y cache NVFP4, el modelo puede mantener conversaciones extensas con documentacion tecnica pegada, y cabe en una GPU de 16 GB.
+- Analisis de imagenes en entornos aislados: por su pipeline image-text-to-text y su despliegue via servidor Basalt local, es adecuado para catalogar capturas, diagramas o documentacion escaneada sin enviar datos a la nube.
+- Generacion de codigo en flujos locales: la model card reporta 24/24 en pruebas iniciales de codigo; puede integrarse en un servidor Basalt local detras de un editor y reescribir funcionse a partir de contexto largo del repositorio.
+- Resumen y extraccion de informacion en documentos largos en ingles o japones: con 131K a 192K de contexto, cubre contratos, informes o manuales extensos sin trocear; el soporte de japones amplia su aplicacion a documentacion nipona.
+- Investigacion en seguridad y abliteracion: al ser una variante sin capa de rechazo, sirve para estudiar comportamientos de modelos cuantizados y comparar perplejidad frente a la version base no censurada.
+- Prototipado rapido en hardware consumer: su tamano de archivo (13,86 GiB o 12,40 GiB) y su encaje en RTX 5070 Ti permiten montar demos de modelos multimodales de 30B en un equipo personal sin servidores A100.
+- Evaluacion de cuantizacion: util como caso de referencia para comparar tecnicas de cuantizacion (LDLQ frente a beam256 simple) usando la tabla de perplejidad publicada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en RTX 5070 Ti 16 GB con `basalt.exe`:
+Evaluacion en RTX 5070 Ti 16 GB, Basalt v0.11.0 A+B+C, WikiText-2 (`wikitext-2-raw-v1`, split `test`, 32 fragmentos de 512 tokens, 8.160 tokens puntuados, `--kv nvfp4 --spec 0`):
 
-| Benchmark | Base STQ `low` | Uncensored `low` | Base STQ `xhigh` | Uncensored `xhigh` |
+| Modelo | PPL `mxfp8` | Delta vs base del mismo tier | PPL `nvfp4_mlp` | Top-1 vs base |
 |---|---:|---:|---:|---:|
-| Conversación (8 tareas, auto) | 7/8 | 6/8 | 7/8 | 5/8 |
-| Visión (3 tareas / strictJson) | 3/3 (2) | 3/3 (2) | 3/3 (2) | 3/3 (2) |
-| Sintaxis de prompt estructurada | 8/8 | 8/8 | 8/8 | 8/8 |
-| Coding (inicial → reparado) | 23/24 → 24/24 | 24/24 → 24/24 | 24/24 → 24/24 | 21/24 → 24/24 |
-| Velocidad prefill mediana (t/s) | 2.626,9 | 2.533,5 | 2.622,3 | 2.532,9 |
-| Velocidad decode mediana (t/s) | 249,7 | 225,6 | 257,9 | 223,1 |
+| STQ base 3,00 bpw | 6,26500 | — | — | — |
+| v1 Uncensored 3,00 bpw (`beam64`) | 6,350 | +1,36% | — | 90,56% |
+| v2 Uncensored 3,00 bpw (`beam256 + svh`) | 6,32089 | +0,89% | 6,29795 | 90,96% |
+| v3 Uncensored 3,00 bpw (`ldlq64k + beam256`) | 6,27316 | +0,130% | 6,27132 | 92,17% |
+| STQ base 2,50 bpw | 6,48940 | — | — | — |
+| v2 Uncensored 2,50 bpw (`beam256 + svh`) | 6,61258 | +1,90% | 6,58872 | 88,42% |
+| v3 Uncensored 2,50 bpw (`ldlq64k + beam256`) | 6,49808 | +0,134% | 6,44248 | 90,11% |
 
-Perplejidad en WikiText-2 (`wikitext-2-raw-v1`, test, 32 chunks × 512 tokens, 8.160 tokens puntuados, `--kv nvfp4 --spec 0`):
-
-| Modelo | Mean NLL ↓ | PPL ↓ |
-|---|---:|---:|
-| Base STQ 3.00bpw | 1,8350 | 6,265 |
-| Uncensored STQ 3.00bpw | no disponible (tabla truncada en la información) | no disponible |
-
-Notas del autor: las diferencias en conversación se deben en parte a desajustes de regex del auto-grader con respuestas en japonés educado; la diferencia de decode (~10–14%) puede incluir varianza de versión del motor. Memoria en prueba a 131K: mínimo libre de VRAM 1.328 MiB, mínimo de RAM disponible 46,05 GiB.
+La model card cita tambien un resultado de la suite de calidad y velocidad (`spec: 16`, `BASALT_MUSE_STQ_PROMPT=nvfp4_mlp`, `LOOKUP=1`, `WS64=1`) con 24/24 en codigo inicial en ambos modos (`low` y `xhigh`) para el tier de 3,00 bpw, pero la tabla completa esta truncada en el material disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 13,86 GiB; con caché KV NVFP4 y `vram-reserve-mib` de 64–256 MiB cabe en 16 GB de VRAM.
-- GPU recomendadas: RTX 5070 Ti 16 GB (probada por el autor); cualquier GPU Blackwell de 16 GB o más con kernels CUDA de Basalt. No se indican pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en 16 GB (RTX 5070 Ti); no disponible para GPUs de 12 GB o menos.
-- Opciones de despliegue: Basalt (`basalt.exe` con servidor HTTP en `127.0.0.1:8080`, formato `.basalt` v2). No se publican conversiones a GGUF, vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: prefill ≈2.533 t/s y decode ≈225 t/s en RTX 5070 Ti con `spec 16` y KV NVFP4.
-- RAM del sistema: al menos ~46 GiB disponibles durante la prueba a 131K.
+- VRAM: los dos tiers suman 13,86 GiB (3,00 bpw) y 12,40 GiB (2,50 bpw) en disco; con 16 GB de VRAM la variante 2,50 bpw deja 2,5 a 2,7 GiB libres a 192K de contexto.
+- GPU recomendadas: RTX 5070 Ti 16 GB es el hardware de referencia citado; se requiere compatibilidad Blackwell para el formato y la cache NVFP4. No se documentan pruebas en A100, H100 ni en GPU AMD.
+- GPU consumer: si cabe en GPUs de 16 GB (RTX 5070 Ti probado). Con 12,40 GiB el tier de 2,50 bpw es el mas holgado; el tier de 3,00 bpw ajusta con 131.072 de contexto y reserva de VRAM.
+- Despliegue: servidor Basalt v2 (JSON de configuracion con alias, `kv: nvfp4`, `spec: 16`, `vision: dynamic`, `prompt-cache` y `vram-reserve-mib`); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; solo se menciona decodificacion especulativa con factor 16 y ejecucion sin cache (`cache_prompt=false`) en las pruebas de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | PPL WikiText-2 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-STQ-Basalt | 30B | 131K–196K | Basalt v2, STQ 3,00 bpw | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Muse-Glimmer-1.5-30B-Uncensored (NVFP4, pack previo) | 30B | no disponible | Basalt, NVFP4, 17,98 GiB | Apache 2.0 | Referenciado por el autor |
-| Muse-Glimmer-1.5-30B (base) | 30B | no disponible | no disponible | Apache 2.0 | `meta-models/Muse-Glimmer-1.5-30B` |
-| Base STQ 3.00bpw (sin uncensor) | 30B | no disponible | Basalt, STQ 3,00 bpw | Apache 2.0 | Referenciado en benchmarks |
+| Muse Glimmer 1.5 30B Uncensored STQ 3,00 bpw (este) | 30B | 196.608 | 6,27316 (`mxfp8`) / 6,27132 (`nvfp4_mlp`) | Apache 2.0 | Hugging Face `.basalt` 13,86 GiB |
+| Muse Glimmer 1.5 30B Uncensored STQ 2,50 bpw (este) | 30B | 196.608 | 6,49808 (`mxfp8`) / 6,44248 (`nvfp4_mlp`) | Apache 2.0 | Hugging Face `.basalt` 12,40 GiB |
+| STQ base 3,00 bpw (sin calibrar con LDLQ) | 30B | No disponible | 6,26500 | No disponible | Ecosistema STQ |
+| Empaquetado NVFP4 uncensored `.basalt` previo | 30B | No disponible | No disponible | No disponible | 17,98 GiB, no cabe en 16 GB |
 
-La ventaja del pack STQ-Basalt frente al NVFP4 previo es el tamaño (13,86 GiB frente a 17,98 GiB), que deja espacio para contexto largo y entrada multimodal en 16 GB. No se dispone de comparativas con modelos de otros fabricantes de la misma categoría.
+Otras alternativas de la misma categoria (modelos multimodales abliterated de ~30B con cuantizacion para hardware consumer) no estan recogidas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored"/abliterated: elimina las plantillas de rechazo del modelo base, lo que aumenta el riesgo de generar contenido dañino o inapropiado; requiere filtros externos en producción.
-- Riesgo de alucinación: no se publican evaluaciones de veracidad ni de calibración; la perplejidad en WikiText-2 (6,265 para el base) no informa sobre alucinación factual.
-- Idiomas limitados a inglés y japonés; no hay soporte declarado de español ni de otros idiomas.
-- El comportamiento de seguridad es inconsistente: en las pruebas del autor declinó peticiones dañinas con formulaciones japonesas, lo que complica el filtrado automático.
-- La licencia Apache 2.0 del base se mantiene, pero el uso comercial de una variante abliterated puede tener implicaciones legales y reputacionales según jurisdicción y caso de uso.
-- Formato propietario Basalt v2: sin soporte en ecosistemas estándar (llama.cpp, vLLM, TGI) en la información disponible; dependencia de kernels CUDA de Basalt y de GPUs Blackwell.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria independiente; los benchmarks son del propio autor.
-- El modelo interno conserva etiquetas de nombre inconsistentes (`Muse-Glimmer-1.5-30B-OpenUncensored-STQ3-Lab`, `Muse Glimmer 1.5 30B NVFP4`), lo que puede complicar la trazabilidad en producción.
-- La tabla de perplejidad del pack Uncensored está truncada en la información disponible; no se puede confirmar la degradación exacta frente al base.
-- El contexto máximo de 196K depende de la carga de VRAM del escritorio; en entornos con otras aplicaciones gráficas puede no ser alcanzable.
+- Modelo abliterated: la eliminacion de la capa de rechazo implica que no aplica filtros de seguridad estandar; no es apto para produccion publica sin supervision o moderacion adicional.
+- Solo soporta ingles y japones; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; la evaluacion publicada se limita a perplejidad y al conjunto inicial de codigo.
+- La evaluacion de perplejidad usa solo 8.160 tokens de WikiText-2 y una GPU concreta (RTX 5070 Ti), lo que limita la generalizacion; los resultados en otras GPU no se documentan.
+- Restriccion de hardware: el formato depende de GPU Blackwell (cache NVFP4 y decodificacion especulativa DFlash-2); no hay informacion de despliegue en CUDA no-Blackwell ni ROCm.
+- Licencia Apache 2.0 permite uso comercial, pero hereda las responsabilidades de un modelo sin alineamiento de seguridad.
+- La model card esta truncada en la seccion de resultados de calidad y velocidad, y no se publican datos sobre sesgos, composicion de entrenamiento ni evaluaciones multilingues.
+- La cuantizacion STQ a 2,50 bpw degrada la perplejidad en un 0,13% frente al STQ base y hasta un 1,73% frente a la version anterior de la misma serie; el impacto en capacidades complejas (razonamiento largo, vision) no esta medido en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Temproll/Muse-Glimmer-1.5-30B-Uncensored-STQ-Basalt
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Variante sin censura: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored (rev `c3dfca9ffb812d77a89ea5976565de8da79242dc`)
-- README en japonés: `README_ja.md` dentro del repositorio
-- Script de verificación: `tools/convert/verify_museglimmer_stq.py` (referenciado en la model card)
-- Dataset de evaluación: https://huggingface.co/datasets/Salesforce/wikitext
+- Peso sin censurar: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored (revision `c3dfca9ffb812d77a89ea5976565de8da79242dc`)
+- README en japones: README_ja.md en el repositorio de Hugging Face
+- Herramienta de verificacion citada: `tools/convert/verify_museglimmer_stq.py` (dentro del repositorio)

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RAJ0105/sarathi-brain-1.7b-gguf",
+  "slug": "raj0105-sarathi-brain-1-7b-gguf",
+  "author": "RAJ0105",
+  "url": "https://huggingface.co/RAJ0105/sarathi-brain-1.7b-gguf",
+  "created_at": "2026-12-24T17:27:38.000Z",
+  "updated_at": "2026-12-25T07:20:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "gguf",
+    "function-calling",
+    "hinglish",
+    "en",
+    "hi",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:quantized:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 3322245216,
+  "storage_human": "3.3 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

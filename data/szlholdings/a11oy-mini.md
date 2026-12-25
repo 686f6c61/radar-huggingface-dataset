@@ -2,95 +2,82 @@
 
 ## Resumen
 
-A11OY-MINI es un adaptador LoRA (PEFT) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B, orientado a generacion de texto. No es un modelo completo: el repositorio contiene un adaptador de rango bajo (r=16, alpha=32) aplicado a las proyecciones de atencion q/k/v/o, entrenado por su autor con 34 ejemplos (7 reservados para evaluacion) durante 300 pasos el 28 de noviembre de 2026.
+A11OY-MINI es un adaptador LoRA de PEFT publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3.5-0.8B, orientado a generacion de texto. No es un modelo completo: el repositorio contiene un adaptador (r=16, alpha=32 sobre las proyecciones de atencion q/k/v/o, PEFT 0.22.0) entrenado por el propietario sobre 34 ejemplos (7 reservados para evaluacion) durante 300 pasos el 28 de noviembre de 2026.
 
-El propio autor lo etiqueta como artefacto de investigacion, no listo para produccion y no elegible para publicacion. La unica evaluacion disponible es una perdida en el conjunto reservado de 4,182 frente a una perdida final de entrenamiento de 0,045, lo que sugiere un fuerte sobreajuste (memorizacion) del conjunto de entrenamiento. No se han ejecutado benchmarks estandar.
+El modelo se presenta explicitamente como artefacto de investigacion no listo para produccion. Su unica evaluacion es una perdida en el conjunto reservado de 4,182 sobre 7 filas (frente a una perdida final de entrenamiento de 0,045), lo que sugiere memorizacion del conjunto de entrenamiento. No hay resultados de benchmarks estandar, ni recibos firmados, ni aceleracion de inferencia verificada.
 
-Su relevancia actual es limitada y de caracter documental: sirve como ejemplo de adaptador pequeno con trazabilidad de evidencias declarada (licencia presente, base declarada por el adapter_config, entrenamiento y evaluacion sin firma, sin benchmarks), y advierte explicitamente contra su uso en decisiones autonomas o de alto riesgo.
+Su relevancia es limitada y fundamentalmente documental: sirve como ejemplo de ficha con trazabilidad de evidencia (etiquetas szl-kind:adapter, szl-audit:2026-12-21) y como caso de estudio de adaptadores LoRA de muy bajo coste sobre modelos de menos de 1.000 millones de parametros. No debe emplearse en decisiones autonomas o de alto riesgo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5; adaptador en proyecciones de atencion q/k/v/o |
-| Parametros totales | No disponible (adaptador LoRA, r=16, alpha=32; el recuento de parametros del repo no esta verificado) |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen3.5; r=16, alpha=32 en proyecciones q/k/v/o |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base Qwen/Qwen3.5-0.8B tiene ~0,8B segun su denominacion) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repo incluye dos ficheros GGUF de linaje desconocido: un LM de 541.903.392 bytes y un proyector de vision mmproj de 207.346.048 bytes) |
+| Longitud de contexto | No disponible (heredada del modelo base; no verificada en la informacion) |
+| Tipos de cuantizacion | No disponible para el adaptador; el repo incluye un GGUF de 541.903.392 bytes (~773M, arquitectura Qwen3.5, nombre embebido "Chaski Live Merge") y un proyector de vision GGUF (mmproj) de 207.346.048 bytes ("A11Oy_Mini_R2"), ambos de linaje desconocido |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT en `final/`); GGUF en `blobs/` (linaje no verificado) |
+| Formato de pesos | Safetensors (adaptador PEFT en `final/`); GGUF en `blobs/` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto entrenado es un adaptador LoRA de rango 16 y alpha 32 sobre las proyecciones de atencion q/k/v/o del modelo base Qwen/Qwen3.5-0.8B, con PEFT 0.22.0. El entrenamiento se realizo en CUDA sobre una unica NVIDIA RTX 4090 (torch 2.11, CUDA 12.8), segun `progress/gpu.json`; el proveedor de computo no esta identificado. Se registran 34 filas de entrenamiento, 7 reservadas y 300 pasos, con una perdida final de entrenamiento de 0,045 y una perdida reservada de 4,182.
+El artefacto entrenado es un adaptador LoRA de rango 16 y alpha 32 aplicado a las proyecciones de atencion q/k/v/o de Qwen/Qwen3.5-0.8B, usando PEFT 0.22.0. El `adapter_config.json` de `final/` declara ese modelo base, aunque la propia ficha indica que la carga no se verifico de forma independiente. El repositorio tambien incluye dos blobs GGUF (un modelo de lenguaje de ~773M y un proyector de vision) cuyo linaje y relacion con el adaptador son desconocidos segun el autor.
 
-El repositorio incluye ademas dos ficheros GGUF cuyo linaje y relacion con el adaptador son desconocidos: un modelo de lenguaje de 541.903.392 bytes con nombre embebido "Chaski Live Merge" (arquitectura Qwen3.5, ~773M) y un proyector de vision mmproj de 207.346.048 bytes con nombre embebido "A11Oy_Mini_R2". No hay evidencia firmada de entrenamiento ni de evaluacion, no se ejecutaron benchmarks estandar y no se declara aceleracion en tiempo de ejecucion.
+El entrenamiento se realizo en CUDA sobre una unica NVIDIA RTX 4090 (torch 2.11, CUDA 12.8), segun `progress/gpu.json`, durante 300 pasos con 34 filas de entrenamiento y 7 reservadas. La perdida final de entrenamiento fue 0,045 y la perdida en el conjunto reservado 4,182, una brecha que indica sobreajuste severo o memorizacion. No consta uso de RLHF, DPO ni datos adicionales; no hay informacion sobre composicion del dataset ni numero de tokens. No se declaran innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles sobre el modelo base Qwen3.5-0.8B (capacidades heredadas del base, no verificadas para el adaptador).
-- El adaptador se limita a las proyecciones de atencion; no se documentan capacidades adicionales especificas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles; existe un mmproj GGUF de linaje desconocido que no se puede atribuir a este adaptador.
+- Generacion de texto: capacidades heredadas del modelo base Qwen3.5-0.8B, no evaluadas de forma independiente para este adaptador.
+- Idiomas: el campo de idiomas declara unicamente ingles.
+- Tool calling / function calling: no disponible; no se documenta soporte.
+- Agentes y razonamiento multi-paso: no disponible; la ficha advierte explicitamente contra su uso en decisiones autonomas.
+- Capacidades especiales: el repositorio contiene un proyector de vision GGUF, pero su relacion con el adaptador es desconocida y no se documenta ninguna capacidad multimodal verificada.
+- Etiquetas think: no se mencionan en la informacion disponible.
 
 ## Casos de uso
 
-- Estudio de sobreajuste en adaptadores pequenos: el caso de uso mas realista es analizar la brecha entre perdida de entrenamiento (0,045) y perdida reservada (4,182) como ejemplo didactico de memorizacion con datasets muy pequenos.
-- Experimentacion academica con PEFT/LoRA: reproducir el flujo de carga del adaptador sobre Qwen/Qwen3.5-0.8B con `PeftModel.from_pretrained(..., subfolder="final")` para estudiar configuraciones r=16/alpha=32 en proyecciones q/k/v/o.
-- Pruebas de infraestructura de evaluacion: usar el repositorio como caso de prueba para pipelines que verifiquen trazabilidad de evidencias (licencia, base declarada, logs sin firma, ausencia de benchmarks).
-- Validacion de carga de adaptadores en entornos de investigacion: comprobar que el flujo de carga con subcarpeta `final/` funciona en transformers + peft antes de aplicar adaptadores mayores.
-- Analisis de artefactos GGUF no verificados: inspeccionar los ficheros GGUF incluidos para estudiar como se documenta (o no) el linaje de pesos en repositorios de investigacion.
-- Docencia sobre riesgos de publicacion: ilustrar por que un adaptador con 34 ejemplos y sin benchmarks no debe marcarse como listo para produccion.
-
-No se recomienda ningun caso de uso en produccion, decisiones autonomas ni entornos de alto riesgo.
+- Estudio de adaptadores LoRA de bajo coste: el repositorio permite reproducir el ajuste de un adaptador r=16 sobre un modelo de ~0,8B con una unica GPU consumer, como referencia metodologica en experimentos academicos.
+- Auditoria de trazabilidad de artefactos: las etiquetas de auditoria y la estructura de evidencias del autor (licencia, base declarada, entrenamiento no firmado, evaluacion no firmada) sirven como plantilla para documentar modelos internos con nivel de evidencia explicito.
+- Pruebas de deteccion de sobreajuste: la brecha entre perdida de entrenamiento (0,045) y perdida reservada (4,182) lo convierte en un caso practico para ejercicios de evaluacion de memorizacion en conjuntos muy pequenos.
+- Experimentos de fusion de adaptadores: al ser un adaptador PEFT estandar sobre Qwen3.5-0.8B, puede cargarse con `PeftModel.from_pretrained` junto al modelo base para estudiar el efecto de fusionar o descartar el adaptador en una tuberia de investigacion.
+- Validacion de infraestructura de carga: util para verificar que un pipeline de despliegue PEFT maneja correctamente subcarpetas (`subfolder="final"`) y lo distingue de un modelo completo, evitando el error de cargar el directorio raiz con `AutoModelForCausalLM`.
+- Docencia sobre licencias y reproducibilidad: con licencia Apache 2.0 y registros de entrenamiento sin firma, sirve para ilustrar la diferencia entre artefactos publicados y artefactos verificados en un curso de ingenieria de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente `standard_benchmarks: NOT_RUN`. La unica metrica registrada es la perdida:
-
-| Metrica | Valor |
-|---|---|
-| Perdida final de entrenamiento | 0,045 |
-| Perdida en conjunto reservado (7 filas) | 4,182 |
-| Benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) | No ejecutados |
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica documentada es la perdida en el conjunto reservado: 4,182 sobre 7 filas (perdida final de entrenamiento: 0,045). Los benchmarks estandar figuran como NOT_RUN en la ficha del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada; el modelo base Qwen/Qwen3.5-0.8B (~0,8B parametros) cabe holgadamente en GPU de consumo, pero el adaptador no se ha probado en servicio.
-- GPU recomendadas: no documentadas. El entrenamiento se realizo en una RTX 4090; no se declara aceleracion en tiempo de ejecucion.
-- Cabe en GPU de consumo: previsiblemente si, al heredar el tamano del base (~0,8B), aunque no hay verificacion en la informacion disponible.
-- Opciones de despliegue: carga via transformers + peft (subcarpeta `final/`); existen GGUF en `blobs/` de linaje desconocido, por lo que no se puede confirmar su uso con llama.cpp, Ollama o similares. vLLM y TGI no estan documentados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible para el adaptador; dependeria del modelo base Qwen/Qwen3.5-0.8B (~0,8B de parametros) y de la cuantizacion. El GGUF de ~773M del repositorio, de linaje desconocido, cabria en GPU consumer con cuantizacion de 4 bits, pero no se confirma su relacion con el adaptador.
+- GPU recomendadas: el entrenamiento se realizo en una NVIDIA RTX 4090 con CUDA 12.8. No se declara aceleracion en inferencia.
+- GPU consumer: el modelo base de ~0,8B es compatible en principio con GPU consumer, aunque este extremo no se verifica en la informacion disponible.
+- Opciones de despliegue: carga via PEFT (`PeftModel.from_pretrained` con `subfolder="final"`) sobre transformers. El autor incluye un GGUF, pero su linaje es desconocido, por lo que no se recomienda su uso en llama.cpp u Ollama sin verificacion previa.
+- Latencia y throughput: no disponibles; la ficha indica que no se declara aceleracion de runtime.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| A11OY-MINI (adaptador sobre Qwen3.5-0.8B) | No disponible (LoRA r=16) | No disponible | Sin benchmarks; perdida reservada 4,182 | Apache 2.0 | Hugging Face, 155 descargas |
-| Qwen/Qwen3.5-0.8B (base) | ~0,8B | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Otros adaptadores LoRA pequenos de investigacion | Variable | No disponible | Habitualmente sin benchmarks publicados | Variable | Hugging Face |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+| A11OY-MINI (adapter) | Adaptador LoRA sobre ~0,8B | No disponible | Sin benchmarks; perdida reservada 4,182 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
+| Qwen/Qwen3.5-0.8B (base) | ~0,8B | No disponible en esta informacion | No disponible en esta informacion | No disponible en esta informacion | Hugging Face (modelo base declarado) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Artefacto de investigacion: el autor declara `production_ready: false` y `publication_eligible: false`.
-- Sobreajuste probable: perdida reservada de 4,182 frente a 0,045 en entrenamiento con solo 34 ejemplos sugiere memorizacion; no usar en decisiones autonomas o de alto riesgo.
-- Sin benchmarks estandar ni evaluacion firmada; la evaluacion es solo de perdida sobre 7 filas.
-- El repositorio raiz no contiene pesos de modelo completo: `AutoModelForCausalLM.from_pretrained("SZLHOLDINGS/A11OY-MINI")` no funciona; hay que cargar el adaptador desde `final/` sobre el base.
-- Los GGUF incluidos (LM y mmproj) tienen linaje y relacion con el adaptador desconocidos; no atribuirles capacidades de vision ni de generacion del adaptador.
-- Idioma limitado a ingles.
-- Sesgos conocidos: no documentados.
-- Riesgo de alucinacion: no evaluado; con un adaptador memorizado y sin benchmarks, el riesgo no puede acotarse.
-- Restricciones de licencia: Apache 2.0 permite uso comercial del adaptador, pero deben verificarse las condiciones del modelo base Qwen/Qwen3.5-0.8B, no incluidas en esta informacion.
-- Sin evidencia de aceleracion en tiempo de ejecucion ni de despliegue en servidores GPU.
+- Sobreajuste severo: 34 ejemplos de entrenamiento y una perdida reservada de 4,182 frente a 0,045 en entrenamiento indican memorizacion probable. No usar en decisiones autonomas o de alto riesgo.
+- Estado de investigacion: la ficha del autor marca `production_ready: false` y `publication_eligible: false`.
+- Sin benchmarks ni evaluacion firmada: no hay benchmarks estandar ejecutados ni recibos de firma; los registros de entrenamiento y evaluacion son del propietario y no estan firmados.
+- Carga no verificada: la carga del adaptador mediante el fragmento de codigo de la ficha no se ha ejecutado como parte de la revision de la ficha. Cargar la raiz del repositorio con `AutoModelForCausalLM` no funcionara porque no hay pesos completos.
+- Linaje desconocido de los GGUF: el modelo de lenguaje GGUF ("Chaski Live Merge") y el proyector de vision GGUF ("A11Oy_Mini_R2") no tienen linaje ni relacion documentada con el adaptador.
+- Idioma: solo se declara ingles; no hay soporte multilingue documentado, pese a existir un nombre secundario en quechua ("Uchuy MINI") de caracter meramente de visualizacion.
+- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen3.5-0.8B, no disponible en esta informacion, antes de cualquier despliegue comercial.
+- Reputacion del repositorio: 0 descargas y 0 likes en el momento de la consulta; el autor indica que hay una propuesta de pull request no fusionada (`HUB_PR_UNMERGED`) y una brecha documentada en el repositorio de GitHub.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/A11OY-MINI
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio GitHub citado (sin commit enlazado): a11oy
-- Revision del borrador en el Hub: 91c318fb7c9b83e45a2c73eb9a5de918c610fde2
+- Recursos citados en la ficha: `final/adapter_config.json`, `train_log.txt`, `progress/gpu.json`, `eval/gg-v1/`, `assets/banner.svg`
+- Modelo base declarado: Qwen/Qwen3.5-0.8B (referencia nominal; no se aporta URL adicional en la informacion)

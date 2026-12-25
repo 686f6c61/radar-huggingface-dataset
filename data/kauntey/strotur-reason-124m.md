@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Strotur Reason 124M es un modelo de lenguaje de 123,6 millones de parámetros entrenado desde cero por el autor kauntey para resolver problemas matemáticos escolares planteados en forma de enunciado (word problems). Utiliza una arquitectura decoder de estilo Llama (12 capas, 12 cabezas, dimensión 768, contexto de 1.024 tokens) y se ha optimizado específicamente para el benchmark GSM8K mediante GRPO (reinforcement learning con respuestas verificadas).
+Strotur Reason 124M es un modelo de razonamiento matematico de 123,6 millones de parametros desarrollado por el usuario kauntey, entrenado desde cero (no es un fine-tuning de un modelo base existente) para resolver problemas de matematicas escolares expresados en lenguaje natural. El modelo pertenece a la familia de pequeños modelos de razonamiento tipo Llama: 12 capas, 12 cabezas de atencion, dimension oculta de 768 y una ventana de contexto de 1024 tokens.
 
-El modelo destaca por su enfoque de entrenamiento completo desde pesos aleatorios (unos 1,57B tokens de FineWeb-Edu, Cosmopedia, problemas matemáticos y acertijos) seguido de 600 rondas de GRPO, lo que le permite generar el desarrollo paso a paso y terminar con el formato `Answer: N`. Su relevancia radica en que, con un tamaño muy reducido (133 MB en cuantización Q8 GGUF), alcanza un 37,45% en GSM8K con decodificación greedy y un 44,05% con votación de 8 intentos, y está pensado para ejecutarse íntegramente en el navegador dentro del proyecto Strotur.
+Su relevancia radica en que combina un preentrenamiento de ~1,57 mil millones de tokens con un posterior ajuste mediante GRPO (optimizacion de politica por refuerzo) de 600 rondas sobre problemas verificados, lo que le permite escribir el desarrollo paso a paso y terminar con el formato `Answer: N`. Esta pensado para ejecutarse completamente en el navegador dentro de Strotur, y se distribuye como GGUF de 8 bits de 133 MB compatible con llama.cpp.
+
+En GSM8K test (1319 problemas) obtiene un 37,45% con decodificacion greedy y un 44,05% con votacion de 8 intentos (temperatura 0,7). Es un modelo especializado y limitado: no es un modelo conversacional general, solo responde problemas matematicos y trabaja exclusivamente en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder estilo Llama (12 capas, 12 cabezas, 768 de dimensión) |
-| Parametros totales | 123,6M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | 8-bit GGUF (Q8); otros formatos no disponibles |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only estilo Llama (12 capas, 12 cabezas, dimension 768) |
+| Parametros totales | 123.587.328 (123,6M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens |
+| Tipos de cuantizacion | 8 bits GGUF (distribucion unica en el repo; otros tipos no disponibles) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (strotur-reason-124m-q8.gguf, 133 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decoder transformer de estilo Llama con 12 capas, 12 cabezas de atención, anchura de 768 y una tabla de vocabulario compartida (embedding y output). Se entrenó desde pesos aleatorios sobre aproximadamente 1,57B tokens procedentes de FineWeb-Edu, Cosmopedia, problemas matemáticos de enunciado y acertijos. Posteriormente se aplicó GRPO durante 600 rondas sobre problemas con respuestas verificables, conservando la versión del paso 350.
+El modelo sigue una arquitectura transformer decoder-only convencional estilo Llama, con 12 capas, 12 cabezas de atencion y dimension de modelo de 768, compartiendo una unica tabla de embeddings para entrada y salida (weight tying). La longitud de contexto maxima es de 1024 tokens, suficiente para problemas aritmeticos escolares.
 
-La innovación principal es el uso de GRPO (Group Relative Policy Optimization) para reforzar el razonamiento paso a paso en un modelo muy pequeño, junto con la generación de votaciones múltiples (vote of 8) a temperatura 0,7 para mejorar la precisión en GSM8K. El modelo produce el desarrollo del problema y termina con la cadena `Answer: N`, lo que facilita la extracción automática de la respuesta.
+El entrenamiento se realizo en dos fases. Primero, un preentrenamiento desde pesos aleatorios sobre aproximadamente 1,57 mil millones de tokens compuestos por FineWeb-Edu, Cosmopedia, problemas de matematicas en palabras y acertijos. Despues, un ajuste con GRPO (optimizacion de politica relativa a grupo, una tecnica de RL) durante 600 rondas sobre problemas con respuesta verificada automaticamente; se conserva el checkpoint de la ronda 350. El modelo tambien lleva su plantilla de chat incrustada en el propio archivo GGUF.
 
 ## Capacidades
 
-- Generación de texto orientada a resolución de problemas matemáticos escolares (word problems).
-- Razonamiento paso a paso con salida estructurada terminada en `Answer: N`.
-- Mejora mediante votación de múltiples muestras (vote of 8 a temperatura 0,7).
-- Capacidad de cálculo aritmético básico (sumas, restas, multiplicaciones, divisiones), aunque con errores frecuentes en división y multiplicación larga.
-- No es un modelo de chat generalista: responde cualquier entrada como si fuese un problema de matemáticas.
-- No dispone de tool calling, function calling, soporte de agentes, visión, audio ni modo de pensamiento explícito (etiquetas think no mencionadas).
-- Soporte multilingüe limitado al inglés.
+- Razonamiento matematico de nivel escolar con desarrollo paso a paso.
+- Resolucion de problemas aritmeticos en lenguaje natural (formato de respuesta `Answer: N`).
+- Mejora mediante voto mayoritario: 8 muestras con temperatura 0,7 elevan la precision de 37,45% a 44,05%, y la probabilidad de acertar al menos una vez sube a 61,9%.
+- Plantilla de chat de un solo turno (conversational), aunque no es un asistente general.
+- Compatibilidad con endpoints de tipo OpenAI (etiqueta endpoints_compatible).
+- No soporta capacidad multilingue distinta del ingles, ni vision, audio, tool calling ni agentes de multiples pasos.
 
 ## Casos de uso
 
-- Resolución automática de problemas matemáticos de primaria y secundaria: el modelo genera el desarrollo paso a paso y la respuesta final en el formato `Answer: N`, lo que permite integrarlo en correctores o tutores educativos que validen la respuesta extraída.
-- Aplicaciones educativas en el navegador: al ejecutarse con llama.cpp o cualquier runtime compatible con GGUF y pesar solo 133 MB en Q8, puede embeberse en aplicaciones web (como el proyecto Strotur) para ofrecer ayuda matemática offline sin servidor.
-- Generación de conjuntos de datos sintéticos de razonamiento matemático: su salida estructurada con pasos intermedios permite filtrar y reutilizar cadenas de razonamiento para entrenar o evaluar otros modelos.
-- Evaluación de técnicas de RL en modelos pequeños: sirve como referencia reproducible de GRPO desde cero en 124M parámetros para investigar cuánto razonamiento se puede inducir con refuerzo verificado.
-- Prototipado de asistentes de deberes en entornos con recursos muy limitados (Raspberry Pi, navegador, móvil) donde no es viable un modelo de mayor tamaño.
-- Benchmarking rápido de pipelines de inferencia GGUF: su tamaño reducido permite medir latencia y throughput en hardware consumer sin necesidad de GPUs de datacenter.
-- Filtrado y verificación de problemas GSM8K en pipelines de datos: usando votación de 8 intentos (44,05% de acierto) como heurística de calidad.
+- Correccion de deberes escolares: se le envia un problema aritmetico en ingles y devuelve el desarrollo y la respuesta final, permitiendo a un docente o app educativa verificar rapidamente la solucion y el razonamiento.
+- Ejecucion en navegador mediante WebAssembly/llama.cpp: al ser un GGUF de 133 MB y 123,6M de parametros, encaja en un cliente web (como Strotur) sin backend de inferencia, ofreciendo privacidad total al procesar ejercicios en local.
+- Motor de refuerzo educativo para apps de lecciones: integrarlo como componente de generacion de soluciones en una plataforma de ejercicios aritmeticos en ingles, donde el bajo coste y latencia son prioritarios frente a la maxima precision.
+- Generacion de datos sinteticos de problemas matematicos: usando el formato de respuesta estructurado, puede servir para crear conjuntos de ejemplo en pipelines de entrenamiento de modelos mayores (aunque con supervision humana por su tasa de error).
+- Benchmarking y estudio de GRPO en modelos pequeños: por su entrenamiento desde cero y checkpoint documentado, es util como referencia academica para investigar RL de bajo coste en modelos de 100M.
+- Filtro o clasificador de razonamiento en entornos embebidos: ejecutable en dispositivos sin GPU con llama.cpp (CPU/ARM), idoneo para comprobar rapidamente problemas aritmeticos en aplicaciones offline o sin conectividad.
+- Voto de N muestras en produccion: con un modelo aun menor que otros de la misma categoria, permite implementar votacion (best-of-8) para incrementar la fiabilidad en tareas de comprobacion aritmetica automatizada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test de GSM8K (1.319 problemas):
-
-| Configuracion | GSM8K |
+| Benchmarked (GSM8K test, 1.319 problemas) | Valor |
 |---|---|
-| Un intento (greedy) | 37,45% |
-| Votacion de 8 intentos (temperatura 0,7) | 44,05% |
-| Acierto al menos una vez en 8 intentos | 61,9% |
+| Acierto en un intento (greedy) | 37,45% |
+| Voto de 8 intentos (temperatura 0,7) | 44,05% |
+| Al menos un acierto en 8 intentos | 61,9% |
 
-No se han publicado resultados de otros benchmarks (MMLU, HumanEval, etc.) en la información disponible.
+No se han publicado resultados de benchmarks adicionales (por ejemplo MMLU, HumanEval o GSM8K con otras configuraciones) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 133 MB en cuantización Q8 GGUF, más overhead del runtime (del orden de unos cientos de MB en total).
-- GPU recomendadas: cualquier GPU consumer moderna es sobrada; el modelo cabe en CPU y en GPUs integradas. No requiere A100, H100 ni RTX 4090.
-- Cabe en cualquier GPU consumer (incluso GTX 1050, RTX 3050 o iGPU) y también en CPU.
-- Opciones de despliegue: llama.cpp y cualquier runtime basado en él (llama-cli, llama-server, bindings de navegador). Compatible con Ollama si se importa el GGUF. No se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño (124M parámetros, contexto 1.024), la inferencia en CPU es de decenas de tokens por segundo en hardware moderno, pero no hay cifras oficiales.
+- VRAM estimada: ~0,15 GB en el reparto GGUF de 8 bits (133 MB de archivo); en FP16 serian ~0,25 GB.
+- GPUs recomendadas: cualquier GPU moderna; se ejecuta sin problemas en CPU y GPUs de consumer (RTX 3060, RTX 4060, RTX 4090, etc.).
+- Cabe en toda GPU consumer actual por su tamano minimo; tambien en dispositivos ARM via llama.cpp/WebAssembly.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), interfaces derivadas de llama.cpp, y cualquier runtime que cargue GGUF como Ollama o LM Studio (no se detalla soporte oficial mas alla de "anything built on it").
+- Latencia y throughput estimados: no disponible; a 123,6M parametros y 1024 tokens de contexto, la latencia es muy baja pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia cualitativa, modelos de tamaño similar (p. ej., GPT-2 124M o SmolLM 135M) no están especializados en matemáticas ni reportan resultados en GSM8K en esta ficha, por lo que no se incluye comparación numérica.
-
-| Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GSMM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Strotur Reason 124M | 123,6M | 1.024 | 37,45% (greedy) / 44,05% (vote 8) | Apache 2.0 | GGUF en Hugging Face |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Strotur Reason 124M | 123,6M | 1024 | 37,45% greedy / 44,05% voto-8 | Apache 2.0 | GGUF en HF |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han incluido modelos comparables en la informacion proporcionada; se indica explicitamente "no disponible" al no disponer de datos verificados de otros modelos de tamaño equivalente (por ejemplo, de la familia SmolLM o Qwen 0.5B) en la fuente consultada.
 
 ## Limitaciones y advertencias
 
-- Solo matemáticas: responde cualquier entrada como un problema matemático; no es un modelo de chat ni un asistente generalista.
-- Aproximadamente 1 de cada 3 respuestas incorrectas contiene un error aritmético (especialmente en división y multiplicación larga); el resto son errores de planteamiento.
-- Modelo pequeño (124M) y solo en inglés; se recomienda verificar sus respuestas antes de usarlas en producción.
-- Contexto muy corto (1.024 tokens), lo que limita problemas largos o conversaciones multi-turno.
-- Riesgo de alucinación en problemas fuera del dominio de matemáticas escolares.
-- Licencia Apache 2.0: permite uso comercial, pero el autor advierte explícitamente de la fiabilidad limitada.
-- No dispone de tool calling, agentes ni capacidades multimodales.
+- Solo matematicas: responde cualquier pregunta como si fuera un problema aritmetico; no es un modelo de chat general ni de conversacion abierta.
+- Tasa de error alta: aproximadamente 1 de cada 3 respuestas incorrectas contiene un fallo aritmetico (sobre todo division y multiplicacion larga); el resto falla en el planteamiento.
+- Ingles unicamente; no cubre otros idiomas.
+- Contexto limitado a 1024 tokens: no admite problemas muy largos ni contextos extensos.
+- Recomendacion explicita del autor: comprobar sus respuestas antes de usarlas en produccion.
+- Riesgo de alucinacion en pasos de calculo y en problemas no aritmeticos; el voto de 8 muestras mitiga parcialmente pero no elimina el fallo.
+- Licencia Apache 2.0: permite uso comercial y modificacion, con obligacion de conservar avisos de licencia y atribucion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kauntey/strotur-reason-124m
-- Proyecto Strotur (GitHub): https://github.com/hatkai/strotur
-- Archivo GGUF: strotur-reason-124m-q8.gguf (SHA-256: e2ac7871084241c774d357e791653355f74e30ed8101616a4d6fb9ea163c7971)
+- Model card original: https://huggingface.co/kauntey/strotur-reason-124m#strotur-reason-124m
+- Paper, blog, repositorio y demos: no disponible

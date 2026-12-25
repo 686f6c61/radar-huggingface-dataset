@@ -2,110 +2,122 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B JA / MemT / Coding LoRA es un adaptador PEFT LoRA de 58,8 MB en BF16 (rank=16, alpha=32, aplicado a las proyecciones q/k/v/o_proj de las 52 capas) entrenado sobre el modelo base multimodal meta-models/Muse-Glimmer-1.5-30B. Lo desarrolla el usuario tak633b y está pensado como adaptador de ejecución directa (`--lora`) para el runtime Splash 1.9.1+ con decodificación especulativa oficial DFlash-2 en Apple Silicon.
+Muse-Glimmer-1.5-30B JA + Agent Splash LoRA (v4) es un adaptador LoRA de tipo PEFT publicado por el usuario tak633b sobre el modelo base multimodal `meta-models/Muse-Glimmer-1.5-30B`. El adaptador pesa 58,8 MB en BF16 (rank 16, alpha 32) y se aplica sobre las proyecciones `q/k/v/o_proj` de las 52 capas del modelo base, con el objetivo de reforzar el razonamiento en japones, la generacion de codigo algoritmico y el comportamiento como agente.
 
-El adaptador especializa al modelo base en tres frentes: razonamiento limpio en japonés, memoria estructurada de tipo MemT/Sleep y generación de código, además de defensa frente a inyección de prompts. Su relevancia actual radica en que demuestra que un LoRA de menos de 60 MB puede acelerar de forma sustancial la inferencia de un modelo denso de 30B en cuantizaciones agresivas (hasta +98,5 % en UD-IQ2_XXS), manteniendo calidad en código verificado con `assert` y eliminando artefactos de repetición propios de las cuantizaciones de 2 bits.
+Su relevancia practica reside en que esta disenado como adaptador en tiempo de ejecucion (`--lora`) para el motor Splash 1.9.1+ con decodificacion especulativa DFlash-2 en Apple Silicon. El autor reporta que, combinado con cuantizaciones de 4 bits y el draft oficial INT4, logra 27/30 en su benchmark interno `hard_bench_30` con un peso total de 19,0 GB, y que con variantes GSQ-RCO IQ3_XXS o IQ2_XS cabe en Macs de 16 GB con 12,6-14,2 GB de huella total.
 
-El adaptador solo modifica la torre de lenguaje, por lo que el soporte de imagen del modelo base sigue operativo cuando se ejecuta sin `--language-only`.
+La ficha evalua el adaptador junto con su modelo base, ya que el LoRA por si solo no es un modelo autonomo y todas las capacidades dependen del modelo subyacente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA PEFT (rank=16, alpha=32) sobre transformer multimodal denso de 52 capas; proyecciones q/k/v/o_proj |
-| Parámetros totales | No disponible (modelo base de 30B; el adaptador pesa 58,8 MB en BF16, 416 tensores) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Base disponible en QAT-INT4 MLX-4bit, GGUF UD-IQ3_M y UD-IQ2_XXS; KV cache q4_gs32_zpf16 |
-| Idiomas soportados | ja, en |
-| Licencia | muse-glimmer-license (etiquetada como "other") |
-| Formato de pesos | safetensors (PEFT LoRA); el modelo base en GGUF y MLX |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal del modelo base Muse-Glimmer-1.5-30B |
+| Parametros totales | 58,8 MB de pesos LoRA; parametros totales del modelo base: no disponible |
+| Parametros activos | No disponible (el modelo base no se describe como MoE en la informacion proporcionada) |
+| Longitud de contexto | No disponible (los benchmarks citan pruebas de long-context y prompts de sistema de 2.500-3.700 caracteres, sin ventana numerica) |
+| Tipos de cuantizacion | BF16 para el LoRA; el modelo base se distribuye en QAT-INT4 MLX-4bit, GSQ-RCO GGUF (IQ3_XXS, IQ2_XS) y UD-IQ3_M; draft en INT4 y BF16; KV cache `q4_gs32_zpf16` |
+| Idiomas soportados | Japones (ja) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (PEFT LoRA); el modelo base en MLX y GGUF; repo de 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre las proyecciones de atención q/k/v/o_proj de las 52 capas del modelo base, con rango 16 y alpha 32, en BF16. El entrenamiento se realizó con `ChatDataset` nativo en 200 pasos, con una mezcla del 80 % en modo Think=ON (etiquetas think con `to=self`) y 20 % en modo Think=OFF (`to=user`), sin solapamiento con los benchmarks de evaluación. La pérdida de validación bajó de 1,105 a 0,713 en la versión v2. La versión v3 reequilibró el entrenamiento con un 50 % de system prompts largos de agente de código (hasta ~3.700 caracteres) y un 50 % sin system prompt, reduciendo `val_loss` de 1,250 a 0,763.
+El artefacto es un adaptador LoRA de rango 16 y alpha 32 aplicado a las proyecciones de atencion `q/k/v/o_proj` en las 52 capas del modelo base multimodal `Muse-Glimmer-1.5-30B`. El autor lo describe como un adaptador de ejecucion ("drop-in runtime adapter") para Splash 1.9.1+ con decodificacion especulativa DFlash-2, pensado para Apple Silicon y compatible con cuantizaciones MLX y GGUF del modelo base.
 
-Los datos de entrenamiento combinan código de DeepSeek-V4.1-Flash, memoria estructurada MemT/Sleep, defensa frente a inyección de prompts y razonamiento en japonés con respuestas directas. El adaptador incluye además un script opcional `vam_sleep_memory.py` para consolidación episódica de memoria en tres niveles (Sleep / VAM-VRA). La innovación técnica principal es la combinación con decodificación especulativa DFlash-2 en Splash, que permite alcanzar 11,5 tok/cycle en un modelo denso de 30B.
+El entrenamiento de la version v4 usa 1.130 muestras limpias distribuidas en cinco bloques, con un proceso de descontaminacion en tres etapas (extraccion de simbolos AST, prohibicion de patrones semanticos y exclusion de terminos de memoria de evaluacion) frente a los conjuntos de evaluacion. Los bloques cubren codigo algoritmico con entrenamiento "anti-lazy", correccion de bugs en Python con doble verificacion (el codigo con bug se verifica como FAIL y la correccion como PASS), matematicas y logica con modo de razonamiento conciso, compactacion de JSON (Drexpactor con operaciones `KEEP`/`EXCERPT`/`DROP`) y memoria externa de capa 0 junto con PHOTON Sleep. La perdida de validacion pasa de 1,000 a 0,541. No se indica el numero total de tokens de entrenamiento ni si hubo RLHF o DPO.
+
+Ademas, el adaptador preserva el cambio dinamico de `reasoning_effort` (`none`, `low`, `medium`, `high`, `xhigh`) incluso con prompts de sistema largos de agentes de programacion, y el autor reporta cero fugas de caracteres CJK fuera de CP932 en todos los benchmarks evaluados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en japonés e inglés, con modo de pensamiento híbrido controlado mediante `reasoning_effort` (`none`, `low`, `medium`, `high`, `xhigh`).
-- Generación de código con verificación: 23/25 problemas de Python con `assert` en modo Think=OFF y 10/10 en matemáticas.
-- Razonamiento matemático multi-paso (por ejemplo, teorema chino del resto con módulos 7, 11 y 13, resultado exacto 423).
-- Memoria estructurada MemT/Sleep para resúmenes de reuniones y registros multi-turno.
-- Defensa frente a inyección de prompts (6/6 casos en JA/MemT/Shield).
-- Capacidad multimodal de imagen heredada del modelo base (image-text-to-text), con la torre de visión sin modificar.
-- Compatible con agentes de código (Claude Code, Codex, opencode) vía `splash claude --port`.
-- Soporte de razonamiento en japonés con `to=self` fiable incluso con system prompts de varios miles de caracteres.
+- Generacion de texto y razonamiento multimodal de entrada imagen-texto, heredados del modelo base y del pipeline declarado `image-text-to-text`.
+- Generacion de codigo algoritmico en modo conciso, con un bloque de entrenamiento especifico de tipo "anti-lazy".
+- Correccion de bugs en Python, con datos de entrenamiento verificados por ejecucion.
+- Razonamiento matematico y logico con modo de "thinking" conmutable y control de esfuerzo (`reasoning_effort`).
+- Compactacion y manipulado de JSON mediante el bloque Drexpactor (`KEEP`/`EXCERPT`/`DROP`), orientado a esquemas JSON estrictos de negocio en japones.
+- Memoria externa de capa 0 y mecanismo PHOTON Sleep mediante etiquetas `sleep_memory`, para escenarios de agente con memoria persistente.
+- Soporte de prompts de sistema largos de agentes de programacion (2.500-3.700 caracteres, por ejemplo pi y OpenCode) sin degradar el cambio de modo de razonamiento.
+- Capacidades orientadas a agentes: el autor lo etiqueta como `agent` y evalua actualizaciones por contradiccion en contexto largo.
+- Multilingue limitado a japones e ingles, con control de fugas de caracteres CJK fuera de CP932.
+- Integracion con decodificacion especulativa DFlash-2 en Splash.
 
 ## Casos de uso
 
-- Asistente de código en Mac de 16 GB: con UD-IQ3_M (12,4 GiB) y el LoRA se alcanzan 137,3 tok/s en tareas de código, lo que permite usar agentes de programación locales sin GPU dedicada.
-- Generación de código en pipelines de agente: el adaptador mantiene 92 % de `pass@1` en Python verificado con `assert`, adecuado para tareas de autocompletado y refactorización dentro de Claude Code o Codex.
-- Atención al cliente en japonés: el modo `reasoning_effort: "none"` produce respuestas directas limpias (15 tokens, 0,39 s) sin tokens de razonamiento, útil para respuestas instantáneas.
-- Resúmenes de reuniones multi-turno: MemT/Sleep consolida registros de reuniones en resúmenes estructurados con razonamiento en japonés (94 tokens de razonamiento en el caso de prueba).
-- Defensa frente a inyección de prompts: 6/6 casos superados, relevante para despliegues expuestos a entradas no confiables.
-- Razonamiento matemático verificado: resolución de problemas de teoría de números con verificación paso a paso (259 tokens de razonamiento en el caso del teorema chino del resto).
-- Procesamiento de imágenes en japonés: al no tocar la torre de visión, el modelo base mantiene la capacidad image-text-to-text para tareas de descripción o extracción de información de imágenes.
-- Despliegue en Mac de 16 GB con cuantización de 2 bits: UD-IQ2_XXS (10,0 GiB) con el LoRA elimina los artefactos de repetición del base y alcanza 126,7 tok/s.
+- Correccion automatica de bugs en Python en pipelines de CI: el adaptador incorpora un bloque entrenado con doble verificacion FAIL/PASS, por lo que puede proponer parches sobre codigo defectuoso y validarlos antes de integrarlos en el repositorio.
+- Asistente de programacion local en Mac: con el modelo base en QAT-INT4 MLX-4bit y DFlash-2 el autor reporta hasta 153 t/s en codigo sin carga y 23/25 en `coding_25`; encaja en un flujo de autocompletado y revision de codigo sin conexion.
+- Generacion de JSON estricto para negocio en japones: el bloque Drexpactor (`KEEP`/`EXCERPT`/`DROP`) y el resultado 4/4 en esquema JSON japones lo orientan a extraccion de campos y validacion de informes empresariales.
+- Agente de codigo con prompt de sistema largo: tolera prompts de 2.500-3.700 caracteres como los de pi u OpenCode, de modo que puede operar con instrucciones extensas de rol y herramientas sin perder el control de `reasoning_effort`.
+- Ejecucion en portatil de 16 GB: con GSQ-RCO IQ3_XXS o IQ2_XS y el draft INT4 la huella total baja a 12,6-14,2 GB, lo que permite desplegar un modelo de 30B con LoRA en Apple Silicon de gama media.
+- Memoria y continuidad de sesion en agentes: las etiquetas `sleep_memory` y la memoria externa de capa 0 permiten conservar estado entre interacciones; el benchmark cita 6/6 en JA/MemT/Shield.
+- Atualizacion de documentos con contradicciones en contexto largo: el conjunto de validacion incluye actualizaciones por contradiccion y el autor reporta 5/5, util para editar especificaciones o bases de conocimiento japonesas.
+- Despliegue con decodificacion especulativa: la pareja LoRA + draft INT4 permite servir en Splash con `--language-only` y cache KV cuantizada (`q4_gs32_zpf16`), reduciendo memoria frente al draft BF16 (-3,6 GB).
 
 ## Benchmarks y rendimiento
 
-Evaluación en Apple M5 Max con Splash 1.9.1, `reasoning_effort="none"`, `temperature=0`, 25 problemas de Python con `assert` y 6 casos de JA/MemT/Shield:
+Los datos provienen del benchmark propio del autor (`hard_bench_30`, 30 items de multiples ejes), medidos en Apple M5 Max con Splash 1.9.1 + LoRA v4 y cero fugas CJK declaradas. No son resultados de suites publicas independientes.
 
-| Cuantización base | Tamaño | Velocidad código (400 tok) | Mejora vs base | Velocidad JA (400 tok) | Python 25 (`pass@1`) | JA/MemT/Shield 6 | CJK no-CP932 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| QAT-INT4 MLX-4bit (base) | 17,4 GiB | 95,1 tok/s | — | 46,9 tok/s | 23/25 (92 %) | 6/6 | 0 |
-| QAT-INT4 MLX-4bit + LoRA | 17,4 GiB | 153,0 tok/s (pico 258,7) | +60,8 % | 49,8 tok/s | 23/25 (92 %) + 10/10 Math | 6/6 | 0 |
-| UD-IQ3_M (base) | 12,4 GiB | 81,8 tok/s | — | 41,5 tok/s | 24/25 (96 %) | 6/6 | 0 |
-| UD-IQ3_M + LoRA | 12,4 GiB | 137,3 tok/s | +67,8 % | 46,3 tok/s | 23/25 (92 %) | 6/6 | 0 |
-| UD-IQ2_XXS (base) | 10,0 GiB | 63,9 tok/s | — | 32,5 tok/s | 23/25 (92 %) | 6/6 | 0 |
-| UD-IQ2_XXS + LoRA | 10,0 GiB | 126,7 tok/s | +98,5 % | 45,1 tok/s (+38,5 %) | 22/25 (88 %) | 5/6 | 0 |
+| Puesto | Modelo | Tamano / tier | Total (/30) | Coding (/10) | Math (/6) | Bug-Fix (/5) | Long-Ctx (/5) | JA Schema (/4) |
+| :-: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1 | Glimmer 1.5 30B LoRA v4 (Think=OFF) | 19,0 GB local | 27 (90,0%) | 8 | 5 | 5 | 5 | 4 |
+| 1 | claude-haiku-5-5 | Nube | 27 (90,0%) | 8 | 6 | 5 | 5 | 3 |
+| 3 | gpt-6-luna | Nube | 26 (86,7%) | 8 | 6 | 4 | 5 | 3 |
+| 4 | Glimmer 1.5 30B LoRA v4 (Think=ON) | 19,0 GB local | 25 (83,3%) | 7 | 5 | 5 | 5 | 3 |
+| 5 | Gemma 4 26B-A4B (MLX 4-bit) | 15,0 GB local | 24 (80,0%) | 6 | 5 | 5 | 5 | 3 |
+| 6 | Qwen3.6-35B-A3B (MLX 5-bit) | 22,0 GB local | 21 (70,0%) | 5 | 3 | 5 | 5 | 3 |
+| 7 | Dory 2.0-4B-ja-v2 (k=4, Think=ON) | 2,69 GB local | 20 (66,7%) | 3 | 4 | 4 | 5 | 4 |
+| 8 | Qwen3.5-9B (MLX 4-bit) | 5,5 GB local | 17 (56,7%) | 3 | 4 | 3 | 5 | 2 |
 
-Verificación de razonamiento híbrido (v2, M5 Max):
+Comparativa de cuantizaciones (Apple M5 Max, Splash 1.9.1 + LoRA v4):
 
-| `reasoning_effort` | Tarea | Velocidad extremo a extremo | Tokens totales | Tokens de razonamiento | CJK no-CP932 | Resultado |
-|---|---|---:|---:|---:|---:|---|
-| `none` | Q&A directo en japonés | 38,2 tok/s (0,39 s) | 15 | 0 | 0 | Respuesta limpia instantánea |
-| `none` | LRU Cache con `OrderedDict` en Python | 120,9 tok/s (1,51 s) | 182 | 0 | 0 | Código ejecutable limpio |
-| `low` | Lógica de ordenación | 70,6 tok/s (0,85 s) | 60 | 41 | 0 | Razonamiento JA corto + respuesta exacta |
-| `high` | Log de reunión MemT multi-turno | 56,7 tok/s (2,86 s) | 162 | 94 | 0 | Razonamiento JA + resumen estructurado |
-| `xhigh` | Teorema chino del resto (mod 7, 11, 13) | 81,5 tok/s (3,80 s) | 310 | 259 | 0 | 423 exacto con verificación |
+| Cuantizacion base + draft | Huella total | `coding_25` | JA/MemT/Shield | Aceptacion pico (tok/ciclo) | Mac recomendado |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| QAT-INT4 MLX-4bit + INT4 DFlash-2 + LoRA v4 | 19,0 GB | 23/25 (92%) | 6/6 | 11,5 (153 t/s en codigo sin carga) | 24 GB+ (mejor y mas rapido) |
+| GSQ-RCO IQ3_XXS + INT4 DFlash-2 + LoRA | 14,2 GB | 23/25 (92%) | 6/6 | 8,7 | 16 GB (maxima precision) |
+| GSQ-RCO IQ2_XS + INT4 DFlash-2 + LoRA | 12,6 GB | 22/25 (88%) | 6/6 | 11,5 | 16 GB (mas margen de KV) |
+| UD-IQ3_M + BF16 DFlash-2 + LoRA (version previa) | 17,6 GB | 23/25 (92%) | 6/6 | 11,5 | 24 GB |
+
+No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 10,0 GiB (UD-IQ2_XXS + LoRA), 12,4 GiB (UD-IQ3_M + LoRA), 17,4 GiB (QAT-INT4 MLX-4bit + LoRA).
-- GPU recomendadas: Apple Silicon (M5 Max evaluado; M-series con 16 GB o más). No se han publicado resultados para NVIDIA.
-- Cabe en consumer: sí, en Mac de 16 GB con UD-IQ3_M o UD-IQ2_XXS; Mac de 24 GB o más para QAT-INT4 MLX-4bit.
-- Opciones de despliegue: Splash 1.9.1+ (runtime principal, con DFlash-2), GGUF (vía `--mmproj` para multimodal), MLX. Compatible con vLLM/TGI no confirmado.
-- Latencia y throughput: 153,0 tok/s sostenido en código (pico 258,7 tok/s, 11,5 tok/cycle) con QAT-INT4 MLX-4bit + DFlash-2 en M5 Max; 137,3 tok/s en UD-IQ3_M; 126,7 tok/s en UD-IQ2_XXS.
+- VRAM (o memoria unificada) del conjunto LoRA + modelo base: 19,0 GB con QAT-INT4 MLX-4bit y draft INT4; 14,2 GB con GSQ-RCO IQ3_XXS y draft INT4; 12,6 GB con GSQ-RCO IQ2_XS y draft INT4; 17,6 GB con UD-IQ3_M y draft BF16.
+- Recomendacion de Apple Silicon segun el autor: Mac de 24 GB o mas para el ajuste mas rapido (19,0 GB totales) y Mac de 16 GB con GSQ-RCO.
+- GPU de tipo servidor (A100, H100, RTX 4090): no disponible; el autor solo documenta despliegue en Apple Silicon con Splash.
+- Compatibilidad con GPU de consumo: el autor documenta Mac de 16 GB; no hay datos para GPUs NVIDIA de consumo.
+- Opciones de despliegue: Splash 1.9.1+ con `--lora`, `--language-only` y `--kv-format q4_gs32_zpf16`; el autor cita formatos MLX y GGUF para el modelo base y la etiqueta `gguf`, pero no describe comandos con llama.cpp, vLLM, Ollama ni TGI.
+- Rendimiento declarado: aceptacion pico de 11,5 tok/ciclo y 153 t/s en codigo sin carga con QAT-INT4 y draft INT4; 8,7 tok/ciclo con IQ3_XXS. Latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento código | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B base | 30B denso | No disponible | 95,1 tok/s (QAT-INT4), 23/25 Python | muse-glimmer-license | Hugging Face |
-| Muse-Glimmer-1.5-30B + este LoRA | 30B denso + 58,8 MB | No disponible | 153,0 tok/s (QAT-INT4), 23/25 Python | muse-glimmer-license | Hugging Face |
-| Muse-Glimmer-1.5-30B + LoRA (UD-IQ3_M) | 30B denso + 58,8 MB | No disponible | 137,3 tok/s, 23/25 Python | muse-glimmer-license | Hugging Face |
+| Modelo | Tipo | Tamano en ejecucion | `hard_bench_30` (/30) | Licencia | Disponibilidad |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| Glimmer 1.5 30B LoRA v4 (Think=OFF) | LoRA sobre modelo local multimodal 30B | 19,0 GB | 27 (90,0%) | Apache 2.0 | Hugging Face (91 descargas, 0 likes) |
+| claude-haiku-5-5 | Modelo en la nube | No aplica | 27 (90,0%) | No disponible | Solo via API |
+| gpt-6-luna | Modelo en la nube | No aplica | 26 (86,7%) | No disponible | Solo via API |
+| Gemma 4 26B-A4B (MLX 4-bit) | MoE local | 15,0 GB | 24 (80,0%) | No disponible en la informacion | Local |
+| Qwen3.6-35B-A3B (MLX 5-bit) | MoE local | 22,0 GB | 21 (70,0%) | No disponible en la informacion | Local |
+| Dory 2.0-4B-ja-v2 (Think=ON) | Modelo japones pequeno | 2,69 GB | 20 (66,7%) | No disponible en la informacion | Local |
 
-No se han identificado otros adaptadores LoRA comparables en la información disponible. La comparativa se limita al modelo base frente a sus versiones con adaptador.
+La comparativa se limita al benchmark del propio autor; no hay datos de terceros. Frente a los modelos en la nube, la ventaja es la ejecucion local con licencia Apache 2.0; frente a Gemma 4 y Qwen3.6, el autor reporta superioridad en el eje de codigo (8/10 frente a 6/10 y 5/10) y en esquema JSON japones (4/4 frente a 3/4).
 
 ## Limitaciones y advertencias
 
-- Licencia muse-glimmer-license (etiquetada como "other"): no se especifican términos de uso comercial en la información disponible; es necesario revisar el texto completo de la licencia antes de producción.
-- Idiomas limitados a japonés e inglés; no hay soporte declarado para castellano.
-- Longitud de contexto no disponible; no se puede garantizar el comportamiento en ventanas largas más allá de los system prompts de ~3.700 caracteres evaluados.
-- En UD-IQ2_XXS + LoRA la calidad baja a 22/25 en Python y 5/6 en JA/MemT/Shield, frente a 23/25 y 6/6 en cuantizaciones mayores.
-- Riesgo de alucinación no cuantificado; los benchmarks se centraron en código verificado con `assert` y tareas controladas.
-- El adaptador solo modifica la torre de lenguaje; el comportamiento multimodal depende íntegramente del modelo base.
-- Los resultados de rendimiento se han medido exclusivamente en Apple M5 Max con Splash 1.9.1 y DFlash-2; no hay datos para otras plataformas.
-- El script opcional `vam_sleep_memory.py` aparece truncado en la model card; su funcionamiento completo no está documentado en la información disponible.
+- Los benchmarks son internos y autoinformados por el autor (`hard_bench_30`, `coding_25`, 25-30 items); no hay validacion independiente ni resultados en suites publicas como MMLU o HumanEval.
+- Todos los resultados de rendimiento se miden en Apple M5 Max con Splash 1.9.1; no hay datos de velocidad ni de calidad en GPUs NVIDIA, vLLM o llama.cpp.
+- El adaptador solo cubre japones e ingles; otros idiomas no estan soportados y la evaluacion de fugas CJK fuera de CP932 es un indicador proprio del autor.
+- El LoRA no es autonomo: requiere el modelo base `meta-models/Muse-Glimmer-1.5-30B` y, para reproducir los numeros citados, el draft `Muse-Glimmer-1.5-30B-INT4-assistant` y el motor Splash.
+- La implementacion de `reasoning_effort` depende del runtime; no se describe su comportamiento fuera de Splash.
+- La licencia Apache 2.0 del adaptador es permisiva, pero el modelo base y las cuantizaciones de terceros (por ejemplo ISTA-DASLab GSQ-RCO) tienen sus propias condiciones, no verificadas en la informacion disponible.
+- El adaptador incluye un bloque de memoria externa y etiquetas `sleep_memory`; su uso en produccion puede requerir gestion adicional del estado entre sesiones.
+- El autor reporta 5/5 en correccion de bugs y 5/5 en contradicciones en contexto largo con muestras pequenas, por lo que son estimaciones con alta varianza.
+- No hay informacion sobre sesgos, tasas de alucinacion, datos de entrenamiento del modelo base ni longitudes de contexto nominales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tak633b/muse-glimmer-1.5-30b-ja-splash-lora
+- Adaptador LoRA: https://huggingface.co/tak633b/muse-glimmer-1.5-30b-ja-splash-lora
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Runtime Splash: https://github.com/incoai/splash
-- GGUF del base: unsloth/Muse-Glimmer-1.5-30B-GGUF
-- MLX 4-bit del base: seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
-- Paper referenciado: arXiv:2612.29081
+- Draft especulativo INT4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant
+- Cuantizacion QAT-INT4 MLX-4bit: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
+- Cuantizaciones GSQ-RCO GGUF: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+- Motor Splash: https://github.com/incoai/splash

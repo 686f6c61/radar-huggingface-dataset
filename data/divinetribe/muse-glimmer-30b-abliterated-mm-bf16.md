@@ -2,90 +2,98 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-Abliterated-MM-bf16 es un modelo multimodal (visión y lenguaje) de 29.776.626.688 parámetros, derivado de `mlx-community/Muse-Glimmer-30B-bf16` (conversión a MLX del Meta Muse-Glimmer-30B) mediante la técnica de ablación direccional de Arditi et al. El autor, divinetribe (Matt Macosko), elimina la dirección de rechazo calculada en la capa 26 y la ortogonaliza fuera de `embed_tokens`, de cada `self_attn.o_proj` y de cada `mlp.down_proj`, manteniendo intacta la torre de visión. El resultado es un modelo que conserva la comprensión de imágenes pero responde sin el comportamiento de rechazo del modelo base.
+Muse-Glimmer-30B-Abliterated-MM-bf16 es una version "abliterated" (sin direcciones de rechazo) del modelo multimodal Muse-Glimmer-30B de Meta, en el formato original de esta familia: pesos bf16 para Apple Silicon bajo la libreria MLX. El modelo lo publica el usuario divinetribe sobre la conversion oficial de mlx-community y conserva intacta la torre de vision, de modo que tanto la comprension de imagenes como la generacion de texto funcionan con los mismos pesos.
 
-Su relevancia radica en ser, según el autor, el primer modelo multimodal abliterado que funciona sobre Apple MLX, lo que permite ejecutar un asistente sin restricciones de rechazo íntegramente en hardware Apple Silicon. El paquete se distribuye en bf16 con 1.436 tensores y un tamaño de repositorio de 59,6 GB, por lo que requiere una máquina Apple Silicon con memoria unificada amplia.
+El problema que resuelve es doble. Por un lado, ofrece un asistente multimodal de ~29.800 millones de parametros ejecutable en local en equipos Apple Silicon con memoria unificada grande, sin depender de APIs externas. Por otro, aplica una ablacion direccional (Arditi et al.) que elimina la direccion de rechazo extraida de la capa 26 del transformer y la ortogonaliza en `embed_tokens`, todas las `self_attn.o_proj` y las `mlp.down_proj`. El resultado es un modelo que describe imagenes y responde sin el comportamiento de rechazo por defecto de la base.
 
-## Especificaciones técnicas
+Su relevancia actual radica en ser una de las primeras propuestas publicadas de modelo multimodal abliterated ejecutandose nativamente en MLX, y en formar parte del proyecto Claude Code Local, un servidor local compatible con la API de Anthropic para ejecutar agentes de codigo en el Mac. No obstante, el autor no proporciona datos sobre la longitud de contexto, los idiomas soportados ni la composicion exacta del dataset de entrenamiento, y la licencia queda delegada a la del modelo base.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (torre de visión ViT de 50 capas estilo Qwen2.5-VL + adaptador GELU + proyección al flujo de texto) |
-| Parámetros totales | 29.776.626.688 (~29,8 B) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | bf16 (el repo solo publica bf16; no se listan cuantizaciones GGUF ni 4/8 bits) |
-| Idiomas soportados | no disponible |
-| Licencia | other |
-| Formato de pesos | safetensors (MLX, librería `mlx-vlm`) |
+| Arquitectura | Transformer multimodal: LLM base Muse-Glimmer-30B + torre de vision ViT de 50 capas estilo Qwen2.5-VL (2D-RoPE, atencion ventana/completa, fusion espacial 2x2) con adaptador GELU y proyeccion al flujo de texto |
+| Parametros totales | 29.776.626.688 (pesos completos segun metadatos del Hub) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 (unico formato publicado en este repositorio) |
+| Idiomas soportados | No disponible en la model card (heredado del modelo base, sin detallar) |
+| Licencia | other (licencia del modelo base; no se especifican terminos) |
+| Formato de pesos | safetensors para MLX (1.436 tensores, tamano del repo 59,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal que combina un decodificador de lenguaje de ~30 B parámetros con una torre de visión de 50 capas ViT al estilo Qwen2.5-VL, con RoPE 2D, atención de ventana y atención completa, y un merge espacial 2×2. La salida visual pasa por un adaptador GELU y se proyecta al flujo de tokens de texto, empalmándose en el token de imagen. El modelo base es `mlx-community/Muse-Glimmer-30B-bf16`, una conversión MLX de Meta Muse-Glimmer-30B.
+La arquitectura combina un modelo de lenguaje de 30.000 millones de parametros (Muse-Glimmer-30B de Meta, convertido a MLX por mlx-community) con una torre de vision ViT de 50 capas inspirada en Qwen2.5-VL: embeeding 2D-RoPE, alternancia de atencion con ventana deslizante y atencion completa, y fusion espacial 2x2. Las caracteristicas visuales pasan por un adaptador GELU y una proyeccion que las inserta en el flujo de tokens de texto en la posicion del token de imagen. El modelo conserva los 1.436 tensores originales del repositorio base, incluidos los de la torre de vision.
 
-La modificación principal es la ablación direccional: se calcula la dirección de rechazo en la capa 26 mediante diferencia de medias entre prompts dañinos y benignos, y se ortogonaliza fuera de `embed_tokens`, `self_attn.o_proj` y `mlp.down_proj` en todas las capas. Solo se modifican los pesos de lenguaje; la torre de visión queda intacta. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
+El proceso de "abliteracion" sigue el metodo de ablacion direccional de Arditi et al.: se calcula una direccion de rechazo mediante diferencia de medias entre indicaciones daninas e inocuas en la capa 26, y se ortogonaliza esa direccion respecto de los pesos de `embed_tokens`, todas las proyecciones de salida de atencion (`self_attn.o_proj`) y las proyecciones descendentes del MLP (`mlp.down_proj`). La intervencion se limita a los pesos del lenguaje: la torre de vision no se modifica, por lo que la comprension de imagenes no se ve afectada por la ablacion.
+
+No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplico RLHF, DPO o alguna fase de post-entrenamiento adicional. Tampoco se documenta ningun metodo de decodificacion especulativa ni atencion linear.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento en un solo turno (la plantilla de chat cierra el prompt en `assistant to=user<|message|>` para que el modelo responda directamente en lugar de emitir su canal de razonamiento).
-- Comprensión de imágenes: reconocimiento de objetos, identificación detallada (marcas y modelos de vehículos, monumentos y ubicaciones), OCR en escenas reales y lectura de gráficos de barras.
-- Respuestas sin comportamiento de rechazo (abliterated/uncensored) en los pesos de lenguaje.
-- Procesamiento de texto e imagen en la misma conversación (pipeline `image-text-to-text`).
-- Modo solo texto con `num_images=0` y sin argumento `image`.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (no se listan idiomas).
+- Generacion de texto y conversacion multiturno con plantilla de chat compatible con `mlx-vlm`.
+- Comprension de imagenes: descripcion, reconocimiento de objetos, identificacion detallada (el autor muestra la identificacion de un Jaguar F-Type por la forma del aleron con la insignia difuminada), localizacion de lugares emblematicos, OCR en escenas reales y lectura de graficos.
+- Razonamiento multimodal: lectura de valores concretos en graficos de barras (por ejemplo, extraer un importe de 73 millones de dolares de un grafico).
+- Flujo de texto sin imagen: funciona con `num_images=0` y sin argumento `image`.
+- El comportamiento de rechazo por defecto se ha suprimido mediante ablacion direccional, lo que permite respuestas sin las negativas tipicas del modelo base.
+- Integracion como backend local compatible con la API de Anthropic en el proyecto Claude Code Local para tareas de agentes de programacion.
+- No se menciona soporte explicito de tool calling, function calling ni razonamiento multi-paso; la model card tampoco documenta modo de pensamiento ni capacidades de audio.
 
 ## Casos de uso
 
-- Asistente local en Apple Silicon: ejecutar conversaciones multimodales íntegramente en un Mac con memoria unificada amplia mediante `mlx-vlm`, sin enviar datos a la nube.
-- Análisis de imágenes en investigación de seguridad: estudiar el efecto de la ablación direccional sobre el comportamiento de rechazo en modelos multimodales.
-- OCR en escenas reales: extraer texto de carteles, escaparates y documentos fotografiados, como demuestra el autor leyendo "1501 BROADWAY".
-- Lectura de gráficos y tablas: extraer valores concretos de gráficos de barras (el demo reporta Q4 = $73M) para informes o auditorías.
-- Identificación visual detallada: reconocimiento de modelos de vehículos, monumentos y ubicaciones en aplicaciones de catalogación o turismo.
-- Integración en agentes locales: el modelo forma parte de Claude Code Local, un servidor local compatible con la API de Anthropic para ejecutar agentes de código en Apple Silicon.
-- Prototipado de asistentes sin restricciones: entornos de investigación donde se necesita un asistente que no aplique rechazos por defecto, bajo responsabilidad del usuario.
+- Analisis de imagenes en local en Apple Silicon: cargar el modelo con `mlx-vlm` y ejecutar descripcion, OCR o identificacion de objetos sin enviar datos a servicios externos, aprovechando que los pesos bf16 caben en memoria unificada de ~64 GB o superior.
+- Lectura de graficos y documentos visuales en procesos de extraccion de datos: el modelo lee valores concretos de graficos de barras y carteles en escenas reales, lo que permite automatizar la extraccion de cifras de informes o capturas en pipelines de investigacion.
+- Asistente de programacion en local: integrado en Claude Code Local como uno de los modelos disponibles para agentes de codigo que corren 100% en el dispositivo a traves de un servidor MLX compatible con la API de Anthropic, util en entornos con requisitos de privacidad.
+- Prototipado de agentes multimodales en investigacion: servir como base abliterated para estudiar el efecto de la supresion de la direccion de rechazo en tareas visuales y de texto, comparando contra el modelo base sin ablacion.
+- Evaluacion de seguridad y red teaming: al no aplicar el comportamiento de rechazo por defecto, permite medir la robustez del modelo base frente a peticiones sensibles en condiciones controladas de laboratorio.
+- Automatizacion de catalogos visuales: procesar lotes de fotos de producto o vehiculos para obtener descripciones detalladas e identificacion de modelos, aprovechando la identificacion fina de objetos que demuestra el autor.
+- Analisis de escenas en flujo continuo: sobre un Mac con memoria unificada amplia, procesar imagenes de camaras o archivos personales combinando OCR y reconocimiento visual, ya que el modelo conserva intacta la torre de vision tras la ablacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor unicamente muestra un video de demostracion con ejemplos cualitativos (reconocimiento de un Jaguar F-Type, localizacion del Taj Mahal, lectura de un letrero "1501 BROADWAY" y extraccion de "Q4 = $73M" de un grafico de barras), sin metricas numericas de MMLU, HumanEval, GSM8K ni evaluaciones de vision como MMMU o MathVista.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: ~60 GB en bf16 (tamaño del repo 59,6 GB), según el propio autor.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia (Mac Studio o MacBook Pro de gama alta con 64 GB o más); no se indican GPUs NVIDIA (A100, H100, RTX 4090) porque el formato es MLX.
-- Cabe en GPU de consumo: no en GPUs de consumo convencionales por el tamaño en bf16; sí en configuraciones Apple Silicon de 64 GB o superior.
-- Despliegue: `mlx-vlm` (soporte `muse_glimmer` añadido en el PR #1838 de Blaizzy/mlx-vlm); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM: aproximadamente 60 GB en bf16, segun el propio autor. En Apple Silicon se usa memoria unificada; la memoria necesaria para inferencia completa con overhead se situa por encima de los 60 GB.
+- No cabe en GPU de consumo convencional: ni una RTX 4090 (24 GB) ni una RTX 5090 (32 GB) pueden cargar el modelo en bf16. Se requeririan cuantizaciones GGUF que este repositorio no publica.
+- GPU recomendadas: orientado a Mac con Apple Silicon de gran memoria (por ejemplo, configuraciones de 64 GB, 96 GB o 128 GB de memoria unificada). En CUDA seria necesario hardware de clase H100 80 GB o A100 80 GB si se dispusiera de pesos en formato compatible, que este repositorio no incluye.
+- Opciones de despliegue: `mlx-vlm` (libreria declarada por el modelo; el soporte de vision `muse_glimmer` se anadio en el PR #1838 de mlx-vlm). vLLM, llama.cpp, Ollama y TGI no se citan en la documentacion disponible y, dado que los pesos son MLX safetensors, no son directamente aplicables sin conversion previa.
+- Latencia y throughput: no disponibles. No se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-30B-Abliterated-MM-bf16 | ~29,8 B | no disponible | imagen + texto | other | Hugging Face (MLX) |
-| mlx-community/Muse-Glimmer-30B-bf16 (base) | ~29,8 B | no disponible | imagen + texto | no disponible | Hugging Face (MLX) |
-| Alternativas abliteradas de texto | no disponible | no disponible | solo texto | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato / plataforma | Notas |
+|---|---|---|---|---|---|---|
+| divinetribe/Muse-Glimmer-30B-Abliterated-MM-bf16 | 29,78 B | No disponible | Si (ViT 50 capas) | other | MLX bf16 | Abliterated, solo Apple Silicon |
+| mlx-community/Muse-Glimmer-30B-bf16 | ~30 B (base) | No disponible | Segun modelo base | Segun modelo base | MLX bf16 | Modelo base sin ablacion |
+| Otros modelos abliterated multimodales en MLX | No disponible | No disponible | No disponible | No disponible | No disponible | El autor afirma que este es el primero |
 
-El único comparable documentado en la información es el modelo base sin abliterar, del que este se diferencia únicamente por la eliminación de la dirección de rechazo en los pesos de lenguaje.
+El unico comparable directo documentado es el modelo base `mlx-community/Muse-Glimmer-30B-bf16`, del cual hereda arquitectura, torre de vision y licencia. La diferencia es exclusivamente el procesamiento de ablacion direccional sobre los pesos del lenguaje. No se dispone de informacion sobre alternativas equivalentes en la busqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- El comportamiento de rechazo ha sido eliminado deliberadamente: el modelo puede generar contenido que el modelo base rechazaría. El usuario es responsable del uso y del cumplimiento legal.
-- La licencia es "other": deben revisarse los términos del modelo base antes de cualquier uso comercial.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; el demo muestra aciertos puntuales, no una métrica sistemática.
-- Solo se modifica la torre de lenguaje; la torre de visión conserva el comportamiento del modelo base, por lo que puede haber desalineación entre percepción y respuesta.
-- Requiere ~60 GB de memoria en bf16, lo que excluye la mayoría de equipos de consumo.
-- No hay datos sobre longitud de contexto, idiomas soportados ni benchmarks, lo que dificulta evaluar su idoneidad en producción.
-- La plantilla de chat fuerza respuestas directas sin canal de razonamiento; puede reducir el rendimiento en tareas que se benefician de cadena de pensamiento.
+- La model card advierte explicitamente de que el comportamiento de rechazo ha sido eliminado; el uso es responsabilidad del usuario y debe cumplir las leyes aplicables y la licencia del modelo base. No es un modelo adecuado para despliegue sin filtros si se expone al publico.
+- Licencia "other": los terminos concretos no se documentan en la model card mas alla de remitir a la licencia del modelo base. El uso comercial no se puede asumir sin verificar la licencia de Muse-Glimmer-30B de Meta.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion; las capacidades de vision se ilustran solo con ejemplos cualitativos.
+- No hay informacion sobre idiomas soportados ni sobre la longitud de contexto efectiva, lo que dificulta dimensionar conversaciones largas o aplicaciones multilingues en produccion.
+- Sesgos: no se documenta ninguna evaluacion de sesgos ni de seguridad, mas alla de la referencia general a la supresion del rechazo.
+- La ablacion direccional puede degradar parcialmente capacidades generales del modelo base; no se ofrece comparativa cuantitativa frente al original.
+- Solo esta disponible en bf16 para MLX: no hay cuantizaciones (por ejemplo, 4 o 8 bits) en el repositorio, y el tamano del repo (59,6 GB) obliga a equipos Apple Silicon de gama alta.
+- La plantilla de chat finaliza el prompt de generacion en `assistant to=user<|message|>` para que el modelo responda directamente en lugar de emitir su canal de razonamiento; integrarlo con otras herramientas requiere respetar este formato.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/divinetribe/Muse-Glimmer-30B-Abliterated-MM-bf16
+- Modelo en Hugging Face: https://huggingface.co/divinetribe/Muse-Glimmer-30B-Abliterated-MM-bf16
 - Modelo base: https://huggingface.co/mlx-community/Muse-Glimmer-30B-bf16
-- Repositorio mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- PR de soporte `muse_glimmer`: https://github.com/Blaizzy/mlx-vlm/pull/1838
-- Demo en YouTube: https://www.youtube.com/watch?v=5fs_FfkCaDA
-- Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
-- Perfil del autor en GitHub: https://github.com/nicedreamzapp
+- Repositorio del autor: https://github.com/nicedreamzapp
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Agent-12 leaderboard: https://nicedreamzapp.github.io/agent12/
-- GitHub Sponsors: https://github.com/sponsors/nicedreamzapp
+- Proyecto Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
+- Libreria mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Pull request con soporte de Muse-Glimmer en mlx-vlm: https://github.com/Blaizzy/mlx-vlm/pull/1838
+- Leaderboard de agentes locales Agent-12: https://nicedreamzapp.github.io/agent12/
+- Video de demostracion: https://www.youtube.com/watch?v=5fs_FfkCaDA
+- Demo en el repositorio: https://huggingface.co/divinetribe/Muse-Glimmer-30B-Abliterated-MM-bf16/resolve/main/demo.mp4
+- Poster de la demo: https://huggingface.co/divinetribe/Muse-Glimmer-30B-Abliterated-MM-bf16/resolve/main/demo-poster.png

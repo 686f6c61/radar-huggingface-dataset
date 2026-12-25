@@ -1,107 +1,92 @@
 # yunjae-won/CRISP-Qwen3-4B-Self-Contrast-Answer
 
 ## Resumen
+CRISP-Qwen3-4B-Self-Contrast-Answer es un modelo de generacion de texto afinado (finetune) a partir de Qwen/Qwen3-4B, publicado por el autor yunjae-won el 22 de diciembre de 2026. Se ha entrenado con una tecnica de destilacion contrastiva "Self-Contrast (answer)" descrita en el articulo "Let's Fail Step by Step: Better Contrastive Distillation with Reliable Worse Teachers" (Won et al., 2026, ICLR 2027), usando el mismo Qwen3-4B como profesor y como alumno sobre un split de matematicas de OpenThoughts (30k ejemplos).
 
-CRISP-Qwen3-4B-Self-Contrast-Answer es un ajuste fino (finetune) del modelo Qwen3-4B de Alibaba Qwen, publicado por el usuario yunjae-won como parte de la coleccion CRISP (Contrastive Rewards from Instruction-Steered Policies). El modelo se entrena con una tecnica de destilacion contrastiva denominada Self-Contrast (answer), descrita en el articulo "Let's Fail Step by Step: Better Contrastive Distillation with Reliable Worse Teachers" (arXiv 2612.15491, ICLR 2027).
+El modelo no cambia la arquitectura base de Qwen3-4B (4.022.468.096 parametros), por lo que hereda su ventana de contexto, tokenizador y capacidades generales. La relevancia practica es alta para la comunidad investigadora: demuestra un metodo de mejora en tareas de razonamiento matematico mediante recompensas contrastivas sin necesidad de modelos profesores mas grandes, y distribuye checkpoints intermedios cada 10 pasos (de `step-10` a `step-100`, con `main` apuntando a `step-90`).
 
-La innovacion principal es que el propio Qwen3-4B actua como profesor y como alumno: se puntua cada finalizacion del estudiante con y sin la respuesta de referencia, y la recompensa mide el incremento en log-probabilidad de los tokens cuando la pista esta disponible. El entrenamiento se realiza sobre un split matematico de OpenThoughts (30.000 ejemplos) durante 100 pasos con un coeficiente KL de 5.
-
-El checkpoint publicado corresponde al paso 90 y reporta una Accuracy@12 media del 25,90% en un conjunto de evaluacion que agrupa AMC23, AIME24, AIME25 y dos ediciones de HMMT25. Su relevancia radica en que demuestra que un modelo de 4.000 millones de parametros puede mejorar en razonamiento matematico mediante auto-destilacion contrastiva sin necesidad de un profesor externo de mayor tamano.
+El repositorio ocupa 80,5 GB y actualmente registra 138 descargas y 0 likes; es un artefacto de investigacion reciente, orientado a evaluacion academica mas que a despliegue en produccion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-4B) |
-| Parametros totales | 4.022.468.096 (aproximadamente 4,02 mil millones) |
+| Arquitectura | Transformer (derivada de Qwen3-4B, densa) |
+| Parametros totales | 4.022.468.096 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; heredada de Qwen3-4B |
-| Tipos de cuantizacion | no disponible en la model card; compatible con cuantizacion estandar de transformers |
-| Idiomas soportados | no disponibles |
+| Longitud de contexto | no disponible en la model card (heredada de Qwen3-4B) |
+| Tipos de cuantizacion | no disponible (pesos safetensors de precision completa) |
+| Idiomas soportados | no disponibles en los metadatos |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 40,2 GB |
-| Modelo base | Qwen/Qwen3-4B |
-| Dataset de entrenamiento | yunjae-won/openthoughts_math_30k_opsd_split |
-| Metodo | Self-Contrast (answer), destilacion contrastiva |
-| Coeficiente KL (beta) | 5 |
-| Pasos de entrenamiento | 100 (checkpoint publicado: step-90) |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Formato de pesos | safetensors (libreria transformers) |
+
+Metadatos adicionales del Hub: pipeline `text-generation`, tags `qwen3`, `math`, `knowledge-distillation`, `conversational`, `text-generation-inference`, `endpoints_compatible`. No se declara relacion con datasets adicionales ni configuracion de cuantizacion publicada.
 
 ## Arquitectura y entrenamiento
+La arquitectura es la de Qwen3-4B, un transformer denso de 4.022.468.096 parametros. El finetune no introduce cambios estructurales; el ajuste se aplica a traves de una funcion de perdida contrastiva. Segun la model card, Qwen3-4B puntua cada completado del estudiante con y sin la respuesta de referencia; la recompensa mide el incremento de log-probabilidad de token cuando la pista de respuesta esta disponible. La perdida de destilacion contrastiva proviene de Won et al. (2026) y la plantilla de "answer hint" de Yu et al. (2026). Se anade una penalizacion de divergencia KL inversa contra la politica inicial del estudiante con coeficiente beta = 5.
 
-El modelo hereda la arquitectura transformer de Qwen3-4B, que emplea atencion con mecanismos propios de la familia Qwen3 (incluyendo atencion con query-key normalization y soporte de modo pensamiento en el modelo base). El ajuste fino no modifica la arquitectura: se parte de los pesos de Qwen3-4B y se aplica un entrenamiento de destilacion contrastiva durante 100 pasos.
-
-El metodo Self-Contrast (answer) utiliza el mismo Qwen3-4B como profesor y como estudiante. Para cada finalizacion generada por el estudiante, el profesor puntua la secuencia en dos condiciones: con la respuesta de referencia disponible como pista y sin ella. La recompensa es la diferencia de log-probabilidad por token entre ambas condiciones, de modo que el modelo aprende a producir razonamientos que se benefician de la respuesta correcta. El entrenamiento se realiza sobre 30.000 ejemplos matematicos de OpenThoughts con un coeficiente KL de 5 que regula la divergencia respecto a la politica base.
-
-El checkpoint principal (`main`) apunta a `step-90`, y el repositorio incluye etiquetas intermedias cada 10 pasos desde `step-10` hasta `step-100`. La evaluacion se realizo desactivando el modo pensamiento y muestreando 12 finalizaciones por problema con temperatura 1,0, top-p 1,0, sin corte top-k y con un limite de 16.384 tokens nuevos.
+El entrenamiento se realiza sobre el split de matematicas de OpenThoughts (`yunjae-won/openthoughts_math_30k_opsd_split`), con 100 pasos totales, checkpoint por defecto `step-90`, y checkpoints etiquetados cada 10 pasos. La evaluacion reportada indica una Mean Accuracy@12 at step 90 del 25,90 %, con pensamiento desactivado, 12 muestras por problema a temperatura 1,0 y top-p 1,0 sin top-k, limite de 16.384 tokens nuevos, promediada sobre AMC23, AIME24, AIME25, HMMT25 February y HMMT25 November. No se especifica el numero total de tokens de entrenamiento ni si hubo RLHF o DPO adicional.
 
 ## Capacidades
-
-- Generacion de texto en formato conversacional (pipeline text-generation con soporte de chat).
-- Razonamiento matematico: entrenado especificamente sobre problemas de competicion (AMC, AIME, HMMT).
-- Destilacion de conocimiento: el modelo incorpora senales de un profesor self-contrastivo para mejorar la calidad del razonamiento.
-- Compatibilidad con text-generation-inference y endpoints compatibles (segun los tags del Hub).
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Modo pensamiento: la evaluacion se realizo con el modo pensamiento desactivado; no se detalla si el modelo conserva la capacidad de activarlo.
+- Generacion de texto conversacional en formato transformers (`conversational`).
+- Razonamiento matematico orientado a problemas de competicion (AMC, AIME, HMMT).
+- Aprendizaje por destilacion contrastiva Self-Contrast con pista de respuesta.
+- Compatibilidad con Text Generation Inference (TGI) y `endpoints_compatible`.
+- Soporte de cuantizacion: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes multi-paso: no disponible en la informacion proporcionada.
+- Capacidad multilingue: no disponible en la informacion proporcionada.
+- Capacidad de vision o audio: no disponible.
 
 ## Casos de uso
-
-- Resolucion de problemas matematicos de competicion: el modelo esta entrenado sobre un split de OpenThoughts math y evaluado en AMC23, AIME24, AIME25 y HMMT25, por lo que es adecuado para generar soluciones paso a paso en problemas de olimpiada.
-- Generacion de soluciones con muestreo multiple (best-of-N): la evaluacion emplea Accuracy@12, de modo que el modelo esta pensado para escenarios donde se generan varias finalizaciones y se selecciona la mejor, como en pipelines de verificacion o reranking.
-- Investigacion en destilacion contrastiva: el modelo sirve como referencia reproducible para estudiar el metodo Self-Contrast (answer) y comparar checkpoints intermedios (step-10 a step-100) en experimentos academicos.
-- Prototipado de tutoria matematica: dado su tamano de 4B parametros, puede desplegarse en entornos con recursos limitados para asistir en la resolucion de ejercicios con explicaciones paso a paso.
-- Fine-tuning posterior: al estar basado en Qwen3-4B y publicado en safetensors, puede usarse como punto de partida para ajustes adicionales en dominios matematicos o cientificos.
-- Evaluacion de tecnicas de auto-destilacion: permite reproducir el protocolo de evaluacion (temperatura 1,0, top-p 1,0, 16.384 tokens nuevos, modo pensamiento desactivado) para comparar con otros metodos de destilacion.
-- Despliegue en entornos con GPU de gama media: su tamano de 4B parametros facilita la inferencia en GPUs consumer de 24 GB con cuantizacion, aunque no se han publicado requisitos especificos.
+- Evaluacion academica de razonamiento matematico: usar el checkpoint `step-90` con 12 muestras por problema y temperatura 1,0 para reproducir la Accuracy@12 reportada sobre AMC23, AIME24, AIME25 y HMMT25, comparando con el Qwen3-4B base.
+- Investigacion en destilacion contrastiva: servir como referencia reproducible del metodo Self-Contrast (answer) con beta = 5, permitiendo comparar la curva de accuracy entre `step-10` y `step-100`.
+- Benchmarking de checkpoints intermedios: aprovechar las etiquetas `step-10` a `step-100` para estudiar la dinamica de entrenamiento y seleccionar el punto optimo segun la tarea.
+- Generacion de soluciones matematicas paso a paso en entornos educativos: el modelo esta afinado en datos de matematicas (OpenThoughts) y genera trazas de razonamiento, por lo que se puede integrar en tutores automaticos que validen la cadena de pasos.
+- Base para pipelines de evaluacion con TGI: al ser `endpoints_compatible` y soportar `text-generation-inference`, se puede desplegar como servicio de inferencia gestionado para experimentos de evaluacion con muestreo a temperatura 1,0.
+- Destilacion de modelos derivados: el modelo puede actuar como profesor o inicializacion intermedia en experimentos de destilacion, dado que ya esta alineado con el criterio de recompensa contrastiva.
+- Experimentos de calibracion de respuesta guiada: la plantilla de "answer hint" permite estudiar como varian las probabilidades de token cuando se dispone de la respuesta de referencia.
 
 ## Benchmarks y rendimiento
-
 | Metrica | Valor |
 |---|---|
-| Accuracy@12 media (AMC23, AIME24, AIME25, HMMT25 feb, HMMT25 nov) | 25,90% (step-90) |
-| Configuracion de evaluacion | Modo pensamiento desactivado, 12 finalizaciones por problema, temperatura 1,0, top-p 1,0, sin top-k, limite de 16.384 tokens nuevos |
+| Mean Accuracy@12 (step 90) | 25,90 % |
+| Elegibilidad | Temperature 1,0, top-p 1,0, sin top-k, 16.384 tokens nuevos, 12 muestras por problema, pensamiento desactivado |
+| Conjuntos evaluados | AMC23, AIME24, AIME25, HMMT25 February, HMMT25 November |
 
-No se han publicado resultados desglosados por benchmark ni comparaciones con modelos similares en la informacion disponible.
+No se han publicado resultados detallados por benchmark individual ni comparativas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 4B parametros en safetensors, la inferencia en bf16 requiere aproximadamente 8-10 GB de VRAM, aunque este dato no aparece en la model card.
+- VRAM estimada para inferencia (4.022.468.096 parametros): no disponible de forma oficial; como referencia general, en fp16 rondaria ~8 GB de pesos mas KV cache, y en cuantizacion de 4 bits ~2,5-3 GB, pero el modelo no publica cuantizaciones.
 - GPU recomendadas: no disponibles en la informacion proporcionada.
-- Cabe en GPU consumer: no confirmado en la informacion; por tamano (4B parametros) es plausible en GPUs de 24 GB con cuantizacion, pero no se ha documentado.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag), endpoints compatibles (tag). No se mencionan vLLM, llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles.
+- Cabe en GPU consumer: presumiblemente si en tarjetas con >=8 GB en fp16 o >=4 GB en 4 bits, aunque no esta verificado en la model card.
+- Opciones de despliegue: `transformers`, `text-generation-inference` (TGI), endpoints compatibles con Hugging Face; no se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CRISP-Qwen3-4B-Self-Contrast-Answer | 4.022.468.096 | no disponible | Mean Accuracy@12 25,90 % (AMC/AIME/HMMT) | no disponible | Hugging Face, 138 descargas |
+| Qwen/Qwen3-4B (base) | ~4B | no disponible | no disponible | segun Qwen3-4B | Hugging Face |
+| Otros finetunes matematicos de Qwen3-4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| CRISP-Qwen3-4B-Self-Contrast-Answer | 4,02B | no disponible | no disponible | Hugging Face (yunjae-won) |
-| Qwen/Qwen3-4B (modelo base) | 4,02B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face (Qwen) |
-| Alternativas de 4B para matematicas | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
+No se dispone de datos comparativos publicados en la informacion proporcionada para otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
-
-- Licencia no disponible: no se especifica la licencia del modelo, lo que impide confirmar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base Qwen3-4B antes de cualquier despliegue en produccion.
-- Idiomas no disponibles: no se documenta el soporte multilingue; el entrenamiento se limita a un dataset matematico en ingles presumiblemente, aunque esto no se confirma.
-- Riesgo de alucinacion: como todo modelo de generacion de texto, puede producir razonamientos plausibles pero incorrectos; la evaluacion con Accuracy@12 sugiere que una unica muestra puede fallar con frecuencia.
-- Rendimiento modesto en matematicas: la Accuracy@12 media del 25,90% indica que el modelo no resuelve la mayoria de los problemas de competicion incluso con 12 intentos.
-- Contexto no documentado: no se especifica la longitud de contexto efectiva del checkpoint, aunque se hereda de Qwen3-4B.
-- Modo pensamiento: la evaluacion se realizo con el modo pensamiento desactivado; no se documenta el comportamiento con el modo activado.
-- Checkpoint concreto: el modelo principal corresponde a step-90 de un entrenamiento de 100 pasos; los checkpoints intermedios pueden tener comportamiento distinto.
-- Repositorio de 40,2 GB: el tamano del repo incluye multiples checkpoints, lo que puede complicar la descarga y el almacenamiento.
-- Sin datos de benchmarks desglosados ni comparativas publicadas: no es posible verificar el rendimiento frente a alternativas.
+- La licencia no esta declarada en el Hub ni en la model card; no se puede garantizar uso comercial.
+- Los idiomas soportados no estan declarados; no hay evidencia publicada de rendimiento multilingue.
+- La evaluacion se realiza con pensamiento desactivado y solo en matematicas; no se reportan resultados en codigo, conocimiento general ni tareas conversacionales.
+- El metodo se basa en el propio Qwen3-4B como profesor (mismo modelo), lo que puede limitar la ganancia frente a profesores mas fuertes.
+- Riesgo de alucinacion estandar en modelos de 4B y en tareas matematicas sin verificador externo.
+- El checkpoint por defecto es `step-90`, no `step-100`; hay que fijar la revision explicitamente al desplegar.
+- El repositorio ocupa 80,5 GB, lo que puede complicar la descarga y el almacenamiento.
+- No hay informe de sesgos publicado.
+- La informacion web adicional recuperada no esta relacionada con el modelo (resultados sobre verificacion de cuentas de YouTube), por lo que no aporta contexto tecnico.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/yunjae-won/CRISP-Qwen3-4B-Self-Contrast-Answer
-- Checkpoint step-90: https://huggingface.co/yunjae-won/CRISP-Qwen3-4B-Self-Contrast-Answer/tree/step-90
+- Hugging Face del modelo: https://huggingface.co/yunjae-won/CRISP-Qwen3-4B-Self-Contrast-Answer
+- Checkpoint por defecto (step-90): https://huggingface.co/yunjae-won/CRISP-Qwen3-4B-Self-Contrast-Answer/tree/step-90
 - Coleccion CRISP: https://huggingface.co/collections/yunjae-won/crisp-contrastive-rewards-from-instruction-steered-policies
-- Articulo: https://arxiv.org/abs/2612.15491
 - Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/yunjae-won/openthoughts_math_30k_opsd_split
+- Dataset OpenThoughts math split: https://huggingface.co/datasets/yunjae-won/openthoughts_math_30k_opsd_split
+- Articulo ICLR 2027 (Won et al., 2026): https://arxiv.org/abs/2612.15491
+- Articulo Yu et al. (2026): https://arxiv.org/abs/2607.26246

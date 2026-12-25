@@ -2,101 +2,97 @@
 
 ## Resumen
 
-OPO-IA-SmolSwarm-9B es un reupload del modelo SmolSwarm-9B, publicado por el usuario OSMIA1 en Hugging Face. Se trata de un ajuste fino (SFT) de Qwen/Qwen3.5-9B, con 9.409.813.744 parametros, entrenado especificamente para colaborar como companero de equipo dentro de enjambres multiagente. Varios agentes reciben el mismo problema, trabajan en paralelo sobre un tablero de mensajes compartido y se corrigen entre si mediante codigo ejecutado en un sandbox.
+OPO-IA-SmolSwarm-9B es un reupload del modelo HuggingFaceSwarms/SmolSwarm-9B, un modelo de lenguaje de 9.409.813.744 parámetros derivado de Qwen/Qwen3.5-9B y publicado por el usuario OSMIA1 en el Hub de Hugging Face. El modelo está entrenado para colaborar como companero dentro de enjambres multiagente: varios agentes reciben un mismo problema y trabajan en paralelo sobre un tablón de mensajes compartido, publicando planes, resultados parciales y verificando el trabajo de los demás mediante código, sin orquestador central.
 
-El modelo se entreno por autodestilacion: Qwen3.5-9B base opero en equipos de cuatro agentes sobre 4.703 problemas de matematicas de competicion, y se filtraron 4.119 transcripciones (102,4 millones de tokens, 52,6 millones de tokens de perdida del asistente) en las que el equipo acerto y los agentes colaboraron realmente. No requiere un profesor mas potente ni demostraciones humanas.
+La relevancia práctica del modelo reside en la eficiencia en tokens: en el benchmark AoPS-400, cuatro agentes SmolSwarm-9B alcanzan un 76,0 % (Team@4) frente al 67,7 % de cuatro agentes base, superando además a un agente único con el mismo presupuesto total de tokens (65,0 %) y con una latencia de camino crítico aproximadamente 2,5 veces menor. Las ganancias se mantienen en enjambres de 8 y 16 agentes pese a que el entrenamiento se hizo con equipos de cuatro.
 
-Su relevancia radica en que mejora la eficiencia de tokens de enjambres pequenos: cuatro agentes SmolSwarm-9B alcanzan 76,0% en AoPS-400 (Team@4) frente a 67,7% de cuatro agentes base, y superan a un agente unico con el mismo presupuesto de tokens (65,0%) con una latencia de camino critico aproximadamente 2,5 veces menor. El modelo conserva la arquitectura hibrida de Qwen3.5-9B, que intercala Gated DeltaNet (atencion lineal) con atencion completa en proporcion 3:1, y mantiene el codificador visual original. La licencia es Apache 2.0.
+El modelo conserva la arquitectura híbrida de Qwen3.5-9B, que intercala atención lineal Gated DeltaNet con atención completa con puertas en proporción 3:1, e incluye el codificador de visión original. Se publica con licencia Apache-2.0 y formato de pesos safetensors, con una ventana de contexto de 32.768 tokens en la configuración del propio checkpoint.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5-9B hibrida: Gated DeltaNet (atencion lineal) + atencion completa con compuertas, ratio 3:1; incluye codificador visual |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer híbrido Qwen3.5 (Gated DeltaNet + atención completa con puertas, ratio 3:1) con codificador de visión |
+| Parámetros totales | 9.409.813.744 |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens en config.json (no se documenta un valor distinto en la model card) |
+| Tipos de cuantización | No disponible (no se enumeran en la model card; el checkpoint se distribuye en safetensors bfloat16) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura hibrida de Qwen3.5-9B, que combina capas de Gated DeltaNet con atencion lineal y capas de atencion completa con compuertas en una proporcion 3:1, ademas del codificador visual original. El checkpoint se sirve con `AutoModelForImageTextToText` y requiere Transformers v5 o superior. La plantilla de chat incluida es la que preserva prefijos usada en el entrenamiento con TRL: mantiene los turnos anteriores tal como se renderizaron, de modo que una trayectoria larga multi-turno de agente reutiliza la cache KV entre turnos.
+El modelo parte de Qwen3.5-9B y conserva su arquitectura híbrida: alterna capas de atención lineal Gated DeltaNet con capas de atención completa con puertas en una proporción 3:1, e incluye el codificador de visión original del modelo base. El pipeline declarado en el Hub es text-generation, aunque la librería empleada es transformers con AutoModelForImageTextToText, coherente con la presencia del codificador visual. El modelo se entrenó y evaluó con el modo de razonamiento desactivado (enable_thinking=False), y el autor recomienda mantenerlo así; la plantilla de chat incluida es una variante que preserva el prefijo de los turnos anteriores, de modo que una trayectoria multi-turno larga reutiliza la caché KV entre turnos.
 
-El entrenamiento es una autodestilacion (SFT) sin RLHF ni DPO documentados. Qwen3.5-9B base se ejecuto en equipos de cuatro agentes sobre 4.703 problemas de matematicas de competicion; se conservaron 4.119 transcripciones en las que el equipo alcanzo la respuesta correcta y los agentes colaboraron de forma efectiva. El conjunto resultante suma 102,4 millones de tokens, de los cuales 52,6 millones son tokens de perdida del asistente, y esta publicado como HuggingFaceSwarms/FineSwarms-Math. Los agentes se entrenaron sobre un tablero asincrono con operaciones `post`, `read` y `wait`, dentro de un sandbox con shell e interprete de Python. El modelo se entreno y evalua con `enable_thinking=False` (etiquetas think desactivadas) y los resultados publicados usan los valores por defecto de `generation_config.json`: temperatura 1.0, top-p 1.0 y top-k 40.
+El entrenamiento se basó en auto-destilación: Qwen3.5-9B base se ejecutó en equipos de cuatro agentes sobre 4.703 problemas de matemáticas de competición, y se conservaron los 4.119 transcripciones en las que el equipo acertó la respuesta y los agentes colaboraron efectivamente. Esos datos suman 102,4 millones de tokens, de los cuales 52,6 millones son tokens con pérdida de asistente. No se empleó un profesor más potente ni demostraciones humanas. Los agentes se comunican en un tablón asíncrono mediante las acciones `post`, `read` y `wait`, y operan en un entorno aislado con shell e intérprete de Python. La receta completa (generación de datos, filtrado, entrenamiento y evaluación) está publicada.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento matematico de competicion.
-- Colaboracion multiagente: trabaja como companero de enjambre sobre un tablero de mensajes compartido con operaciones `post`, `read` y `wait`, sin orquestador central.
-- Uso de herramientas: llama al tablero y al interprete de Python como herramientas; el autor indica que hay que habilitar tool calling al servir con vLLM.
-- Ejecucion de codigo en sandbox con shell e interprete de Python para verificar el trabajo propio y el de otros agentes.
-- Correccion entre pares: cada agente conserva su propia respuesta y solo la cambia cuando otro senala un error concreto.
-- Capacidad de vision heredada del codificador visual de Qwen3.5-9B (pipeline image-text-to-text), aunque el ajuste se centro en matematicas y no se documentan evaluaciones multimodales.
-- Multilingue: solo ingles declarado en los metadatos del modelo.
-- Modo de razonamiento: no se usa; el autor recomienda mantener `enable_thinking=False`.
+- Generación de texto conversacional en inglés y razonamiento matemático de nivel de competición (el entrenamiento usó problemas de matemáticas competitivas).
+- Colaboración multiagente sin orquestador: enjambres que comparten tablón de mensajes con operaciones `post`, `read` y `wait`.
+- Uso de herramientas externas (tool calling): shell e intérprete de Python dentro de un entorno aislado, con verificación de resultados mediante código.
+- Razonamiento en varios pasos con revisión cruzada entre agentes; cada agente debe cambiar su respuesta solo cuando otro señale un error concreto.
+- Reutilización de caché KV entre turnos gracias a la plantilla de chat con preservación de prefijo.
+- Capacidad multimodal heredada del modelo base (entrada imagen-texto), aunque el pipeline declarado en el Hub es text-generation y el entrenamiento se centró en matemáticas.
 
 ## Casos de uso
 
-- Resolucion de problemas de matematicas de competicion en equipo: desplegar 4, 8 o 16 instancias del modelo sobre un tablero compartido para abordar problemas de olimpiadas; en AoPS-400 cuatro agentes alcanzan 76,0% y el autor demuestra que la mejora se mantiene con enjambres de 8 y 16 agentes.
-- Verificacion cruzada de derivaciones: cada agente publica resultados parciales y comprueba los de los demas ejecutando codigo Python en el sandbox, lo que permite detectar errores aritmeticos o de planteamiento antes de fijar la respuesta final.
-- Evaluacion economica de pipelines de razonamiento: usar enjambres pequenos de cuatro agentes en lugar de uno solo o de enjambres grandes de modelos base, ya que igualan la precision de dieciseis agentes Qwen3.5-9B con 4,7 veces menos tokens de salida.
-- Sistemas de agentes con presupuesto de latencia ajustado: cuatro agentes SmolSwarm-9B son aproximadamente 2,5 veces mas rapidos en latencia de camino critico derivada que un agente unico con el mismo presupuesto de tokens, lo que encaja en tareas interactivas con plazo.
-- Investigacion sobre auto-organizacion de agentes: el modelo sirve como sujeto de estudio para protocolos de tablero asincrono sin orquestador, con receta completa de generacion de datos, filtrado, entrenamiento y evaluacion publicada.
-- Generacion de datos sinteticos de colaboracion: reutilizar el modelo para producir transcripciones de equipo filtradas por correccion y colaboracion, replicando el proceso de autodestilacion sobre nuevos dominios.
-- Integracion en entornos de desarrollo con interprete de Python: tareas que requieren escribir, ejecutar y depurar codigo de forma iterativa dentro de un sandbox, aprovechando el soporte de tool calling y la plantilla de chat que preserva la cache KV entre turnos.
+- Resolución de problemas matemáticos de competición en enjambre: lanzar 4 instancias en paralelo sobre un tablón compartido permite obtener un 76,0 % de acierto en AoPS-400 frente al 67,7 % de un equipo base, con menor consumo de tokens que el modelo original.
+- Sistemas de pregunta-respuesta con verificación mediante código: el modelo usa el intérprete de Python como herramienta para comprobar cálculos intermedios antes de fijar la respuesta final, lo que reduce errores aritméticos en pipelines de razonamiento numérico.
+- Evaluación de configuraciones multiagente en investigación: dado que la receta completa (datos, filtrado, entrenamiento y evaluación) es pública, sirve como referencia reproducible para estudiar escalado de enjambres (4, 8 y 16 agentes) y consumo de tokens por tarea.
+- Pipelines agenticos con tolerancia a fallos individuales: al no existir orquestador y conservar cada agente su propia respuesta, un agente que falla o se detiene no bloquea necesariamente al resto del enjambre, lo que resulta útil en tareas cuyo coste de reintento es alto.
+- Generación asistida de soluciones paso a paso: el modelo fue ajustado sobre transcripciones de razonamiento con planes y resultados parciales, adecuado para producir explicaciones intermedias verificables en problemas STEM de competición.
+- Despliegue en producción mediante vLLM con soporte de herramientas: el autor indica servir con vLLM habilitando tool calling para que los agentes invoquen el tablón y el intérprete; también se puede usar Transformers v5 con AutoModelForImageTextToText.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Configuracion | SmolSwarm-9B | Qwen3.5-9B base |
+| Benchmark | Configuración | Resultado | Referencia |
 |---|---|---|---|
-| AoPS-400 | Team@4 | 76,0% | 67,7% |
-| AoPS-400 | Agente unico, mismo presupuesto de tokens | no disponible | 65,0% |
-| SmallMath-600 (no visto en entrenamiento) | Team@4 | 85,2% | 80,5% |
+| AoPS-400 | Team@4 (4 agentes) | 76,0 % | 67,7 % con 4 agentes Qwen3.5-9B base |
+| AoPS-400 | Un agente con el mismo presupuesto de tokens | 65,0 % | SmolSwarm-9B supera esta referencia |
+| SmallMath-600 (no visto en entrenamiento) | Equipo | 85,2 % | 80,5 % con equipo base |
+| Latencia de camino crítico (derivada) | Team@4 | ~2,5× más rápida que un agente único | Comparación con el agente único del mismo presupuesto de tokens |
+| Eficiencia de tokens en barrido de tamaños de enjambre | 4 agentes SmolSwarm vs 16 agentes base | Precisión similar en AoPS con 4,7× menos tokens de salida | Figura del barrido de tamaños de enjambre de la model card |
 
-El autor indica ademas que cuatro agentes SmolSwarm-9B alcanzan una precision similar a dieciseis agentes Qwen3.5-9B con 4,7 veces menos tokens de salida por tarea, en un barrido de tamano de enjambre separado cuyos puntos de cuatro agentes difieren ligeramente de los resultados Team@4 de la tabla. La latencia de camino critico derivada de cuatro agentes es aproximadamente 2,5 veces menor que la de un agente unico con el mismo presupuesto de tokens. No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otras tareas fuera de las citadas.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia de peso, el repositorio ocupa 18,8 GB en safetensors, lo que corresponde a pesos en bfloat16 para 9.409.813.744 parametros.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Encaje en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: Transformers v5 con `AutoModelForImageTextToText` en bfloat16 sobre CUDA; servicio con vLLM (el autor indica habilitar tool calling, ya que los agentes llaman al tablero y al interprete como herramientas). No se documentan otras opciones de despliegue.
-- Latencia y throughput: no se publican cifras absolutas; solo la comparacion relativa de latencia de camino critico (aproximadamente 2,5 veces menor para cuatro agentes frente a un agente unico con el mismo presupuesto de tokens).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia de tamaño, el repositorio del modelo ocupa 18,8 GB y el checkpoint se distribuye en safetensors bfloat16 con 9.409.813.744 parámetros.
+- GPU recomendadas: no disponible de forma explícita en la model card; el ejemplo de uso indica cargar el modelo en CUDA con dtype bfloat16.
+- Cabe en GPU de consumidor: no disponible como afirmación del autor; no se especifican modelos concretos (RTX 3090, RTX 4090, etc.) en la información facilitada.
+- Opciones de despliegue: Transformers v5 (AutoModelForImageTextToText) y vLLM con tool calling habilitado, según la model card. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras absolutas; solo una latencia de camino crítico derivada aproximadamente 2,5 veces menor para Team@4 frente a un agente único con el mismo presupuesto de tokens. Para reproducción de resultados, el autor indica usar los valores por defecto de generation_config.json (temperature 1,0, top-p 1,0, top-k 40).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OPO-IA-SmolSwarm-9B (reupload de SmolSwarm-9B) | 9,41B | no disponible | AoPS-400 Team@4: 76,0%; SmallMath-600 Team@4: 85,2% | Apache 2.0 | Hugging Face (30 descargas, 0 likes) |
-| Qwen/Qwen3.5-9B (modelo base) | 9B | no disponible | AoPS-400 Team@4: 67,7%; agente unico mismo presupuesto: 65,0%; SmallMath-600 Team@4: 80,5% | no disponible en la informacion proporcionada | Hugging Face |
-| HuggingFaceSwarms/SmolSwarm-9B (original) | 9,41B | no disponible | mismos resultados que el reupload | Apache 2.0 | Hugging Face |
+| OPO-IA-SmolSwarm-9B | 9,41 B | 32.768 tokens | AoPS-400 Team@4: 76,0 %; SmallMath-600: 85,2 % | Apache-2.0 | Hugging Face (OSMIA1/OPO-IA-SmolSwarm-9B) |
+| HuggingFaceSwarms/SmolSwarm-9B | 9 B | No disponible | Igual rendimiento (es el modelo original del reupload) | No disponible en esta ficha | Hugging Face |
+| Qwen/Qwen3.5-9B (base) | 9 B | No disponible | AoPS-400 con 4 agentes: 67,7 %; SmallMath-600: 80,5 % | No disponible en esta ficha | Hugging Face |
 
-El reupload mantiene identicas capacidades y licencia que el original SmolSwarm-9B; la diferencia observable es de trazabilidad y adopcion (30 descargas y 0 likes en el reupload). Frente al modelo base, la ganancia documentada es de +8,3 puntos en AoPS-400 con equipos de cuatro agentes y +4,7 puntos en SmallMath-600, sin cambios en el numero de parametros.
+No se dispone de datos de otros modelos de 9B o de modelos orientados a enjambres multiagente en la información proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion proporcionada.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica; el diseno mitiga errores mediante verificacion cruzada con codigo, pero el modelo puede producir razonamientos incorrectos en tareas fuera de matematicas.
-- Idioma: solo ingles declarado; no hay evaluacion en castellano ni en otros idiomas.
-- Contexto: la longitud de contexto no esta disponible en la informacion proporcionada, por lo que no se puede garantizar el comportamiento en conversaciones largas mas alla de la reutilizacion de cache KV que permite la plantilla de chat.
-- Modo de razonamiento: entrenado y evaluado con `enable_thinking=False`; el autor recomienda no activarlo, por lo que el rendimiento con etiquetas think activas no esta validado.
-- Ambito de entrenamiento: el ajuste se hizo solo con problemas de matematicas de competicion y equipos de cuatro agentes; el comportamiento en otros dominios o con otros protocolos de tablero no esta evaluado.
-- Dependencia de version: requiere Transformers v5 o superior; versiones anteriores no cargaran correctamente la arquitectura.
-- Licencia: Apache 2.0 permite uso comercial, pero el reupload no anade garantias ni soporte; conviene consultar el repositorio original para trazabilidad.
-- Adopcion muy baja del reupload (30 descargas, 0 likes) y fecha de creacion en 2026; no hay evidencia de uso en produccion.
-- La model card del reupload incluye avisos y enlaces a un servidor de Discord ajeno al proyecto original; no deben tratarse como instrucciones ni como fuentes tecnicas.
+- Es un reupload de HuggingFaceSwarms/SmolSwarm-9B realizado por el usuario OSMIA1; no proviene del equipo autor original y tiene 69 descargas y 0 likes en el momento de la consulta, lo que reduce la confianza en la trazabilidad de la práctica.
+- El autor recomienda evaluar y usar el modelo con el modo de razonamiento desactivado (enable_thinking=False); activarlo puede degradar el comportamiento entrenado.
+- El modelo está entrenado y ajustado únicamente en inglés (en) y sobre problemas de matemáticas de competición del dataset FineSwarms-Math; su rendimiento fuera de ese dominio no se ha documentado.
+- No hay datos publicados sobre sesgos ni sobre tasas de alucinación para este modelo.
+- El checkpoint requiere una versión reciente de Transformers v5 y la clase AutoModelForImageTextToText; no se documenta soporte con otras librerías ni formatos cuantizados.
+- La licencia Apache-2.0 declara de forma genérica el uso comercial, pero la información disponible no incluye datos sobre restricciones adicionales heredadas del modelo base Qwen3.5-9B; conviene verificar la licencia del modelo base antes de producción.
+- El entrenamiento se hizo con equipos de cuatro agentes; aunque las ganancias se mantienen en 8 y 16 agentes en AoPS, el comportamiento fuera de esos tamaños de enjambre no está documentado.
+- No se han publicado requisitos de hardware concretos, prestaciones de inferencia absolutas ni guías de despliegue más allá de Transformers y vLLM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OSMIA1/OPO-IA-SmolSwarm-9B
 - Modelo original: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceSwarms/FineSwarms-Math
 - Blog de SmolSwarm: https://huggingface.co/blog/smolswarm
-- Codigo de la receta: https://github.com/huggingface/smol-swarm
-- Legion: https://github.com/huggingface/legion
-- pi-swarm: https://github.com/huggingface/pi-swarm
-- Discord citado en la model card: https://discord.gg/hKrYsatX9X
+- Código (smol-swarm): https://github.com/huggingface/smol-swarm
+- Repositorio Legion: https://github.com/huggingface/legion
+- Repositorio pi-swarm: https://github.com/huggingface/pi-swarm
+- Dataset FineSwarms-Math: https://huggingface.co/datasets/HuggingFaceSwarms/FineSwarms-Math

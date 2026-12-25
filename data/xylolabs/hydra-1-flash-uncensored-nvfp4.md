@@ -1,105 +1,93 @@
 # Xylolabs/hydra-1-flash-Uncensored-NVFP4
 
 ## Resumen
+Xylolabs/hydra-1-flash-Uncensored-NVFP4 es una cuantizacion NVFP4 (ModelOpt, tamano de grupo 16) de perplexity-ai/hydra-1-flash, un modelo MoE de 321B parametros totales con 8 de 288 expertos activos por token, derivado de zai-org/GLM-5.3-Flash mediante RL puro asincrono para investigacion web monoagente y multiagente. La variante elimina los rechazos (uncensored/abliterated) con una proyeccion sin entrenamiento en las capas 16 a 44; la torre de vision, los embeddings, `lm_head` y las capas 0 a 15 coinciden bit a bit con la version NVFP4 no censurada.
 
-hydra-1-flash-Uncensored-NVFP4 es una cuantización NVFP4 (W4A16, generada con ModelOpt de NVIDIA con group size 16) del modelo perplexity-ai/hydra-1-flash, publicada por Xylolabs. El modelo base es un MoE de 321.000 millones de parámetros totales con 8 de 288 expertos activos por token, post-entrenado a partir de zai-org/GLM-5.3-Flash mediante RL asíncrono a gran escala para investigación web en modo agente único y multiagente. Esta variante concreta añade, además de la cuantización, una eliminación de rechazos (abliteration) mediante proyección sin entrenamiento aplicada a las capas 16 a 44.
+Se distribuye en 48 shards safetensors con un total de 204,43 GB, formato W4A16 (pesos NVFP4, activaciones en BF16). La licencia es MIT y el pipeline declarado es image-text-to-text (entrada de imagen y texto). Existe un aviso explicito del autor: esta build puede perder precision en vLLM porque algunas capas se guardaron con escalas separadas que vLLM fusiona; mientras llega una build corregida, recomienda usar el modelo original.
 
-El interés de esta ficha radica en dos aspectos: por un lado, es una de las pocas cuantizaciones a 4 bits publicadas de un MoE de más de 300.000 millones de parámetros, con evaluación W4A16 sobre H200 (KL media de 0,0954 frente al FP8 dequantizado a BF16) y un peso total de 204,43 GB repartido en 48 shards de safetensors. Por otro lado, el propio autor advierte de que esta build puede perder bastante precisión en vLLM porque algunas capas se guardaron con escalas separadas que vLLM fusiona, y recomienda usar el modelo original hasta que publique una versión corregida.
+Es relevante ahora porque el modelo base destaca en investigacion legal y financiera con agentes (Vals AI) y por ser una de las primeras cuantizaciones NVFP4 publicas de un MoE de 321B orientado a agentes, aunque la variante uncensored tiene solo 74 descargas y ninguna validacion independiente publicada.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (base GLM-5.3-Flash), 288 expertos por capa, 8 activos por token |
+| Arquitectura | Transformer MoE (base GLM-5.3-Flash), 288 expertos por capa, 8 activos por token |
 | Parametros totales | 321B (modelo base) |
-| Parametros activos | 8 de 288 expertos por token (parametros activos exactos no disponibles) |
+| Parametros activos | 8 de 288 expertos por token (numero exacto no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 W4A16 (ModelOpt, group size 16); el modelo base usa FP8-GPTQ |
-| Idiomas soportados | no disponible en la model card (la evaluacion incluye texto en ingles y coreano) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (48 shards, 204,43 GB) |
+| Tipos de cuantizacion | NVFP4 W4A16 (ModelOpt, group size 16); upstream FP8-GPTQ |
+| Idiomas soportados | no disponible (evaluado en ingles y coreano) |
+| Licencia | MIT (upstream), atribucion en NOTICE |
+| Formato de pesos | safetensors (48 shards, 204,43 GB), transformers |
 
 ## Arquitectura y entrenamiento
+El modelo base es un MoE de 321B parametros con 288 expertos por capa y 8 activos por token, postentrenado desde GLM-5.3-Flash con RL puro (LoRA de rango 32, CISPO con centrado top-k de puntuaciones, entrenamiento de esfuerzo mixto y shaping de latencia de camino critico y coste de herramientas). No se supervisan los mensajes entre agentes: los peers comparten pesos politicos, ejecutan busquedas web y codigo en una sandbox JavaScript, y coordinan de forma asincrona mediante un tablon de mensajes compartido. El entrenamiento movio unos 212B tokens en 12.000 sandboxes sobre 1.000 GB300 durante unos 5 dias.
 
-El modelo base es un Mixture-of-Experts derivado de zai-org/GLM-5.3-Flash, con 321.000 millones de parámetros totales y 288 expertos por capa de los que 8 se activan por token. Su post-entrenamiento es puramente RL (LoRA de rango 32, CISPO con centrado top-k de puntuaciones, entrenamiento con esfuerzo mixto y modelado de latencia en ruta crítica más coste de herramientas), sin supervisión sobre los mensajes entre agentes. Escala: aproximadamente 212.000 millones de tokens entrenados en 12.000 sandboxes sobre 1.000 GPU NVIDIA GB300 durante unos 5 días.
-
-Esta build de Xylolabs parte del checkpoint FP8-GPTQ `0932da0b0130` y aplica dos transformaciones: cuantización NVFP4 con ModelOpt (group size 16, activaciones en BF16, esquema W4A16) y una proyección sin entrenamiento para eliminar rechazos en las capas 16 a 44. La torre de visión, los embeddings, `lm_head` y las capas 0 a 15 son idénticos bit a bit a Xylolabs/hydra-1-flash-NVFP4. El modelo es multimodal (pipeline image-text-to-text).
+Esta build concreta es una cuantizacion NVFP4 (ModelOpt, grupo de 16) de una version previamente descensurada (abliterated) mediante proyeccion sin entrenamiento aplicada a las capas 16 a 44. La torre de vision, los embeddings, `lm_head` y las capas 0 a 15 son identicos bit a bit a Xylolabs/hydra-1-flash-NVFP4. Incluye los ficheros BENCHMARKS.md, accuracy-by-size.csv y NOTICE con los datos de evaluacion y la atribucion.
 
 ## Capacidades
-
-- Investigación web en modo agente único y multiagente: los pares comparten pesos de política, ejecutan búsquedas web y código en un sandbox JavaScript y se coordinan de forma asíncrona mediante un tablón de mensajes compartido.
-- Escalado de equipo: funciona de forma zero-shot con K=1, 4, 8 y 16 pares.
-- Niveles de esfuerzo de razonamiento configurables (`low`, `high`, `max`).
-- Generación de código y ejecución en sandbox JavaScript (Code Mode).
-- Capacidad multimodal de entrada: imagen y texto (pipeline image-text-to-text).
-- Integración con API compatible con OpenAI Chat Completions a través del harness Rust oficial.
-- Eliminación de rechazos (abliterated): el modelo no aplica negativas de seguridad aprendidas en las capas 16-44.
-- Capacidades multilingües: no documentadas en la model card; la evaluación incluye texto en inglés y coreano.
+- Generacion de texto conversacional multi-turno y razonamiento en modo agente.
+- Entrada de imagen y texto (pipeline image-text-to-text).
+- Busqueda web y ejecucion de codigo en sandbox JavaScript mediante el harness oficial (hydra-harness).
+- Razonamiento multiagente con peers asincronos sobre un tablon de mensajes compartido (escalado de K=1 a K=4, con generalizacion zero-shot a K=8 y K=16).
+- Esfuerzo de razonamiento configurable (low, high, max en el modelo base).
+- API compatible con OpenAI Chat Completions en el harness.
+- Capacidades multilingues declaradas como no disponibles; la evaluacion de cuantizacion cubre ingles y coreano.
+- Variante uncensored: se han eliminado los rechazos en las capas 16 a 44 (efectividad medida en BENCHMARKS.md, no verificada de forma independiente).
 
 ## Casos de uso
-
-- Investigación legal automatizada: el modelo alcanza el 55,77 % en Legal Research Bench v2 de Vals AI a 0,09 USD por tarea, frente al 47,60 % a 0,23 USD del GLM-5.3-Flash base, lo que lo sitúa en la frontera pública de coste-precisión y como el mejor modelo de pesos abiertos del benchmark a 16 de diciembre de 2026. Adecuado para pipelines de revisión documental con recuperación externa.
-- Análisis financiero con agentes: en Finance Agent v2.1 obtiene 63,52 % a 0,06 USD frente al 60,59 % a 0,07 USD del base, por lo que es una opción realista para automatizar consultas de datos de mercado con herramientas.
-- Despliegue multiagente en investigación web: el harness oficial permite lanzar sesiones con varios pares (`hydra chat --peers 4 --allow-shell`) que se reparten búsquedas y ejecución de código; escalar de K=1 a K=4 en esfuerzo alto sube la recompensa media de 65,5 % a 80,6 % y reduce la latencia modelada de 97 a 69,3 minutos.
-- Cuantización de bajo peso para servidores de alta capacidad: con 204,43 GB en NVFP4, el modelo cabe en nodos con varias GPU de 80-141 GB (por ejemplo, 2x H200 o 4x H100), lo que facilita servir un MoE de 321B en infraestructura propia frente al FP8 original.
-- Evaluación de robustez y red-teaming: al estar abliterado, sirve para estudiar comportamiento sin filtros de rechazo en entornos controlados de seguridad.
-- Tareas multimodales de imagen y texto: el pipeline image-text-to-text permite incorporar capturas o documentos escaneados en flujos de investigación documental combinados con herramientas web.
+- Investigacion web automatizada: ejecutar el CLI con `--peers 4` para lanzar sesiones de investigacion multiagente que buscan, programan y coordinan resultados sobre el tablon compartido.
+- Investigacion legal asistida: el modelo base lidera en Vals AI Legal Research Bench v2 (55,77% a 0,09 USD por tarea); util para recuperacion y sintesis de jurisprudencia en pipelines con herramientas externas.
+- Automatizacion financiera: agentes que consultan datos, ejecutan calculos en sandbox y redactan informes (Finance Agent v2.1: 63,52% a 0,06 USD en el modelo base).
+- Despliegue local de un MoE grande en hardware H200/GB300: inferencia W4A16 con vLLM o SGLang una vez corregida la build, para entornos sin acceso a nube.
+- Evaluacion de tecnicas de abliteracion y cuantizacion NVFP4: el repo aporta KL frente a BF16, Top-1 y withholding rates para comparar metodos de compresion en MoEs.
+- Agente de codigo con acceso a shell y sandbox JS: mediante `hydra chat --allow-shell` para tareas de automatizacion que requieren ejecutar scripts y leer imagenes de entrada.
+- Entrada multimodal para analisis de capturas, diagramas o documentos con imagen junto a contexto textual largo.
 
 ## Benchmarks y rendimiento
+Evaluacion de la cuantizacion NVFP4 frente al checkpoint FP8 sin censurar dequantizado a BF16, en H200, W4A16 con activaciones BF16 (WikiText-2 80x512, transcripciones chat Hydra 40x512, texto ingles/coreano retenido 40x512):
 
-Evaluación NVFP4 W4A16 medida en NVIDIA H200 frente al checkpoint FP8 sin censura dequantizado a BF16, sobre WikiText-2 (80 x 512 tokens), transcripciones de chat de Hydra (40 x 512) y texto en inglés y coreano fuera de dominio (40 x 512):
-
-| Cuant | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Wiki Top-1 | Held Top-1 | Question Check |
+| Cuantizacion | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Wiki Top-1 | Held Top-1 | Question Check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs W4A16_NVFP4 | 204,43 GB | 0,069590 | 0,166085 | 0,050597 | 0,095424 | 91,36 % | 91,83 % | 6/7 |
+| Xylolabs W4A16_NVFP4 | 204,43 GB | 0,069590 | 0,166085 | 0,050597 | 0,095424 | 91,36% | 91,83% | 6/7 |
 
-Resultados del modelo base (perplexity-ai/hydra-1-flash):
+Benchmarks del modelo base (upstream):
+- WANDR: con K=1 y esfuerzo equivalente, supera a GLM-5.3-Flash en mas de 35 puntos porcentuales y alcanza a Claude Opus 5.5 con menor coste por tarea; pasar de K=1 a K=4 en esfuerzo alto sube la recompensa media de 65,5% a 80,6% y baja la latencia modelada de 97 a 69,3 minutos.
+- Vals AI Legal Research Bench v2: 55,77% a 0,09 USD (GLM-5.3-Flash: 47,60% a 0,23 USD); #1 entre modelos open-weight a 16 de diciembre de 2026.
+- Vals AI Finance Agent v2.1: 63,52% a 0,06 USD (base: 60,59% a 0,07 USD).
 
-| Benchmark | Hydra | Referencia |
-|---|---|---|
-| WANDR (K=1, esfuerzo alto) | 65,5 % recompensa media | GLM-5.3-Flash base: +35 puntos porcentuales por debajo de Hydra a esfuerzo equivalente |
-| WANDR (K=4, esfuerzo alto) | 80,6 % recompensa media, latencia 69,3 min | K=1: 65,5 %, 97 min |
-| Legal Research Bench v2 (Vals AI) | 55,77 % a 0,09 USD | GLM-5.3-Flash: 47,60 % a 0,23 USD |
-| Finance Agent v2.1 (Vals AI) | 63,52 % a 0,06 USD | GLM-5.3-Flash: 60,59 % a 0,07 USD |
-
-Las tasas de rechazo antes y después de la abliteración, junto con perplejidad y top-5, están en BENCHMARKS.md del repositorio; los datos en bruto, en accuracy-by-size.csv.
+No hay resultados de benchmarks en la informacion disponible para esta variante uncensored (tasas de rechazo y perplejidad antes/despues estan en BENCHMARKS.md, sin cifras en la model card).
 
 ## Requisitos de hardware
-
-- Peso en disco y VRAM: 204,43 GB en pesos NVFP4 (48 shards de safetensors). Con activaciones BF16 (W4A16), la VRAM total de inferencia es algo superior al peso, pero no se publica una cifra exacta.
-- GPU recomendadas: la evaluación se realizó en NVIDIA H200. Con 141 GB por GPU, hacen falta al menos 2 unidades para los pesos; en H100 de 80 GB, al menos 3-4 unidades.
-- GPU de consumo: no cabe en ninguna GPU de consumo actual (el modelo base tiene 321B de parámetros y el checkpoint ocupa 204,43 GB).
-- Despliegue: el harness oficial es perplexityai/hydra (Rust, con Code Mode, tablón de mensajes y API compatible con OpenAI). El autor indica que también puede servirse con vLLM o SGLang, pero advierte de que esta build puede perder mucha precisión en vLLM por la fusión de escalas separadas.
-- Latencia y throughput: no disponibles cifras propias de esta cuantización; el modelo base reporta latencias modeladas de 97 minutos (K=1) y 69,3 minutos (K=4) en tareas WANDR de esfuerzo alto.
+- VRAM estimada: los pesos NVFP4 ocupan 204,43 GB; con activaciones BF16 y KV cache hacen falta al menos 2x H200 (141 GB cada una) o 1x GB300/B200 de alta capacidad; no cabe en una GPU consumer.
+- GPU recomendadas: NVIDIA H200, GB300, B200; descartado en RTX 4090 (24 GB) y A100 80 GB.
+- Opciones de despliegue: vLLM o SGLang (integracion oficial del base); el harness Rust perplexityai/hydra apunta a endpoints OpenAI-compatibles. El autor advierte de perdida de precision en vLLM en esta build.
+- Latencia y throughput: no disponible (el base reporta latencias modeladas por tarea, no tok/s).
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| Xylolabs/hydra-1-flash-Uncensored-NVFP4 | 321B totales, 8/288 expertos activos | no disponible | Mean KL 0,0954 frente a FP8; 6/7 en Question Check | MIT | Hugging Face, safetensors NVFP4 |
-| perplexity-ai/hydra-1-flash | 321B totales, 8/288 expertos activos | no disponible | WANDR 65,5 % (K=1); Legal Research Bench v2 55,77 % | MIT | Hugging Face, FP8-GPTQ |
-| Xylolabs/hydra-1-flash-NVFP4 | 321B totales, 8/288 expertos activos | no disponible | no disponible | MIT | Hugging Face, NVFP4 sin abliterar |
-| zai-org/GLM-5.3-Flash | 321B totales, 8/288 expertos activos | no disponible | Legal Research Bench v2 47,60 %; Finance Agent v2.1 60,59 % | no disponible | Hugging Face |
+| Xylolabs/hydra-1-flash-Uncensored-NVFP4 | 321B MoE (8/288 expertos) | no disponible | MIT | HF, 74 descargas | Mean KL 0,095 frente a BF16; 6/7 Question Check |
+| perplexity-ai/hydra-1-flash | 321B MoE (8/288) | no disponible | MIT | HF, upstream oficial | Lider open-weight en Legal Research Bench v2; recomendado por el autor frente a esta build |
+| zai-org/GLM-5.3-Flash | 321B MoE | no disponible | no disponible en la informacion | HF | Inferior al Hydra base (>35 pp en WANDR a esfuerzo igualado) |
+| Xylolabs/hydra-1-flash-NVFP4 | 321B MoE | no disponible | MIT | HF | Mismas capas 0-15 y vision; version no uncensored |
 
 ## Limitaciones y advertencias
-
-- El autor avisa explícitamente de que esta build puede perder bastante precisión en vLLM porque algunas capas se guardaron con escalas separadas que vLLM fusiona; recomienda usar perplexity-ai/hydra-1-flash hasta que se publique una versión corregida.
-- Modelo abliterado: la eliminación de rechazos en las capas 16-44 implica que no aplica negativas de seguridad aprendidas, lo que aumenta el riesgo de generar contenido dañino o inapropiado en producción.
-- La cuantización NVFP4 introduce degradación medible: KL media de 0,0954 y 6/7 en Question Check frente al FP8 dequantizado a BF16.
-- Riesgo de alucinación no cuantificado en la model card; en tareas de investigación web depende del harness y de las herramientas de recuperación.
-- Idiomas soportados no documentados; la evaluación solo cubre inglés y coreano.
-- Longitud de contexto no disponible.
-- Requiere hardware de clase centro de datos (mínimo 2 GPU H200 o 3-4 H100), lo que limita su uso a infraestructura propia o cloud.
-- El recuento de descargas (14) y likes (0) indica un modelo muy reciente y poco validado por la comunidad.
+- Aviso del autor: esta build puede perder bastante precision en vLLM por escalas guardadas por separado; usar la original hasta que llegue la correccion.
+- Es una cuantizacion NVFP4: Mean KL de 0,095 y 6/7 en Question Check indican degradacion frente a BF16, especialmente en chat (KL 0,166).
+- La abliteracion elimina rechazos de forma deliberada: riesgo alto de contenido sensible, legalmente arriesgado o inapropiado; no apta para productos expuestos a usuarios sin filtros adicionales.
+- Entrenamiento de RL multiagente sin supervisacion de mensajes entre agentes: comportamiento de coordinacion dificil de predecir en produccion.
+- Longitud de contexto e idiomas soportados no disponibles en la informacion; evaluacion de la cuantizacion solo en ingles y coreano.
+- Licencia MIT permite uso comercial, pero el NOTICE exige atribucion; comprobar terminos del modelo base y de GLM-5.3-Flash.
+- Sin validacion independiente publicada de la variante uncensored (0 likes, 74 descargas).
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Xylolabs/hydra-1-flash-Uncensored-NVFP4
-- Modelo base: https://huggingface.co/perplexity-ai/hydra-1-flash
-- Modelo base del base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Variante NVFP4 sin abliterar: https://huggingface.co/Xylolabs/hydra-1-flash-NVFP4
+- Upstream: https://huggingface.co/perplexity-ai/hydra-1-flash
+- Modelo base de pesos: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Variante NVFP4 sin uncensoring: https://huggingface.co/Xylolabs/hydra-1-flash-NVFP4
 - Harness y CLI: https://github.com/perplexityai/hydra
-- Informe técnico: https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf
-- Repositorio de herramientas de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmark Legal Research Bench v2: https://www.vals.ai/benchmarks/legal_research
-- Benchmark Finance Agent v2.1: https://www.vals.ai/benchmarks/fabv2-1
+- Informe tecnico Hydra: https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf
+- Vals AI Legal Research Bench v2: https://www.vals.ai/benchmarks/legal_research
+- Vals AI Finance Agent v2.1: https://www.vals.ai/benchmarks/fabv2-1
+- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Ficheros de evaluacion: BENCHMARKS.md, accuracy-by-size.csv, NOTICE en la raiz del repo

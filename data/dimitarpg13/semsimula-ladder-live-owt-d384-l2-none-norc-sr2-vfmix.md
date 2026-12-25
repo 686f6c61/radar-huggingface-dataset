@@ -2,98 +2,97 @@
 
 ## Resumen
 
-semsimula-ladder-live-owt-d384-l2-none-norc-sr2-vfmix es un modelo de lenguaje de investigación desarrollado por dimitarpg13 dentro de la familia semsimula ("Semantic Simulation"). No es un transformer: se trata de un modelo de lenguaje conservativo basado en un potencial escalar y en mecánica lagrangiana, con inferencia sin atención y con memoria constante. El modelo tiene 76.585.590 parámetros, una dimensión oculta de 384 y dos capas, y se ha entrenado sobre OpenWebText con un presupuesto exacto de 532.480.000 tokens.
+semsimula-ladder-live-owt-d384-l2-none-norc-sr2-vfmix es un modelo de lenguaje conservativo de tipo energy-based desarrollado por el autor dimitarpg13 dentro de la familia de experimentos semsimula. No es un transformer: carece de bloques de atención y modela la generación como una dinámica lagrangiana sobre un potencial escalar, con integración tipo BAOAB y métrica de Jacobi de geometría riemanniana. Tiene 76.585.590 parámetros y está entrenado sobre OpenWebText en inglés.
 
-Su relevancia radica en que forma parte de un estudio escalonado ("ladder study") pre-registrado y con ablación de mecanismos: compara de forma controlada distintas variantes de una "fuerza de pares" (pair force) entre tokens. Esta variante concreta (SR2-mix, generación 3) sustituye el enrutado top-16 de SR2 por una mezcla de tres términos gaussianos calculada sobre todos los tokens anteriores mediante 256 características aleatorias fijas (random Fourier features), lo que elimina el router y reduce el coste a tiempo lineal.
+La variante vfmix introduce una fuerza de pares "sin router" (router-free mixture pair force): en lugar de seleccionar 16 tokens previos mediante un score head, aplica una mezcla de tres términos gaussianos sobre todos los tokens anteriores, calculados mediante 256 características aleatorias fijas (random Fourier features) en tiempo lineal. Con 532.480.000 tokens de entrenamiento, alcanza una perplejidad de validación de 58,08 en bloques de 512, un 0,41 % por debajo de SR2 con routing y un 0,73 % por debajo de SR2-NP sin fuerza de pares.
 
-El resultado declarado por el autor es una perplejidad de validación de 58,08 en OpenWebText (bloque 512), un 0,41% por debajo de SR2 y un 0,73% por debajo de la variante sin fuerza de pares (SR2-NP). Es un modelo de interés para investigadores en arquitecturas alternativas al transformer, modelos basados en energía y dinámica física aplicada al lenguaje, no para despliegue comercial en producción.
+Es relevante como pieza de un estudio de ablación de mecanismos pre-registrado (ladder study) que compara arquitecturas no-transformer de presupuesto de tokens igualado frente a un transformer GPT-2 equiparado. Su valor es principalmente de investigación: sirve para medir cuánto aporta cada componente de la fuerza de pares en modelos conservativos, no como alternativa generalista de producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin atención; modelo de lenguaje conservativo con potencial escalar y mecánica lagrangiana (family semsimula, generación 3) |
-| Parámetros totales | 76.585.590 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (evaluado con bloque de 512 tokens) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | No transformer; modelo de lenguaje conservativo (energy-based), potencial escalar, mecanica lagrangiana, dinamica BAOAB, metricas riemannianas (Jacobi) |
+| Parametros totales | 76.585.590 |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible; las evaluaciones se realizan en bloques de 512 tokens |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch, sin GGUF ni cuantizaciones publicadas) |
+| Idiomas soportados | ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería pytorch); tamaño del repo 0,6 GB |
+| Formato de pesos | PyTorch (checkpoints .pt/.bin; repo de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia semsimula, un enfoque de "simulación semántica" que modela la generación de texto como un sistema físico conservativo: cada token se representa como una partícula con un potencial escalar, y la dinámica se rige por mecánica lagrangiana con integración tipo BAOAB (un integrador de dinámica molecular) y geometría riemanniana con métrica de Jacobi. La inferencia es libre de atención y de memoria constante, lo que en principio evita el crecimiento cuadrático de coste con la longitud de secuencia propio de los transformers.
+El modelo pertenece a la tercera generación (Gen 3) de la serie semsimula y sustituye el bloque de atención por un formalismo físico: la secuencia se describe como un sistema con potencial escalar y fuerzas conservativas, integrado mediante el esquema BAOAB para ecuaciones de Langevin. La fuerza de pares se define, por cabeza, como el producto de los códigos de tipo de dos tokens multiplicado por una mezcla de tres términos gaussianos en la distancia entre sus posiciones de tipo y entre sus normalizaciones de capa. Esa mezcla se evalúa sobre todos los tokens anteriores mediante 256 características aleatorias fijas (random Fourier features), lo que evita el coste cuadrático sin recurrir a routing top-k. La distancia se proyecta con una matriz de 32 × 384, con una matriz de 17 × 17 por cabeza y 36 parámetros de anchos de banda y pesos de los términos.
 
-La innovación concreta de esta variante es la "fuerza de pares sin router" (router-free mixture pair force): en lugar de que una cabeza de puntuación seleccione los 16 tokens anteriores más relevantes (top-k routing, como en SR2), el potencial de pares por cabeza se define como el producto de los códigos de tipo de ambos tokens por una mezcla de tres términos gaussianos en su distancia, evaluada sobre todos los tokens anteriores mediante 256 características aleatorias fijas (random Fourier features) en tiempo lineal. El modelo conserva los parámetros del router y de la red de distancias de las cabezas, pero no los utiliza; la diferencia de parámetros respecto a SR2 es de 13.480 (proyección de distancia 32 × 384, una matriz 17 × 17 por cabeza y 36 anchuras de banda y pesos).
-
-El entrenamiento se realizó sobre OpenWebText con el mismo dataset, calendario (WSD), lotes y semilla que SR2 y SR2-NP, exactamente 532.480.000 tokens (32.500 pasos × 32 × 512), en dos sesiones: la primera terminó en el paso 22.800 por desconexión de la sesión de Colab y la segunda se reanudó desde el checkpoint del paso 22.500 restaurando modelo, optimizador y muestreador de lotes. No se menciona RLHF ni DPO.
+El entrenamiento cubre exactamente 532.480.000 tokens (32.500 pasos × 32 × 512) con el calendario WSD de la serie, en dos sesiones que se reanudaron desde el checkpoint del paso 22.500 restaurando modelo, optimizador y muestreador de lotes. El dataset es OpenWebText (Skylion007). No se indica uso de RLHF ni DPO. Respecto a SR2, añade 13.480 parámetros; el score head del router y la red de distancias de las cabezas permanecen en el modelo pero no se emplean. En una A100 el coste mediano es de 0,71 s por paso en la primera sesión y 0,77 s en la segunda (A100 40 GB), con un pico de memoria de 18,4 GB.
 
 ## Capacidades
 
-- Generación de texto en inglés (pipeline text-generation).
-- Modelado de lenguaje autoregresivo con perplejidad competitiva dentro de su familia de estudio.
-- Inferencia sin atención y con memoria constante (constant-memory-inference), característica estructural del diseño.
-- Mecanismo de ablación controlado: permite comparar el efecto de la fuerza de pares (mixture frente a routed frente a ninguna) con el mismo presupuesto de tokens.
-- No se declaran capacidades de razonamiento avanzado, código, matemáticas, visión, audio, tool calling, function calling, agentes ni modo de pensamiento.
-- Capacidades multilingües: solo inglés.
+- Generación de texto en inglés mediante dinámica conservativa (pipeline text-generation).
+- Razonamiento sobre secuencias de 512 tokens como unidad de evaluación; el contexto máximo efectivo no está documentado.
+- Modelado de lenguaje con fuerza de pares de campo medio sobre todo el historial anterior del bloque.
+- No dispone de atención clásica, tool calling, function calling ni modo de pensamiento (thinking mode).
+- No hay capacidades de visión, audio ni multimodalidad.
+- Capacidad multilingüe limitada al inglés, único idioma declarado.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de comparación reproducible (misma semilla, mismo dataset, mismo calendario) para medir el efecto de mecanismos de interacción entre tokens en modelos sin atención.
-- Estudios de ablación de mecanismos: al existir variantes hermanas (SR2 con enrutado top-16 y SR2-NP sin fuerza de pares), permite aislar la contribución de la fuerza de pares con presupuesto de tokens idéntico.
-- Experimentos de modelos basados en energía y física aplicada al lenguaje: la formulación lagrangiana con potencial escalar y métrica de Jacobi es útil para validar si la dinámica conservativa puede igualar a arquitecturas de atención en modelado de lenguaje.
-- Benchmarking de eficiencia de memoria: su inferencia de memoria constante lo hace adecuado para estudiar el escalado en longitud de secuencia frente a transformers, aunque el contexto máximo evaluado es de 512 tokens.
-- Reproducción académica de resultados pre-registrados: el modelo incluye predicciones registradas antes de ejecutar los experimentos (por ejemplo, SM1: perplejidad entre 57,93 y 59,10), lo que lo convierte en material para estudios de reproducibilidad.
-- Evaluación de perplejidad en OpenWebText: uso directo como modelo de referencia para medir perplejidad de validación en bloques de 512 tokens con el pipeline de text-generation.
+- Investigación comparativa de arquitecturas: como arm del ladder study pre-registrado, permite aislar el efecto de la estrategia de fuerza de pares (routing top-16 frente a mezcla de RFF frente a ninguna) con presupuesto de tokens, datos y semilla igualados.
+- Validación de hipótesis pre-registradas: el modelo está asociado a una predicción formal (SM1) cuyo resultado se mide con perplejidad en validación, útil como ejemplo reproducible de metodología científica en ML.
+- Experimentos de modelos basados en energía: sirve como punto de partida para estudiar dinámicas conservativas, integración BAOAB y geometría riemanniana aplicada a lenguaje, dado que la librería es pytorch puro.
+- Reproducción con recursos modestos: con 76,6 M de parámetros y checkpoints de 0,6 GB, se puede reproducir el cálculo de perplejidad en OpenWebText en una GPU disponible con 18 GB de VRAM o mediante serialización de pesos.
+- Benchmarking de eficiencia de fuerzas de pares en tiempo lineal: las random Fourier features reducen de cuadrático a lineal el coste de atender a todos los tokens previos, lo que permite medir su escalado frente a routing.
+- Base para extensiones de investigación sobre métricas de Jacobi: el modelo conserva explícitamente los conceptos de distancia entre representaciones, útil para experimentos de interpretabilidad geométrica en modelos de lenguaje.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados):
+Datos declarados por el autor (no verificados, `verified: false`).
 
-| Modelo | Fuerza de pares | Parámetros | Perplejidad (OpenWebText, bloque 512) |
-|---|---|---:|---:|
-| semsimula-ladder-live-owt-d384-l2-none-norc-sr2-vfmix (este modelo) | mezcla sobre todos los tokens anteriores | 76.585.590 | 58,08 |
-| SR2 | enrutada: 16 tokens anteriores elegidos por una cabeza de puntuación | 76.572.110 | 58,32 |
-| SR2-NP | ninguna | 76.434.307 | 58,51 |
-| gpt2-matched (transformer, L = 8) | no aplica | no disponible | 49,81 |
+| Modelo | Fuerza de pares | Parametros | Perplejidad (validacion, bloque 512) | Diferencia |
+|---|---|---:|---:|---:|
+| Este modelo (vfmix) | mezcla sobre todos los tokens anteriores | 76.585.590 | 58,08 | — |
+| SR2 | routing top-16 mediante score head | 76.572.110 | 58,32 | −0,41 % |
+| SR2-NP | ninguna | 76.434.307 | 58,51 | −0,73 % |
+| gpt2-matched | transformer, L = 8 | no disponible | 49,81 | +16,60 % |
 
-Notas del autor: la perplejidad "settled" es la media de las tres últimas evaluaciones (58,08, 58,08 y 58,09 en los pasos 31.500, 32.000 y 32.500); el mejor valor fue 56,23 en el paso 31.000. La mezcla supera a SR2 un 0,41% y a SR2-NP un 0,73%, y queda un 16,60% por encima de la perplejidad del transformer gpt2-matched. El autor advierte que las diferencias finales de 0,4% y 0,7% están por debajo de lo que una sola semilla puede resolver.
+Notas adicionales: la perplejidad "settled" es la media de las tres últimas evaluaciones (58,08, 58,08, 58,09) en los pasos 31.500, 32.000 y 32.500; el mejor valor registrado es 56,23 en el paso 31.000. La evaluación se realiza sobre el split validation de Skylion007/openwebtext.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repo es de 0,6 GB, lo que sugiere que los pesos en precisión completa caben holgadamente en GPU de consumo, aunque el autor no publica cifras de inferencia.
-- VRAM de entrenamiento: pico máximo registrado de 18,4 GB en una A100 de 40 GB (segunda sesión) y en una A100 de Colab (primera sesión).
-- GPU recomendadas: A100 (40 GB) para entrenamiento; para inferencia no se especifican modelos concretos.
-- Cabe en GPU de consumo: no confirmado por el autor, aunque por tamaño de pesos (76,6 M de parámetros) es plausible en GPUs de consumo; no hay datos de VRAM de inferencia.
-- Opciones de despliegue: librería PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer probablemente no sean directamente compatibles.
-- Latencia y throughput: entrenamiento con mediana de 0,71 s por paso (410 intervalos de 50 pasos sin evaluación en la primera sesión, A100 de Colab) y 0,77 s por paso (180 intervalos en la segunda, A100 40 GB). No se da throughput ni latencia de inferencia.
+- VRAM estimada en inferencia: entre 600 MB y 1 GB para pesos en FP32 (76,6 M de parámetros, ~0,3 GB) con overhead; el pico durante el entrenamiento registrado es de 18,4 GB.
+- GPU recomendadas: entrenamiento en A100 (medido 0,71–0,77 s/paso, A100 40 GB). Inferencia viable en cualquier GPU consumer con ≥1 GB de VRAM.
+- Cabe en GPU consumer: sí, incluyendo tarjetas con 2 GB de VRAM (GTX 1050, RTX 3050, RTX 4060 o superior).
+- Opciones de despliegue: PyTorch directamente (librería declarada). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que la arquitectura no es transformer.
+- Latencia y throughput estimados: no disponible para inferencia (solo se reporta el tiempo por paso de entrenamiento).
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Perplejidad OWT (bloque 512) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| semsimula-ladder-live-owt-d384-l2-none-norc-sr2-vfmix | conservativa, sin atención, fuerza de pares por mezcla | 76.585.590 | 58,08 | CC-BY-4.0 | Hugging Face |
-| SR2 | conservativa, sin atención, fuerza de pares enrutada top-16 | 76.572.110 | 58,32 | no disponible | Hugging Face |
-| SR2-NP | conservativa, sin atención, sin fuerza de pares | 76.434.307 | 58,51 | no disponible | Hugging Face |
-| gpt2-matched (transformer, L = 8) | transformer | no disponible | 49,81 | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Perplejidad | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Este modelo (vfmix) | 76,59 M | no disponible (eval. 512) | 58,08 | CC-BY-4.0 | HF |
+| semsimula SR2 | 76,57 M | no disponible (eval. 512) | 58,32 | CC-BY-4.0 | HF |
+| semsimula SR2-NP | 76,43 M | no disponible (eval. 512) | 58,51 | CC-BY-4.0 | HF |
+| semsimula gpt2-matched | no disponible | no disponible | 49,81 | no disponible | HF |
 
-No se dispone de comparativas con modelos de la misma categoría fuera de la familia semsimula; el único transformer de referencia es el brazo gpt2-matched del propio estudio.
+Frente al arm transformer gpt2-matched, el modelo conservativo queda un 16,60 % por encima en perplejidad con el mismo presupuesto de tokens, lo que refleja la tendencia general del ladder study: las arquitecturas no-transformer conservativas aún no igualan a los transformers en calidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; el entrenamiento usa OpenWebText, con los sesgos habituales de texto web en inglés.
-- Riesgo de alucinación: no evaluado; el modelo solo se reporta con perplejidad, sin evaluaciones de veracidad ni de tareas downstream.
-- Limitaciones de contexto e idioma: solo inglés; la evaluación se hace con bloques de 512 tokens y no se declara longitud máxima de contexto.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero el modelo es de investigación y no se ha validado para producción.
-- Caveats para producción: una sola semilla por ejecución, de modo que las diferencias de 0,4% y 0,7% frente a las variantes hermanas no son estadísticamente concluyentes según el propio autor; las métricas están declaradas como no verificadas (verified: false); el entrenamiento se interrumpió y reanudó por una desconexión de Colab; el modelo es un transformer-free experimental sin soporte de tool calling, agentes ni cuantización documentada; la perplejidad queda un 16,60% por encima del transformer gpt2-matched del mismo estudio.
+- Sesgos: no declarados; el entrenamiento sobre OpenWebText hereda los sesgos conocidos de ese corpus.
+- Riesgo de alucinación: presente como en todo modelo de lenguaje, agravado por la falta de benchmarks de tareas generativas (HumanEval, GSM8K, MMLU) que caractericen su fidelidad factual.
+- Limitaciones de idioma: solo inglés; sin soporte multilingüe.
+- Limitaciones de contexto: el contexto máximo no está documentado; las evaluaciones se limitan a 512 tokens.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; sin embargo el modelo se describe como investigación.
+- Fiabilidad de los datos: un solo seed por ejecución; márgenes de 0,4 % y 0,7 % que el propio autor reconoce por debajo de la resolución de una semilla; las métricas no están verificadas.
+- Caveats para producción: ausencia de tool calling, agentes, thinking mode y de soporte en servidores de inferencia (vLLM, TGI, llama.cpp) imposibilita integraciones estándar; la arquitectura conservativa sin atención hace impredecible su comportamiento fuera del régimen de bloques de 512 tokens.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-vfmix
-- SR2 (variante con fuerza de pares enrutada): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- SR2-NP (variante sin fuerza de pares): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
-- Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Colección "mean-field pair force" (generación 3): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-mean-field-pair-force-6b27f6814f572e3dc39e9e0e
-- Notas del experimento (GitHub): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/mean_field/The_Mixture_Pair_Force_Arm.md
-- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext
+- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-vfmix
+- Colección Gen 3 (mean-field pair force): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-mean-field-pair-force-6b27f6814f572e3dc39e9e0e
+- Nota de acompañamiento del arm (GitHub): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/mean_field/The_Mixture_Pair_Force_Arm.md
+- Modelo base SR2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- Variante sin fuerza de pares SR2-NP: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
+- Arm transformer comparativo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

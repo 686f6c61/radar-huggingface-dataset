@@ -2,91 +2,95 @@
 
 ## Resumen
 
-GR00T N1 2B es un modelo de vision-language-action (VLA) desarrollado originalmente por NVIDIA para control de robots, que combina percepción visual, comprensión de instrucciones en lenguaje natural y generación de acciones motoras. Este repositorio concreto, publicado por el usuario anatolicvs, contiene cuatro checkpoints resultantes de un post-entrenamiento (fine-tuning) del modelo base sobre 100 episodios de la tarea de simulación CanSort, con cuatro semillas de entrenamiento distintas.
+`anatolicvs/gr00t-n1-2b-cansort-finetunes` es un conjunto de cuatro checkpoints (semillas 0 a 3) resultantes del post-entrenamiento de NVIDIA GR00T-N1-2B, un modelo de vision-language-action (VLA) de 2.000 millones de parámetros orientado a control robótico, sobre la tarea simulada CanSort. Lo publica el usuario anatolicvs el 22 de diciembre de 2026, con pesos en safetensors repartidos en dos ficheros por semilla (4,9 GB + 3,8 GB) y un total de 35,0 GB para el repositorio completo.
 
-El interés de esta ficha radica en que documenta un caso real de adaptación de un modelo VLA de 2.000 millones de parámetros a una tarea específica de manipulación robótica, con pesos en formato safetensors listos para inferencia y evaluación comparativa entre semillas. El modelo base procede de NVIDIA y se distribuye bajo una licencia no comercial, lo que condiciona su uso a investigación y evaluación.
+El interés del repositorio no está en la tarea en sí (ordenar latas en un entorno de simulación), sino en su diseño experimental: reproducir el mismo ajuste con cuatro semillas distintas permite medir la varianza de los resultados y separar el rendimiento real de la suerte en el muestreo. Cada semilla se entrenó con el script upstream de Isaac-GR00T durante 3.000 pasos sobre 100 episodios de CanSort procedentes del dataset X-Embodiment Sim de NVIDIA.
 
-La relevancia actual es acotada: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, orientado a reproducir experimentos de fine-tuning en robótica simulada más que a un despliegue productivo.
+Es un artefacto de investigación: la política no se ha probado nunca en un robot físico y la licencia heredada de NVIDIA OneWay limita el uso a investigación y evaluación, no a explotación comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 2B (según el nombre del modelo base GR00T-N1-2B) |
+| Arquitectura | Vision-language-action (VLA) de NVIDIA GR00T-N1 (detalles internos no disponibles en la información proporcionada) |
+| Parametros totales | 2.000 millones (2B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en safetensors en precisión nativa) |
-| Idiomas soportados | no disponible |
-| Licencia | NVIDIA OneWay Noncommercial License (licencia "other", nombre declarado: nvidia-license) |
-| Formato de pesos | safetensors (dos shards por semilla: 4,9 GB + 3,8 GB) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente en su precisión de entrenamiento; no se detalla) |
+| Idiomas soportados | no disponible (no aplica: modelo de control robótico) |
+| Licencia | NVIDIA OneWay Noncommercial License (research or evaluation only) |
+| Formato de pesos | safetensors (sharded en 2 ficheros por semilla: `model-00001-of-00002.safetensors`, 4,9 GB; `model-00002-of-00002.safetensors`, 3,8 GB) |
 
-Datos adicionales del repositorio: 29 archivos, 35,0 GB en total, cuatro carpetas `seed0` a `seed3`, cada una con `config.json`, `experiment_cfg`, `lesson_finetune.json`, `trainer_state.json`, `model.safetensors.index.json` y dos archivos safetensors.
+Otros datos del repositorio: 29 ficheros en total, `backup.json` con SHA-256 de cada fichero, `config.json` (1,8 KB), `experiment_cfg` (30,1 KB), `lesson_finetune.json` (798 B) y `trainer_state.json` (53,1 KB) por semilla.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es GR00T N1 2B de NVIDIA, un modelo de vision-language-action diseñado para robótica. La información disponible no detalla la arquitectura interna (tipo de transformer, mecanismo de atención, encoder visual o política de difusión), por lo que esos extremos quedan como no disponibles.
+El modelo base es NVIDIA GR00T-N1-2B, un modelo de visión-lenguaje-acción de 2B parámetros que combina percepción visual y comprensión del lenguaje para generar acciones de control. La información proporcionada no detalla la arquitectura interna (tipo de transformer, mecanismo de fusión multimodal o cabezal de acciones), por lo que esos datos quedan como no disponibles.
 
-El post-entrenamiento se realizó con el script upstream de Isaac-GR00T sobre 100 episodios de la tarea CanSort del dataset NVIDIA GR00T X-Embodiment Sim. Se lanzaron cuatro entrenamientos independientes (uno por semilla) con 3.000 pasos cada uno, ejecutados mediante Slurm (job 26235944) con la configuración `slurms/gr00t_n1.sh` y el código del repositorio `vla/gr00t_n1` de anatolicvs. Cada carpeta de semilla contiene los pesos finales tras esos 3.000 pasos. No se indica si hubo RLHF, DPO ni otras técnicas de alineación, ni el número total de tokens o muestras procesadas.
+El post-entrenamiento se realizó con el script upstream de Isaac-GR00T, lanzado en un job Slurm (ID 26235944) que ejecutó una semilla por GPU durante 3.000 pasos. El dataset de ajuste son 100 episodios de CanSort procedentes de `nvidia/PhysicalAI-Robotics-GR00T-X-Embodiment-Sim` (licencia CC BY 4.0). Se generaron cuatro semillas (0, 1, 2 y 3) para caracterizar la dispersión de los resultados. No se menciona el uso de RLHF, DPO ni técnicas de alineación adicionales. El código de entrenamiento está en `github.com/anatolicvs/intelligentmachinevision/tree/main/vla/gr00t_n1`.
 
 ## Capacidades
 
-- Control robótico guiado por visión y lenguaje: el modelo recibe observaciones visuales e instrucciones y produce acciones motoras, en el marco de la tarea CanSort.
-- Manipulación de objetos en simulación: entrenado específicamente para ordenar o clasificar latas en el entorno simulado de CanSort.
-- Variabilidad entre semillas: se ofrecen cuatro checkpoints entrenados con semillas distintas, lo que permite evaluar robustez y reproducibilidad del fine-tuning.
-- Capacidades de generación de texto general, razonamiento, código o matemáticas: no disponibles en la información proporcionada.
+- Control robótico guiado por visión y lenguaje (vision-language-action) en la tarea CanSort.
+- Generación de acciones motoras a partir de observaciones visuales y de instrucciones en lenguaje natural.
+- Ejecución de políticas entrenadas en simulación, con datos procedentes de NVIDIA GR00T X-Embodiment Sim.
+- Cuatro checkpoints independientes (seed0 a seed3) que permiten comparar variabilidad entre ejecuciones de entrenamiento.
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): visión sí (por la naturaleza VLA del modelo base); resto no disponible.
+- Capacidades multilingües: no disponible (no documentado).
+- Modo de razonamiento explícito, visión general, audio: no disponible.
 
 ## Casos de uso
 
-- Evaluación de reproducibilidad en fine-tuning robótico: comparar los cuatro checkpoints (seed0 a seed3) sobre el mismo conjunto de evaluación de CanSort para medir la varianza entre semillas y decidir si el pipeline de entrenamiento es estable.
-- Investigación en aprendizaje por imitación: usar los pesos como punto de partida para estudiar cómo 100 episodios de demostración afectan a la política de un VLA de 2B en una tarea de manipulación concreta.
-- Benchmark de políticas VLA en simulación: integrar los checkpoints en un entorno de evaluación de Isaac-GR00T para comparar el rendimiento post-entrenamiento frente al modelo base sin ajustar.
-- Desarrollo de pipelines de entrenamiento distribuido: el repositorio documenta el uso de Slurm y scripts de configuración, útil como referencia para montar entrenamientos multi-semilla en clúster.
-- Estudio de transferencia sim-to-real: aunque el modelo no se ha probado en un robot real, sirve como base para experimentos que analicen la brecha entre simulación y realidad en tareas de clasificación de objetos.
-- Docencia y formación en robótica con IA: material práctico para explicar el ciclo completo de descarga de un modelo VLA, fine-tuning sobre un dataset de demostraciones y evaluación de checkpoints.
+- Investigación sobre reproducibilidad en VLA: usar las cuatro semillas para estimar la varianza del rendimiento de un post-entrenamiento y detectar si una mejora se debe a la inicialización o al algoritmo. Es el propósito explícito del repositorio.
+- Estudio de transferencia sim-to-real: servir de punto de partida para analizar qué gaps aparecen al pasar una política entrenada en simulación a un robot físico, aunque esta versión no está probada en hardware real.
+- Benchmarking de metodologías de post-entrenamiento: comparar el ajuste GR00T-N1-2B sobre CanSort con otras variantes (por ejemplo, los LoRA de `anatolicvs/pi05-r2s-g1-tabletop-lora`) en las mismas condiciones.
+- Desarrollo de pipelines de evaluación robótica: integrar los checkpoints en un entorno de simulación para medir tasas de éxito de ordenación de objetos con un modelo de 2B parámetros.
+- Base para fine-tuning adicional: reutilizar una de las semillas como inicialización para tareas de manipulación relacionadas (pick-and-place, clasificación de objetos) en entornos simulados.
+- Docencia y experimentación en robótica con IA: reproducir el flujo completo de Isaac-GR00T (dataset, entrenamiento con Slurm, evaluación) con un modelo abierto y de tamaño manejable.
+- Comparación de arquitecturas VLA: contrastar el comportamiento de GR00T-N1-2B frente a modelos tipo pi0.5 en tareas de manipulación de mesa, usando la referencia enlazada en la model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de éxito de la tarea CanSort, tasas de acierto, ni comparaciones cuantitativas con el modelo base.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente. Como referencia orientativa, un modelo de 2B parámetros en precisión de 16 bits requiere aproximadamente 4-5 GB solo para los pesos, más el overhead del encoder visual y del entorno de simulación; los shards suman 8,7 GB por semilla, lo que sugiere pesos en precisión superior a 16 bits o componentes adicionales.
-- GPU recomendadas: no disponible en la información proporcionada. El entrenamiento se ejecutó en un clúster con Slurm, lo que indica GPUs de centro de datos, pero no se especifica el modelo.
-- Cabe en GPU de consumo: no disponible; no se confirma ni descarta.
-- Opciones de despliegue: descarga mediante `hf download` y uso con el código de Isaac-GR00T (Apache-2.0). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son el stack habitual para modelos VLA.
-- Latencia y throughput estimados: no disponible.
+- Tamaño de pesos por semilla: 8,7 GB en safetensors (4,9 GB + 3,8 GB), lo que corresponde a 2B parámetros en precisión de 16 bits aproximadamente.
+- VRAM estimada para inferencia: en torno a 9-10 GB en la precisión publicada; el repositorio completo requiere 35,0 GB de almacenamiento si se descargan las cuatro semillas.
+- GPU recomendadas: no especificadas en la información. Un modelo de este tamaño cabe en GPUs de consumo con 12 GB o más (p. ej., RTX 3060 12 GB, RTX 4070, RTX 4090), aunque la carga de componentes de visión puede aumentar el pico de memoria.
+- Cabe en GPU de consumo: previsiblemente sí, en modelos con 12 GB o más; no confirmado por el autor.
+- Opciones de despliegue: el modelo se publica en safetensors y está asociado al pipeline `robotics` de Hugging Face; el script upstream de Isaac-GR00T es el punto de entrada documentado. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Descarga: `hf download anatolicvs/gr00t-n1-2b-cansort-finetunes --local-dir $IMV_DATA/gr00t_n1/runs/main/ft`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GR00T-N1-2B (base, NVIDIA) | 2B | no disponible | VLA robótica general | NVIDIA OneWay Noncommercial | Hugging Face (nvidia/GR00T-N1-2B) |
-| anatolicvs/gr00t-n1-2b-cansort-finetunes | 2B | no disponible | VLA fine-tuned en CanSort | NVIDIA OneWay Noncommercial (derivada) | Hugging Face (este repo) |
-| Otros VLA comparables (p. ej. RT-2, OpenVLA) | no disponible en la información proporcionada | no disponible | VLA robótica | no disponible | no disponible |
+| anatolicvs/gr00t-n1-2b-cansort-finetunes | 2B | no disponible | VLA, CanSort (simulación) | NVIDIA OneWay Noncommercial | Hugging Face y Kaggle |
+| nvidia/GR00T-N1-2B (base) | 2B | no disponible | VLA generalista | NVIDIA OneWay Noncommercial | Hugging Face |
+| anatolicvs/pi05-r2s-g1-tabletop-lora | no disponible | no disponible | VLA con LoRA, tabletop humanoid | no disponible | Hugging Face |
 
-La única comparación directa documentada es con el modelo base de NVIDIA, del que este repositorio es un derivado post-entrenado. No se dispone de datos de rendimiento para establecer diferencias cuantitativas.
+La comparativa con el modelo base es directa: este repositorio es un ajuste de `nvidia/GR00T-N1-2B` sobre una tarea concreta y hereda sus restricciones de licencia. La referencia a `pi05-r2s-g1-tabletop-lora` aparece en la propia model card como contrapunto experimental.
 
 ## Limitaciones y advertencias
 
-- Solo simulación: la model card indica explícitamente que la política nunca se ha ejecutado en un robot real; los pesos se entrenaron y evaluaron únicamente con datos simulados y grabados.
-- Licencia no comercial: la NVIDIA OneWay Noncommercial License restringe el uso a investigación o evaluación; no se permite uso comercial sin autorización de NVIDIA.
-- Herencia de licencias: el repositorio es derivado de nvidia/GR00T-N1-2B (licencia no comercial), del dataset CanSort (CC BY 4.0) y del código Isaac-GR00T (Apache-2.0); quien reciba los archivos debe respetar y transmitir esos términos.
-- Alcance muy estrecho: el fine-tuning se limita a 100 episodios de una única tarea (CanSort), por lo que la generalización a otras tareas de manipulación no está demostrada.
-- Sin métricas publicadas: no hay evidencia cuantitativa de éxito de la tarea ni comparación con el modelo base.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta; no hay validación externa de la comunidad.
-- Sesgos y alucinaciones: no disponibles en la información proporcionada; en modelos VLA el riesgo relevante es la ejecución de acciones incorrectas en el entorno, no la generación de texto.
-- Idiomas y contexto: no disponibles; no se puede asumir soporte multilingüe ni una ventana de contexto concreta.
-- Caveat de producción: por licencia, falta de validación en hardware real y ausencia de benchmarks, no es apto para despliegue productivo sin evaluación adicional.
+- Entrenado y evaluado únicamente en simulación: la política nunca se ha ejecutado en un robot real, según la propia model card.
+- Datos de entrenamiento limitados: 100 episodios de CanSort, lo que restringe la generalización más allá de esa tarea y ese entorno.
+- Licencia NVIDIA OneWay Noncommercial: uso permitido solo para investigación o evaluación; queda prohibido el uso comercial. La licencia se hereda de NVIDIA GR00T-N1-2B y debe transmitirse a cualquiera que reciba los ficheros.
+- Sin métricas de rendimiento publicadas: no hay tasas de éxito, benchmarks ni curvas de aprendizaje en la información proporcionada, por lo que no se puede evaluar objetivamente la calidad de las políticas resultantes.
+- Sesgos conocidos: no disponibles (no documentados).
+- Riesgo de alucinación: no aplica en el sentido habitual de generación de texto; en robótica el riesgo equivalente es el fallo de la política en estados fuera de distribución, no cuantificado.
+- Soporte de idiomas no documentado.
+- Repositorio con 0 descargas y 0 likes en Hugging Face: sin validación comunitaria ni verificación independiente.
+- Requiere el código y las dependencias de Isaac-GR00T para su uso; no se documenta un formato de inferencia simplificado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/anatolicvs/gr00t-n1-2b-cansort-finetunes
+- Modelo en Hugging Face: https://huggingface.co/anatolicvs/gr00t-n1-2b-cansort-finetunes
+- Copia en Kaggle: https://www.kaggle.com/models/aytacozkan/gr00t-n1-2b-cansort-finetunes
+- Código y lecciones del autor: https://github.com/anatolicvs/intelligentmachinevision/tree/main/vla/gr00t_n1
 - Modelo base NVIDIA GR00T-N1-2B: https://huggingface.co/nvidia/GR00T-N1-2B
-- Dataset NVIDIA GR00T X-Embodiment Sim: https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-GR00T-X-Embodiment-Sim
-- Código Isaac-GR00T: https://github.com/NVIDIA/Isaac-GR00T
-- Código del fine-tuning (vla/gr00t_n1): https://github.com/anatolicvs/intelligentmachinevision/tree/main/vla/gr00t_n1
+- Dataset X-Embodiment Sim: https://huggingface.co/datasets/nvidia/PhysicalAI-Robotics-GR00T-X-Embodiment-Sim
+- Código de NVIDIA Isaac-GR00T: https://github.com/NVIDIA/Isaac-GR00T
+- Modelo comparable (pi0.5 humanoid tabletop LoRA): https://huggingface.co/anatolicvs/pi05-r2s-g1-tabletop-lora

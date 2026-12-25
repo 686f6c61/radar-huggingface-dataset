@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Remsby Cue Edge es un modelo de clasificación de texto (zero-shot entailment) desarrollado por remsby, una empresa de una aplicación de recordatorios. Su función es responder a una única pregunta: si una notificación del móvil indica que se ha cumplido la condición de un recordatorio (por ejemplo, "cuando me paguen", "cuando llegue mi paquete"). El modelo se ejecuta localmente en el teléfono, de modo que las notificaciones nunca salen del dispositivo.
+Remsby Cue Edge es un clasificador de texto multilingue pequeno (188M parametros) desarrollado por remsby, la empresa detras de la aplicacion de recordatorios Remsby. Su proposito es muy concreto: dado un recordatorio del tipo "avisame cuando me paguen" y una notificacion entrante del movil, el modelo determina si esa notificacion indica que la condicion esperada se ha cumplido. La inferencia se ejecuta en el propio telefono mediante ONNX Runtime, sin enviar notificaciones a servidores externos.
 
-Se trata de un fine-tuning de Horizon-Labs/multilingual-zeroshot-base (308M parámetros, Apache-2.0), que a su vez deriva de jhu-clsp/mmBERT-base (MIT). El modelo final tiene 184M parámetros tras reducir el vocabulario de 256.000 a 95.402 word pieces, y sus pesos están cuantizados a 4 bits en el formato ONNX. Soporta inglés, ucraniano, alemán y español, y devuelve una única salida `p_yes` (probabilidad de que la notificación implique que el evento esperado ha ocurrido).
+El modelo parte de Horizon-Labs/multilingual-zeroshot-base (308M parametros, Apache-2.0), a su vez construido sobre jhu-clsp/mmBERT-base (MIT), un encoder tipo BERT multilingue. Sobre esa base se han realizado tres modificaciones principales: ajuste fino supervisado con pares de recordatorio y notificacion sinteticos, reduccion del vocabulario de 256.000 a 100.400 word pieces (con lo que el numero de parametros baja de 308M a 188M) y cuantizacion de los pesos a 4 bits en bloques de 32. El resultado se exporta a ONNX con una entrada de longitud variable de hasta 160 word pieces y una unica salida, `p_yes`.
 
-Es relevante porque ejemplifica un caso de uso muy concreto de modelos pequeños en el borde (edge): clasificación de eventos en notificaciones con latencia baja y privacidad por diseño, sin necesidad de servidores externos.
+Es relevante ahora porque demuestra un patron de despliegue en el borde (edge) con un caso de uso de alto valor practico: la deteccion de eventos en notificaciones del sistema con volumen alto de datos sensibles (banca, mensajeria), donde la privacidad exige que el procesamiento ocurra en el dispositivo. Ademas, publica pesos con licencia Apache-2.0 y el procedimiento completo de reduccion de vocabulario (`vocab_keep.json`), lo que lo hace inspeccionable y reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (mmBERT-base, fine-tuning de Horizon-Labs/multilingual-zeroshot-base) |
-| Parametros totales | 184M (tras reducción de vocabulario; base original 308M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 160 word pieces (entrada) |
-| Tipos de cuantizacion | 4 bits en bloques de 32 (ONNX Runtime MatMulNBitsQuantizer, simétrico); cálculos en precisión completa |
-| Idiomas soportados | en, uk, de, es |
+| Arquitectura | Encoder tipo BERT multilingue (mmBERT-base), derivado de Horizon-Labs/multilingual-zeroshot-base |
+| Parametros totales | 188M (tras reduccion de vocabulario; base original: 308M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Entrada variable de hasta 160 word pieces |
+| Tipos de cuantizacion | Pesos almacenados a 4 bits en bloques de 32 (simetrico, `MatMulNBitsQuantizer` de ONNX Runtime); calculo en precision completa |
+| Idiomas soportados | Ingles (en), ucraniano (uk), aleman (de), espanol (es) y ruso (ru) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (repo de 0,1 GB) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer (mmBERT-base) adaptado como clasificador zero-shot de entailment. Hereda la arquitectura y el objetivo de Horizon-Labs/multilingual-zeroshot-base: dado un texto y una afirmación, devuelve si el texto apoya la afirmación. Sobre esa base se realizó un fine-tuning adicional de todas las capas con pares de notificaciones y condiciones de recordatorio, manteniendo la salida yes/no original y congelando los embeddings de word pieces.
+El modelo es un encoder transformer de la familia BERT, heredado de jhu-clsp/mmBERT-base via Horizon-Labs/multilingual-zeroshot-base. La tarea original de la base era la clasificacion zero-shot: dada una frase de texto y una afirmacion, decidir si la primera respalda la segunda. Remsby Cue Edge conserva esa interfaz de salida binaria (si/no) pero la reorienta a un dominio especifico: pares formados por la condicion de un recordatorio y una notificacion de aplicacion. Se entrenaron todas las capas sobre esos pares, dejando intactos los embeddings de word pieces.
 
-La innovación principal es la reducción de vocabulario: se contaron los word pieces usados en notificaciones de entrenamiento y en 150.000 pares de frases por idioma de OPUS-100, y se conservaron los más frecuentes hasta cubrir al menos el 99,1% del texto por idioma y el 98,8% de las notificaciones, más los 256 byte pieces y los especiales. El archivo `vocab_keep.json` mapea los índices originales. El efecto fue un cambio del 0,5% en las respuestas y una reducción de 308M a 184M parámetros. Posteriormente, todos los pesos y el vocabulario se cuantizaron a 4 bits en bloques de 32 (cambio aproximado del 3% en respuestas frente a precisión completa) y se exportó a ONNX con una única salida `p_yes`.
+La innovacion principal es la reduccion de vocabulario. El vocabulario original de 256.000 word pieces se recorto a 100.400: se contaron las piezas presentes en las notificaciones de entrenamiento y en 150.000 pares de frases por idioma del corpus OPUS-100, se conservaron las mas frecuentes hasta cubrir al menos el 99,1% del texto de cada idioma y el 98,8% de las notificaciones, y se anadieron las 256 piezas de byte y las especiales. Las palabras que requieren una pieza eliminada se descomponen en bytes, de modo que nada queda ilegible pero el modelado de esas palabras empeora. El fichero `vocab_keep.json` permite mapear las salidas del tokenizador original a la nueva tabla. El autor reporta que solo cambio el 0,5% de las respuestas respecto al modelo sin reducir.
 
-Los datos de entrenamiento son exclusivamente notificaciones sintéticas generadas por Gemma 4 26B (Apache-2.0): para cada condición de recordatorio se generaron 8 notificaciones de apps realistas (bancos, mensajería, chats, tiendas, domótica), incluyendo casos positivos y "near misses" (eventos futuros, en progreso, fallidos, dirección opuesta, otra persona u objeto, anuncios, etapas previas, preguntas). Gemma verificó las etiquetas sin ver la primera etiqueta y se descartaron las discrepancias, entrenando con el promedio de ambas. Se filtraron duplicados, notificaciones en idiomas no soportados y ejemplos demasiado cercanos al conjunto de test. No se usaron notificaciones reales de usuarios.
+Los datos de entrenamiento son exclusivamente sinteticos, generados por Gemma 4 26B (Apache-2.0). Para cada condicion de recordatorio se generaron ocho notificaciones verosimiles de apps reales (bancos, mensajeria, chats, tiendas, domotica), incluyendo tanto eventos cumplidos como "casi aciertos": eventos futuros, en progreso, fallidos, direccion opuesta, otra persona u objeto, anuncios, etapas anteriores o preguntas. Rondas posteriores usaron algunas notificaciones reales anonimizadas como referencia de estilo. Un segundo pase de Gemma, sin ver la etiqueta original, comprobo cada ejemplo; los desacuerdos se descartaron y el resto se entreno con la media de ambos juicios. Se eliminaron duplicados, notificaciones en idiomas no soportados y ejemplos demasiado cercanos al conjunto de prueba. No se usaron notificaciones reales de usuarios.
+
+Finalmente, los pesos se almacenaron a 4 bits en bloques de 32 (cuantizacion simetrica) y se exportaron a ONNX con una unica salida `p_yes`. El autor estima que la cuantizacion cambio aproximadamente el 3% de las respuestas respecto al modelo en precision completa.
 
 ## Capacidades
 
-- Clasificación binaria de entailment: dada una notificación y una condición de recordatorio, devuelve `p_yes` (probabilidad de que el evento esperado haya ocurrido).
-- Comprensión de matices en notificaciones: distingue dinero entrante de saliente, etapas de una entrega, mensajes de la persona correcta, anuncios que reutilizan las mismas palabras, eventos anunciados para más tarde, preguntas y estados fallidos o en progreso.
-- Multilingüe en inglés, ucraniano, alemán y español.
-- Ejecución local en dispositivo (ONNX), sin envío de datos a servidores.
-- Entrada de longitud variable hasta 160 word pieces.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento extendido.
+- Clasificacion binaria de texto: devuelve la probabilidad `p_yes` de que una notificacion satisfaga la condicion expresada en un recordatorio.
+- Distincion de matices semantico-pragmaticos: diferencia eventos cumplidos de eventos futuros, en curso, fallidos, de direccion opuesta (ingreso frente a gasto), sobre otra persona u objeto, anuncios y etapas intermedias.
+- Multilingue en ingles, ucraniano, aleman, espanol y ruso, en un unico modelo.
+- Inferencia en dispositivo con ONNX Runtime, sin dependencia de red.
+- Entradas de longitud variable hasta 160 word pieces.
+- No soporta generacion de texto, tool calling, razonamiento multi-paso, vision ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Recordatorios basados en notificaciones bancarias: el modelo clasifica notificaciones de apps como Revolut para detectar ingresos ("cuando me paguen") y distinguir cobros de gastos, integrándose en la app Remsby para disparar el recordatorio cuando llega el dinero.
-- Seguimiento de entregas: detecta cuándo una notificación de mensajería (DHL, etc.) indica que el paquete ha llegado, ignorando avisos de "en camino" o "llegará mañana".
-- Automatización de recordatorios en el móvil: cualquier condición expresada en lenguaje natural ("cuando me escriba Ana", "cuando termine la lavadora") puede evaluarse contra las notificaciones entrantes sin salir del dispositivo.
-- Clasificación de notificaciones en apps de productividad: filtrar y etiquetar notificaciones relevantes frente a ruido (anuncios, promociones) mediante entailment zero-shot.
-- Procesamiento privado de notificaciones en el borde: al ejecutarse en ONNX con 184M parámetros a 4 bits, es adecuado para escenarios con requisitos estrictos de privacidad donde las notificaciones no pueden enviarse a la nube.
-- Filtrado de eventos en domótica: evaluar notificaciones de apps de hogar conectado para detectar si una acción esperada (puerta cerrada, alarma activada) ha ocurrido.
-- Investigación en clasificación zero-shot multilingüe de bajo coste: sirve como referencia de fine-tuning con reducción de vocabulario y cuantización agresiva para despliegue en dispositivos.
+- Automatizacion de recordatorios bancarios: el modelo detecta notificaciones de ingreso ("Revolut: +2.350 EUR de ACME Ltd") que cumplen una condicion como "cuando me paguen", descartando gastos, transferencias salientes y avisos promocionales de la misma aplicacion.
+- Seguimiento de envios: clasifica notificaciones de mensajeria distinguiendo etapas (en camino, en reparto, entregado) para cerrar automaticamente recordatorios de "cuando llegue mi paquete".
+- Aplicaciones de recordatorios en el borde: Remsby lo integra en el telefono con ONNX Runtime, de modo que las notificaciones, potencialmente sensibles, nunca salen del dispositivo.
+- Clasificacion de notificaciones de chat y mensajeria: detecta mensajes de una persona concreta para cumplir recordatorios tipo "cuando me responda X", filtrando mensajes de otras personas y notificaciones grupales.
+- Filtrado de notificaciones de tiendas y domotica: distingue avisos de entrega, estado de dispositivos o confirmaciones de pedido de anuncios y promociones que reutilizan las mismas palabras.
+- Entrenamiento de pipelines de eventos sobre notificaciones: al exponer una probabilidad continua `p_yes`, permite fijar umbrales ajustables por aplicacion y combinar con reglas previas o posteriores.
+- Evaluacion de incertidumbre en automatizaciones: la salida probabilistica permite mantener un tramo de confianza intermedia que pida confirmacion al usuario en lugar de actuar de forma automatica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los únicos datos de rendimiento reportados por el autor son de ablación interna: la reducción de vocabulario cambió el 0,5% de las respuestas y la cuantización a 4 bits cambió aproximadamente el 3% de las respuestas respecto al modelo en precisión completa.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta efectos internos de sus modificaciones: la reduccion de vocabulario cambio el 0,5% de las respuestas y la cuantizacion a 4 bits aproximadamente el 3%, en ambos casos respecto al modelo de referencia de la misma linea de ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 0,1 GB en disco (pesos a 4 bits), por lo que la inferencia requiere muy poca memoria; no se especifica una cifra exacta de VRAM en la información disponible.
-- GPU recomendadas: no disponible; el modelo está pensado para ejecutarse en el teléfono mediante ONNX Runtime, no en GPU de servidor.
-- Cabe en cualquier GPU consumer (y en CPU y dispositivos móviles) dado su tamaño reducido y cuantización a 4 bits.
-- Opciones de despliegue: ONNX Runtime (formato nativo del modelo); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Con 188M parametros almacenados a 4 bits en bloques de 32, el peso ronda los 0,1-0,2 GB, coherente con el tamano del repositorio (0,4 GB). Cabe ampliamente en cualquier GPU de consumo y en memoria unificada de movil.
+- Orientado explicitamente a inferencia en telefono mediante ONNX Runtime; en GPU de escritorio, una RTX 4090 o incluso GPUs de gama de entrada ejecutarian la inferencia con latencias de pocos milisegundos por par, aunque no se publican cifras de latencia ni throughput.
+- Despliegue: ONNX Runtime (objetivo declarado). No se mencionan artefactos para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder clasificador pequeno.
+- La longitud de entrada esta acotada a 160 word pieces, lo que limita el coste computacional por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Idiomas | Licencia |
 |---|---|---|---|---|---|
-| remsby-cue-edge | 184M (4 bits) | 160 word pieces | Clasificación entailment de notificaciones | Apache-2.0 | Hugging Face (ONNX) |
-| Horizon-Labs/multilingual-zeroshot-base | 308M | no disponible | Clasificación zero-shot multilingüe general | Apache-2.0 | Hugging Face |
-| jhu-clsp/mmBERT-base | no disponible | no disponible | Encoder multilingüe base | MIT | Hugging Face |
+| Remsby Cue Edge | 188M (4 bits) | 160 word pieces | Clasificacion binaria de notificaciones | en, uk, de, es, ru | Apache-2.0 |
+| Horizon-Labs/multilingual-zeroshot-base | 308M | No disponible | Clasificacion zero-shot generica | No disponible | Apache-2.0 |
+| jhu-clsp/mmBERT-base | No disponible | No disponible | Encoder multilingue de proposito general | No disponible | MIT |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con notificaciones sintéticas generadas por Gemma 4 26B; puede haber sesgos derivados del generador y de los formatos de apps simulados, y no se ha validado con notificaciones reales de usuarios.
-- Riesgo de alucinación o clasificación errónea en notificaciones con formatos muy distintos a los vistos en entrenamiento, o en idiomas no soportados.
-- La reducción de vocabulario hace que las palabras que requieren word pieces eliminados se escriban con byte pieces, lo que dificulta su representación al modelo.
-- La cuantización a 4 bits introduce un cambio aproximado del 3% en las respuestas frente a precisión completa.
-- Longitud de entrada limitada a 160 word pieces.
-- Solo soporta en, uk, de, es; notificaciones en otros idiomas no están cubiertas.
-- Licencia Apache-2.0: permite uso comercial con atribución y cumplimiento de sus términos.
-- El modelo devuelve una única probabilidad `p_yes`; no proporciona explicaciones ni etiquetas multi-clase.
-- Uso previsto muy específico (entailment de notificaciones); no es un modelo de propósito general.
+- Dominio estrecho: el modelo solo responde a la pregunta de si una notificacion cumple una condicion; no es un generador ni un clasificador de proposito general.
+- Alucinacion: al ser un clasificador binario, el riesgo se manifiesta como falsos positivos (aceptar un "casi acierto" como evento cumplido) y falsos negativos, no como texto inventado. El entrenamiento incluye ejemplos adversos para mitigarlo, pero no hay metricas publicadas de precision ni recall.
+- Datos sinteticos: el entrenamiento se baso integramente en notificaciones generadas por Gemma 4 26B, lo que puede dejar fuera formatos, idiomas o jergas reales no representados.
+- Reduccion de vocabulario: las palabras que requieren piezas eliminadas se codifican por bytes y son mas dificiles de procesar, lo que puede degradar el rendimiento en terminos poco frecuentes o nombres propios.
+- Cuantizacion a 4 bits: cambia aproximadamente el 3% de las respuestas, por lo que en aplicaciones criticas conviene calibrar umbrales sobre datos propios.
+- Cobertura linguistica: solo cinco idiomas; el resto no estan soportados.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso; no se detectan restricciones adicionales de uso.
+- Repositorio con 0 descargas y 2 likes en el momento de la ficha: soporte comunitario y mantenimiento aun por validar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/remsby/remsby-cue-edge
+- Hugging Face: https://huggingface.co/remsby/remsby-cue-edge
 - Modelo base: https://huggingface.co/Horizon-Labs/multilingual-zeroshot-base
-- Modelo subyacente: https://huggingface.co/jhu-clsp/mmBERT-base
-- App Remsby: https://remsby.com
+- Modelo base de la base: https://huggingface.co/jhu-clsp/mmBERT-base
+- Aplicacion Remsby: https://remsby.com

@@ -2,94 +2,121 @@
 
 ## Resumen
 
-SÁGA (Source-Aware Graph Assistant) es un clasificador de intenciones en inglés de 18 clases desarrollado por OrneryD dentro del proyecto NornicDB, en su versión 0.2. No es un modelo generativo: es un clasificador lineal disperso entrenado desde cero con MLX sobre Apple Metal que aprende a seleccionar qué lectura hay que hacer sobre un grafo de conocimiento (estado actual, historial, fuente de una afirmación, registro completo, etc.). El plugin Heimdall de Hug-Mun resuelve nombres, comprueba permisos del llamante y devuelve valores e identificadores de fuente desde NornicDB.
+SAGA 2.7B for Heimdall es un experimento de OrneryD construido sobre el modelo base `ridger/MMfreeLM-2.7B`. Se trata de un clasificador ternario extremadamente pequeno (25.600 pesos) que selecciona la accion del asistente dentro de NornicDB, un motor de grafos, mediante el plugin Heimdall escrito en Go. El modelo esta etiquetado como experimental y su interfaz difiere por completo de la version anterior v0.2, que queda archivada con su licencia MIT original.
 
-Su relevancia no reside en el rendimiento bruto, sino en el enfoque de despliegue: se distribuye como JSON con pesos cuantizados (int8 en `router-8.json` y ternario en `router-2.json`) y se ejecuta dentro del proceso anfitrión sin servidor de modelo, sin Python, sin GGUF y sin llama.cpp en inferencia. Es un modelo experimental, con 0 descargas y 0 likes en Hugging Face, pensado para un contrato de grafo concreto y no para uso general.
+La propuesta es inusual: en lugar de un LLM generativo convencional, el pipeline combina un decodificador de texto libre con una cabeza clasificadora de 38.168 bytes que interpreta la ultima intervencion del usuario y decide que accion tomar (consultar herramienta, responder, rechazar, etc.). El historial verificado lo mantiene Heimdall, no el modelo, porque no existe cache KV creciente y cada peticion se reproduce desde cero con un limite de 2.048 posiciones heredado de la configuracion del checkpoint base.
+
+Su relevancia es acotada pero clara para quien trabaja con agentes sobre grafos y quiere ejecutar inferencia embebida en Go sin depender de Python. Los datos publicados miden etiquetas de accion, no calidad de respuesta libre, y el propio autor advierte de que tanto las respuestas sin asistencia como la generacion de Cypher siguen siendo debiles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador lineal disperso (bag-of-features: palabras, pares de palabras adyacentes y fragmentos de 3 y 4 caracteres); sin capas de atención ni KV cache |
-| Parametros totales | 3.584 filas de pesos, cada una con una escala en coma flotante y enteros con signo; número total de parámetros no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Límite de entrada de 1.024 bytes por petición; no hay ventana de contexto en el sentido habitual |
-| Tipos de cuantizacion | int8 (`router-8.json`) y ternario (`router-2.json`), ambos almacenados como bytes con signo con aritmética de CPU |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT |
-| Formato de pesos | JSON con enteros con signo y escalas en coma flotante; no se usa safetensors ni GGUF |
+| Arquitectura | Modelo ternario recurrente derivado de MMfreeLM-2.7B, con cabeza clasificadora de 25.600 pesos que agrupa estados de token normalizados |
+| Parametros totales | 2.700 millones (modelo base); la cabeza clasificadora anade 25.600 pesos / 38.168 bytes |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 2.048 posiciones segun la configuracion del checkpoint; sin cache KV creciente |
+| Tipos de cuantizacion | Ternaria (pesos en {-1, 0, 1}); no se documentan otros formatos |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 (la version v0.2 archivada mantiene MIT) |
+| Formato de pesos | Pesos binarios propios cargados por el plugin Go Heimdall; tamano de repo 0.9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador lineal de 18 clases sobre características léxicas: palabras individuales, pares de palabras vecinas y fragmentos de tres y cuatro caracteres. Cada característica activa aporta un vector de 18 puntuaciones de clase. El entrenamiento se hizo con Adam a batch completo durante 360 pasos, tasa de aprendizaje de 0,04, pasadas de forward con cuantización consciente y estimador de gradiente straight-through. El sufijo "2" de `router-2.json` indica alfabeto ternario, no un fichero empaquetado a dos bits.
+El modelo hereda la arquitectura recurrente de MMfreeLM-2.7B con pesos ternarios, lo que explica su huella reducida en disco (0,9 GB para 2.700 millones de parametros). Sobre esa base, SAGA anade una cabeza clasificadora de 25.600 pesos que agrupa los estados de token normalizados del ultimo mensaje del usuario para predecir la accion del asistente. La inferencia se ejecuta de forma nativa en Go mediante el plugin Heimdall de NornicDB, con Vulkan opcional como backend acelerado; el entrenamiento se realizo en Python con MLX sobre Apple Silicon.
 
-Los datos de entrenamiento consisten en 672 prompts base y 360 variaciones generadas que enseñan operaciones con marcadores de posición para fechas y entidades. Los ejemplos contrastan estado actual, fuente, registro completo e historial. No se usaron registros de grafo, respuestas BEAM, informes policiales ni alias de evaluación para ajustar los pesos; se reutilizó el currículo de intenciones desarrollado para un selector anterior basado en Qwen, aunque esta versión no contiene pesos de Qwen. El modelo está acoplado al contrato de grafo experimental de Hug-Mun, donde un escritor suministra alias, claves de entidad, intervalos de validez semiabiertos, enlaces de línea temporal, rutas TRACK guiadas y referencias de evidencia.
+No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. La innovacion declarada es el cambio de tarea despues de una llamada a herramienta: frente a la version previa, que repetia conteos anteriores, el clasificador nuevo mira solo el ultimo turno del usuario mientras Heimdall conserva el historial verificado (argumentos, valores previos y comparaciones). La evaluacion publicada es comparativa entre las politicas 2.7B anterior y actual sobre 53 preguntas retenidas, no un benchmark estandar.
 
 ## Capacidades
 
-- Clasificación de intención en 18 clases para operaciones de lectura sobre grafo: estado actual, historial, fuente de una afirmación, registro completo y consultas fechadas.
-- Selección de la lectura adecuada del grafo a partir de una pregunta en inglés.
-- Integración con el plugin Heimdall de Hug-Mun para resolución de nombres, comprobación de permisos del llamante y devolución de valores e identificadores de fuente.
-- Gestión de desacuerdos entre registros: si dos rutas de lectura discrepan o un alias es ambiguo, el plugin puede retener una respuesta única en lugar de emitir un dato factual.
-- Soporte de seguimiento con alias previo en el campo de sujeto, reverificado por el anfitrión (sin caché privada de conversación).
-- Ejecución en proceso sin servidor de modelo, sin Python, sin GGUF y sin llama.cpp.
-- No dispone de decodificador, chat libre, reparación automática ni capacidad general de text-to-Cypher.
+- Seleccion de acciones del asistente dentro de NornicDB: responder, invocar herramienta, solicitar explicacion o rechazar.
+- Gestion de cambio de tarea despues de una llamada a herramienta, usando el historial que mantiene Heimdall.
+- Repeticion, comparacion y recuperacion de valores previos a partir del historial verificado (14/15 en la evaluacion del autor).
+- Generacion de texto libre mediante el decodificador base de MMfreeLM-2.7B, en ingles.
+- Inferencia embebida en Go sin dependencia de Python en tiempo de ejecucion.
+- Integracion con tool calling a traves de las propuestas de accion que produce la cabeza clasificadora.
+- Capacidad multilingue limitada al ingles.
+- No se documentan vision, audio, modo thinking ni function calling con esquemas arbitrarios.
 
 ## Casos de uso
 
-- Consulta de estado actual en un grafo operativo: el clasificador identifica la intención de "estado actual" y el plugin devuelve la fila vigente con valor, día y fuente (por ejemplo, el estado de una entidad concreta en un snapshot dado).
-- Trazabilidad de afirmaciones: para preguntas del tipo "¿de dónde sale esta afirmación?", el modelo selecciona la lectura de fuente y el plugin devuelve el identificador de evidencia asociado.
-- Auditoría temporal: consultas con fecha concreta (por ejemplo, 2024-05-31) se enrutan a la lectura fechada y devuelven el estado válido en ese intervalo, útil en sistemas con historial de cambios.
-- Control de acceso en consultas sensibles: el plugin comprueba permisos antes de ejecutar la lectura; en la demo, las peticiones denegadas realizaron cero consultas al grafo.
-- Detección de conflictos entre registros: cuando dos caminos de lectura discrepan, el sistema retiene la respuesta en lugar de fusionar datos contradictorios, lo que sirve en flujos donde la consistencia prima sobre la cobertura.
-- Despliegue embebido en el host: al ejecutarse como biblioteca compartida dentro del proceso anfitrión (con `NORNICDB_HEIMDALL_PLUGINS_DIR` y `NORNICDB_EXPERIMENTAL_GUIDED_TRAVERSAL_ENABLED=true`), encaja en entornos donde no se quiere levantar un servidor de inferencia adicional.
-- Enrutado de intenciones en pipelines de consulta sobre grafos: como primera etapa que decide qué lectura ejecutar antes de invocar resolutores de base de datos.
+- Asistente de consultas sobre grafos en NornicDB: el modelo decide si debe responder o proponer una llamada a herramienta, y Heimdall ejecuta la consulta con el historial verificado. Adecuado porque el clasificador de 25.600 pesos esta disenado exactamente para separar acciones en ese entorno.
+- Agente con memoria de resultados de herramientas: si el usuario pide comparar o recordar conteos previos, Heimdall aporta los valores y el modelo solo selecciona la accion (14/15 en repeticion, valor previo o diferencia). Util en flujos de verificacion de readiness o inventarios.
+- Enrutado de tareas en un pipeline interno: antes de invocar un servicio, el modelo clasifica la intencion del ultimo turno. Sirve como filtro preliminar siempre que se confirme la intencion y el acceso antes de ejecutar.
+- Despliegue embebido en aplicaciones Go: proceso con RSS alrededor de 450 MiB tras la cuarta peticion con Vulkan y 1.774 MiB en CPU segun el autor, lo que permite incrustar el asistente en un binario de servidor sin stack Python.
+- Prototipos de investigacion sobre modelos ternarios recurrentes: el repo de 0,9 GB permite probar decodificacion ternaria y politica de acciones con hardware modester (Radeon VII Vega 20 de 16 GB en la medicion publicada).
+- Evaluacion de agentes con politicas conservadoras: el filtro de texto en Go veta las 6 propuestas erroneas de 28 casos negativos, lo que da un patron de rechazo previo a la ejecucion para dominios de solo lectura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una demostración cualitativa sobre dos snapshots aislados de base de datos: la pregunta "What is the current status of opal crane?" devolvió `calibrated` en el primer grafo y `quarantined` al cambiar solo el grafo, mientras que la consulta fechada a 2024-05-31 devolvió `inspection` en ambos. El autor indica explícitamente que esto demuestra la búsqueda sobre valores nuevos bajo el mismo esquema y no establece rendimiento en esquemas desconocidos ni en datos reales de producción. El estudio de completitud de evidencia enlazado prueba un lector experimental separado y sus resultados no miden la precisión de estos pesos por sí solos.
+La unica comparacion publicada es interna entre la politica 2.7B anterior y la actual, sobre acciones, no sobre calidad de respuesta.
+
+| Seleccion de accion | Anterior 2.7B | Actual 2.7B |
+|---|---:|---:|
+| Todas las decisiones | 41/91 | 82/91 |
+| Aisladas | 25/38 | 34/38 |
+| Despues de dos conteos | 16/53 | 48/53 |
+| Cambio de etiqueta o servicio tras conteos | 2/24 | 23/24 |
+| Repeticion, valor previo o diferencia | 11/15 | 14/15 |
+| Explicacion o rechazo (ambos contextos) | 7/28 | 22/28 |
+
+La evaluacion se hizo en MLX sobre 53 preguntas retenidas distintas, 38 de ellas tambien sin el historial compartido de dos conteos. El autor advierte de que el clasificador no ve turnos anteriores, por lo que las preguntas repetidas no son independientes, y que la coincidencia con la politica anterior en los 27 turnos de usuario del conjunto original de 33 casos es alta. No se publican MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
+
+Rendimiento nativo en Go sobre Radeon VII Vega 20, Linux amd64, Ryzen 5 3600:
+
+| Medicion | Vulkan | CPU |
+|---|---:|---:|
+| Apertura + verificacion + asignacion | 1,31 s | 1,17 s |
+| Primera peticion tras apertura | 7,80 s | 32,45 s |
+| Primera decision en caliente | 4,23 s | 17,59 s |
+| Decodificacion en caliente (tokens/s) | 8,53 | 2,03 |
+| Decodificacion completa de respuesta | 7,76 s | 32,51 s |
+| Salida extremo a extremo (tokens/s) | 3,87 | 0,92 |
+| Heap tras carga + GC | 167,8 MiB | 870,3 MiB |
+| RSS tras cuarta peticion | 450,4 MiB | 1.774,2 MiB |
+| Cambio de VRAM tras carga | 1,0 MiB | 0,0 MiB |
+| Cambio de GTT tras carga | 703,5 MiB | 0,0 MiB |
+
+La ventana de decodificacion observada fue de 8,37 a 8,69 tokens/s en Vulkan y de 2,01 a 2,03 tokens/s en CPU. Un ejemplo embebido en NornicDB completo (arranque, dos instantaneas aleatorias, comprobaciones de denegacion, conversacion de tres turnos y apagado) tardo 75,6 s con un pico de RSS de 1.489,6 MiB. El autor aclara que en esa maquina casi todos los pesos Vulkan residieron en GTT (memoria de sistema accesible por GPU) y no en VRAM, por lo que el cambio de VRAM de 1 MiB no debe interpretarse como que el modelo quepa en 1 MiB.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; la inferencia se ejecuta en CPU con aritmética de enteros con signo sobre 3.584 filas de pesos.
-- GPU recomendadas: no se requiere GPU para inferencia. El entrenamiento se realizó con MLX sobre Apple Metal.
-- Cabe en cualquier equipo: al ejecutarse dentro del proceso anfitrión como biblioteca compartida, no necesita GPU de consumo ni acelerador dedicado.
-- Opciones de despliegue: plugin Heimdall de Hug-Mun embebido en NornicDB (acción interna `heimdall_hugmun_ask`); no hay soporte de vLLM, llama.cpp, Ollama ni TGI, y la model card indica explícitamente que no se usa GGUF ni llama.cpp en inferencia.
-- Requisitos del entorno de demo: Mac compatible, Go 1.27.4, cgo y Python 3; la biblioteca compartida generada debe coincidir con la build del host, sus tags y versiones de dependencias.
-- Latencia y throughput: no disponibles.
+- VRAM/TTL: el informe recoge un cambio de GTT de 703,5 MiB y un pico de RSS de 1.126,9 MiB en la prueba de prompt largo; el modelo completo no cabe en VRAM segun los propios datos, y el proceso necesita entre 450 MiB y 1.774 MiB de RSS segun backend.
+- Acelerador recomendado: Radeon VII Vega 20 de 15,98 GiB con Mesa RADV es la plataforma medida; no se documentan resultados en NVIDIA ni Apple.
+- GPU consumer: cabida plausible en cualquier GPU con varios GB de VRAM o en CPU, dado el tamano ternario, pero no hay especificacion minima oficial.
+- Despliegue: plugin Go Heimdall dentro de NornicDB, con Vulkan opcional; el entrenamiento usa Python y MLX en Apple Silicon. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 8,53 tokens/s en decodificacion en caliente con Vulkan (8,37-8,69) y 2,03 tokens/s en CPU; salida extremo a extremo de 3,87 y 0,92 tokens/s respectivamente.
+- Arranque: primera peticion 7,80 s (Vulkan) y 32,45 s (CPU) en la estacion medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SÁGA 0.2 | Clasificador lineal disperso de 18 clases | 3.584 filas de pesos (int8 o ternario) | 1.024 bytes de entrada | MIT | Hugging Face, JSON |
-| Selector previo basado en Qwen (mencionado en la model card) | Modelo generativo usado como selector de intención | No disponible | No disponible | No disponible | No disponible; esta versión no contiene pesos de Qwen |
-| Modelos de enrutado de intenciones basados en embeddings (referencias arXiv 1607.01759, 1607.04606, 2406.02528) | Clasificadores de texto / embeddings | No disponible | No disponible | No disponible | No disponible |
+| SAGA 2.7B for Heimdall | 2,7B totales, 25.600 en la cabeza clasificadora | 2.048 posiciones | 82/91 en seleccion de accion (evaluacion propia) | Apache 2.0 | Hugging Face, 0 descargas y 1 like; repo de 0,9 GB |
+| ridger/MMfreeLM-2.7B | 2,7B | 2.048 posiciones | No disponible en la informacion proporcionada | No disponible | Hugging Face |
+| SAGA v0.2 router (archivada) | No disponible | No disponible | No disponible | MIT | Repo archivado `archive/v0.2` |
 
-No se dispone de datos de rendimiento comparativos entre estas alternativas en la información proporcionada.
+No se identifican en la informacion proporcionada otros modelos ternarios recurrentes comparables en tarea (clasificacion de acciones sobre grafos). No hay benchmarks estandar con los que comparar frente a modelos densos de 2-3B.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con 0 descargas y 0 likes; la model card indica "independent review pending" y está generada por IA.
-- Solo cubre operaciones de lectura a través del plugin enlazado; no tiene decodificador, chat libre, reparación automática ni text-to-Cypher general.
-- Idioma único: inglés. No hay soporte multilingüe.
-- Límite de entrada de 1.024 bytes por petición; no hay ventana de contexto larga.
-- Acoplamiento fuerte al contrato de grafo experimental de Hug-Mun: alias, claves de entidad, intervalos de validez semiabiertos, enlaces de línea temporal, rutas TRACK guiadas y referencias de evidencia. No ingiere informes en bruto ni establece si son ciertos.
-- La demo no ejercitó un servidor de producción ni login remoto; la autorización debe verificarse contra el host propio.
-- La licencia MIT permite uso comercial, pero el estado experimental y la ausencia de evaluación en datos reales desaconsejan su uso en producción sin validación propia.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero el sistema puede retener respuestas cuando hay desacuerdos o alias ambiguos, lo que puede traducirse en falta de cobertura.
-- La biblioteca compartida debe coincidir exactamente con la build del host, sus tags y versiones de dependencias; una discrepancia impide la carga.
+- Modelo experimental: el propio autor lo senala como tal y advierte de que la calidad de respuestas sin asistencia y de Cypher generado es debil.
+- Contexto: la configuracion fija 2.048 posiciones y no hay cache KV creciente; con 128 tokens de respuesta quedan 1.920 de entrada incluyendo formato y con 512 quedan 1.536. El autor afirma que no se ha establecido una longitud de contexto general fiable.
+- Alucinacion y recall: en el control de posicion, de 53 predicciones erroneas por colocacion tardia, 48 tenian probabilidad top de al menos 0,5 y no habrian activado la heuristica de incertidumbre; mover la frase junto a la pregunta no corrigio el recall.
+- Clasificacion erratica con contexto no declarado: una peticion que dependa de informacion implicita puede etiquetarse mal. El modelo solo propuso llamadas en 6 de 28 casos negativos y el filtro conservador de Go puede tambien rechazar solicitudes legitimas.
+- Dependencia de confirmacion externa: el asistente propone, pero el autor recomienda confirmar intencion y acceso antes de ejecutar cualquier llamada.
+- Historico v0.2 incompatible: la interfaz, los archivos y la licencia (MIT) de la version anterior difieren; quien usara las rutas originales debe fijar la revision indicada.
+- Idiomas: solo ingles; no se documenta soporte multilingue.
+- Produccion: no hay benchmarks independientes, ni versionado semantico de pesos, ni caracteristicas de licencia revisadas para uso comercial mas alla de Apache 2.0.
+- Sesgos: no se documentan evaluaciones de sesgo ni alineacion social en el material disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OrneryD/SAGA
-- Sitio de investigación interactivo: https://nornicdb-graphrows.corkyfern6.chatgpt.site/
-- Estudio de completitud de evidencia: https://nornicdb-graphrows.corkyfern6.chatgpt.site/#evidence
-- Plugin Heimdall (repositorio Hug-Mun): https://github.com/orneryd/hug-mun/tree/4ccef1bca0a94692378928bffb38198db4d2b02d/evidence/heimdall-assistant
-- Código de entrenamiento: https://github.com/orneryd/hug-mun/blob/4ccef1bca0a94692378928bffb38198db4d2b02d/evidence/heimdall-assistant/train.py
-- Prompts de entrenamiento: https://github.com/orneryd/hug-mun/blob/4ccef1bca0a94692378928bffb38198db4d2b02d/evidence/heimdall-assistant/training.jsonl
-- Contrato de grafo experimental: https://github.com/orneryd/hug-mun/blob/4ccef1bca0a94692378928bffb38198db4d2b02d/notes/ai-generated/heimdall-assistant/README.md
-- Demo de dos snapshots: https://github.com/orneryd/hug-mun/blob/4ccef1bca0a94692378928bffb38198db4d2b02d/evidence/heimdall-assistant/demo/main.go
-- Lector del plugin: https://github.com/orneryd/hug-mun/blob/4ccef1bca0a94692378928bffb38198db4d2b02d/evidence/heimdall-assistant/read.go
-- Repositorio NornicDB: https://github.com/orneryd/NornicDB
-- Referencia mitológica (Grímnismál, estrofa 7): https://germanicmythology.com/PoeticEdda/GRM07.html
+- Modelo en Hugging Face: https://huggingface.co/OrneryD/SAGA
+- Modelo base: https://huggingface.co/ridger/MMfreeLM-2.7B
+- Configuracion del checkpoint base: https://huggingface.co/ridger/MMfreeLM-2.7B/blob/77deff0c1c9ac79aa51eb3ab7dd34fc375bf9324/config.json
+- README de la version archivada: archive/v0.2/README.md (en el repositorio del modelo)
+- Resultados por pregunta: access/user-eval.json (en el repositorio del modelo)
+- Diagrama de runtime: architecture.svg (en el repositorio del modelo)
+- Graficas de rendimiento y recall sintetico: performance.svg (en el repositorio del modelo)
+- Revision fijada para scripts antiguos: `hf download OrneryD/SAGA router-8.json --revision 07b8ef699cee6c81189fdf37b5f5b760d4622cbf --local-dir ./saga-weights`

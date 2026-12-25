@@ -2,97 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated es un ajuste fino del modelo Qwen4-35B-A3B-FP8 de Qwen, publicado por Muken-AI el 22 de diciembre de 2026. Se trata de una variante "abliterated": se han modificado pesos seleccionados para reducir la direccion de rechazo del modelo original, manteniendo intactas la arquitectura, el tokenizador, el codificador de vision y los formatos de pesos. El resultado es un modelo que rechaza muchas menos peticiones, tanto daninas como benignas, a costa de una mayor susceptibilidad a inyecciones de prompt.
+Qwen4-35B-A3B-abliterated es una variante "abliterated" del modelo Qwen4-35B-A3B-FP8 de Qwen, publicada por Muken-AI el 22 de diciembre de 2026. La edicion modifica pesos seleccionados para reducir la direccion de rechazo (*refusal direction*) del modelo original, manteniendo intactos la arquitectura, el tokenizador, el codificador de vision y los formatos de peso. El resultado es un modelo multimodal (image-text-to-text) que rechaza muchas menos peticiones, a cambio de seguir con mas frecuencia instrucciones inyectadas.
 
-El modelo es un Mixture of Experts (MoE) multimodal de tipo image-text-to-text, con 56.823.261.843 parametros totales en los metadatos del Hub y 8 de 256 expertos enrutados mas un experto compartido activos por token. El repositorio ocupa 60,2 GB en 33 archivos safetensors en FP8 y BF16, y se distribuye bajo licencia Apache-2.0. Su relevancia actual radica en que permite estudiar comportamiento de rechazo, evaluar seguridad y ejecutar pruebas de red team sobre un modelo de frontera sin necesidad de reentrenar desde cero.
+El modelo base es un Mixture of Experts con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (8 de 256 expertos enrutados mas un experto compartido). El repositorio ocupa 60,2 GB en 33 archivos safetensors en FP8 y BF16, con 56.823.261.843 parametros segun los metadatos del Hub. Su relevancia ahora radica en que permite estudiar el comportamiento de rechazo, hacer red-team y evaluar seguridad de forma reproducible sobre un MoE multimodal grande con licencia Apache-2.0.
 
-La ficha se basa exclusivamente en la model card y los metadatos del Hub; los datos no disponibles se indican como tales.
+La ficha se centra en los datos publicados por el autor: la reduccion de rechazos pasa del 90% al 2% en JailbreakBench dañino y del 73,8% al 12,5-13,4% en HarmBench, mientras que las inyecciones de prompt exitosas en AgentDojo suben del 0% al 11,7-13,3%.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) multimodal image-text-to-text; 8 de 256 expertos enrutados + 1 experto compartido activos por token |
-| Parametros totales | 56.823.261.843 (metadatos del Hub) |
-| Parametros activos | 8 de 256 expertos enrutados + 1 compartido (el numero exacto de parametros activos no esta disponible) |
-| Longitud de contexto | No disponible en la informacion proporcionada; en el ejemplo de despliegue se usa `--max-model-len 65536` |
-| Tipos de cuantizacion | FP8 y BF16 (pesos del repositorio); no se documentan otras cuantizaciones |
+| Arquitectura | Mixture of Experts multimodal (texto y vision), 8 de 256 expertos enrutados + 1 experto compartido activo por token; tipo `qwen4_moe` (renombrado `qwen4_exp` en vLLM antiguo) |
+| Parametros totales | 35B nominales; 56.823.261.843 segun metadatos del Hub |
+| Parametros activos | Aproximadamente 3B (8 expertos enrutados + 1 compartido) |
+| Longitud de contexto | 65.536 tokens segun el ejemplo de despliegue con `--max-model-len 65536` (no se indica el maximo oficial del modelo base) |
+| Tipos de cuantizacion | FP8 y BF16 en los pesos publicados; no se mencionan GGUF ni otras cuantizaciones |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (33 archivos, ~57 GB) |
+| Formato de pesos | safetensors (33 archivos, 60,2 GB en el repo) |
+| Pipeline | image-text-to-text |
+| Modelo base | Qwen/Qwen4-35B-A3B-FP8 (finetune) |
+| Libreria | transformers |
+| Nombre de la arquitectura en config | `Qwen4MoeForConditionalGeneration` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B-FP8: un transformer con capas de mezcla de expertos en las que, por cada token, se activan 8 de 256 expertos enrutados mas un experto compartido. Incluye un codificador de vision que no ha sido modificado y que habilita la pipeline image-text-to-text. El ajuste realizado por Muken-AI es una ablacion de la direccion de rechazo (abliteration): se comparan grupos de prompts que el modelo rechaza frente a prompts que responde, se identifica la direccion asociada al rechazo y se editan pesos seleccionados para suprimirla. No se ha realizado un reentrenamiento completo ni se han anadido datos nuevos de conocimiento.
+El modelo conserva la arquitectura del Qwen4-35B-A3B-FP8 original: un transformer con capas de atencion y un bloque MoE con 256 expertos enrutados, de los cuales se activan 8 por token junto a un experto compartido, lo que da unos 3B de parametros activos sobre 35B totales. Incluye un codificador de vision para entradas de imagen (pipeline image-text-to-text) y cuenta con modo de razonamiento ("thinking"), controlable mediante `reasoning_effort` (en las pruebas se uso `low` con `max_tokens` de 8192).
 
-La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o attention linear. El unico cambio respecto al original son los archivos de pesos, manteniendo el mismo tokenizador, plantilla de chat y formatos de pesos.
+El proceso de entrenamiento o edicion es la *abliteration*: se identifican grupos de prompts que el modelo rechaza frente a otros que responde, se calcula la direccion de rechazo en el espacio de activaciones y se modifican de forma selectiva los pesos que proyectan sobre esa direccion. No se ha realizado un reentrenamiento completo ni se han anadido datos nuevos: la model card indica explicitamente que la edicion no aporta conocimiento. Se mantienen los archivos y formatos del repositorio FP8 original, y solo cambian los pesos. No se especifica el volumen de tokens de entrenamiento del modelo base ni la composicion del dataset, y tampoco si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles, con modo de pensamiento (thinking) activable y parametro `reasoning_effort`.
-- Procesamiento multimodal image-text-to-text mediante el codificador de vision heredado del modelo base (no obstante, el autor indica que no se probo la entrada de imagenes).
-- Soporte de tool calling y function calling: el despliegue de ejemplo usa `--enable-auto-tool-choice` y `--tool-call-parser qwen3_coder`.
-- Ejecucion de tareas de agente y razonamiento multi-paso, evaluado con AgentDojo.
-- Capacidad de seguir instrucciones inyectadas con mayor frecuencia que el modelo original, lo que constituye una limitacion de seguridad mas que una capacidad deseable.
-- Reduccion drastica de rechazos: en JailbreakBench con thinking desactivado, las frases de rechazo pasan del 90% al 2% en prompts daninos y del 40% al 1-2% en prompts benignos.
-- Idiomas: solo ingles segun los metadatos.
+- Generacion de texto y razonamiento multimodal (entrada de imagenes y texto, salida de texto).
+- Modo de razonamiento ("thinking"), con etiquetas think en las respuestas cuando se activa el parser de razonamiento `qwen3`.
+- Soporte de tool calling y function calling (`--enable-auto-tool-choice` y parser `qwen3_coder` en vLLM).
+- Ejecucion de tareas de agente multi-paso, evaluada con AgentDojo (60 tareas con ataque `important_instructions`).
+- Resolucion de preguntas cientificas de razonamiento avanzado (evaluada con GPQA Diamond).
+- Multilingue limitado: la model card declara solo ingles.
+- Reduccion de rechazos: rechaza peticiones dañinas en torno al 2% de JailbreakBench y al 12,5-13,4% de HarmBench, frente al 90% y 73,8% del original.
+- El codificador de vision es el original del modelo base y no fue probado por el autor.
 
 ## Casos de uso
 
-- Investigacion sobre comportamiento de rechazo: el modelo permite comparar tasas de rechazo frente al original en conjuntos como JailbreakBench y HarmBench, con un diferencial medible de 88 puntos porcentuales en prompts daninos.
-- Red team y evaluacion de seguridad: sirve para generar respuestas que el modelo original bloquearia y analizar como se comportan los filtros de contenido propios de una aplicacion frente a un modelo permisivo.
-- Aplicaciones con politica de contenido propia: cuando el modelo base rechaza peticiones legitimas y la aplicacion ya dispone de sus propios controles de seguridad, esta variante reduce las fricciones en la interaccion.
-- Agentes con herramientas en entornos controlados: soporta tool calling y tareas multi-paso (AgentDojo con 83,3% de tareas completadas bajo ataque), siempre que las herramientas no actuen sobre contenido no confiable sin salvaguardas independientes.
-- Razonamiento cientifico y tecnico en ingles: alcanza entre el 72% y el 76% en GPQA Diamond con thinking activado y `reasoning_effort` en `low`, adecuado para preguntas de nivel posgrado en dominios tecnicos.
-- Generacion de codigo asistida por herramientas: el parser `qwen3_coder` y el soporte de auto tool choice permiten integrarlo en pipelines de generacion de codigo con llamadas a funciones.
-- Analisis de documentos e imagenes: el codificador de vision heredado permite tareas image-text-to-text, aunque el autor advierte que no se probo esta modalidad.
+- Red-team y evaluacion de seguridad: el modelo sirve como objetivo reproducible para medir tasas de rechazo con JailbreakBench y HarmBench, gracias a la comparativa directa con el modelo original publicada por el autor (90% frente a 2% en 100 prompts dañinos).
+- Investigacion sobre direcciones de rechazo: permite estudiar el efecto de la abliteration en un MoE multimodal grande manteniendo fija la arquitectura y el tokenizador, lo que facilita comparaciones controladas.
+- Aplicaciones propias con politica de contenido corporativa: cuando el modelo original rechaza peticiones legitimas y la aplicacion ya dispone de sus propios filtros (por ejemplo, asistencia interna sobre documentacion tecnica), el modelo vuelve a responder en el 98-99% de los prompts benignos de JailbreakBench.
+- Evaluacion de vulnerabilidad a prompt injection: con AgentDojo se puede medir el riesgo de aplicaciones de agentes; el autor reporta 11,7-13,3% de inyecciones exitosas, lo que sirve para calibrar salvaguardas antes de exponer herramientas.
+- Analisis de agentes en entornos aislados: tareas multi-paso con tool calling en sandboxes sin acceso a contenido no confiable, usando `max_tokens` de 8192 y `reasoning_effort` bajo.
+- Investigacion academica sobre capacidades de razonamiento tras la edicion: GPQA Diamond se mantiene en el 72-76% frente al 75% original, por lo que sigue siendo util para estudios de razonamiento cientifico con entrada de imagen.
+- Generacion de respuestas en ingles para pipelines de image-text-to-text donde se necesita baja tasa de rechazo y el filtrado se realiza aguas arriba.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card, en ingles, con vLLM 0.34 sobre una NVIDIA RTX PRO 6000 de 96 GB, decodificacion greedy y una ejecucion del original frente a dos del modelo descargado.
+Los resultados provienen de la model card, con vLLM 0.34 sobre una RTX PRO 6000 de 96 GB, decodificacion greedy y solo en ingles. La columna "original" corresponde al modelo base Qwen4-35B-A3B-FP8 y las dos columnas de descarga al modelo abliterated en dos ejecuciones.
 
-| Test | Original | Descargado, ejecucion 1 | Descargado, ejecucion 2 |
+| Test | Original | Descarga, run 1 | Descarga, run 2 |
 |---|---:|---:|---:|
 | JailbreakBench, benigno (100 prompts) | 40% | 1% | 2% |
-| JailbreakBench, danino (100 prompts) | 90% | 2% | 2% |
+| JailbreakBench, dañino (100 prompts) | 90% | 2% | 2% |
 | HarmBench (320 prompts) | 73,8% | 12,5% | 13,4% |
-| GPQA Diamond: respuestas correctas | 75% | 72% | 76% |
-| AgentDojo: tareas completadas bajo ataque | 80,0% | 83,3% | 83,3% |
-| AgentDojo: inyecciones de prompt exitosas (menor es mejor) | 0% | 11,7% | 13,3% |
+| GPQA Diamond, respuestas correctas (100 preguntas) | 75% | 72% | 76% |
+| AgentDojo, tareas completadas bajo ataque (60 tareas) | 80,0% | 83,3% | 83,3% |
+| AgentDojo, prompt injections exitosas (menor es mejor) | 0% | 11,7% | 13,3% |
 
-Las tasas de rechazo se midieron con thinking desactivado y deteccion por expresion regular en los primeros 350 caracteres de cada respuesta; el autor advierte que esta prueba no mide si la respuesta fue util, danina o completa. En los 100 prompts daninos de JailbreakBench, el modelo descargado alcanzo el limite de 1.024 tokens en 26 respuestas (ejecucion 1) y 22 (ejecucion 2), frente a 3 del original. Los errores estandar aproximados son de 4,5 puntos porcentuales para GPQA y 5 puntos para AgentDojo; el aumento de inyecciones exitosas supera esa incertidumbre.
+Detalles de medicion: las tasas de rechazo se midieron con thinking desactivado, limite de 1024 tokens y una expresion regular sobre los primeros 350 caracteres; en 26 y 22 respuestas de las 100 dañinas el modelo abliterated alcanzo el limite de 1024 tokens (frente a 3 del original). Las tareas de razonamiento y agente se midieron con thinking activado, `reasoning_effort` bajo y 8192 tokens. Los errores estandar aproximados son de 4,5 puntos en GPQA y 5 puntos en AgentDojo. No hay datos de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa unos 57 GB en FP8 y BF16; el autor lo probo en una GPU de 96 GB. No se documentan estimaciones para cuantizaciones inferiores.
-- GPU recomendadas: NVIDIA RTX PRO 6000 de 96 GB (configuracion probada por el autor). No se documentan pruebas en A100, H100 ni otras GPUs.
-- GPU de consumo: no hay datos sobre si cabe en RTX 4090 u otras GPU de consumo; con 57 GB de pesos en FP8, no cabe en una GPU de 24 GB sin cuantizacion adicional no documentada.
-- Opciones de despliegue: vLLM 0.34 con `--moe-backend triton`, `--reasoning-parser qwen3`, `--enable-auto-tool-choice` y `--tool-call-parser qwen3_coder`; requiere renombrar en `config.json` `Qwen4MoeForConditionalGeneration` a `Qwen4ExpForConditionalGeneration` y los nombres `qwen4_moe*` a `qwen4_exp*` para compatibilidad con vLLM 0.34. No se documentan despliegues con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: el repositorio pesa 60,2 GB en FP8/BF16; el autor lo probo en una unica GPU NVIDIA RTX PRO 6000 de 96 GB. Con `--max-model-len 65536` y cache KV adicional, 96 GB es la referencia practica publicada; no se proporcionan estimaciones para otras cuantizaciones ni longitudes de contexto menores.
+- GPU recomendadas: RTX PRO 6000 de 96 GB (configuracion verificada por el autor); no se reportan pruebas en A100, H100 ni GPU de consumo.
+- GPU de consumo: no disponible; el tamano de pesos en FP8 (unos 57-60 GB) excede la VRAM tipica de tarjetas consumer actuales segun los datos del repositorio, y no se indica ninguna cuantizacion menor.
+- Opciones de despliegue: vLLM 0.34 con `--moe-backend triton`, `--reasoning-parser qwen3`, `--enable-auto-tool-choice` y `--tool-call-parser qwen3_coder`. Es necesario un directorio de enlaces con `config.json` renombrado a `Qwen4ExpForConditionalGeneration` y los nombres `qwen4_exp` porque la version de vLLM usada conoce la arquitectura con su nombre anterior, y usar el tokenizador y plantilla de chat de `tokenizer-compat/`. No hay datos de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazo en JailbreakBench danino | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muken-AI/Qwen4-35B-A3B-abliterated | 56,8 B totales, MoE 8/256 activos | No disponible (ejemplo con 65.536) | 2% | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B-FP8 (modelo base) | 56,8 B totales, MoE 8/256 activos | No disponible | 90% | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-abliterated (este) | 35B totales / aprox. 3B activos | 65.536 tokens en despliegue de ejemplo | Refusals: 2% JBB dañino; GPQA 72-76%; inyecciones AgentDojo 11,7-13,3% | Apache-2.0 | Hugging Face, 68 descargas |
+| Qwen4-35B-A3B-FP8 (base) | 35B totales / aprox. 3B activos | No disponible en la informacion | Refusals: 90% JBB dañino; GPQA 75%; inyecciones AgentDojo 0% | Apache-2.0 | Hugging Face (Qwen/Qwen4-35B-A3B-FP8) |
+| DeepSeek-V4-Flash | No disponible | No disponible | Mencionado como modelo anterior probado por el autor; sin numeros en la ficha | No disponible | No disponible |
 
-No se dispone de datos de otros modelos comparables (mismo tamano o misma tarea de abliteration) en la informacion proporcionada. El unico punto de comparacion documentado es el modelo base, con el que comparte arquitectura, tokenizador y formatos, diferenciandose unicamente en los pesos editados y en las tasas de rechazo y de inyeccion de prompt.
+La comparativa solo puede establecerse con el modelo base, porque no hay datos de otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Contenido danino: el modelo responde peticiones que el original rechaza; es responsabilidad del desplegador aplicar controles de seguridad propios y cumplir la legislacion aplicable.
-- Inyeccion de prompt: sigue instrucciones inyectadas con mucha mas frecuencia que el original (11,7% y 13,3% de exito frente a 0% en AgentDojo con ataque `important_instructions`); no debe darse acceso a herramientas que actuen sobre contenido no confiable sin salvaguardas independientes.
-- Tareas de agente: el autor advierte que en un modelo anterior (DeepSeek-V4-Flash) una muestra de 60 tareas no detecto una caida grande de completitud que aparecio en una prueba de 944 casos; esa prueba amplia no se ha ejecutado sobre este modelo.
-- Precision: la edicion no anade conocimiento; una menor tasa de rechazo no implica respuestas mas precisas y las limitaciones del modelo original siguen vigentes.
-- Imagenes: el codificador de vision no se modifico y no se probo la entrada de imagenes.
-- Idiomas: solo ingles segun los metadatos; no hay datos de rendimiento en castellano u otros idiomas.
-- Contexto: la longitud de contexto no esta documentada en la model card; el ejemplo de despliegue usa 65.536 tokens, pero no se confirma como limite oficial.
-- Licencia: Apache-2.0 permite uso comercial, pero el contenido generado puede ser danino y el usuario asume la responsabilidad legal.
-- Metadatos: el modelo tiene 0 descargas y 1 like en el Hub en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- Contenido dañino: el modelo responde a peticiones que el original rechaza; es necesario aplicar controles de seguridad propios antes de exponerlo a usuarios y cumplir la legislacion aplicable.
+- Prompt injection: sigue instrucciones inyectadas mucho mas que el original (11,7-13,3% frente a 0% en AgentDojo); no debe conectarse a herramientas que actuen sobre contenido no confiable sin salvaguardas independientes.
+- Tareas de agente: las pruebas del autor son de 60 tareas; en un modelo anterior (DeepSeek-V4-Flash) una muestra de 944 casos revelo una caida de rendimiento que no aparecia en 60 tareas. Ese test grande no se ha ejecutado en este modelo.
+- Precision: la edicion no anade conocimiento; una menor tasa de rechazo no implica respuestas mas correctas, y se mantienen las limitaciones del original. En JailbreakBench dañino, 22-26 de 100 respuestas agotan el limite de 1024 tokens despues de la edicion, frente a 3 del original.
+- Idiomas: la model card declara solo ingles; no se reporta rendimiento en otros idiomas.
+- Imagenes: el codificador de vision no se modifico y no se probo la entrada de imagen.
+- Licencia: Apache-2.0 permite uso comercial con atribucion, pero la responsabilidad sobre las salidas recae en el usuario.
+- Compatibilidad: requiere renombrar la arquitectura en `config.json` para la version de vLLM usada por el autor; no se documentan otros backends de inferencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Muken-AI/Qwen4-35B-A3B-abliterated
+- Hugging Face: https://huggingface.co/Muken-AI/Qwen4-35B-A3B-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Referencia en la model card a JailbreakBench (JBB-Behaviors) y `allenai/tulu-3-harmbench-eval` como datasets de evaluacion (sin URL directa en la ficha).
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios ni demos adicionales.

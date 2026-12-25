@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Qwen3-TTS-12Hz-1.7B-VoiceDesign es la variante de síntesis de voz (text-to-speech) de la familia Qwen3-TTS, un modelo de 1,7B parámetros desarrollado por el equipo Qwen de Alibaba. Con un muestreo interno de 12 Hz y una arquitectura específica para generación condicional de audio, el modelo convierte texto en voz y permite diseñar el timbre de la voz resultante (VoiceDesign).
+Qwen3-TTS-12Hz-1.7B-VoiceDesign es un modelo de síntesis de voz (text-to-speech) de la familia Qwen3-TTS, desarrollado por Alibaba Qwen y publicado en Hugging Face con licencia Apache 2.0. Este repositorio concreto, `ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF`, no es el modelo original, sino una conversión a formato GGUF con cuantización estática K-Quant realizada por el usuario ggufvault, pensada para ejecución local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El repositorio analizado es una conversión comunitaria a GGUF realizada por ggufvault, que publica los pesos cuantizados en formatos Q8_0, Q6_K, Q5_K_M y Q4_K_M para su ejecución local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. Esto permite desplegar el modelo en GPUs de consumo sin depender de servicios en la nube.
+El modelo base, `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`, emplea la arquitectura `Qwen3TTSForConditionalGeneration` (tipo `qwen3_tts`) y tiene aproximadamente 1,73 mil millones de parámetros en los metadatos del Hub (la model card indica 1,92B). Su nombre sugiere una tasa de muestreo de 12 kHz y una variante orientada al diseño de voces ("VoiceDesign"), es decir, a la generación de voz a partir de una descripción textual del timbre o estilo. Su relevancia actual radica en que permite desplegar TTS en hardware de consumo mediante ficheros de entre 1,20 GB (Q4_K_M) y 1,85 GB (Q8_0).
 
-Su relevancia actual radica en que ofrece TTS de calidad alta con licencia Apache 2.0, un peso reducido (1,2 GB en Q4_K_M) y compatibilidad con ecosistemas de inferencia locales ampliamente usados, lo que facilita integrar síntesis de voz en aplicaciones offline, agentes conversacionales y pipelines de generación de contenido.
+Hay una inconsistencia notable que conviene tener presente: el repositorio está etiquetado y configurado en el Hub como `pipeline: text-generation` y `library_name: transformers`, y la model card incluye formato de prompt ChatML, soporte de *tool calling* y ejemplos de razonamiento y código, que son propios de un modelo de texto, no de un TTS. En ausencia de información adicional, se documentan ambos aspectos: las funcionalidades de TTS que indica el nombre del modelo base y las capacidades de texto que declara explícitamente la model card del repositorio.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3TTSForConditionalGeneration (qwen3_tts), generación condicional para audio |
-| Parámetros totales | 1,92B (metadatos del Hub: 1.733.157.888 pesos) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de llama.cpp usa -c 8192, pero no se documenta como contexto oficial) |
-| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estáticos vía llama.cpp) |
-| Idiomas soportados | no disponible (etiqueta "multilingual" en los tags, sin lista de idiomas) |
+| Arquitectura | Qwen3TTSForConditionalGeneration (`qwen3_tts`); tipo transformer, detalles internos no disponibles |
+| Parámetros totales | 1.733.157.888 (metadatos del Hub); la model card indica 1,92B |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (los ejemplos de llama.cpp usan `-c 8192`, valor de ejemplo, no especificación oficial) |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estática vía llama.cpp) |
+| Idiomas soportados | No disponible (la etiqueta `multilingual` aparece en los tags) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base en safetensors en el repositorio de Qwen) |
+| Formato de pesos | GGUF (además de safetensors en el modelo base) |
 
-Tamaños de archivo por cuantización (según la model card):
+Tamaños de fichero y requisitos mínimos declarados por el autor:
 
-| Cuantización | Tamaño | RAM/VRAM mínima |
-|---|---|---|
-| Q8_0 | 1,85 GB | ~2,5 GB |
-| Q6_K | 1,51 GB | ~2,1 GB |
-| Q5_K_M | 1,35 GB | ~2,0 GB |
-| Q4_K_M | 1,20 GB | ~1,8 GB |
+| Cuantización | Tamaño | RAM/VRAM mínima | Notas del autor |
+|---|---:|---:|---|
+| Q8_0 | 1,85 GB | ~2,5 GB | Calidad muy alta, prácticamente indistinguible de BF16 |
+| Q6_K | 1,51 GB | ~2,1 GB | Calidad muy alta, recomendada |
+| Q5_K_M | 1,35 GB | ~2,0 GB | Calidad alta, equilibrio de memoria, recomendada |
+| Q4_K_M | 1,20 GB | ~1,8 GB | Mejor relación velocidad/calidad (~4,85 bpw), la más popular |
+
+Tamaño total del repositorio: 5,9 GB. Valores por defecto de muestreo de la `generation_config.json` origen: `temperature=0.9`, `top_p=1.0`, `top_k=50`, `repetition_penalty=1.05`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es Qwen3TTSForConditionalGeneration, una implementación de generación condicional orientada a síntesis de voz con una frecuencia de muestreo de 12 Hz, según indica el nombre del modelo. El repositorio cuantizado no documenta detalles sobre el número de capas, la dimensionalidad de atención, el mecanismo de atención ni el tokenizador de audio empleado.
+La arquitectura declarada es `Qwen3TTSForConditionalGeneration`, identificada con el tipo `qwen3_tts` en el ecosistema llama.cpp. Se trata presumiblemente de un transformer autorregresivo adaptado a la generación de tokens de audio para TTS, con una tasa de 12 kHz según el nombre del modelo; sin embargo, no se dispone de detalles sobre el número de capas, dimensión oculta, mecanismo de atención, códec o vocoder, ni sobre si incorpora innovaciones como atención lineal o decodificación especulativa.
 
-Tampoco se especifican en la información disponible el volumen de datos de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card del repositorio GGUF únicamente recoge los valores por defecto de generación del modelo original: temperature 0.9, top_p 1.0, top_k 50 y repetition_penalty 1.05. No se describen innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+Tampoco hay información disponible sobre los datos de entrenamiento: número de tokens, composición del corpus, idiomas de entrenamiento, ni si se aplicó RLHF, DPO o algún ajuste posterior. Lo único documentado en este repositorio es el proceso de cuantización: conversión a GGUF mediante K-Quant estática con llama.cpp, generando los cuatro niveles Q8_0, Q6_K, Q5_K_M y Q4_K_M a partir de los pesos originales de `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign`. La model card advierte que los ficheros grandes pueden estar divididos en shards `00001-of-0000N.gguf` y que solo debe pasarse el primer shard a llama.cpp, Ollama o LM Studio.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto de entrada, con muestreo de audio a 12 Hz.
-- Diseño de voz (VoiceDesign): la variante permite definir o condicionar el timbre de la voz generada.
-- Soporte multilingüe según la etiqueta "multilingual" del repositorio, aunque no se detalla la lista de idiomas.
-- Compatibilidad con el formato de prompt ChatML, con tokens de parada `<|im_end|>` y `<|im_start|>`.
-- Soporte de tool calling / function calling según la plantilla de prompt documentada (bloque `<tools>` y `<tool_call>`).
-- Ejecución local en llama.cpp, Ollama, LM Studio, Jan, KoboldCpp y Open WebUI.
-- Etiquetas think: no se mencionan en la información disponible.
-- Capacidades de visión o audio de entrada: no disponibles.
+- Síntesis de voz (text-to-speech) orientada al diseño de voces: según el nombre del modelo base, genera audio a partir de texto y, presumiblemente, de descripciones de estilo de voz. No se detalla el uso concreto de las etiquetas de diseño de voz.
+- Generación de texto genérica: el repositorio está configurado como `text-generation` y la model card muestra ejemplos de prompts de texto en formato ChatML.
+- Razonamiento y código: la model card cita "razonamiento y coding retention" al describir los niveles de cuantización, aunque no aporta datos medidos.
+- Soporte de tool calling / function calling: la model card documenta el formato de prompt con bloque `<tools>` y respuesta `<tool_call>`, con el esquema JSON de herramientas en el mensaje de sistema.
+- Multi-turno y agentes: al usar ChatML con roles `system`/`user`/`assistant` y tokens de parada `<|im_end|>` y `<|im_start|>`, admite conversaciones multi-turno; no hay documentación específica de razonamiento multi-paso.
+- Multilingüe: etiqueta `multilingual` en los tags, sin lista de idiomas confirmada.
+- Modo thinking: no se menciona en la información disponible.
+- Visión o audio de entrada: no disponible (solo se documenta salida de audio TTS).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede convertir las respuestas de un chatbot en voz sintética para IVR o asistencia telefónica, con la ventaja de ejecutarse en local y evitar el envío de datos a servicios externos.
-- Generación de audiolibros y narración de contenidos: la variante VoiceDesign permite ajustar el timbre de la voz para distintos personajes o estilos narrativos, y el tamaño reducido (1,2 GB en Q4_K_M) facilita el procesado por lotes en una sola GPU.
-- Accesibilidad y lectura de textos: integración en aplicaciones que leen en voz alta documentos, correos o notificaciones para usuarios con discapacidad visual, usando llama.cpp u Ollama como backend local.
-- Integración en agentes conversacionales: al soportar tool calling y ChatML, el modelo puede formar parte de un pipeline de agente que decide acciones y verbaliza las respuestas al usuario.
-- Creación de contenido para vídeo y podcast: generación de locuciones para prototipos, demos o piezas de audio en producción, con control del estilo de voz mediante VoiceDesign.
-- Sistemas embebidos y edge computing: al caber en ~1,8 GB de VRAM/RAM, puede desplegarse en mini-PC, portátiles con GPU de consumo o dispositivos con aceleración moderada para aplicaciones de voz offline.
-- Pruebas de integración continua de pipelines de audio: usar el modelo en tests automatizados que verifican la generación de voz en flujos de CI/CD, aprovechando su formato GGUF y su compatibilidad con llama-server.
+- Generación de voz local en aplicaciones de escritorio: usar el fichero Q4_K_M (1,20 GB) con Ollama o LM Studio para convertir texto en audio sin depender de servicios en la nube, con requisitos de memoria de unos 1,8 GB.
+- Audiolibros y narración con estilos de voz diferenciados: el sufijo "VoiceDesign" sugiere la posibilidad de controlar el timbre mediante descripción textual, lo que permitiría generar voces distintas por personaje desde un único modelo de 1,7B.
+- Integración en pipelines de preproducción de audio para vídeo o pódcasts: cuantizaciones Q6_K o Q8_0 (1,51–1,85 GB) ofrecen calidad máxima para lotes offline en una GPU de consumo.
+- Asistentes de voz embebidos en dispositivos con recursos limitados: el nivel Q4_K_M, con 1,20 GB de pesos y mínimos de ~1,8 GB, encaja en mini-PC, Raspberry Pi 5 con 8 GB o portátiles sin GPU dedicada.
+- Servidores compatibles con OpenAI mediante llama-server: el flag `--port 8080` y la etiqueta `endpoints_compatible` permiten exponer el modelo como API HTTP y conectarlo a clientes que hablen el protocolo OpenAI.
+- Pruebas de prototipado con tool calling en texto: si se confirma el comportamiento de texto, el formato ChatML con `<tools>` y `<tool_call>` sirve para experimentar con agentes sencillos que invocan funciones definidas por JSON.
+- Evaluación comparativa de cuantizaciones para TTS: el repositorio incluye los cuatro niveles K-Quant, útil para medir la degradación perceptual de Q4_K_M frente a Q8_0 en un mismo corpus de frases.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo ofrece valoraciones cualitativas del autor sobre la retención de calidad ("prácticamente indistinguible de BF16", "near-perfect reasoning & coding retention"), sin métricas objetivas como MMLU, HumanEval, GSM8K ni métricas de TTS como MOS, WER o RTF.
 
 ## Requisitos de hardware
 
-- VRAM/RAM mínima estimada según la model card: ~1,8 GB con Q4_K_M, ~2,0 GB con Q5_K_M, ~2,1 GB con Q6_K y ~2,5 GB con Q8_0.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible; por el tamaño, cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores, y en GPUs de datacenter (A100, H100) con holgura.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~2 GB de VRAM libre para Q4_K_M; también puede ejecutarse en CPU con suficiente RAM.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server, llama serve), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- El repositorio ocupa 5,9 GB en total, incluyendo todas las cuantizaciones.
+- VRAM/RAM mínima para inferencia según el autor: ~2,5 GB con Q8_0, ~2,1 GB con Q6_K, ~2,0 GB con Q5_K_M y ~1,8 GB con Q4_K_M.
+- Cabe en GPU de consumo: cualquier GPU con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090) puede cargar los cuatro niveles; con Q4_K_M basta una GPU de 2 GB de VRAM si se permite un pequeño desbordamiento a RAM del sistema.
+- GPU de datacenter: A100, H100 o L40S son innecesarias por tamaño, pero permiten paralelizar muchas solicitudes concurrentes si el servidor lo soporta.
+- Despliegue: llama.cpp (CLI y `llama serve`), Ollama (`ollama run hf.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF:Q4_K_M`), LM Studio, Jan, KoboldCpp y Open WebUI. No se menciona compatibilidad con vLLM ni TGI.
+- Opciones de aceleración: `-ngl 99` para descargar todas las capas en GPU y `-fa auto` para atención Flash en los ejemplos del autor.
+- Latencia y throughput: no disponibles. En TTS, la tasa de 12 kHz del nombre del modelo sugiere audio de menor calidad que 24 kHz, pero no hay mediciones de tiempo real (RTF) publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-TTS-12Hz-1.7B-VoiceDesign (GGUF, ggufvault) | 1,92B | no disponible | Apache 2.0 | GGUF | Hugging Face |
-| Modelos TTS comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-TTS-12Hz-1.7B-VoiceDesign (GGUF, este repo) | 1,73B (1,92B según model card) | No disponible | Sin benchmarks; valoraciones cualitativas del autor | Apache 2.0 | GGUF en Hugging Face; llama.cpp, Ollama, LM Studio |
+| Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign (original) | 1,73B | No disponible | No disponible | Apache 2.0 | Pesos originales en Hugging Face |
+| Otros modelos TTS de ~1–2B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre modelos comparables de la misma categoría (TTS de tamaño similar) en el material proporcionado, por lo que la comparativa se limita al propio modelo base y sus cuantizaciones.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al ser un modelo TTS, pueden aparecer sesgos de acento, género o estilo en las voces generadas.
-- Riesgo de alucinación: no aplica en el sentido habitual de texto, pero la síntesis puede producir artefactos, pronunciaciones incorrectas o prosodia anómala en entradas fuera de distribución.
-- Limitaciones de contexto o idioma: la lista de idiomas soportados no está disponible; la etiqueta "multilingual" no garantiza cobertura uniforme. La longitud de contexto oficial no se documenta.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; no se identifican restricciones adicionales en la información disponible.
-- Caveats para producción: el repositorio es una cuantización comunitaria (ggufvault), no oficial de Qwen; la calidad puede degradarse respecto al modelo base en BF16, especialmente en Q4_K_M. El pipeline declarado en el Hub es "text-generation", lo que puede confundir a herramientas que esperan un modelo de texto; conviene verificar la integración real de audio en el runtime elegido.
-- Los valores de sampling por defecto (temperature 0.9, top_p 1.0, top_k 50, repetition_penalty 1.05) deben respetarse para reproducir el comportamiento esperado.
-- No se documentan requisitos de hardware oficiales ni latencias medidas; las cifras de VRAM son estimaciones de la model card.
+- Inconsistencia de metadatos: el repositorio se publica con `pipeline: text-generation` y capacidades de chat, tool calling y código, mientras que el nombre del modelo base indica un sistema TTS. Conviene verificar con pruebas propias qué hace realmente el GGUF antes de integrarlo en producción.
+- Riesgo de alucinación y artefactos: como cualquier modelo generativo de audio o texto, puede producir salidas incorrectas, voces inestables o texto inventado; sin benchmarks ni métricas de calidad no se puede acotar el riesgo.
+- Idiomas: solo existe la etiqueta `multilingual`; no se especifica qué idiomas están soportados ni su calidad relativa.
+- Longitud de contexto: no documentada; los ejemplos de llama.cpp usan 8192 tokens como valor de lanzamiento, no como límite oficial.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero exige conservar avisos de copyright y licencia; el modelo base es de Alibaba Qwen, por lo que conviene revisar también las condiciones del repositorio original.
+- Cuantización: las pérdidas de calidad de Q4_K_M y Q5_K_M no han sido medidas objetivamente en TTS; para producción sensible al timbre, usar Q6_K o Q8_0.
+- Ficheros divididos: si los pesos se distribuyen en shards, hay que descargar todos y pasar solo el primero al runtime.
+- Sin información de entrenamiento: no se conocen sesgos de datos, composición del corpus ni procedencia de las voces, lo que dificulta evaluar sesgos o problemas de derechos sobre las voces generadas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
+- Fichero Q8_0: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/blob/main/Qwen3-TTS-12Hz-1.7B-VoiceDesign-Q8_0.gguf
+- Fichero Q6_K: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/blob/main/Qwen3-TTS-12Hz-1.7B-VoiceDesign-Q6_K.gguf
+- Fichero Q5_K_M: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/blob/main/Qwen3-TTS-12Hz-1.7B-VoiceDesign-Q5_K_M.gguf
+- Fichero Q4_K_M: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/resolve/main/Qwen3-TTS-12Hz-1.7B-VoiceDesign-Q4_K_M.gguf
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Archivo Q4_K_M: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/resolve/main/Qwen3-TTS-12Hz-1.7B-VoiceDesign-Q4_K_M.gguf
-- Archivo Q5_K_M: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/resolve/main/Qwen3-TTS-12Hz-1.7B-VoiceDesign-Q5_K_M.gguf
-- Archivo Q6_K: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/resolve/main/Qwen3-TTS-12Hz-1.7B-VoiceDesign-Q6_K.gguf
-- Archivo Q8_0: https://huggingface.co/ggufvault/Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/resolve/main/Qwen3-TTS-12Hz-1.7B-VoiceDesign-Q8_0.gguf

@@ -2,108 +2,113 @@
 
 ## Resumen
 
-Hy4-flash-1.9bit-Metal es una cuantizacion post-entrenamiento del modelo Hy4-flash de Tencent, un mixture-of-experts (MoE) de 512 expertos, publicada por el usuario fql en Hugging Face. El objetivo es reducir el peso del modelo de 311 GB (en 16 bits, solo el modelo de lenguaje) a 39,7 GB de pesos cuantizados, permitiendo su ejecucion en GPUs de Apple Silicon mediante kernels de Metal escritos a medida. La cuantizacion emplea codigos trellis con tail-biting sobre teselas de 16 x 16, con realimentacion de error de segundo momento, escalas por fila y por columna y una transformada de Hadamard en un lado de la proyeccion `down`.
+Hy4-flash-1.9bit-Metal es una cuantizacion posterior al entrenamiento del modelo Hy4-flash de Tencent, un mixture-of-experts (MoE) de 512 expertos y aproximadamente 155.000 millones de parametros en su parte de lenguaje (148,6 B en expertos enrutados mas 6,5 B de trunk y cabeza de salida). El trabajo, publicado por el usuario fql, comprime los pesos a una media de 1,89 bits por peso y deja el modelo en 40,0 GB, frente a los 311 GB del checkpoint en BF16.
 
-El modelo base es un MoE de 512 expertos orientado a generacion de texto, con modo de razonamiento ("thinking") y capacidades de tool calling y agentes. La cuantizacion es agresiva: los expertos enrutados promedian 1,88 bits por peso (entre 1 y 4 bits por panel de 16 neuronas), mientras que el trunk y la cabeza de salida promedian 4,1 bits. Se eliminaron 841 de los 20.992 expertos y se estrecharon 4.027.
+La relevancia tecnica esta en el esquema de cuantizacion: codigos de trellis con cierre de cola (*tail-biting*) sobre mosaicos de 16 x 16, realimentacion de error de segundo momento, escalas por fila y por columna y una transformada de Hadamard en un lado de la proyeccion `down`. Los codigos se disenaron junto con kernels de Metal para que una multiplicacion produzca hasta cuatro pesos sin tablas de consulta, lo que permite ejecutar el modelo en Macs con Apple silicon y 48 GB de memoria.
 
-Es relevante porque demuestra una via de compresion extrema (por debajo de 2 bits por peso en los expertos) disenada conjuntamente con kernels de Metal, algo poco comun en el ecosistema abierto. La advertencia principal es que el formato no es GGUF, MLX ni un checkpoint de Transformers, y en el momento de la subida ningun motor publico lo cargaba: solo existe una especificacion (`FORMAT.md`) y un decodificador de referencia en Python y NumPy (`hy4_decode.py`).
+El repositorio ocupa 206,1 GB porque incluye ademas 126,7 GB de tablas de busqueda de n-gramas (`engram/`) que se mantienen sin cuantizar y que el motor lee directamente desde el SSD. El formato no es GGUF, MLX ni un checkpoint de Transformers: requiere el motor `hy4_engine` del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE) de 512 expertos, transformer (modelo base Hy4-flash) |
-| Parametros totales | No disponible en la informacion proporcionada (se citan 148,6 B en expertos enrutados y 6,4 B en trunk y cabeza de salida) |
+| Arquitectura | Mezcla de expertos (MoE) con 512 expertos enrutados, trunk transformer, drafter (decodificacion especulativa), modulo de vision y tablas de busqueda de n-gramas (engram) |
+| Parametros totales | No disponible en la informacion proporcionada; la parte de lenguaje suma 148,6 B (expertos) + 6,5 B (trunk y cabeza) + pesos pequenos |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Trellis-coded quantization con tail-biting, 1,88 bits/peso de media en expertos (1 a 4 bits por panel de 16 neuronas), 4,1 bits/peso de media en trunk y cabeza (3 a 6 bits), 4 a 16 bits en embedding, drafter, vision y tensores pequenos |
+| Longitud de contexto | No disponible (la model card menciona prompts de mas de 2048 tokens al describir un bug corregido del motor) |
+| Tipos de cuantizacion | 1,89 bits/param de media en expertos (rango 1 a 4,5, una tasa por experto); 4,2 bits/param en trunk y cabeza (rango 2,5 a 6); 4 a 16 bits en embedding, drafter, vision y tensores pequenos; codigos trellis tail-biting con feedback de error de segundo momento |
 | Idiomas soportados | No disponible |
-| Licencia | Tencent Hy License, Version 1.0 (con terminos adicionales para servicios comerciales grandes, seccion 10) |
-| Formato de pesos | Formato propietario `pack/` (no GGUF, no MLX, no safetensors de Transformers); especificacion en `FORMAT.md` y decodificador de referencia `hy4_decode.py` |
+| Licencia | Tencent Hy License, Version 1.0 (con terminos adicionales en la seccion 10 para servicios comerciales a gran escala) |
+| Formato de pesos | Formato propio `pack/` (no GGUF, no MLX, no safetensors de Transformers) + `engram/` en safetensors (identicos a los cuatro primeros shards de tencent/Hy4-flash-FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy4-flash es un MoE de 512 expertos. La cuantizacion se aplica sobre el checkpoint BF16 sin entrenamiento ni destilacion adicional: es una cuantizacion post-entrenamiento pura. Los codigos trellis con tail-biting se aplican sobre teselas de 16 x 16, con realimentacion de error de segundo momento, escalas por fila y por columna, y una transformada de Hadamard en un lado de la proyeccion `down`. El codigo se diseno junto con los kernels de Metal de forma que una multiplicacion produce cuatro pesos y no se usan tablas de busqueda (lookup tables).
+El modelo hereda de `tencent/Hy4-flash` una arquitectura MoE de 512 expertos enrutados. La cuantizacion se aplica a los expertos enrutados, al trunk, a la cabeza de salida, al embedding, al drafter de decodificacion especulativa y al modulo de vision, mientras que las cuatro tablas de busqueda de n-gramas del modulo engram se conservan sin cambios. El esquema emplea codigos trellis tail-biting sobre mosaicos de 16 x 16 con realimentacion de error de segundo momento, escalas por fila y por columna y una transformada de Hadamard en uno de los lados de la matriz `down`. Con hasta 3 bits, un paso del codigo produce cuatro pesos; con 3,25 a 4,5 bits produce dos; y con 5 y 6 bits produce uno. No hay tablas de consulta: los codigos estan disenados para que un kernel de Metal calcule directamente sobre ellos.
 
-La estructura del repositorio separa los pesos cuantizados (`pack/`, 39,7 GB) de las cuatro tablas de busqueda de n-gramas del modelo (`engram/`, 126,7 GB, sin modificar, que el motor lee desde el SSD) y del tokenizador, plantilla de chat y configuracion (`tokenizer/`, 9 MB). Ademas del modelo principal, el paquete incluye un drafter (para decodificacion especulativa) y pesos de vision. Durante la cuantizacion se eliminaron 841 de los 20.992 expertos y se estrecharon 4.027. La tecnica se apoya en QTIP, QuIP#, GPTQ y EXL3, y algunos codigos de expertos y del trunk usan constantes de Sushi (licencia MIT).
+No es un entrenamiento ni una destilacion: los pesos se codifican directamente desde el checkpoint en BF16. Del total de 20.992 expertos, se eliminaron 1.163 y se estrecharon 9.363. El texto de calibracion cubre razonamiento, contexto largo, codigo, tareas de agente, chat y otros idiomas, y la mayoria de las respuestas fueron generadas por el propio modelo en BF16. Las estadisticas de expertos incluyen tambien un conjunto anterior de 600 preguntas single-turn de BFCL, que quedan excluidas del resultado de BFCL single-turn reportado.
 
 ## Capacidades
 
-- Generacion de texto en modo estandar y en modo de razonamiento ("thinking"), con etiquetas think en el prompt.
-- Razonamiento de varios pasos y resolucion de problemas complejos (evaluado en GPQA Diamond y LiveCodeBench).
-- Generacion y edicion de codigo, con buen rendimiento en LiveCodeBench v6 y DeepSWE.
-- Tool calling y function calling, evaluado en BFCL en sus variantes single-turn, multi-turn y memory.
-- Comportamiento de agente y automatizacion (evaluado en AutomationBench).
-- Seguimiento de instrucciones (IFBench), con una diferencia notable entre modo thinking y modo sin thinking.
-- Capacidades de vision (el paquete incluye pesos de vision cuantizados a 4-16 bits).
-- Decodificacion especulativa mediante un drafter incluido en el paquete.
-- Contexto largo (evaluado en LongBench v2); la longitud exacta de contexto no esta disponible.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto y razonamiento en modo con y sin *thinking* (la model card muestra puntuacion distinta para IFBench en ambos modos).
+- Programacion y resolucion de tareas de software (DeepSWE, LiveCodeBench).
+- Razonamiento cientifico de nivel avanzado (GPQA Diamond).
+- Comprension de contexto largo (LongBench v2).
+- Llamada a funciones y uso de herramientas, incluido BFCL en sus variantes single-turn, multi-turn y de memoria.
+- Tareas de agente multi-paso y automatizacion (AutomationBench).
+- Vision: el paquete incluye el modulo de vision cuantizado entre 4 y 16 bits.
+- Decodificacion especulativa mediante un drafter propio empaquetado en `pack/`.
+- Multilingue: el texto de calibracion incluye otros idiomas, pero no se detallan los idiomas soportados.
 
 ## Casos de uso
 
-- Asistente de programacion en local sobre Mac con Apple Silicon: el modelo cabe en 39,7 GB de pesos cuantizados, por lo que puede ejecutarse en equipos con memoria unificada de 64 GB o superior, ofreciendo generacion de codigo y razonamiento sin depender de la nube.
-- Automatizacion de flujos de trabajo con agentes: su soporte de tool calling (BFCL single-turn 75,0; multi-turn 58,3; memory 83,0) permite encadenar llamadas a APIs y herramientas en tareas de automatizacion, aunque AutomationBench baja respecto al FP8 (46,8 frente a 50,3).
-- Razonamiento tecnico y cientifico: GPQA Diamond al 90,6% lo hace adecuado para preguntas de dominio experto en un entorno local, con la ventaja de privacidad al no salir los datos del equipo.
-- Analisis de documentos largos: LongBench v2 al 63,4% indica capacidad para tareas de comprension sobre contextos extensos, util en revision de codigo o analisis de informes.
-- Investigacion en cuantizacion extrema: el repositorio incluye `FORMAT.md` y `hy4_decode.py`, lo que lo convierte en material de referencia para estudiar cuantizacion trellis por debajo de 2 bits y su implementacion en Metal.
-- Evaluacion de decodificacion especulativa: al incluir un drafter cuantizado, sirve para medir el impacto de la decodificacion especulativa en modelos MoE comprimidos.
-- Prototipado de inferencia en Metal: util para desarrolladores que quieran implementar motores de inferencia para Apple Silicon partiendo de la especificacion del formato.
+- Asistentes de codigo en local: el modelo mantiene resultados de LiveCodeBench v6 en torno al 69 % con solo 40 GB de pesos, lo que permite un asistente de generacion y edicion de codigo sobre un portatil con Apple silicon y 48 GB de RAM, sin depender de la nube.
+- Automatizacion de tareas de ingenieria (agentes): los resultados de DeepSWE 1.1 (61,9 %) y AutomationBench (51,2 %) lo hacen adecuado para pipelines de agente que ejecutan comandos, editan repositorios y validan cambios de forma iterativa.
+- Integracion con herramientas y APIs: BFCL single-turn 75,1, multi-turn 58,4 y memoria 83,2 permiten construir agentes que seleccionan funciones y mantienen estado de llamadas en conversaciones encadenadas.
+- Analisis de documentos y conversaciones largas: LongBench v2 (64,6 %) lo situa como opcion para resumen y preguntas sobre documentos extensos, siempre que el motor admita el contexto necesario.
+- Investigacion cientifica asistida: GPQA Diamond en 91,0 % lo hace util para exploracion de preguntas de nivel de posgrado en fisica, quimica y biologia, como borrador que despues se valida.
+- Despliegue aislado en puestos de trabajo Mac: al ejecutarse completamente en local con Metal, encaja en entornos con requisitos de privacidad donde no se permiten llamadas a modelos externos.
+- Evaluacion y experimentacion con cuantizacion sub-2-bit: el repositorio incluye `FORMAT.md` y `hy4_decode.py`, de modo que sirve como banco de pruebas para investigadores que quieran validar decodificadores o desarrollar kernels propios.
 
 ## Benchmarks y rendimiento
 
-| Benchmark, % correct | FP8 release | Este modelo |
+| Benchmark (% correcto) | FP8 release | Este modelo |
 |---|---|---|
 | DeepSWE 1.1 | 58,0 | 61,9 |
-| AutomationBench | 50,3 | 46,8 |
-| LiveCodeBench v6 | 68,3 | 68,8 |
-| GPQA Diamond | 92,2 | 90,6 |
-| LongBench v2 | 65,6 | 63,4 |
-| IFBench, thinking | 76,4 | 75,8 |
-| IFBench, no thinking | 37,0 | 33,5 |
-| BFCL memory | 83,4 | 83,0 |
-| BFCL multi-turn | 58,6 | 58,3 |
-| BFCL single-turn | 74,5 | 75,0 |
+| AutomationBench | 50,3 | 51,2 |
+| LiveCodeBench v6 | 68,3 | 69,0 |
+| GPQA Diamond | 92,2 | 91,0 |
+| LongBench v2 | 65,6 | 64,6 |
+| IFBench, thinking | 76,5 | 77,8 |
+| IFBench, no thinking | 37,0 | 35,9 |
+| BFCL memory | 83,4 | 83,2 |
+| BFCL multi-turn | 58,6 | 58,4 |
+| BFCL single-turn | 74,5 | 75,1 |
 
-La perdida de calidad respecto a la version FP8 es moderada en la mayoria de tareas (0,3 a 3,5 puntos), con una mejora en DeepSWE 1.1 (+3,9) y LiveCodeBench v6 (+0,5). Las mayores caidas se dan en AutomationBench (-3,5) e IFBench sin thinking (-3,5).
+Notas de metodologia segun la model card: en DeepSWE y AutomationBench se muestra el mejor de tres ejecuciones de este modelo; el FP8 ejecuto DeepSWE dos veces (se muestra la media) y AutomationBench una sola vez. El FP8 liberado usa 311 GB para el modelo de lenguaje, frente a 40,0 GB de pesos en esta version.
 
 ## Requisitos de hardware
 
-- Pesos cuantizados: 39,7 GB en `pack/`. Las tablas de n-gramas (`engram/`) suman 126,7 GB y el motor las lee desde el SSD, por lo que se necesita espacio en disco para el total de 166,4 GB.
-- Memoria: para inferencia en Apple Silicon se requiere memoria unificada suficiente para los 39,7 GB de pesos mas la cache KV y el estado de ejecucion; no se especifica un minimo exacto en la informacion disponible. Un Mac con 64 GB de memoria unificada es el punto de partida razonable; 96 GB o 128 GB dan mas margen.
-- GPU recomendadas: Apple Silicon con soporte Metal (series M). No se proporcionan modelos concretos ni resultados de latencia.
-- GPU consumer NVIDIA: no aplica, ya que los kernels estan disenados para Metal y el formato no es compatible con llama.cpp, vLLM ni TGI.
-- Opciones de despliegue: no hay motor publico que cargue este formato en el momento de la subida. Solo existe el decodificador de referencia `hy4_decode.py` (Python y NumPy), que convierte tensores a punto flotante pero no es un motor de inferencia optimizado.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria: el autor indica un Mac con Apple silicon y 48 GB de memoria como minimo para ejecutar el modelo con `hy4_engine`.
+- Almacenamiento: 40,0 GB para `pack/` y 126,7 GB adicionales para `engram/`; la descarga completa son 167 GB y el repositorio ocupa 206,1 GB. El motor lee las tablas engram desde el SSD.
+- GPUs: el formato esta disenado para Metal; no hay soporte documentado para CUDA, ROCm ni otras plataformas.
+- Cabe en GPU de consumo: no hay informe de soporte en GPUs amd64 (RTX 4090, etc.); el requisito es un Mac con al menos 48 GB de memoria unificada.
+- Opciones de despliegue: unicamente `hy4_engine` (Mac con Apple silicon). No funciona con vLLM, llama.cpp, Ollama, TGI, MLX ni Transformers.
+- Latencia y throughput: no disponibles.
+- Ahorro de descarga: si ya se dispone de `tencent/Hy4-flash-FP8`, los cuatro primeros shards safetensors son identicos a `engram/`, por lo que se puede omitir con `--exclude "engram/*"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Hy4-flash-1.9bit-Metal | MoE de 512 expertos; 148,6 B en expertos enrutados; 6,4 B en trunk y cabeza | No disponible | Tencent Hy License 1.0 | Formato propietario `pack/`; sin motor publico |
-| tencent/Hy4-flash (BF16) | Mismo modelo base; 311 GB solo el modelo de lenguaje | No disponible | Tencent Hy License 1.0 | Checkpoint estandar |
-| tencent/Hy4-flash-FP8 | Mismo modelo base en FP8 | No disponible | Tencent Hy License 1.0 | Safetensors; sus cuatro primeros shards coinciden con `engram/` |
+| Modelo | Formato | Tamano de pesos | Bits/param | Licencia | Despliegue |
+|---|---|---|---|---|---|
+| Hy4-flash-1.9bit-Metal | `pack/` + `engram/` (formato propio) | 40,0 GB (167 GB con engram) | 1,89 en expertos | Tencent Hy License 1.0 | `hy4_engine` en Apple silicon, 48 GB |
+| tencent/Hy4-flash (BF16) | safetensors | 311 GB (solo lenguaje) | 16 | Tencent Hy License 1.0 | infraestructura de gran memoria |
+| tencent/Hy4-flash-FP8 | safetensors | no disponible | 8 | Tencent Hy License 1.0 | servidores con GPUs de 80 GB o similares |
 
-La comparativa se limita a las variantes del mismo modelo base, porque no se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada. Frente a la version FP8, este modelo reduce el peso de los pesos cuantizados a 39,7 GB con una perdida de calidad de entre 0 y 3,5 puntos en la mayoria de benchmarks, a cambio de requerir un motor especifico para Metal.
+No se dispone de datos sobre otros modelos MoE comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato no es GGUF, MLX ni Transformers, y en el momento de la subida ningun motor publico lo cargaba. Sin implementar un motor propio a partir de `FORMAT.md`, el modelo no es directamente utilizable.
-- Requiere leer 126,7 GB de tablas de n-gramas desde el SSD durante la inferencia, lo que puede limitar el rendimiento si el almacenamiento no es rapido.
-- La cuantizacion a 1,88 bits de media en los expertos implica una perdida de calidad medible: AutomationBench cae 3,5 puntos e IFBench sin thinking cae 3,5 puntos respecto al FP8.
-- El modo sin thinking rinde mucho peor que el modo thinking (33,5 frente a 75,8 en IFBench), por lo que conviene activar el razonamiento en tareas de instrucciones.
-- Se eliminaron 841 expertos y se estrecharon 4.027, lo que puede afectar a dominios poco representados.
-- La licencia Tencent Hy License 1.0 incluye terminos adicionales para servicios comerciales grandes (seccion 10); es necesario revisarlos antes de un uso comercial a escala.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de esta cuantizacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia (22 de diciembre de 2026), por lo que no hay validacion comunitaria del funcionamiento del formato.
+- Formato propietario: no es GGUF, MLX ni Transformers; sin `hy4_engine` el modelo no se puede ejecutar. El decodificador de referencia `hy4_decode.py` solo devuelve pesos en coma flotante, no sirve para inferencia rapida.
+- Dependencia del motor: la revision anterior de los pesos necesita el commit `ec34ff9` del motor; versiones posteriores leen mal posiciones de prompt por encima de 2048 tokens. Conviene fijar la revision exacta.
+- Restricciones de licencia: Tencent Hy License 1.0 incluye terminos adicionales para servicios comerciales a gran escala (seccion 10); revisar `LICENSE` y `NOTICE.md` antes de un uso comercial.
+- Caidas respecto al FP8: GPQA Diamond (-1,2), LongBench v2 (-1,0), IFBench sin thinking (-1,1), BFCL multi-turn (-0,2) y BFCL memory (-0,2). La cuantizacion agresiva a 1,89 bits no es gratuita.
+- Eliminacion y estrechamiento de expertos: se retiraron 1.163 expertos y se estrecharon 9.363 de los 20.992; esto puede degradar tareas especializadas no representadas en el texto de calibracion.
+- Calibracion autogenerada: la mayoria del texto de calibracion lo escribio el propio modelo en BF16, lo que puede sesgar las estadisticas hacia sus patrones.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion; el uso en dominios sensibles requiere verificacion externa.
+- Idiomas: no se especifica la lista de idiomas soportados; no se debe asumir cobertura multilingue amplia.
+- Sesgos: no se ha publicado informacion sobre sesgos del modelo base ni de la cuantizacion.
+- Contexto largo: aunque se evalua LongBench v2, la longitud de contexto soportada no se documenta, y existe un error conocido del motor en prompts de mas de 2048 tokens en revisiones antiguas.
+- Sin datos de rendimiento: no hay cifras de latencia, throughput ni consumo energetico, por lo que no se puede dimensionar un despliegue en produccion sin medir en el propio equipo.
+- Repositorio de uso muy reciente y sin adopcion: 0 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fql/Hy4-flash-1.9bit-Metal
+- Hugging Face: https://huggingface.co/fql/Hy4-flash-1.9bit-Metal
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Version FP8 del modelo base: https://huggingface.co/tencent/Hy4-flash-FP8
+- Checkpoint FP8 del modelo base: https://huggingface.co/tencent/Hy4-flash-FP8
+- Motor de ejecucion: https://github.com/fengql123/hy4_engine
 - Paper QTIP: https://arxiv.org/abs/2406.11235
 - Paper QuIP#: https://arxiv.org/abs/2402.04396
 - Paper GPTQ: https://arxiv.org/abs/2210.17323
-- Repositorio EXL3: https://github.com/turboderp-org/exllamav3
-- Repositorio Sushi: https://github.com/beamivalice/sushi
+- EXL3 (exllamav3): https://github.com/turboderp-org/exllamav3
+- Sushi (constantes de codigos, licencia MIT): https://github.com/beamivalice/sushi

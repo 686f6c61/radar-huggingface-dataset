@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "fudiyak/modernbert-tr-polistance-atp",
+  "slug": "fudiyak-modernbert-tr-polistance-atp",
+  "author": "fudiyak",
+  "url": "https://huggingface.co/fudiyak/modernbert-tr-polistance-atp",
+  "created_at": "2026-12-25T14:14:18.000Z",
+  "updated_at": "2026-12-25T14:20:51.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "fill-mask",
+    "turkish",
+    "stance-detection",
+    "answer-token-prediction",
+    "masked-language-modeling",
+    "diyak",
+    "tr",
+    "arxiv:2502.03793",
+    "base_model:ytu-ce-cosmos/modernbert-tr-base",
+    "base_model:finetune:ytu-ce-cosmos/modernbert-tr-base",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149378392,
+  "parameters_human": "149.4M",
+  "storage_bytes": 597527672,
+  "storage_human": "598 MB",
+  "context_length": null,
+  "base_model": "ytu-ce-cosmos/modernbert-tr-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Turkish Stance Detection",
+      "dataset": "PoliStance-TR",
+      "metric": "Test Macro-F1 (this checkpoint, seed=42)",
+      "value": 0.8348
+    },
+    {
+      "task": "Turkish Stance Detection",
+      "dataset": "PoliStance-TR",
+      "metric": "Test Accuracy (this checkpoint, seed=42)",
+      "value": 0.8402
+    },
+    {
+      "task": "Turkish Stance Detection",
+      "dataset": "PoliStance-TR",
+      "metric": "Test Macro-F1 (3-seed mean)",
+      "value": 0.8361
+    }
+  ],
+  "sources": []
+}

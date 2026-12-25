@@ -2,82 +2,88 @@
 
 ## Resumen
 
-chibi-tts-professor-c es un modelo de síntesis de voz (text-to-speech) en japonés desarrollado por el usuario tecra-H, afinado a partir del modelo base simulacra-inc/chibi-tts mediante el procedimiento add-voice del runtime chibi-runtime. La voz resultante, denominada professor-c, es una voz completamente sintética que representa a un profesor universitario masculino de unos 50 años, creada específicamente para prácticas de entrevistas con IA. No está modelada sobre ninguna persona real ni imita a ninguna.
+chibi-tts-professor-c es un modelo de síntesis de voz (text-to-speech) en japonés desarrollado por tecra-H para el entorno de ejecución chibi-runtime. Se trata de un ajuste fino (fine-tuning) del modelo base simulacra-inc/chibi-tts mediante el procedimiento add-voice del propio runtime, y da lugar a la voz `professor-c`: un personaje masculino tranquilo, concebido como un profesor universitario de unos 50 años, totalmente sintético y pensado para prácticas de entrevistas con IA. No imita ni se basa en ninguna persona real.
 
-El modelo se distribuye en formato GGUF cuantizado a int4 con un tamaño aproximado de 3,1 MB y 4.533.451 parámetros, lo que lo convierte en un modelo extremadamente ligero orientado a ejecución en el navegador o en entornos Node.js a través del paquete npm chibi-runtime. El archivo GGUF incluye además las voces originales yamato y mio del modelo base.
+El modelo resuelve un problema muy concreto: disponer de una voz japonesa ligera y desplegable en cliente (navegador o Node.js vía chibi-runtime) para aplicaciones interactivas de conversación y entrenamiento de entrevistas, sin depender de servicios de TTS en la nube. Con 4.533.451 parámetros totales y un fichero GGUF cuantizado en int4 de aproximadamente 3,1 MB, es un modelo extremadamente pequeño y de baja latencia, adecuado para entornos con recursos muy limitados.
 
-Su relevancia radica en su carácter de ejemplo de fine-tuning de voces sintéticas para TTS ligero en japonés, con licencia Apache 2.0 y un flujo de integración muy sencillo mediante JavaScript. No obstante, el repositorio no presenta descargas ni interacciones en el momento de la consulta, y la información técnica publicada es escasa.
+Su relevancia actual radica en que ilustra el ecosistema emergente de TTS compactos en formato GGUF ejecutables con runtimes ligeros en JavaScript, frente a alternativas basadas en servicios externos. La licencia CC BY 4.0 permite uso comercial con atribución, lo que facilita su integración en productos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS afinado desde simulacra-inc/chibi-tts mediante add-voice) |
-| Parametros totales | 4.533.451 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (modelo TTS de chibi-tts; arquitectura interna no especificada en la información proporcionada) |
+| Parámetros totales | 4.533.451 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (GGUF) |
-| Idiomas soportados | japones (ja) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (chibi-runtime/chibi-tts-int4.gguf, ~3,1 MB) |
+| Tipos de cuantización | int4 (fichero GGUF `chibi-tts-int4.gguf`, ~3,1 MB) |
+| Idiomas soportados | japonés (ja) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | GGUF (incluye además las voces originales `yamato` y `mio`) |
+| Pipeline | text-to-speech |
+| Tipo de voz | voz sintética masculina, profesor universitario de unos 50 años |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo base simulacra-inc/chibi-tts; únicamente indica que chibi-tts-professor-c se obtiene mediante el procedimiento add-voice de chibi-runtime, que afina el modelo base para incorporar una nueva voz. El entrenamiento consistió en 1.000 pasos de fine-tuning a partir de una voz docente sintética.
+La arquitectura interna no viene detallada en la información disponible; el modelo se apoya en el sistema chibi-tts de simulacra-inc y se ejecuta mediante chibi-runtime. Se trata de un modelo de conversión texto-a-audio (TTS) con soporte para múltiples voces seleccionables mediante el parámetro `voice`. El fichero GGUF entregado incluye la voz nueva `professor-c` junto con las voces originales `yamato` y `mio`.
 
-El modelo resultante conserva las voces originales yamato y mio del modelo base dentro del mismo archivo GGUF, y la lectura en japonés (chibi-yomi) se obtiene del modelo oficial según el flujo habitual de chibi-runtime. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento consistió en 1.000 pasos de ajuste fino partiendo de simulacra-inc/chibi-tts, utilizando una voz profesora sintética (teacher voice) como referencia y el procedimiento add-voice de chibi-runtime. La lectura del japonés (componente chibi-yomi) se obtiene del modelo oficial del runtime. No se menciona el uso de RLHF, DPO ni datos de entrenamiento adicionales.
 
 ## Capacidades
 
-- Síntesis de voz en japonés con la voz professor-c (profesor universitario masculino de unos 50 años, completamente sintética).
-- Generación de audio con tasa de muestreo devuelta por el runtime (sampleRate) mediante la API speaker.speak(texto, { voice: "professor-c" }).
-- Inclusión de las voces yamato y mio del modelo base en el mismo archivo GGUF.
-- Integración directa en JavaScript/Node.js a través del paquete npm chibi-runtime.
-- No dispone de soporte de tool calling, razonamiento multi-paso, visión ni otras modalidades; es un modelo exclusivamente de text-to-speech.
+- Síntesis de voz (text-to-speech) en japonés a partir de texto de entrada.
+- Voz seleccionable: `professor-c` (nueva) además de las voces heredadas `yamato` y `mio`.
+- Integración mediante la API de chibi-runtime (`load` y `speak`), que devuelve audio y frecuencia de muestreo.
+- Ejecución local ligera en entornos JavaScript (Node.js/navegador), sin depender de la nube.
+- La lectura del japonés (chibi-yomi) se delega al modelo oficial del runtime.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Prácticas de entrevista con IA: el modelo genera las intervenciones habladas de un entrevistador con voz de profesor universitario, permitiendo simular entrevistas realistas en japonés dentro de una aplicación web o Node.js.
-- Asistentes educativos en japonés: puede narrar explicaciones o contenidos formativos con una voz calmada y adulta adecuada para contextos académicos.
-- Prototipado de aplicaciones de voz en el navegador: al pesar unos 3,1 MB en int4 y ejecutarse mediante chibi-runtime, permite añadir TTS japonés a demos sin infraestructura de servidor dedicada.
-- Contenido de audio sintético para materiales de estudio: generación de locuciones en japonés para cursos, guiones o simulaciones docentes.
-- Integración en pipelines de e-learning: el modelo puede invocarse desde scripts Node.js para producir audio de forma programática en la generación de contenidos.
-- Evaluación de técnicas de fine-tuning de voces: sirve como referencia reproducible del procedimiento add-voice de chibi-runtime para experimentar con nuevas voces sintéticas.
+- Prácticas de entrevista con IA: el modelo se diseñó específicamente para este escenario, proporcionando la voz del entrevistador (profesor universitario) en sesiones de simulación conversacional.
+- Aplicaciones de conversación interactiva en japonés: integración de la voz en chatbots o asistentes que necesitan una voz masculina calmada y consistente con baja latencia.
+- Herramientas de aprendizaje de idiomas: generación de audio en japonés para ejercicios de comprensión auditiva o repetición de frases.
+- Prototipos y demos en navegador: al pesar ~3,1 MB en int4, puede cargarse en clientes web con chibi-runtime para demos rápidas sin servidor.
+- Contenido accesible y locuciones: generación de narraciones en japonés para aplicaciones de accesibilidad o guiones de audio.
+- Integración en juegos o experiencias interactivas: personajes con voz NPC en japonés ejecutables en cliente.
+- Pipelines de datos sintéticos: uso de la voz `professor-c` como fuente de audio para pruebas de sistemas ASR o generación de datasets de voz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el archivo GGUF int4 ocupa aproximadamente 3,1 MB, por lo que el modelo es extremadamente ligero.
-- GPU recomendadas: no disponible; por su tamaño, no requiere GPU dedicada.
-- Cabe en cualquier GPU de consumo e incluso en CPU, dado el tamaño del archivo (int4, ~3,1 MB).
-- Opciones de despliegue: chibi-runtime (paquete npm, uso en Node.js o navegador) con el archivo chibi-runtime/chibi-tts-int4.gguf; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: prácticamente nula en términos de requisitos; el fichero GGUF int4 ocupa ~3,1 MB, por lo que es apto para CPU.
+- GPU recomendadas: no se especifica ninguna; dado el tamaño, se ejecuta sin GPU en CPU/móvil/entornos ligeros.
+- Compatibilidad con GPU de consumo: sí, cabe con enorme margen en cualquier GPU de consumo y también en dispositivos sin GPU.
+- Opciones de despliegue: chibi-runtime (`chibi-runtime/tts`, método `load` + `speak`); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles; el tamaño int4 sugiere latencia baja, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| chibi-tts-professor-c | 4.533.451 | no disponible | ja | Apache 2.0 | GGUF (int4) | Hugging Face (0 descargas, 0 likes) |
-| simulacra-inc/chibi-tts (modelo base) | no disponible | no disponible | ja | no disponible | no disponible | Hugging Face |
-| Otros modelos TTS japoneses | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos publicados en la información proporcionada, más allá de su relación con el modelo base del que deriva.
 
-La única comparación documentada es con el modelo base simulacra-inc/chibi-tts, del que hereda las voces yamato y mio y sobre el que añade la voz professor-c. No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| tecra-H/chibi-tts-professor-c | 4.533.451 | no disponible | CC BY 4.0 | Hugging Face | Voz `professor-c`, fine-tune de chibi-tts |
+| simulacra-inc/chibi-tts | no disponible | no disponible | no disponible | Hugging Face | Modelo base; voces `yamato` y `mio` |
+| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Algunos sonidos palatalizados (por ejemplo, «にゅ» en «入学後») pueden sonar apagados en comparación con las voces originales, según reconoce el autor.
-- La voz está diseñada exclusivamente para japonés; no hay soporte documentado de otros idiomas.
-- No se han publicado benchmarks ni métricas de calidad objetivas, por lo que el rendimiento real no está cuantificado.
-- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero la model card no detalla restricciones adicionales sobre el uso de la voz sintética.
-- El modelo depende del runtime chibi-runtime y de la descarga de la lectura japonesa (chibi-yomi) del modelo oficial, lo que introduce dependencias externas en producción.
-- No se especifican la arquitectura interna, el contexto ni los datos de entrenamiento, lo que dificulta evaluar su comportamiento fuera del caso de uso previsto.
+- Alcance de idioma: solo japonés; no soporta otros idiomas.
+- Calidad fonética: algunos sonidos palatalizados (por ejemplo 「にゅ」 en 「入学後」) pueden sonar amortiguados en comparación con las voces originales.
+- Sesgos: la voz está diseñada como personaje sintético; no hay información sobre sesgos.
+- Riesgo de alucinación: no aplica en el sentido textual de un LLM, pero el TTS puede producir una pronunciación incorrecta de kanji o términos ambiguos (la lectura depende de chibi-yomi).
+- Licencia: CC BY 4.0 permite uso comercial, redistribución y modificación con atribución (nombre del autor y enlace a la página). Deben revisarse además las condiciones del modelo base (chibi-tts) y de las herramientas de generación de la voz profesora, que podrían aplicarse igualmente.
+- Producción: solo hay 147 descargas y 0 likes; es un modelo reciente, con solapamiento de licencias pendiente de verificar.
+- No hay datos de rendimiento ni benchmarks que permitan garantizar calidad en entornos de producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tecra-H/chibi-tts-professor-c
-- Modelo base: https://huggingface.co/simulacra-inc/chibi-tts
-- Paquete npm chibi-runtime: https://www.npmjs.com/package/chibi-runtime
+- Modelo en Hugging Face: https://huggingface.co/tecra-H/chibi-tts-professor-c
+- chibi-runtime (npm): https://www.npmjs.com/package/chibi-runtime
+- Modelo base chibi-tts: https://huggingface.co/simulacra-inc/chibi-tts
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Licencia CC BY 4.0 (japonés): https://creativecommons.org/licenses/by/4.0/deed.ja

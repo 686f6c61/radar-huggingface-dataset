@@ -2,123 +2,124 @@
 
 ## Resumen
 
-Breadwen-35B-A3B-NVFP4-Basalt (v5.4) es una variante post-entrenada del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario chleba. El autor describe el modelo base con 55.000 millones de parametros totales y 3.000 millones activos, y distribuye esta version como un peso unico en formato Basalt NVFP4 de 34,4 GB, disenado para ejecutarse en una sola GPU de consumo NVIDIA Blackwell (RTX 5090, 32 GiB).
+Breadwen-35B-A3B-NVFP4-Basalt es un ajuste fino (post-entrenamiento) de Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 55.000 millones de parámetros totales y 3.000 millones activos, publicado por el usuario `chleba` en formato Basalt NVFP4. El artefacto principal pesa 34,4 GB y está pensado para ejecutarse de forma nativa en una única GPU de consumo NVIDIA Blackwell (RTX 5090, 32 GiB de VRAM), con una ventana de contexto de 262.144 tokens.
 
-El modelo se presenta como un ajuste orientado a razonamiento, generacion de codigo (con enfasis en GLSL, Rust y Three.js), vision multimodal y contexto largo, con una ventana anunciada de 262.144 tokens y decodificacion especulativa (`--spec 8`). El autor reporta unos 260 tokens por segundo en una RTX 5090 y mejoras medidas sobre el modelo base en un conjunto propio de 2.396 tareas ("Matilda-24"), especialmente en codigo y herramientas (+5,9 puntos porcentuales).
+El modelo destaca por haberse post-entrenado integramente en una sola RTX 5090 mediante el framework `chleba/jepa_rsi_llm` y por incorporar un proceso de fusión bit-exacto de 160/160 adaptadores LoRA sobre el formato NVFP4, manteniendo intacta la capacidad multimodal de visión. Según la model card, el autor reporta mejoras sobre la base en tareas de código y herramientas (+5,9 %), GLSL y Rust (+7,5 %), razonamiento 3D (+5,45 %) y un resultado agregado de 81,20 % en macro sobre 2.396 tareas del banco Matilda-24.
 
-La relevancia actual reside en que demuestra un flujo de post-entrenamiento y cuantizacion NVFP4 ejecutable en hardware de consumo, con licencia Apache 2.0 y pesos empaquetados para un runtime especifico (Basalt). No obstante, la mayor parte de las cifras provienen de evaluaciones autoinformadas por el autor y no de benchmarks independientes.
+Su relevancia radica en demostrar que un MoE de gran tamaño con contexto de 262k puede caber y ejecutarse a aproximadamente 260 tokens por segundo con decodificación especulativa en hardware de consumo, lo que reduce la barrera de entrada para experimentación y despliegue local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (heredada de Qwen/Qwen4-35B-A3B) |
-| Parametros totales | 55.000 millones (segun la model card); el nombre del repo indica 35B |
-| Parametros activos | 3.000 millones (MoE) |
-| Longitud de contexto | 262.144 tokens (configuracion `--max-context 262144`) |
-| Tipos de cuantizacion | NVFP4 (formato Basalt); KV cache en int8; el autor menciona guias para GGUF, vLLM y MLX |
-| Idiomas soportados | No disponible (la model card no detalla la lista de idiomas) |
+| Arquitectura | Mezcla de expertos (MoE) basada en Qwen4-35B-A3B; el tipo exacto de bloque (transformer, híbrido) no está detallado en la información disponible |
+| Parametros totales | 55.000 millones (55B) según la model card; el nombre del repositorio indica 35B-A3B |
+| Parametros activos | 3.000 millones (3B) |
+| Longitud de contexto | 262.144 tokens (262k) |
+| Tipos de cuantizacion | NVFP4 (formato Basalt); la model card remite a documentación externa para GGUF, vLLM o MLX |
+| Idiomas soportados | No disponibles de forma explícita; la evaluación incluye Belebele (97,0 %) y Global-MMLU (84,0 %) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt NVFP4 (`.basalt`, 34,4 GB); repo de 68,8 GB |
+| Formato de pesos | Basalt NVFP4 (`.basalt`, 34,4 GB); otros formatos no disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) con 55.000 millones de parametros totales y 3.000 millones activos por token. Sobre esa base, el autor aplica un post-entrenamiento denominado JEPA-RSI, ejecutado en una unica RTX 5090 de 32 GiB mediante su framework `chleba/jepa_rsi_llm`, y fusiona el resultado en un peso NVFP4 de Basalt que, segun la model card, es "160/160 bit-exact".
+El modelo parte de Qwen/Qwen4-35B-A3B, un MoE con 55B parámetros totales y 3B activos, y se post-entrena sin SFT (la model card menciona "Zero-SFT Q...", el texto queda cortado en la información disponible). El post-entrenamiento se realizó sobre una única RTX 5090 de 32 GiB con el framework `chleba/jepa_rsi_llm`, empleando técnicas etiquetadas como JEPA, INtact-JEPA, GRPO, DR-GRPO y RL verificable (verifiable RL). Posteriormente se fusionaron 160 adaptadores LoRA con precisión bit-exacta (160/160) sobre los pesos cuantizados en NVFP4.
 
-Las tecnicas citadas en las etiquetas y en la model card incluyen GRPO y DR-GRPO con recompensas verificables (verifiable RL), un verificador denominado INTACT-JEPA y un LoRA complementario de 30 MB publicado aparte (`chleba/breadwen4-35b-a3b-lora`). La model card menciona tambien "Zero-SFT", aunque el texto disponible esta truncado y no detalla la composicion del dataset, el numero de tokens de entrenamiento ni el proceso de RLHF/DPO. El autor reporta una metrica de diversidad latente (`mean_eff_rank_z9 = 69,47` frente a 66,71 del base) para argumentar que no hay colapso de representacion.
+La model card reporta métricas de diversidad latente (`mean_eff_rank_z9 = 69,47` frente a 66,71 de la base) para argumentar que no se produjo colapso de representación. También se incluye un paquete complementario de LoRA de 30 MB y un verificador INtact-JEPA en el repositorio `chleba/breadwen4-35b-a3b-lora`. No se detallan el número de tokens de entrenamiento ni la composición del dataset en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo "thinking" activado por defecto en las evaluaciones del autor (etiquetas think).
-- Generacion de codigo en lenguajes generales y con enfasis declarado en GLSL (shaders), Rust y Three.js.
-- Razonamiento 3D y espacial, segun los conjuntos de evaluacion propios del autor (3D-55, geometria solida, Three.js).
-- Vision multimodal: la model card indica soporte de vision con `--vision dynamic` y lo describe como "100% intacto".
-- Contexto largo de hasta 262.144 tokens, con resultados reportados en LongBench v2 y RULER.
-- Soporte de tool calling / function calling, medido con BFCL (92,2% reportado).
-- Capacidades multilingues: no disponible el detalle; se reporta Belebele al 97,0%, pero sin lista de idiomas.
-- Decodificacion especulativa (`--spec 8`) en el runtime Basalt.
-- No se mencionan capacidades de audio ni de generacion de imagenes.
+- Generación de texto con modo de razonamiento activable (thinking ON en las evaluaciones).
+- Programación y uso de herramientas: HumanEval+ 92,7 %, MBPP+ 85,8 %, LiveCodeBench 31,2 %, CRUXEval 95,0 % y BFCL 92,2 % según la model card.
+- Razonamiento matemático y científico: MATH-500 92,7 %, SciBench 83,0 %, GPQA Diamond 83,3 %.
+- Capacidad multimodal de visión, indicada como intacta y activable con `--vision dynamic`.
+- Razonamiento 3D y generación de geometría (Three.js), con 100 % en geometría sólida en el conjunto fijo 3D-55 (15/15).
+- Generación de shaders GLSL (90,0 %, 18/20) y código Rust (60,0 %) en el conjunto retenido GLSL+Rust.
+- Seguimiento de instrucciones: IFEval 85,8 %.
+- Contexto largo: RULER 100 %, LongBench v2 79,2 %.
+- Soporte multilingüe evaluado mediante Belebele (97,0 %) y Global-MMLU (84,0 %); no disponible el listado explícito de idiomas.
+- Despliegue nativo con decodificación especulativa (`--spec 8`) en el runtime Basalt.
 
 ## Casos de uso
 
-- Generacion de shaders GLSL y codigo Rust: el modelo reporta un 90,0% en GLSL (18/20) y un 60,0% en Rust en conjuntos propios; encaja en pipelines de desarrollo grafico o de sistemas donde se necesite asistencia de codigo especializada.
-- Escenas 3D con Three.js: el 66,7% reportado en tareas de Three.js y el 100% en geometria solida lo hacen util para prototipado de escenas y utilidades de geometria en web.
-- Asistente de codigo con tool calling: el 92,2% en BFCL permite integrarlo como agente que invoca funciones o APIs en flujos de automatizacion.
-- Analisis de documentos largos: con 262.144 tokens de contexto y 79,2% en LongBench v2, es adecuado para resumen y preguntas sobre repositorios, contratos o informes extensos.
-- Atencion al cliente multi-turno: el contexto largo y el 85,8% en IFEval permiten mantener conversaciones largas con instrucciones complejas.
-- Despliegue en estacion de trabajo con una sola GPU: al caber en una RTX 5090 (32 GiB) a unos 260 tok/s, sirve para prototipado local de agentes y evaluacion de prompts sin infraestructura de servidor.
-- Razonamiento cientifico y matematico asistido: con SciBench al 83,0% y MATH-500 al 92,7% reportados, puede apoyar resolucion de problemas tecnicos en entornos de investigacion.
+- Atención al cliente con historial extenso: la ventana de 262k tokens permite mantener conversaciones multi-turno con documentación adjunta y RULER al 100 % facilita la recuperación en posiciones lejanas del contexto.
+- Asistentes de programación integrados en el IDE: el buen rendimiento en HumanEval+ y BFCL permite generar código y ejecutar llamadas a funciones estructuradas dentro de flujos de autocompletado.
+- Automatización de CI/CD para revisión de código: el soporte de tool calling (BFCL 92,2 %) y la ventaja en LiveCodeBench y MBPP+ lo hacen adecuado para etapas de generación de pruebas o parcheo automático.
+- Desarrollo de escenas 3D y visualizaciones web: la puntuación del 100 % en geometría sólida y del 66,7 % en Three.js en el banco 3D-55 lo orienta a prototipado de escenas interactivas.
+- Generación de shaders GLSL para gráficos en tiempo real: el 90 % en el subconjunto retenido de GLSL lo hace apropiado para pipelines de efectos y shaders en motores gráficos.
+- Evaluación local de modelos en hardware de consumo: al ejecutarse a unos 260 tok/s en una RTX 5090, sirve para experimentación en investigación con contexto de 262k sin infraestructura de centro de datos.
+- Tareas científicas y profesionales asistidas: las puntuaciones en MedQA (98 %) y LegalBench (81,2 %) permiten usarlo como base para prototipos de asistencia documental, siempre con revisión humana.
 
 ## Benchmarks y rendimiento
 
-Todos los datos provienen de la model card del autor, medidos en el mismo harness Basalt NVFP4 (temp=1.0, top_p=0.95, top_k=20, thinking activado) frente al modelo base Qwen4-35B-A3B. No hay verificacion independiente.
+Resultados tomados de la model card, comparados con la base Qwen4-35B-A3B en el mismo entorno Basalt NVFP4 (`temp=1.0, top_p=0.95, top_k=20`, razonamiento activado).
 
-| Benchmark | Base Qwen4 | Breadwen v5.4 | Diferencia |
-|---|---:|---:|---:|
-| Matilda-24 macro (2.396 tareas) | 80,44% | 81,20% | +0,76% |
-| Matilda-24 micro (2.396 tareas) | 80,88% | 82,26% | +1,38% |
-| Code & Tools (5 benchmarks, n=554) | 73,5% | 79,4% | +5,9% |
-| HumanEval+ | 80,5% | 92,7% | +12,2% |
-| MBPP+ | 76,6% | 85,8% | +9,2% |
-| LiveCodeBench | 26,2% | 31,2% | +5,0% |
-| CRUXEval | 93,0% | 95,0% | +2,0% |
-| BFCL | 91,1% | 92,2% | +1,1% |
-| IFEval | 85,0% | 85,8% | +0,8% |
-| LongBench v2 | 77,1% | 79,2% | +2,1% |
-| RULER | no disponible | 100,0% | no disponible |
-| Belebele | no disponible | 97,0% | no disponible |
-| SciBench | 78,0% | 83,0% | +5,0% |
-| GPQA Diamond (n=198) | 81,8% | 83,3% | +1,5% |
-| MMLU-Pro | no disponible | 83,6% | no disponible |
-| BBEH | 50,0% | 50,0% | 0,0% |
-| Zebra | 83,8% | 86,2% | +2,4% |
-| MATH-500 | 92,0% | 92,7% | +0,7% |
-| HMMT | no disponible | 70,0% | no disponible |
-| MedQA | no disponible | 98,0% | no disponible |
-| FinQA | 60,0% | 60,0% | 0,0% |
-| LegalBench | 80,2% | 81,2% | +1,0% |
-| GLSL + Rust (n=40) | 67,50% | 75,00% | +7,50% |
-| 3D-55 (n=55) | 60,00% | 65,45% | +5,45% |
-| General-60 (temp=0.0) | 75,00% | 76,67% | +1,67% |
+| Benchmark | Base Qwen4 | Breadwen v5.4 | Variación |
+|---|---|---|---|
+| Macro-24 (2.396 tareas) | 80,44 % | 81,20 % | +0,76 % |
+| Micro-All (2.396 tareas) | 80,88 % | 82,26 % | +1,38 % (+33 resueltas) |
+| HumanEval+ | 80,5 % (implícito) | 92,7 % | +12,2 % |
+| MBPP+ | 76,6 % (implícito) | 85,8 % | +9,2 % |
+| LiveCodeBench | 26,2 % (implícito) | 31,2 % | +5,0 % |
+| CRUXEval | 93,0 % (implícito) | 95,0 % | +2,0 % |
+| BFCL | 91,1 % (implícito) | 92,2 % | +1,1 % |
+| IFEval | 85,0 % (implícito) | 85,8 % | +0,8 % |
+| LongBench v2 | 77,1 % (implícito) | 79,2 % | +2,1 % |
+| RULER | no disponible | 100,0 % | no disponible |
+| Belebele | no disponible | 97,0 % | no disponible |
+| SciBench | 78,0 % (implícito) | 83,0 % | +5,0 % |
+| GPQA Diamond | 81,8 % (implícito) | 83,3 % | +1,5 % |
+| MMLU-Pro | no disponible | 83,6 % | no disponible |
+| Global-MMLU | no disponible | 84,0 % | no disponible |
+| BBEH | 50,0 % | 50,0 % | 0,0 % |
+| MATH-500 | 90,7 % / 92,0 % (2 ejecuciones) | 92,7 % | superior a ambas |
+| HMMT | no disponible | 70,0 % | no disponible |
+| MedQA | no disponible | 98,0 % | no disponible |
+| FinQA | 60,0 % (ejecución #2) | 60,0 % | 0,0 % |
+| LegalBench | 80,2 % (ejecución #2) | 81,2 % | +1,0 % |
+| GLSL + Rust (retenido, n=40) | 67,5 % | 75,0 % | +7,5 % |
+| 3D-55 fijo (n=55) | 60,0 % | 65,45 % | +5,45 % |
+| General-60 (temp=0.0) | 75,0 % | 76,67 % | +1,67 % |
 
-Nota: el autor reporta tambien una verificacion A/A del base en 1.096 tareas con resultados de 79,6% y 79,7% frente al 80,3% de v5.4. En la model card se declaran retrocesos en las categorias de razonamiento (-1,9%) y matematicas (-1,8%) agregadas, que el autor atribuye a varianza del base a temp=1.0.
+Nota: los valores base marcados como "implícito" se derivan de las variaciones porcentuales publicadas en la model card, no de una tabla base completa. No se dispone de otros benchmarks adicionales.
 
 ## Requisitos de hardware
 
-- VRAM: el peso NVFP4 ocupa 34,4 GB; con KV cache int8 y `--vram-reserve-mib 700`, el autor indica que requiere entre 24 y 32 GiB de VRAM.
-- GPU recomendadas: NVIDIA Blackwell (sm_120), en concreto RTX 5090 de 32 GiB, con driver R580 o superior y runtime CUDA 13.
-- GPU de consumo: si cabe en RTX 5090; no se indica compatibilidad con GPUs anteriores a Blackwell para el formato NVFP4.
-- Despliegue: runtime Basalt >= v0.7.0 (`basalt serve`); la model card remite a una guia para GGUF, vLLM y MLX.
-- Latencia y throughput: unos 260 tok/s con `--spec 8` en RTX 5090, segun el autor.
-- Contexto: hasta 262.144 tokens con KV cache int8.
+- VRAM estimada: aproximadamente 34,4 GB para los pesos NVFP4 (tamaño del archivo `.basalt`), más la reserva de KV cache en int8; la orden de ejemplo fija `--vram-reserve-mib 700`, por lo que cabe en una GPU de 32 GiB.
+- GPU recomendadas: NVIDIA Blackwell `sm_120` con al menos 24-32 GiB de VRAM; el caso validado es la RTX 5090 (32 GiB). Se requiere driver R580 o superior y CUDA 13.
+- GPU de consumo: sí, específicamente RTX 5090; en tarjetas de 24 GiB habría que reducir la ventana de contexto. No disponible el comportamiento en GPUs con menos VRAM.
+- Opciones de despliegue: runtime Basalt versión 0.7.0 o superior (`basalt serve`). La model card menciona GGUF, vLLM y MLX como formatos/entornos alternativos remitiéndose a `docs/MERGE_AND_DEPLOYMENT.md`, sin confirmar que estén probados.
+- Rendimiento y latencia: aproximadamente 260 tokens por segundo con `--spec 8` (decodificación especulativa) en una RTX 5090 según la model card.
+- Otros recursos: el checkpoint ocupa 68,8 GB en el repositorio de Hugging Face; descarga con `hf download`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Resultado clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Breadwen-35B-A3B-NVFP4-Basalt v5.4 | 55B totales / 3B activos | 262.144 | 81,20% macro Matilda-24 (autor) | Apache 2.0 | Hugging Face, formato Basalt NVFP4 |
-| Qwen/Qwen4-35B-A3B (base) | 55B totales / 3B activos | no disponible | 80,44% macro Matilda-24 (autor) | no disponible en la informacion | Hugging Face |
-| chleba/breadwen4-35b-a3b-lora | LoRA de 30 MB sobre el mismo base | no disponible | no disponible | no disponible | Hugging Face |
+| Breadwen-35B-A3B-NVFP4-Basalt | 55B totales / 3B activos | 262.144 | 81,20 % macro Matilda-24; 92,7 % HumanEval+ | Apache 2.0 | Hugging Face, formato Basalt NVFP4 |
+| Qwen/Qwen4-35B-A3B (base) | 55B totales / 3B activos | No disponible en la información | 80,44 % macro Matilda-24 | Apache 2.0 | Hugging Face, formatos habituales |
+| chleba/breadwen4-35b-a3b-lora | LoRA de 30 MB sobre Qwen4 | Heredado de la base | Complementario al verifier INtact-JEPA | No disponible | Hugging Face |
 
-No se dispone de comparativas con modelos de terceros en la informacion proporcionada.
+No se dispone de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son autoinformados por el autor en un harness propio (Basalt NVFP4) y no han sido verificados de forma independiente; los conjuntos "Matilda-24", "3D-55" y "General-60" son propios.
-- La model card declara retrocesos agregados en razonamiento (-1,9%) y matematicas (-1,8%) frente al base, aunque el autor los atribuye a varianza.
-- Existe una discrepancia entre el nombre del modelo (35B) y los 55.000 millones de parametros totales citados en la model card; conviene verificar la arquitectura real del base.
-- El formato NVFP4 esta atado a GPU NVIDIA Blackwell (sm_120) y al runtime Basalt >= v0.7.0; el despliegue en otros entornos requiere conversion a GGUF, vLLM o MLX segun la guia del autor.
-- No se detalla la lista de idiomas soportados ni la composicion del dataset de entrenamiento, lo que dificulta evaluar sesgos y cobertura linguistica.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; el modo "thinking" activado por defecto incrementa el consumo de tokens.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado, ya que su licencia no aparece en la informacion proporcionada.
-- El repo ocupa 68,8 GB frente a los 34,4 GB del peso principal, por lo que la descarga completa incluye artefactos adicionales.
+- Sesgos: no se documentan análisis de sesgo en la información disponible; un ajuste fino con RL verificado sobre bancos específicos puede concentrar mejoras en las tareas evaluadas.
+- Riesgo de alucinación: no cuantificado; las puntuaciones del 98 % en MedQA y del 81,2 % en LegalBench no garantizan fiabilidad en producción y requieren supervisión humana.
+- Limitaciones de contexto e idioma: aunque hay evaluaciones multilingües (Belebele 97 %, Global-MMLU 84 %), no se enumeran los idiomas oficialmente soportados.
+- Licencia: Apache 2.0, permite uso comercial con las obligaciones de atribución de la licencia. Se debe verificar el cumplimiento al derivar de Qwen4-35B-A3B.
+- Dependencia de hardware y runtime: requiere NVIDIA Blackwell `sm_120`, Bashalt >= 0.7.0, driver R580+ y CUDA 13; fuera de ese entorno el modelo no se ha validado.
+- Formato exótico: NVFP4 `.basalt` no es compatible directamente con vLLM, llama.cpp u Ollama sin conversión, y la model card no documenta resultados probados en esos entornos.
+- Variaciones reportadas negativas: en el banco Matilda-24 el modelo cae 1,9 % en razonamiento, 1,8 % en matemáticas y 1,7 % en profesional frente a la base, aunque el autor atribuye esas diferencias a la varianza de la base a `temp=1.0`.
+- Tamaño de las evaluaciones retenidas: GLSL+Rust (n=40) y 3D-55 (n=55) tienen muestras pequeñas, por lo que sus porcentajes tienen alta incertidumbre.
+- Reproducibilidad: muchos resultados provienen de autoinformes del autor; no se dispone de terceros independientes que los verifiquen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/chleba/breadwen-35b-a3b-NVFP4-basalt
-- LoRA complementario: https://huggingface.co/chleba/breadwen4-35b-a3b-lora
-- Framework de entrenamiento: https://github.com/chleba/jepa_rsi_llm
-- Guia de fusion y despliegue: https://github.com/chleba/jepa_rsi_llm/blob/master/docs/MERGE_AND_DEPLOYMENT.md
-- Runtime Basalt: https://github.com/jesdga95/basalt
-- Paper referenciado (arXiv:2607.26056): https://arxiv.org/abs/2607.26056
+- Sitio del modelo en Hugging Face: https://huggingface.co/chleba/breadwen-35b-a3b-NVFP4-basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- LoRA complementario y verificador: https://huggingface.co/chleba/breadwen4-35b-a3b-lora
+- Framework de entrenamiento JEPA-RSI: https://github.com/chleba/jepa_rsi_llm
+- Guía de fusión y despliegue: https://github.com/chleba/jepa_rsi_llm/blob/master/docs/MERGE_AND_DEPLOYMENT.md
+- Runtime Basalt: https://github.com/jesdga95/basalt
+- Artículo de referencia citado: arXiv:2607.26056 (referenciado en las etiquetas del repositorio)

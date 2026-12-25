@@ -2,95 +2,92 @@
 
 ## Resumen
 
-AdaFace IR50 (WebFace4M) en ONNX es una conversión a formato ONNX del modelo de reconocimiento facial AdaFace con backbone IR-50, entrenado sobre el conjunto WebFace4M por Minchul Kim y colaboradores (CVLface). El modelo original se publicó junto al artículo "AdaFace: Quality Adaptive Margin for Face Recognition" (arXiv:2204.00964), que introduce un margen adaptativo a la calidad de la imagen en la función de pérdida, de modo que las muestras de baja calidad (borrosas, pequeñas o con pose desfavorable) reciben un margen menor durante el entrenamiento.
+AdaFace-IR50-WebFace4M-ONNX es una exportación a formato ONNX del modelo AdaFace con backbone IR-50 (ResNet de 50 capas adaptado a reconocimiento facial) entrenado sobre el conjunto WebFace4M. Lo publica el usuario roshanmlds en Hugging Face y está pensado para la tarea de extracción de características de imagen (`image-feature-extraction`), en concreto para generar embeddings faciales que permitan verificación e identificación de rostros mediante similitud coseno.
 
-Esta conversión, publicada por el usuario roshanmlds, exporta los pesos originales en safetensors a ONNX (opset 17) con `torch.onnx.export`, manteniendo una discrepancia numérica inferior a 5e-6 frente a la implementación en PyTorch. El resultado es un extractor de características faciales de 512 dimensiones que acepta recortes alineados de 112x112 píxeles RGB y que puede ejecutarse en entornos de inferencia ligeros sin dependencia de PyTorch.
+No es un modelo generativo ni un LLM: es un extractor de embeddings de 512 dimensiones (cabecera estándar en los modelos de reconocimiento facial basados en ArcFace/AdaFace). Su interés radica en que implementa la idea de AdaFace (publicada en el paper arXiv:2204.00964), que pondera la pérdida de margen en función de la calidad de la imagen, de forma que las muestras de baja calidad (borrosas, mal iluminadas, de baja resolución) no penalizan tanto durante el entrenamiento y el modelo resulta más robusto en condiciones reales.
 
-Su relevancia práctica radica en que permite desplegar un verificador facial de precisión competitiva (95,4 % en CPLFW y 94,8 % en CALFW según las mediciones del autor de la conversión) en pipelines de producción basados en ONNX Runtime, con un tamaño de repositorio de 0,2 GB. No obstante, la licencia heredada del conjunto de entrenamiento restringe su uso a investigación no comercial.
+El repositorio pesa 0,2 GB y contiene pesos en ONNX, lo que facilita su despliegue en entornos de inferencia sin necesidad de PyTorch, tanto en servidor como en dispositivos con runtime ONNX. El acceso está restringido (gated) y la licencia se etiqueta como `training-data-terms`, por lo que su uso comercial exige revisar las condiciones del conjunto de datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN IR-50 (residual network de 50 capas del framework de reconocimiento facial de InsightFace/CVLface) |
-| Parametros totales | no disponible (el repositorio ocupa 0,2 GB en ONNX) |
+| Arquitectura | Red neuronal convolucional (backbone IR-50, variante de ResNet-50 adaptada a reconocimiento facial) con pérdida AdaFace |
+| Parametros totales | no disponible (el tamaño del repo es de 0,2 GB, compatible con un modelo de decenas de millones de parámetros en ONNX) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 3x112x112) |
-| Tipos de cuantizacion | no disponible (el artefacto publicado es float32) |
-| Idiomas soportados | no aplica (modelo de extracción de características de imagen) |
-| Licencia | other / training-data-terms (términos del dataset WebFace260M: solo investigación no comercial) |
-| Formato de pesos | ONNX (opset 17) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de imagen) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en ONNX; podría cuantizarse con las herramientas estándar de ONNX Runtime, pero no se documentan variantes publicadas) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | training-data-terms (`license:other`) |
+| Formato de pesos | ONNX |
+| Dimensión del embedding | no disponible en la model card (la configuración habitual de IR-50 con AdaFace es de 512 dimensiones) |
+| Tarea | image-feature-extraction / face-recognition |
+| Dataset de entrenamiento | WebFace4M (según el nombre del modelo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una red residual IR-50, la variante de 50 capas utilizada habitualmente en reconocimiento facial (bloques residuales con normalización por lotes y activaciones PReLU), que produce un embedding de 512 dimensiones a partir de una cara alineada de 112x112 píxeles. La innovación principal de AdaFace no está en el backbone sino en la función de pérdida: un margen adaptativo a la calidad que modula la dureza del margen según la norma del vector de características, lo que penaliza menos a las muestras de baja calidad y mejora la generalización en condiciones difíciles.
+El modelo sigue la línea clásica de reconocimiento facial profundo: un backbone convolucional IR-50 que extrae un vector de características a partir de una cara alineada y recortada, entrenado con una función de pérdida de margen angular. La aportación de AdaFace (arXiv:2204.00964) es reemplazar el margen fijo de ArcFace por un margen adaptativo que depende de la norma de la característica de la imagen, que actúa como proxy de su calidad: las imágenes con poca calidad reciben un margen menor y no dominan el gradiente.
 
-El entrenamiento se realizó sobre WebFace4M, un subconjunto de 4 millones de imágenes de identidades del corpus WebFace260M. No se dispone en la información proporcionada de detalles sobre el número exacto de épocas, la composición por género o etnia del dataset, ni sobre si se aplicaron etapas adicionales de ajuste fino o aumentación específica. La conversión a ONNX se hizo cargando el `model.safetensors` original en el código `IR_50` de los autores y exportando con `torch.onnx.export` en CPU con PyTorch 2.14 y opset 17.
+El autor indica que el entrenamiento se realizó sobre WebFace4M, un conjunto de aproximadamente 4 millones de imágenes faciales de identidades web, lo que suele traducirse en un buen equilibrio entre precisión de verificación y ligereza del modelo. No se documentan en la información disponible los hiperparámetros concretos (tamaño de entrada, resolución, número de épocas, composición exacta del dataset, uso de augmentation o de técnicas de RLHF/DPO, que no aplican a este tipo de modelos).
+
+La exportación a ONNX es la única transformación explícita documentada; el repositorio no incluye información sobre precisión de la exportación (FP32, FP16) ni sobre optimizaciones aplicadas al grafo.
 
 ## Capacidades
 
-- Extracción de embeddings faciales de 512 dimensiones a partir de imágenes alineadas de 112x112 píxeles en formato RGB.
-- Verificación facial (comparación 1:1) mediante similitud coseno entre embeddings normalizados.
-- Identificación facial (comparación 1:N) indexando embeddings en una base de datos vectorial.
-- Estimación implícita de calidad facial: la norma del vector antes de normalizar correlaciona con la nitidez, el tamaño y la frontalidad del rostro.
-- Ejecución en ONNX Runtime sin dependencias de PyTorch, lo que facilita el despliegue en CPU, GPU o aceleradores especializados.
-- No soporta generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües: es exclusivamente un modelo de visión para reconocimiento facial.
+- Extracción de embeddings faciales: produce un vector de características por imagen de rostro, usable para verificación (1:1) e identificación (1:N) mediante similitud coseno o distancia euclídea.
+- Robustez ante imágenes de baja calidad: la pérdida AdaFace está diseñada para mejorar el rendimiento en caras borrosas, con poca luz, oclusiones parciales o baja resolución.
+- Reconocimiento facial a gran escala: adecuado para búsqueda en galerías y clustering de identidades.
+- Inferencia con ONNX Runtime: no requiere PyTorch en producción y puede ejecutarse en CPU, GPU o aceleradores compatibles con ONNX.
+- No soporta generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües: es un modelo puramente de visión.
+- No se documentan capacidades de detección de caras, alineación facial ni atributos faciales; el modelo es un extractor de embeddings que asume un recorte de cara alineado.
 
 ## Casos de uso
 
-- Control de acceso en edificios: el modelo genera un embedding del rostro capturado por cámara y lo compara por similitud coseno con el embedding registrado del empleado; la norma del vector permite descartar capturas borrosas antes de decidir.
-- Verificación de identidad en aplicaciones móviles (KYC): se compara el selfie del usuario con la fotografía del documento de identidad; el pipeline requiere detección con YuNet y alineación por cinco puntos, tal como se describe en la model card.
-- Deduplicación de identidades en bases de datos de imágenes: indexar todos los embeddings en un motor vectorial (FAISS, Milvus) y agrupar por umbral de similitud para detectar la misma persona en distintos registros.
-- Moderación de contenido y seguridad: detectar la reaparición de identidades bloqueadas en plataformas mediante búsqueda 1:N sobre embeddings almacenados.
-- Organización automática de álbumes fotográficos: agrupar fotografías por persona comparando embeddings con un umbral de similitud coseno calibrado.
-- Investigación en biometría y evaluación de sistemas de reconocimiento: servir como línea base reproducible en formato ONNX para comparar con otros extractores (ArcFace, SFace, etc.) en conjuntos como CPLFW y CALFW.
-- Sistemas de videovigilancia con análisis posterior: procesar fotogramas extraídos de grabaciones, generar embeddings y buscar coincidencias contra una lista de personas de interés, siempre que el uso encaje en la licencia de investigación no comercial.
+- Verificación de identidad en onboarding digital: se compara el embedding de una selfie con el del documento de identidad; el modelo es adecuado porque la pérdida AdaFace reduce la penalización de las capturas de baja calidad típicas de cámaras de móvil.
+- Control de acceso y presencia: comparar el embedding de la imagen de cámara con una galería interna de empleados o residentes; ONNX permite desplegar en dispositivos edge sin dependencias de PyTorch.
+- Búsqueda y agrupación de fotos en una galería: calcular embeddings de todas las caras de un archivo fotográfico y agruparlas por similitud coseno para etiquetar personas.
+- Deduplicación de identidades en bases de datos de clientes o usuarios: detectar registros duplicados comparando embeddings en lugar de nombres o documentos, lo que ayuda a combatir el fraude de identidad.
+- Análisis de calidad y supervisión en entornos multitudinarios: contar o seguir personas en grabaciones de tiendas, aeropuertos o eventos, siempre que se cumpla la normativa de protección de datos aplicable.
+- Moderación de contenido y verificación de cuentas en plataformas sociales: comprobar si una cuenta publica fotos de la misma persona en contextos de suplantación, usando el modelo como componente de similitud en un pipeline de revisión.
+- Preprocesado para sistemas de re-identificación o pipelines de visión más amplios: el embedding facial puede servir como característica de entrada en modelos posteriores (por ejemplo, para vincular una cara entre varias cámaras).
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son los medidos por el autor de la conversión sobre un pipeline completo (detección YuNet, alineación por cinco puntos, este modelo y la cara espejada), en los pliegues 1 y 2 de CPLFW y CALFW, con 1.200 pares cada uno:
-
-| Conjunto | Métrica | AdaFace IR50 ONNX | OpenCV SFace |
-|---|---|---|---|
-| CPLFW (cross-pose) | Exactitud de verificación | 95,4 % | 89,8 % |
-| CALFW (cross-age) | Exactitud de verificación | 94,8 % | 92,9 % |
-
-No se han publicado resultados de benchmarks adicionales (LFW, IJB-B, IJB-C, MegaFace, etc.) en la información disponible. El autor indica que la salida ONNX coincide con la de PyTorch dentro de 5e-6 sobre entrada aleatoria.
+No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio no incluye métricas de verificación (LFW, CFP-FP, AgeDB-30), ni resultados de identificación (IJB-B, IJB-C) que permitan comparar la exportación ONNX con el modelo original en PyTorch.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 0,2 GB en float32, por lo que el modelo cabe holgadamente en cualquier GPU con al menos 1 GB de VRAM libre; en CPU el consumo de memoria es de unos cientos de megabytes.
-- GPU recomendadas: cualquier GPU moderna sirve; para procesamiento por lotes a gran escala se recomiendan A100, H100, L4 o RTX 4090. Para uso puntual, una GPU integrada o incluso CPU es suficiente.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090, etc.), dado el reducido tamaño del modelo.
-- Opciones de despliegue: ONNX Runtime (CPU, CUDA, TensorRT, DirectML), Triton Inference Server, OpenVINO, así como cualquier runtime compatible con ONNX. No se distribuye en GGUF ni en formatos para llama.cpp u Ollama, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Dado el tamaño (IR-50 a 112x112), se espera una latencia de milisegundos por imagen en GPU y de decenas de milisegundos en CPU, pero no hay mediciones publicadas en la model card.
+- VRAM estimada: no disponible de forma exacta; con un tamaño de repositorio de 0,2 GB los pesos en ONNX ocupan aproximadamente esa cifra en memoria, por lo que la inferencia cabe en cualquier GPU consumer con holgura (menos de 1 GB de VRAM adicional para activaciones con batch pequeño).
+- GPU recomendadas: no es necesario hardware de datacenter; una RTX 4090, RTX 3060 o incluso una GTX 1650 son suficientes. Para procesamiento por lotes a gran escala, A100 o H100 permitirían mayor throughput, aunque la ganancia está limitada por el tamaño reducido del modelo.
+- GPU consumer: sí, cabe fácilmente; el modelo está pensado para ejecutarse en equipos modestos y en CPU con ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, TensorRT y otros execution providers), Triton Inference Server con backend ONNX, y conversión adicional a otros formatos si se necesita. No es compatible tal cual con vLLM, llama.cpp u Ollama porque no es un LLM.
+- Latencia y throughput: no disponibles; dependen del hardware y del tamaño de entrada, que la información disponible no especifica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Embedding | Licencia | Formato | Rendimiento publicado |
-|---|---|---|---|---|---|
-| AdaFace IR50 (WebFace4M) ONNX | IR-50 | 512 | training-data-terms (no comercial) | ONNX | 95,4 % CPLFW, 94,8 % CALFW |
-| OpenCV SFace | ResNet-like | 128 | Apache 2.0 (según OpenCV) | ONNX | 89,8 % CPLFW, 92,9 % CALFW (mismos pares) |
-| ArcFace IR50 (WebFace4M) | IR-50 | 512 | no disponible | safetensors / ONNX | no disponible en la información proporcionada |
-| minchul/cvlface_adaface_ir50_webface4m (original) | IR-50 | 512 | training-data-terms | safetensors | equivalente a esta conversión |
+| Modelo | Backbone | Parámetros | Contexto / entrada | Estado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AdaFace-IR50-WebFace4M-ONNX (este) | IR-50 | no disponible | imagen facial | ONNX | training-data-terms (gated) | Hugging Face, acceso restringido |
+| AdaFace (repositorio original del paper) | IR-50, IR-101, etc. | decenas de millones | imagen facial | PyTorch | MIT (según el repositorio original) | GitHub y Hugging Face |
+| ArcFace / InsightFace (IR-50 y variantes) | IR-50, IR-100 | decenas de millones | imagen facial | ONNX/PyTorch | MIT para el código; datasets propios | InsightFace model zoo |
+| no disponible | - | - | - | - | - | - |
 
-La comparativa directa con SFace es la única respaldada por mediciones en la información disponible; el modelo original de CVLface es funcionalmente idéntico y solo se diferencia en el formato de pesos.
+Los valores de parámetros y rendimiento de los modelos comparables no se detallan en la información proporcionada; se recomienda consultar la página del modelo original de AdaFace y el model zoo de InsightFace para una comparación numérica con métricas de LFW, CFP-FP o IJB-C.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: los términos del dataset WebFace260M limitan el uso a investigación no comercial; cualquier despliegue comercial requiere revisar y negociar los términos con los titulares del dataset.
-- Sesgos conocidos: no se documentan análisis de sesgo por género, edad o etnia en la información disponible; el entrenamiento sobre WebFace4M puede heredar los sesgos de composición de ese corpus.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en la verificación; el umbral de similitud coseno debe calibrarse por caso de uso.
-- Dependencia del pipeline: el rendimiento medido presupone detección con YuNet y alineación por cinco puntos al template ArcFace; sin alineación correcta la precisión cae drásticamente.
-- Entrada fija: solo acepta recortes de 112x112 píxeles; imágenes de mayor resolución deben redimensionarse y alinearse previamente.
-- Calidad de imagen: caras borrosas, pequeñas o con pose extrema producen embeddings de norma baja; es necesario aplicar umbrales de calidad antes de comparar.
-- Restricciones legales: el reconocimiento facial está regulado en muchas jurisdicciones (RGPD en la UE, leyes estatales en EE. UU.); su uso en producción exige base legal y evaluación de impacto.
-- Sin cuantizaciones publicadas: el artefacto es float32; si se necesita INT8 o FP16 habrá que generarlo y validar la pérdida de precisión.
+- El modelo no detecta ni alinea rostros; espera recortes de cara alineados y su rendimiento cae si la alineación es incorrecta.
+- Sesgos: entrenado con WebFace4M, un dataset de imágenes web que puede sobrerrepresentar ciertas demografías; los sistemas de reconocimiento facial son propensos a sesgos de precisión por género, etnia y edad, y este repositorio no publica análisis de subgrupos.
+- Riesgo de falsos positivos en identificación 1:N con galerías grandes; deben usarse umbrales calibrados sobre datos propios.
+- Licencia `training-data-terms` y acceso gated: es obligatorio aceptar las condiciones en Hugging Face y revisar los términos del conjunto de datos de entrenamiento antes de cualquier uso comercial.
+- La condición gated y la falta de una model card detallada complican la auditoría y reproducibilidad; no se documenta la versión exacta del backbone ni el proceso de exportación.
+- Cumplimiento normativo: el reconocimiento facial está sujeto a regulación estricta en la UE (RGPD, Reglamento de IA); el uso en espacios públicos o para identificación biométrica requiere base jurídica y evaluación de impacto.
+- El modelo es un componente de un sistema más amplio: la precisión final depende del detector, alineador y umbral elegidos, no solo del extractor de embeddings.
+- No hay métricas publicadas de precisión, por lo que se recomienda validar con un conjunto propio antes de usarlo en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/roshanmlds/adaface-ir50-webface4m-onnx
-- Modelo original: https://huggingface.co/minchul/cvlface_adaface_ir50_webface4m
-- Artículo AdaFace: https://arxiv.org/abs/2204.00964
-- Código CVLface: https://github.com/mk-minchul/CVLface
-- Proyecto que lo usa (Image Studio): https://github.com/roshancharlie/Image-Studio
+- Modelo en Hugging Face: https://huggingface.co/roshanmlds/adaface-ir50-webface4m-onnx
+- Paper AdaFace (arXiv:2204.00964): https://arxiv.org/abs/2204.00964
+- Repositorio original de AdaFace: no disponible en la información proporcionada
+- Repositorio de InsightFace: no disponible en la información proporcionada

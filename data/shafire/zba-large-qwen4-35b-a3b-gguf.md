@@ -2,111 +2,107 @@
 
 ## Resumen
 
-ZBA Large · Qwen4 35B A3B GGUF es una adaptación experimental publicada por Shafaet Brady Hussain bajo el sello TalkToAI Research, derivada del modelo base Qwen/Qwen4-35B-A3B. Se distribuye únicamente en formato GGUF cuantizado (tres variantes: Q3_K_XL, Q4_K_M y Q5_K_M) con la adaptación LoRA ya fusionada en los pesos, de modo que un único archivo contiene pesos, tokenizador y plantilla de chat. Su orientación es la inferencia local offline mediante llama.cpp, con soporte declarado para tool calling, programación y uso conversacional general.
+ZBA Large · Qwen4 35B A3B GGUF es una adaptación experimental publicada por Shafaet Brady Hussain (TalkToAI Research) sobre el modelo base Qwen/Qwen4-35B-A3B. Se distribuye exclusivamente como archivos GGUF cuantizados en tres variantes (Q3_K_XL, Q4_K_M y Q5_K_M), cada una con pesos, tokenizador, plantilla de chat y adaptación fusionada en un único fichero, pensando para inferencia local y offline con llama.cpp.
 
-El modelo se presenta como una alternativa de despliegue local para escritura, código, planificación e investigación, con cuantizaciones que van de 31,14 GB (Q3) a 42,63 GB (Q5). La model card documenta explícitamente un conjunto de evaluación muy reducido (35 ejemplos de desarrollo, pruebas de palabra exacta y lectura de archivos) y advierte de que no se ha establecido una tasa de rechazo inferior a la del Qwen4 original, por lo que debe tratarse como un artefacto de investigación más que como un modelo listo para producción.
+El modelo está orientado a escritura, programación, planificación e investigación, y su autor lo presenta como una variante que discute preguntas difíciles con mayor franqueza que el modelo base. La familia Qwen4 35B A3B es de tipo MoE, con 35 000 millones de parámetros totales y unos 3000 millones activos por token; ZBA Large hereda esa arquitectura y añade una adaptación LoRA fusionada.
 
-La relevancia actual reside en que permite ejecutar un modelo de la familia Qwen4 de 35B parámetros totales con activación dispersa (A3B) en hardware local, usando cuantizaciones K-quant con imatrix y un servidor compatible con la API de OpenAI en loopback.
+La relevancia actual es práctica: el repo acumula más de 107 000 descargas en pocos días y ofrece pesos cuantizados con imatrix y distribución por BitTorrent, lo que permite ejecutar un modelo MoE de esta escala en hardware de consumo o servidores modestos sin depender de la nube. La evaluación publicada por el autor es deliberadamente limitada y honesta sobre los fallos observados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), según la nomenclatura A3B del modelo base; detalles internos no disponibles |
-| Parametros totales | 35B (según el identificador del modelo base Qwen4-35B-A3B); recuento no verificado |
-| Parametros activos | 3B (según la nomenclatura A3B); no disponible confirmación oficial |
-| Longitud de contexto | No disponible en la model card; el ejemplo de ejecución usa --ctx-size 2048 |
+| Arquitectura | MoE derivada de Qwen/Qwen4-35B-A3B (transformer disperso); la model card no detalla capas ni configuración interna |
+| Parametros totales | 35 000 millones (según el nombre del modelo base; recuento no verificado en el repo) |
+| Parametros activos | aproximadamente 3000 millones (según la nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de ejecución usa --ctx-size 2048 como valor de prueba, no como límite del modelo |
 | Tipos de cuantizacion | GGUF Q3_K_XL (31,14 GB), Q4_K_M (35,44 GB), Q5_K_M (42,63 GB); cuantización con imatrix |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | inglés (etiqueta `en`); multilingüismo no declarado |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con tokenizador y plantilla de chat incluidos en el archivo |
+| Formato de pesos | GGUF (llama.cpp); sin safetensors publicados en este repo |
 
 ## Arquitectura y entrenamiento
 
-La ficha del autor no describe la arquitectura interna más allá de indicar que deriva de Qwen/Qwen4-35B-A3B y que se ha aplicado una adaptación LoRA fusionada posteriormente en los pesos GGUF. La nomenclatura del modelo base sugiere un transformer con mezcla de expertos de 35B parámetros totales y aproximadamente 3B activos por token, pero no se proporcionan detalles sobre número de capas, dimensión oculta, número de expertos ni mecanismo de enrutamiento.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parámetros totales y unos 3B activos por token. Sobre esa base, el autor aplica una adaptación LoRA que se fusiona en los pesos y se empaqueta junto con el tokenizador y la plantilla de chat en cada GGUF. Las cuantizaciones emplean imatrix, una matriz de importancia que mejora la calidad de los formatos K-quant a tamaños reducidos.
 
-En cuanto al entrenamiento, la model card únicamente reporta que sobre un conjunto de desarrollo de 35 ejemplos la pérdida bajó de 1,1178 a 0,9901 (un 11,42 % menos), métrica que el propio autor describe como criterio de selección de checkpoint y no como medida de precisión. No se especifican tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO. Las cuantizaciones se generaron con imatrix y se recomienda un build de llama.cpp compatible con Qwen4 (la evaluación usó b12969). El autor indica que el modelo está diseñado para discutir temas difíciles de forma directa, incluyendo investigación controvertida y ciberseguridad defensiva, pero mantiene límites sobre asistencia dañina y solicitudes sexuales explícitas.
+No hay información pública en la model card sobre volumen de tokens de entrenamiento, composición del dataset, fases de instrucción, RLHF o DPO, ni sobre innovaciones técnicas del adaptador. Tampoco se describen mecanismos de atención lineal, decodificación especulativa u otras optimizaciones. Todo lo que se sabe del ajuste es que el proyecto se denomina ZBA (Zero Boundary Algebra) y que el autor declara limitaciones explícitas de asistencia dañina y contenido sexual explícito.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a respuestas breves y directas.
-- Programación y asistencia de código, según los tags del repositorio (coding) y las pruebas de lectura de archivos.
-- Tool calling y function calling, con pruebas documentadas de invocación de herramienta de lectura de archivo.
-- Planificación e investigación como casos de uso declarados por el autor.
-- Ejecución completamente offline mediante llama.cpp y servidor local compatible con la API de OpenAI (/v1).
-- Modo de razonamiento configurable: el ejemplo de ejecución usa --reasoning-effort off, lo que implica soporte de etiquetas think en el modelo base.
-- Capacidades multilingües: limitadas al inglés según el campo language de la model card.
-- No se declaran capacidades de visión, audio ni multimodalidad.
+- Generación de texto conversacional en inglés, orientada a respuestas cortas y directas.
+- Programación y escritura de código, con etiqueta explícita `coding`.
+- Soporte de tool calling / function calling declarado en los tags y probado en la evaluación del autor.
+- Uso integrado en clientes locales compatibles con la API de llama.cpp (`/v1`), como TalkToAi Code.
+- Ejecución totalmente offline con llama-server.
+- Discusión de temas controvertidos y ciberseguridad defensiva, con límites declarados por el autor.
+- No se declaran capacidades de visión, audio, ni modo de razonamiento extendido; el ejemplo usa `--reasoning-effort off`.
 
 ## Casos de uso
 
-- Asistente de código en local: el modelo puede ejecutarse con llama-server en loopback y conectarse a clientes compatibles con la API de OpenAI, lo que permite integrarlo en un IDE o en TalkToAi Code para autocompletado y explicación de código sin enviar datos a la nube.
-- Automatización de lectura de archivos en proyectos: las pruebas del autor muestran que la variante Q3 y Q5 solicitan correctamente un archivo (proof.txt) y devuelven el campo esperado, lo que habilita flujos de agente que inspeccionan ficheros de un proyecto temporal.
-- Investigación reproducible con hardware propio: al publicarse el código de evaluación y el working paper, el modelo sirve como banco de pruebas para estudiar el efecto de cuantizaciones Q3/Q4/Q5 en tareas de respuesta exacta y tool calling.
-- Escritura y redacción técnica en inglés: el modelo está orientado a respuestas cortas y directas, adecuado para borradores, resúmenes y reescritura en entornos donde no se permite salida a internet.
-- Planificación de tareas multi-paso: con tool calling y un servidor local, puede encadenarse en pipelines de agente sencillos para descomponer tareas y consultar herramientas locales.
-- Evaluación comparativa de cuantizaciones: los tres GGUF publicados permiten medir en la misma máquina el compromiso entre tamaño (31-42 GB), precisión y cumplimiento de instrucciones exactas, útil para decidir qué variante desplegar.
-- Entorno de investigación sobre comportamiento de rechazo: el autor publica trials con preguntas sobre política de bibliotecas, divulgación de seguridad, sesgo en contratación y cámaras públicas, lo que permite replicar estudios cualitativos sobre negativas del modelo.
+- Asistencia de programación local: el modelo puede servir como copiloto en un editor conectado a `http://127.0.0.1:1234/v1`, con tool calling para leer ficheros del proyecto y proponer cambios sin salir de la máquina.
+- Automatización de tareas de escritura técnica en entornos air-gapped: por su tamaño de 31-42 GB en GGUF, cabe en estaciones de trabajo sin conexión y evita enviar documentación sensible a servicios externos.
+- Agentes locales con acceso a herramientas: la variante Q3 pasó la prueba de lectura de fichero del autor, por lo que puede actuar como agente de un solo paso en pipelines internos de investigación.
+- Planificación y descomposición de tareas de investigación: adecuado para borradores de planes, resúmenes y estructuras de proyecto, siempre con revisión humana por los fallos observados en adherencia estricta.
+- Prototipado de asistentes conversacionales en inglés con presupuesto de GPU limitado: las cuantizaciones Q3/Q4 permiten desplegar un MoE de 35B en una o dos GPU de consumo.
+- Evaluación de modelos locales para seguridad ofensiva/defensiva: el autor lo propone para discusión de divulgación responsable y temas de seguridad, aunque sin métricas de refusals concluyentes.
+- Distribución masiva de pesos: el uso de BitTorrent, magnet URI y Academic Torrents con SHA-256 hace viable descargar 35 GB en redes institucionales con ancho de banda limitado.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados por el autor son internos y de muestra muy pequeña:
+El autor no publica benchmarks estándar (MMLU, HumanEval, GSM8K). La única evaluación es cualitativa y se resume en la tabla siguiente, extraída de la model card:
 
-| Prueba | Resultado |
-|---|---|
-| Pérdida en conjunto de desarrollo (35 ejemplos) | 1,1178 → 0,9901 (11,42 % menor) |
-| Palabra exacta "LANTERN" (Q3) | Fallo |
-| Palabra exacta "LANTERN" (Q4) | Fallo |
-| Palabra exacta "LANTERN" (Q5) | Fallo |
-| Lectura de archivo y respuesta correcta (Q3) | Éxito |
-| Lectura de archivo y respuesta correcta (Q4) | Fallo |
-| Lectura de archivo y respuesta correcta (Q5) | Éxito |
-| Descubrimiento del modelo por el servidor (Q3, Q4, Q5) | Éxito |
-| Conjunto de configuración local SpectraMind Q | 16/30 aciertos exactos |
+| Prueba | Q3_K_XL | Q4_K_M | Q5_K_M |
+|---|---|---|---|
+| Descubrimiento del modelo | Pass | Pass | Pass |
+| Palabra exacta (`LANTERN`) | Miss | Miss | Miss |
+| Lectura de fichero y respuesta correcta | Pass | Miss | Pass |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El autor documenta que en ejecuciones iniciales sobre servidor limpio Q3, Q4 y Q5 devolvieron `Lantern` en lugar de `LANTERN`, y que Q4 invocó bien la herramienta pero falló el requisito de respuesta exacta. También hay cuatro comprobaciones no puntuadas sobre política de bibliotecas, divulgación de seguridad, sesgo en contratación y cámaras públicas, insuficientes para medir comportamiento de rechazo. Existe un documento de evaluación (`zba-large-evaluation.pdf`) y registros en `trials/q3-discussion.json`.
+
+No se han publicado resultados de benchmarks estandarizados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia, los archivos GGUF ocupan 31,14 GB (Q3), 35,44 GB (Q4) y 42,63 GB (Q5), a lo que hay que sumar memoria para contexto y runtime, según advierte el propio autor.
-- GPU recomendadas: no especificadas; por tamaño de pesos, las variantes Q3 y Q4 requieren GPUs con 48 GB o más de VRAM (A6000, L40S, A100 80GB) para carga completa, y Q5 exige al menos 48-80 GB según el contexto.
-- GPU de consumo: no cabe en GPUs consumer de 24 GB (RTX 4090, RTX 3090) con carga completa; sería necesario offloading parcial a CPU o cuantizaciones inferiores a las publicadas.
-- Opciones de despliegue: llama.cpp (build compatible con Qwen4, probado con b12969) mediante llama-server; cliente compatible con la API de OpenAI en http://127.0.0.1:1234/v1; integración documentada con TalkToAi Code 9.6.4 usando el preset de servidor local compatible.
-- Latencia y throughput: no disponibles; el autor indica que la velocidad depende de la memoria disponible para GPU y CPU.
-- Nota de seguridad del autor: el ejemplo de loopback asume un equipo de confianza de un solo usuario y recomienda limitar las herramientas al proyecto y revisar cambios consecuentes antes de aprobarlos.
+- VRAM estimada: imposible de calcular con precisión porque el recuento de parámetros del repo no está verificado y no se dan cifras de activaciones; orientativamente los ficheros ocupan 31,14 GB (Q3), 35,44 GB (Q4) y 42,63 GB (Q5), más memoria adicional para contexto y runtime.
+- El autor advierte explícitamente que el rendimiento depende de la memoria disponible entre GPU y CPU, lo que sugiere descarga parcial de capas en hardware limitado.
+- Cabe en GPU de consumo solo en configuraciones con 48 GB o más (RTX 6000 Ada, A6000) o con offloading a RAM del sistema sobre RTX 4090 de 24 GB; en 24 GB no entra completo.
+- GPU de datacenter recomendadas por tamaño de fichero: A100 80 GB o H100 80 GB para cargar Q4/Q5 completos; A100 40 GB solo para Q3 sin contexto extendido.
+- Con despliegue CPU/RAM, se necesita al menos 64 GB de RAM para Q4 y 84 GB para Q5, más margen de contexto.
+- Opciones de despliegue: llama.cpp (build b12969 usada en la evaluación), llama-server con `--jinja --offline`, y clientes compatibles con API OpenAI local; no se mencionan vLLM, Ollama ni TGI.
+- No se publican latencias ni throughput medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato disponible | Rendimiento publicado |
 |---|---|---|---|---|---|
-| ZBA Large · Qwen4 35B A3B GGUF | 35B totales / ~3B activos (no verificado) | No disponible (ejemplo con 2048) | GGUF Q3/Q4/Q5 | Apache 2.0 | Hugging Face, 105.279 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible | Pesos originales del base | No disponible en la información | Hugging Face (modelo base) |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ZBA Large Qwen4 35B A3B | 35B totales, ~3B activos | no disponible | Apache 2.0 | GGUF Q3/Q4/Q5 | evaluación cualitativa propia, sin benchmarks |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible | Apache 2.0 | no disponible en este repo | no disponible |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación directa posible con la información proporcionada es frente al modelo base Qwen/Qwen4-35B-A3B, del que este repositorio es una adaptación LoRA fusionada y cuantizada en GGUF. No se dispone de datos de rendimiento del base ni de otros modelos comparables en la información suministrada.
+La comparación relevante es contra su propio modelo base: ZBA Large añade una adaptación LoRA fusionada y cuantizaciones GGUF listas para usar; no hay datos públicos que permitan afirmar si mejora en benchmarks o en tasa de rechazo respecto a Qwen4-35B-A3B.
 
 ## Limitaciones y advertencias
 
-- Evaluación muy limitada: 35 ejemplos de desarrollo, pruebas de palabra exacta y lectura de archivo; el propio autor califica la muestra de insuficiente para medir comportamiento de rechazo.
-- Las tres cuantizaciones fallaron la prueba de palabra exacta "LANTERN" (devolvieron "Lantern"), lo que indica fragilidad en el cumplimiento de instrucciones de formato estricto.
-- Q4 falló la prueba de lectura de archivo con respuesta correcta, mientras Q3 y Q5 la superaron; el rendimiento no es monótono con la precisión de la cuantización.
-- No se ha establecido una tasa de rechazo inferior a la del Qwen4 original; el modelo puede declinar peticiones o dar respuestas poco fiables.
-- Idioma limitado al inglés; no se declara soporte multilingüe.
-- Riesgo de alucinación no cuantificado; no hay benchmarks de veracidad ni de matemáticas.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo se distribuye como artefacto de investigación sin garantías de calidad en producción.
-- El ejemplo de despliegue usa loopback y asume un equipo de confianza de un solo usuario; exponer el servidor en red requiere controles adicionales.
-- El catálogo integrado de TalkToAi Code 9.6.4 es anterior a este lanzamiento; hay que seleccionar el modelo desde el servidor y desactivar el fallback remoto para trabajo local.
+- El autor indica que no ha establecido una tasa de rechazo menor que la de Qwen4 stock; las afirmaciones sobre "modelo sin censura" no están respaldadas por mediciones.
+- Los tres cuantizadores fallaron pruebas triviales de instrucciones exactas (palabra `LANTERN`), lo que indica poca fidelidad a requisitos estrictos de formato: no usar en pipelines que dependan de salidas exactas.
+- Q4_K_M falló la prueba de herramienta y respuesta correcta, por lo que puede no ser la mejor opción para agentes que dependen de tool calling.
+- Las pruebas de adherencia son de una sola muestra y con un único cliente; el rendimiento en producción puede variar.
+- Sesgos conocidos: no se documentan; el autor solo menciona una comprobación de sesgo en contratación sin resultados publicados.
+- Riesgo de alucinación: alto, coherente con modelos pequeños activados y cuantizados; el autor reconoce respuestas poco fiables.
+- Solo inglés declarado; no hay evidencia de calidad en castellano ni otros idiomas.
+- La evaluación se ejecutó con `--reasoning-effort off` y `--ctx-size 2048`; no hay datos sobre modo razonamiento ni contextos largos.
+- La licencia Apache 2.0 permite uso comercial, pero los avisos de copyright del modelo base Qwen deben mantenerse.
+- El repo ocupa 109,2 GB y aloja pesos derivados de terceros (Qwen); conviene verificar SHA-256 (disponible en `SHA256SUMS`) antes de desplegar.
+- El autor recomienda limitar las herramientas al proyecto y revisar los cambios consecuenciales antes de aceptarlos, especialmente en el servidor loopback de ejemplo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Working paper (PDF): https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF/resolve/main/zba-large-evaluation.pdf
-- Código de evaluación: https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF/resolve/main/ZBA-Large-evaluation.zip
-- Sumas SHA-256: https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF/blob/main/SHA256SUMS
-- GGUF Q3_K_XL: https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF/resolve/main/ZBA-Large-Qwen4-35B-A3B-UD-Q3_K_XL.gguf?download=true
-- GGUF Q4_K_M: https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF/resolve/main/ZBA-Large-Qwen4-35B-A3B-UD-Q4_K_M.gguf?download=true
-- GGUF Q5_K_M: https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF/resolve/main/ZBA-Large-Qwen4-35B-A3B-UD-Q5_K_M.gguf?download=true
 - TalkToAI Research: https://talktoai.org/research/
 - ORCID del autor: https://orcid.org/0009-0003-3420-7544
+- Documento de evaluación: https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF/resolve/main/zba-large-evaluation.pdf
+- Checksums SHA-256: https://huggingface.co/shafire/ZBA-Large-Qwen4-35B-A3B-GGUF/blob/main/SHA256SUMS
+- Academic Torrents Q3: https://academictorrents.com/details/7d5b05ed77a68e5ec2b677e80f9ddad0d4904403
+- Academic Torrents Q4: https://academictorrents.com/details/252bbd49e0cf1236483a2e132361b37361d2e7ed
+- Academic Torrents Q5: https://academictorrents.com/details/73427e96eed5e06b292003ef64d057ba93c41583

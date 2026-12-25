@@ -2,90 +2,89 @@
 
 ## Resumen
 
-`iMaxxgx/openarm-rldx1-robot-test` es un modelo de política robótica (visión-lenguaje-acción) derivado de `RLWRLD/RLDX-1.1-PT`, desarrollado por el usuario iMaxxgx sobre el modelo base de RLWRLD, Inc. El modelo ha sido ajustado (fine-tuning) durante 4.000 pasos sobre demostraciones reales de manipulación de viales con el robot OpenArm, exportado a OpenVINO y comprimido a INT8. El repositorio ocupa 12,2 GB e incluye un paquete `rldx-studio.tar` con el entorno de ejecución y el plugin del robot.
+`iMaxxgx/openarm-rldx1-robot-test` es un paquete de distribucion para el robot OpenArm que contiene dos checkpoints de politica robotica derivados de RLWRLD/RLDX-1.1-PT, un modelo base de RLWRLD, Inc. orientado a manipulacion con brazos roboticos. El autor, iMaxxgx, ha hecho fine-tuning sobre demostraciones reales de manipulacion de viales con el OpenArm (4000 y 30000 pasos de entrenamiento), ha exportado los pesos a OpenVINO y los ha comprimido a INT8 para su ejecucion en el PC del robot.
 
-Su propósito es servir como banco de pruebas ("test Studio") para ejecutar el modelo en el PC del robot OpenArm sin afectar a otras instalaciones existentes en la máquina. Es relevante porque permite validar de forma aislada el pipeline completo (descarga, entorno, inferencia y ejecución sobre el robot) antes de comprometerse con un despliegue en producción.
+El repositorio no es solo un conjunto de pesos: incluye scripts de descarga, instalacion y arranque (`setup.sh`, `add_30k.sh`, `start.sh`) y un Studio web servido en `http://localhost:3002` que orquesta las camaras, los grippers y la inferencia. El paquete ocupa 24 GB en el repositorio (60 GB de disco en una primera instalacion completa y 25 GB adicionales para anadir el checkpoint de 30000 pasos), lo que da una idea del peso real de los artefactos de inferencia exportados.
 
-El autor advierte explícitamente de que el modelo nunca ha movido un robot real y que se desconoce su velocidad en el PC de destino; está destinado únicamente a pruebas y su licencia prohíbe el uso comercial.
+Su relevancia es acotada y experimental: el checkpoint de 30000 pasos nunca se ha probado sobre un robot fisico y la licencia RLWRLD Model License v2.0 restringe el uso a fines no comerciales. Ademas, el modelo no soporta RTC (real-time chunking) y las predicciones cubren ventanas de 1,3 segundos de movimiento, de modo que la latencia de inferencia condiciona directamente la fluidez de la ejecucion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de política robótica visión-lenguaje-acción; arquitectura interna no detallada) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (politica robotica derivada de RLWRLD/RLDX-1.1-PT; pesos exportados a OpenVINO) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | INT8 (comprimido tras exportación a OpenVINO) |
-| Idiomas soportados | no disponible |
-| Licencia | RLWRLD Model License v2.0 (uso no comercial); el código de Studio, runtime y plugin del robot en `rldx-studio.tar` es Apache 2.0 |
-| Formato de pesos | OpenVINO (INT8); el repositorio incluye además `rldx-studio.tar` con el entorno de ejecución |
+| Tipos de cuantizacion | INT8 (checkpoints comprimidos) |
+| Idiomas soportados | no disponible (modelo de accion robotica, no de texto) |
+| Licencia | RLWRLD Model License v2.0 (`other`), solo uso no comercial. El codigo de Studio, runtime y plugin del robot en `rldx-studio.tar` es Apache 2.0 |
+| Formato de pesos | OpenVINO (INT8); el repositorio contiene las carpetas `models` y `models_30k` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base `RLWRLD/RLDX-1.1-PT` (tipo de transformer, número de parámetros, datos de preentrenamiento o uso de RLHF/DPO). La información disponible indica únicamente que se trata de un modelo de política robótica con pipeline `robotics`, orientado a controlar el robot OpenArm en una tarea de manipulación de viales.
+La model card no detalla la arquitectura interna del modelo base RLWRLD/RLDX-1.1-PT. Lo que si se documenta es el proceso de adaptacion: se parte de ese checkpoint preentrenado por RLWRLD, Inc. y se aplica fine-tuning con demostraciones reales de manipulacion de viales sobre el robot OpenArm. Se generan dos variantes, una de 4000 pasos (`models`) y otra de 30000 pasos (`models_30k`).
 
-El proceso de adaptación documentado consiste en: (1) fine-tuning durante 4.000 pasos sobre demostraciones reales de viales con OpenArm, (2) exportación a OpenVINO y (3) compresión a INT8. El modelo resultante se distribuye junto con un Studio independiente (carpeta, entorno y almacenamiento propios) para el PC del robot, de modo que no interfiere con otros Studios y modelos ya instalados. Una predicción cubre 1,3 s de movimiento; el script `setup.sh` mide el tiempo de la predicción más lenta y establece umbrales de referencia: por debajo de 0,6 s es correcto, entre 0,6 y 1,1 s se recomienda fijar el umbral de petición en 0,9, y por encima de 1,1 s los brazos hacen pausas entre movimientos.
+Tras el fine-tuning, los pesos se exportan a OpenVINO y se comprimen a INT8 para reducir el coste de inferencia en el PC del robot. Un dato operativo relevante es que cada prediccion del modelo cubre 1,3 segundos de movimiento, y los scripts de instalacion miden e informan del tiempo de una prediccion completa: por debajo de 0,6 s se considera correcto, entre 0,6 y 1,1 s hay que ajustar el umbral de peticion a 0,9, y por encima de 1,1 s los brazos hacen pausas entre movimientos. No se documenta en la informacion disponible si hubo RLHF, DPO ni la composicion exacta del dataset de demostraciones, mas alla de que son demostraciones de manipulacion de viales con ese robot.
 
 ## Capacidades
 
-- Generación de acciones de control robótico para el robot OpenArm en tareas de manipulación de viales y racks.
-- Procesamiento de tres cámaras simultáneas (el procedimiento de arranque exige verificar que las tres imágenes están en directo).
-- Control de pinzas (grippers) con apertura hasta 65 grados.
-- Ejecución en modo asíncrono; el modo RTC no está soportado (aparece deshabilitado en la interfaz).
-- Recepción de texto de tarea (task text) predefinido en la interfaz del Studio.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- Generacion de trayectorias de accion para los brazos del robot OpenArm (control de movimiento en ventanas de 1,3 s).
+- Ejecucion de tareas de manipulacion de viales y rejillas (racks) con pinzas de dos dedos, con apertura de hasta 65 grados.
+- Consumo de tres camaras en directo como entrada de percepcion.
+- Ejecucion asincrona de la politica de accion.
+- Ajuste de comportamiento entre dos checkpoints: 4000 pasos (variante mas conservadora/antigua) y 30000 pasos (variante nueva).
+- Integracion con un Studio web local (`http://localhost:3002`) para seleccionar modelo, texto de tarea y modo de ejecucion.
+- No soporta RTC (la opcion aparece deshabilitada en el Studio).
+- No se documentan capacidades de texto, codigo, razonamiento, tool calling, agentes ni multilingues: es un modelo de accion robotica.
 
 ## Casos de uso
 
-- Validación del pipeline de despliegue en el PC del robot: el Studio aislado permite descargar, instalar y ejecutar el modelo sin alterar otros Studios ni modelos existentes en la máquina, lo que facilita probar la cadena completa antes de un despliegue definitivo.
-- Medición de latencia de inferencia en hardware real: `setup.sh` imprime el tiempo de la predicción más lenta, dato necesario para decidir si el modelo puede ejecutarse en tiempo real (umbral de 1,3 s de movimiento por predicción) o si hace falta ajustar el umbral de petición.
-- Pruebas de manipulación de viales con racks vacíos: el procedimiento recomendado permite observar 10 segundos de movimiento con los racks vacíos antes de manipular viales reales, reduciendo el riesgo de daños durante la puesta a punto.
-- Depuración de integración con el bus CAN del robot: el arranque requiere levantar el CAN del robot como de costumbre y comprobar las cámaras y pinzas, lo que convierte al modelo en una herramienta para verificar la comunicación hardware-software.
-- Recogida de métricas de éxito/fallo para iteración: el autor solicita el número de viales manipulados correctamente sobre el total de intentos, junto con vídeos de un caso bueno y uno malo, como base para mejorar el modelo.
-- Evaluación comparativa de cuantización INT8 en robótica: al ser una versión comprimida a INT8 de un modelo base, sirve para medir el impacto de la cuantización en la precisión y la velocidad de una política robótica en hardware de PC.
-- Formación y experimentación en laboratorio: al estar restringido a uso no comercial y no haber sido probado en robot real, es adecuado para entornos académicos o de investigación que quieran estudiar políticas VLA sobre OpenArm.
+- Experimentacion de manipulacion de viales en laboratorio: el modelo ejecuta la tarea de recoger y colocar viales en rejillas usando las tres camaras como entrada y los dos brazos del OpenArm, con la ventaja de que el checkpoint de 30000 pasos esta entrenado especificamente sobre ese tipo de demostraciones.
+- Test de puesta a punto de un robot fisico: los scripts `setup.sh` y `add_30k.sh` permiten validar el modelo en el PC sin mover el robot y despues medir la latencia real de una prediccion antes de exponer los brazos a movimiento, lo que facilita descartar problemas de hardware o de entorno.
+- Investigacion academica en politicas de imitacion: al ser un fine-tuning abierto (no comercial) de RLDX-1.1-PT con pesos en OpenVINO INT8, sirve para reproducir y comparar el efecto del numero de pasos de fine-tuning (4000 frente a 30000) sobre una tarea concreta.
+- Evaluacion comparativa de cantidad de datos de demostracion: el paquete expone dos checkpoints del mismo base model entrenados con presupuestos distintos, lo que permite medir empiricamente como escala el rendimiento con mas pasos de entrenamiento sobre la misma tarea.
+- Benchmark de latencia en el PC del robot: las tablas de umbral del repositorio (0,6 s / 1,1 s) permiten usar el modelo como referencia para caracterizar el rendimiento de inferencia de OpenVINO INT8 en el hardware de bordo y decidir configuraciones de umbral de peticion.
+- Prototipado de integracion con el stack de control del OpenArm: el Studio, el runtime y el plugin del robot (Apache 2.0) permiten desarrollar y depurar integraciones de camaras, CAN y pinzas alrededor de un modelo de accion real sin tener que implementar la politica desde cero.
+- Validacion de seguridad de politicas roboticas: los protocolos del repositorio (paro de emergencia a mano, nadie cerca de los brazos, rejillas vacias y 10 segundos de observacion antes de usar viales reales) sirven como marco para probar politicas nuevas en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-El único dato de rendimiento documentado es operativo: una predicción cubre 1,3 s de movimiento y el tiempo de la predicción más lenta se mide con `setup.sh`, con umbrales de 0,6 s (correcto), 0,6-1,1 s (ajustar umbral de petición a 0,9) y más de 1,1 s (pausas entre movimientos).
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica documentada es el tiempo de inferencia por prediccion, medido por los scripts de instalacion con tres umbrales: menos de 0,6 s (correcto), 0,6-1,1 s (requiere umbral de peticion a 0,9) y mas de 1,1 s (pausas entre movimientos). Cada prediccion cubre 1,3 s de movimiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 12,2 GB y la instalación requiere 25 GB de disco libre.
-- GPU recomendadas: no disponible. El modelo está exportado a OpenVINO y comprimido a INT8, lo que sugiere ejecución en CPU/GPU Intel, pero no se especifica hardware concreto.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: Studio propio incluido en el repositorio (`rldx-studio.tar`) con runtime OpenVINO; instalación mediante `uvx --from huggingface_hub hf download` y `setup.sh`; arranque con `start.sh` y acceso web en `http://localhost:3002`.
-- Latencia y throughput estimados: no disponibles; deben medirse en el PC del robot con `setup.sh` (una predicción = 1,3 s de movimiento).
-- Requisitos adicionales: conexión a internet durante la instalación, bus CAN del robot operativo y tres cámaras activas.
+- Repositorio de 24 GB; la primera instalacion requiere unos 60 GB de disco libre con conexion a internet, y anadir el checkpoint de 30000 pasos requiere 25 GB libres adicionales.
+- Inferencia sobre el PC del robot con pesos OpenVINO INT8; no se especifica el modelo de CPU, GPU o acelerador ni la VRAM necesaria.
+- No se documenta compatibilidad con GPU concretas (A100, H100, RTX 4090) ni si el modelo cabe en GPU de consumo.
+- Despliegue: runtime OpenVINO gestionado mediante el Studio local (`start.sh` y `http://localhost:3002`), con scripts `setup.sh` (instalacion) y `add_30k.sh` (anadir checkpoint). El modelo no soporta RTC.
+- Latencia: por debajo de 0,6 s por prediccion es el objetivo; entre 0,6 y 1,1 s hay que ajustar el umbral de peticion a 0,9; por encima de 1,1 s aparecen pausas entre movimientos. No se documenta throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base `RLWRLD/RLDX-1.1-PT` es la única referencia directa, pero no se detallan sus especificaciones ni métricas.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| iMaxxgx/openarm-rldx1-robot-test | no disponible | no disponible | sin benchmarks publicados | RLWRLD Model License v2.0 (no comercial) | Hugging Face, 0 descargas, 0 likes |
-| RLWRLD/RLDX-1.1-PT (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de política robótica VLA | no disponible | no disponible | no disponible | no disponible | no disponible |
+| iMaxxgx/openarm-rldx1-robot-test | no disponible | no disponible | sin benchmarks publicados; latencia de prediccion medida en el PC del robot | RLWRLD Model License v2.0 (no comercial); codigo Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| RLWRLD/RLDX-1.1-PT (modelo base) | no disponible | no disponible | no disponible | RLWRLD Model License v2.0 | Hugging Face |
+| Otros modelos de politica robotica para OpenArm | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo nunca ha movido un robot real; su comportamiento físico no está validado.
-- Se desconoce su velocidad en el PC de destino; si la predicción más lenta supera 1,1 s, los brazos harán pausas entre movimientos.
-- Licencia RLWRLD Model License v2.0: prohíbe el uso comercial. Solo el código de Studio, runtime y plugin (`rldx-studio.tar`) es Apache 2.0.
-- No soporta RTC (aparece deshabilitado en la interfaz); debe ejecutarse en modo asíncrono.
-- Solo puede haber un Studio usando el robot a la vez; hay que detener cualquier otro antes de arrancar.
-- Primer arranque con riesgo físico: el autor recomienda mantener la mano en la parada de emergencia, alejar a las personas de los brazos, empezar con racks vacíos y detener si los brazos saltan o vibran.
-- No se documentan sesgos, idiomas soportados ni comportamiento de alucinación; al ser un modelo de política robótica, el riesgo relevante es de ejecución física errónea, no de generación de texto.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria.
-- El texto de tarea debe mantenerse tal como viene rellenado; no se documenta flexibilidad en instrucciones.
+- El checkpoint de 30000 pasos nunca se ha probado sobre un robot fisico real; la propia model card indica que es solo para pruebas.
+- Uso restringido: la licencia RLWRLD Model License v2.0 prohibe el uso comercial de los pesos; solo el codigo de Studio, runtime y plugin (`rldx-studio.tar`) es Apache 2.0.
+- El modelo no soporta RTC; intentar usarlo con real-time chunking no esta contemplado.
+- Sensible a la latencia de inferencia: si una prediccion (1,3 s de movimiento) tarda mas de 1,1 s, aparece pausas entre movimientos; si se supera el umbral, hay que recalibrar el parametro de peticion a 0,9.
+- Requiere un entorno fisico controlado: paro de emergencia accesible, zona despejada y arranque con rejillas vacias y 10 segundos de observacion antes de manipular viales reales, por riesgo de sacudidas o saltos de los brazos.
+- Depende de un montaje concreto: tres camaras en directo, apertura de pinzas a 65 grados, rejillas rellenadas en la disposicion inicial habitual y brazos en la pose inicial.
+- Modelo derivado y de nicho: no es un modelo de proposito general, no tiene capacidades de texto ni de codigo, y su rendimiento fuera del dominio de manipulacion de viales del OpenArm no esta documentado.
+- Riesgo de alucinacion y sesgos no evaluados; la model card no incluye analisis de seguridad mas alla de las precauciones de ejecucion.
+- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria documentada.
+- Solo puede haber un Studio en ejecucion sobre el robot a la vez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/iMaxxgx/openarm-rldx1-robot-test
-- Modelo base: https://huggingface.co/RLWRLD/RLDX-1.1-PT
-- Licencia: `LICENSE.md` y `NOTICE` dentro del repositorio
-- Paquete de ejecución: `rldx-studio.tar` dentro del repositorio
+- Repositorio en Hugging Face: https://huggingface.co/iMaxxgx/openarm-rldx1-robot-test
+- Modelo base RLWRLD/RLDX-1.1-PT: https://huggingface.co/RLWRLD/RLDX-1.1-PT
+- Licencia: `LICENSE.md` y `NOTICE` dentro del repositorio (RLWRLD Model License v2.0)
+- Studio y runtime: `rldx-studio.tar` dentro del repositorio (Apache 2.0)
+- Documentacion adicional, papers, blogs, repos y demos: no disponible en la informacion proporcionada.

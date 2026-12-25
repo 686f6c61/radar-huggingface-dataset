@@ -5,7 +5,7 @@
   "author": "tommytracx",
   "url": "https://huggingface.co/tommytracx/ThoxEvidence-Run4-Research-Preview",
   "created_at": "2026-12-24T18:30:22.000Z",
-  "updated_at": "2026-12-24T18:42:56.000Z",
+  "updated_at": "2026-12-24T19:58:20.000Z",
   "license": "health-ai-developer-foundations",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -16,6 +16,7 @@
   "tags": [
     "litert-lm",
     "thox",
+    "thoxevidence",
     "thoxmd",
     "research",
     "information-extraction",

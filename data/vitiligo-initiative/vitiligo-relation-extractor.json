@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "vitiligo-initiative/vitiligo-relation-extractor",
+  "slug": "vitiligo-initiative-vitiligo-relation-extractor",
+  "author": "vitiligo-initiative",
+  "url": "https://huggingface.co/vitiligo-initiative/vitiligo-relation-extractor",
+  "created_at": "2026-11-07T17:50:43.000Z",
+  "updated_at": "2026-12-25T14:10:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "biomedical",
+    "relation-extraction",
+    "biored",
+    "pubtator",
+    "vitiligo",
+    "en",
+    "dataset:bigbio/biored",
+    "base_model:microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+    "base_model:finetune:microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 113587954,
+  "parameters_human": "113.6M",
+  "storage_bytes": 899833420,
+  "storage_human": "900 MB",
+  "context_length": null,
+  "base_model": "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Vitiligo : causes, symptômes et traitements",
+      "url": "https://www.medecindirect.fr/maladies/vitiligo",
+      "snippet": "Le vitiligo est une maladie auto-immune qui entraîne la disparition progressive des mélanocytes, les cellules responsables de la …"
+    },
+    {
+      "title": "Vitiligo — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Vitiligo",
+      "snippet": "Les causes du vitiligo sont peu connues. Des recherches suggèrent cependant que la maladie puisse provenir de désordres auto …"
+    },
+    {
+      "title": "Vitiligo : premiers signes, symptômes, diagnostic et évolution",
+      "url": "https://www.ameli.fr/assure/sante/themes/vitiligo/vitiligo-premiers-signes-symptomes-diagnostic-et-evolution",
+      "snippet": "Sep 16, 2025 · Le vitiligo correspond au territoire de peau innervé par un nerf, ou parfois de deux ou plusieurs nerfs. Le visage d’un …"
+    },
+    {
+      "title": "Qu'est-ce que le vitiligo et comment peut-on le traiter?",
+      "url": "https://www.indexsante.ca/chroniques/907/vitiligo-causes-symptomes-traitements.php",
+      "snippet": "3 days ago · Le vitiligo est une affection cutanée chronique qui entraîne une dépigmentation progressive de la peau. Souvent source …"
+    },
+    {
+      "title": "Vitiligo · Inserm, La science pour la santé",
+      "url": "https://www.inserm.fr/dossier/vitiligo/",
+      "snippet": "Le vitiligo est une maladie auto-immune, liée à un dysfonctionnement du système immunitaire, au cours de laquelle des taches …"
+    }
+  ]
+}

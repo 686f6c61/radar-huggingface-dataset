@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1388,
+  "downloads_30d": 1450,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",
@@ -56,6 +56,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Overall Selection",
+      "value": 83.6
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Overall Strict",
+      "value": 34.7
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Held-Out Tools (n=41)",
+      "value": 87.8
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Non-Live Selection",
+      "value": 79.56
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Non-Live AST",
+      "value": 43.38
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Overall AST",
+      "value": 46.85
+    }
+  ],
   "sources": []
 }

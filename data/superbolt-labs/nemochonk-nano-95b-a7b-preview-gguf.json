@@ -5,7 +5,7 @@
   "author": "superbolt-labs",
   "url": "https://huggingface.co/superbolt-labs/NemoChonk-Nano-95B-A7B-Preview-GGUF",
   "created_at": "2026-12-18T05:20:35.000Z",
-  "updated_at": "2026-12-23T04:02:33.000Z",
+  "updated_at": "2026-12-24T16:55:00.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 25459,
+  "downloads_30d": 27227,
   "trending_score": 0,
   "parameters": 95192439439,
   "parameters_human": "95.19B",

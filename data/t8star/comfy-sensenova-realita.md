@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Comfy-SenseNova-Realita es un paquete de pesos cuantizados y utilidades de carga para ComfyUI y Realita Studio, derivado del modelo SenseNova-Realita-V1.0 de SenseNova. No es un modelo de lenguaje, sino un modelo de generacion de video (pipeline image-to-video y audio-to-video) distribuido por el usuario t8star con cuantizaciones adicionales orientadas a acelerar la inferencia en GPUs consumer, en particular la serie RTX 50 de NVIDIA mediante kernels TensorCore.
+Comfy-SenseNova-Realita es un empaquetado de pesos para ComfyUI y Realita Studio del modelo SenseNova-Realita V1.0, un sistema de generacion de video con audio (image-to-video y audio-to-video) desarrollado por SenseNova/LightX2V y redistribuido por el usuario t8star. No es un modelo de lenguaje, sino un pipeline de difusion video-audio con un transformador (DiT) de 33.122.992.896 parametros, un text encoder, un VAE de video y un audio VAE.
 
-El repositorio empaqueta los archivos base de SenseNova y LightX2V junto con variantes cuantizadas en formato GGUF, FP8, NVFP4 e INT8, ademas de un VAE cuantizado en INT8 con rotacion de canales (ConvRot). El modelo completo pesa 33.122.992.896 parametros (unos 33,1 mil millones) y el repositorio ocupa 431,7 GB, lo que refleja la multiplicidad de formatos y shards incluidos.
+Su relevancia radica en que facilita el despliegue en equipos de consumo: el paquete incluye una base GGUF Q4_0 (unos 41,12 GB), variantes FP8, y pesos "TensorCore" convertidos a NVFP4 e INT8 pensados para GPUs RTX 50 (Blackwell). Ademas ofrece nodos nativos para ComfyUI y una aplicacion (Realita Studio), con soporte de generacion de video con audio a partir de texto, conduccion por grabacion de audio y clonado/condicionamiento por timbre de referencia.
 
-Su relevancia actual radica en que permite ejecutar generacion de video con audio (texto a video con sonido, video guiado por audio y clonacion de timbre de referencia) en equipos de consumo, reduciendo el peso de los pesos principales a unos 10,84 GB en NVFP4 o a un paquete base Q4_0 de 41,12 GB, en lugar de requerir los cientos de gigabytes del modelo en BF16.
+El modelo soporta chino (zh) e ingles (en) y se distribuye bajo la licencia comunitaria minimax-h3-community-license-agreement, no abierta en sentido OSI, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion para video, con DiT y VAE segun los nombres de archivo) |
-| Parametros totales | 33.122.992.896 (unos 33,1 mil millones) |
-| Parametros activos | no disponible |
+| Arquitectura | Difusion DiT (transformer) con text encoder, VAE de video y audio VAE; generacion conjunta de video y audio |
+| Parametros totales | 33.122.992.896 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (Q4_0), FP8, NVFP4, INT8 (ConvRot), BF16 en el modelo base |
-| Idiomas soportados | zh, en |
-| Licencia | minimax-h3-community-license-agreement ("other") |
-| Formato de pesos | safetensors, GGUF |
+| Tipos de cuantizacion | GGUF (Q4_0, Q6_K, Q8_0), FP8, BF16, NVFP4, INT8 (ConvRot) para VAE/DiT |
+| Idiomas soportados | chino (zh), ingles (en) |
+| Licencia | minimax-h3-community-license-agreement (`other`) |
+| Formato de pesos | safetensors (sharded y single file), GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. Los nombres de los archivos del paquete indican la presencia de un componente DiT (Diffusion Transformer) y un VAE, coherente con un modelo de difusion para generacion de video. El modelo base es SenseNova-Realita-V1.0, con variantes publicadas por LightX2V en GGUF y FP8.
+El paquete se base en SenseNova-Realita V1.0 (sensenova/SenseNova-Realita-V1.0), con cuantizaciones publicadas por LightX2V (FP8 y GGUF) y conversiones adicionales de t8star. La arquitectura corresponde a un modelo de difusion con un transformador de imagen/video (DiT), denotado en el repositorio como `transformer_realita`, acompañado de un text encoder (14 shards en el caso del text encoder safetensors), un VAE de video y un `audio_vae` dedicado a la sintesis de audio. Esto permite generar video con pista de audio de forma conjunta, o bien usar una grabacion de audio como entrada (audio-to-video).
 
-No se han publicado en la informacion proporcionada datos sobre el numero de tokens o frames de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como RLHF o DPO. La innovacion tecnica destacable de este repositorio concreto es la conversion de los pesos a formatos acelerados por TensorCore (NVFP4 e INT8 ConvRot) para GPUs Blackwell y posteriores, junto con un VAE cuantizado en INT8 que reduce el peso del decodificador a 2,42 GB.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineamiento como RLHF o DPO. Si esta documentado que las variantes "TensorCore" se obtienen mediante conversion de precision (NVFP4, INT8 ConvRot) para aprovechar kernels acelerados en GPUs Blackwell (RTX 50) y que hay una ruta de cuantizacion con `comfy-kitchen` (version probada 0.2.43) para cargar NVFP4/INT8.
 
 ## Capacidades
 
-- Generacion de video a partir de texto, con audio integrado ("texto a video con sonido").
-- Generacion de video guiada por audio (audio-to-video).
-- Clonacion o condicionamiento por timbre de referencia ("referencia de timbre").
-- Pipeline image-to-video, segun los metadatos del Hub.
-- Integracion nativa con ComfyUI mediante nodos propios y con la aplicacion Realita Studio.
-- Soporte de carga de pesos en multiples precisiones seleccionables manualmente (NVFP4, INT8 ConvRot, Q4_0, FP8).
-- No se describe soporte de tool calling, agentes ni razonamiento multi-paso, al no tratarse de un modelo de lenguaje.
+- Generacion de video con audio (text-to-video con sonido) y video a partir de una imagen (image-to-video).
+- Audio-to-video: conduccion del video por una grabacion de audio, con soporte de referencia de timbre.
+- Integracion nativa con ComfyUI mediante nodos y con la aplicacion Realita Studio, compartiendo los mismos pesos.
+- Carga de cuantizaciones GGUF (Q4_0, Q6_K, Q8_0) y de pesos TensorCore NVFP4/INT8 con seleccion explicita del parametro `precision`.
+- Idiomas de prompting: chino e ingles.
+- No es un modelo de texto, por lo que no ofrece tool calling, agentes, razonamiento multi-paso ni matematicas en el sentido de un LLM.
 
 ## Casos de uso
 
-- Prototipado de video generativo en ComfyUI: el paquete se instala como nodo nativo y permite lanzar generaciones texto-a-video con audio desde el grafo de ComfyUI, usando el paquete base Q4_0 (41,12 GB) como punto de partida.
-- Aceleracion en RTX 50: con los dos archivos NVFP4+INT8_VAE (13,26 GB) se reduce el peso descargado y se aprovechan los kernels TensorCore de Blackwell, adecuado para iterar rapidamente en equipos con una sola GPU de consumo.
-- Doblaje o sincronizacion con audio: el modo audio-to-video permite generar clips cuyo movimiento se condiciona a una pista de audio, util para crear visuales musicales o contenido locutado.
-- Clonacion de voz y timbre: la capacidad de referencia de timbre permite generar narraciones con una voz concreta para videos corporativos o educativos.
-- Produccion de contenido multilingue zh/en: el modelo declara soporte de chino e ingles, por lo que sirve para generar piezas audiovisuales en ambos idiomas sin cambiar de modelo.
-- Despliegue en Realita Studio: el mismo conjunto de pesos funciona en la aplicacion de escritorio Realita Studio, lo que facilita flujos de trabajo sin programacion para equipos de marketing o diseno.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece cinco combinaciones de precision, lo que permite medir el compromiso entre calidad visual/audio y velocidad en una misma GPU.
+- Creacion de clips cortos con audio en local: usar la base GGUF Q4_0 (unos 41,12 GB) para generar videos desde texto o imagen con pista de audio, sin depender de servicios en la nube.
+- Postproduccion en ComfyUI: integrar los nodos de Realita en flujos existentes para añadir movimiento y sonido a imagenes clave o storyboards.
+- Doblaje/generacion guiada por voz: emplear la ruta audio-to-video con una grabacion de referencia para producir videos que respondan al ritmo y al timbre del audio.
+- Prototipado en tiempo real con RTX 50: usar `NVFP4+INT8_VAE` (13,26 GB sobre base Q4_0) para reducir huella de memoria y acelerar la iteracion en Blackwell.
+- Educacion y demostraciones: ejecutar la demo offline de un solo archivo (que incluye cargador y tres pesos) para presentar la generacion video-audio sin instalacion compleja.
+- Conduccion por audio en publicidad: generar variantes de un mismo video con distintos tonos/ritmo usando pistas de audio de referencia.
+- Estudio de investigacion sobre difusion conjunta de video y audio: comparar cuantizaciones (Q4_0, FP8, INT8) y precisions en un mismo flujo para evaluar calidad frente a coste computacional.
 
 ## Benchmarks y rendimiento
 
@@ -53,46 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Como referencia, los pesos principales ocupan 10,84 GB en NVFP4, 19,28 GB en INT8 ConvRot y el paquete base Q4_0 completo unos 41,12 GB; a esto hay que sumar el VAE (2,42 GB en INT8) y las activaciones, por lo que la VRAM real sera mayor.
-- GPU recomendadas: RTX 50 (Blackwell) para NVFP4; el resto de combinaciones INT8 y Q4_0 no requieren Blackwell segun la model card.
-- Cabe en GPU consumer: si, con las cuantizaciones NVFP4, INT8 ConvRot y Q4_0; el modelo en BF16 no es viable en GPU consumer.
-- Opciones de despliegue: ComfyUI (nodos nativos de Realita) y Realita Studio; requiere la extension CUDA comfy-kitchen (probada con 0.2.43). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card indica que la velocidad depende de la GPU, la VRAM y la resolucion.
+- VRAM estimada (inferencia): no disponible como cifra oficial; la base GGUF Q4_0 ocupa unos 41,12 GB en disco y los pesos TensorCore single file ocupan 10,84 GB (DiT NVFP4), 19,28 GB (DiT INT8) y 2,42 GB (VAE INT8). No se indica cuantos GiB de VRAM requiere el proceso en ejecucion.
+- GPUs recomendadas: NVFP4 requiere arquitectura Blackwell o superior (RTX 50). INT8 y GGUF pueden ejecutarse en otras CUDA; no se especifican modelos minimos.
+- Cabida en GPU de consumo: solo consta la recomendacion explicita para RTX 50 con NVFP4+INT8_VAE; no hay datos para RTX 4090 u otras.
+- Opciones de despliegue: ComfyUI (nodos nativos), Realita Studio, cargador GGUF (compatible con llama.cpp-style) y rutas safetensors/FP8; no se menciona vLLM ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de modelos comparables de generacion de video con audio (parametros, contexto, rendimiento y licencia) para establecer una comparativa rigurosa.
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Comfy-SenseNova-Realita (este) | 33,1 mil millones | no disponible | no disponible | minimax-h3-community-license-agreement | Hugging Face, ComfyUI, Realita Studio |
-| SenseNova-Realita-V1.0 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de video generativo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Comfy-SenseNova-Realita (este repositorio) | 33,1 B (DiT) | no disponible | no publicado | minimax-h3-community-license-agreement | Hugging Face + ComfyUI/Studio |
+| SenseNova-Realita V1.0 (`sensenova/SenseNova-Realita-V1.0`) | 33,1 B (base) | no disponible | no publicado | licencia comunitaria (heredada) | Hugging Face |
+| `lightx2v/SenseNova-Realita-V1.0-FP8` | 33,1 B (base) | no disponible | no publicado | licencia comunitaria (heredada) | Hugging Face |
+| `lightx2v/SenseNova-Realita-V1.0-GGUF` | 33,1 B (base) | no disponible | no publicado | licencia comunitaria (heredada) | Hugging Face |
+
+Las tres alternativas son variantes de cuantizacion del mismo modelo base; no se informan resultados comparativos de calidad o rendimiento entre ellas.
 
 ## Limitaciones y advertencias
 
-- La licencia es "minimax-h3-community-license-agreement", no una licencia abierta estandar; es necesario revisar sus terminos antes de cualquier uso comercial.
-- El paquete no es autonomo: las variantes TensorCore (NVFP4, INT8) solo contienen capas de atencion y feed-forward aceleradas y requieren conservar el paquete base Q4_0 y el directorio GGUF.
-- NVFP4 exige GPU Blackwell o posterior; en arquitecturas anteriores no funcionara.
-- Todas las combinaciones necesitan comfy-kitchen con extension CUDA; las actualizaciones del programa o los parches de compatibilidad no instalan esa dependencia.
-- La cuantizacion puede alterar la calidad de imagen y audio; la model card recomienda empezar con Q4_0 para pruebas.
-- El selector "Auto" sigue priorizando Q4_0, por lo que hay que fijar manualmente la precision deseada.
-- Los archivos de un solo componente deben conservar su nombre exacto y verificarse con SHA-256; si estan incompletos, la carga falla.
-- El parche de compatibilidad solo aplica a la version v1.3.0 original y requiere copia de seguridad previa de tensorpack.py y tensorcore.py.
-- Solo se declaran los idiomas chino e ingles; no hay informacion sobre otros idiomas.
-- No hay datos publicados de sesgos, tasas de alucinacion ni evaluaciones de seguridad.
+- El modelo es de generacion video-audio: no es un LLM y no soporta razonamiento textual, tool calling ni agentes.
+- No hay informacion sobre sesgos, datos de entrenamiento ni composicion del dataset; el riesgo de alucinacion conceptual y defectos visuales o de audio no esta cuantificado.
+- Idiomas limitados a chino e ingles; no se garantiza calidad en castellano.
+- La licencia minimax-h3-community-license-agreement impone restricciones; revisar el texto de la licencia antes de uso comercial o redistribucion.
+- El empaquetado requiere seguir rutas de directorios estrictas (`model_directory` debe contener `transformer_realita/config.json`) y versiones concretas (por ejemplo, comfy-kitchen 0.2.43), por lo que errores de colocacion de ficheros impiden la carga.
+- NVFP4 solo funciona en Blackwell o superior; en otras GPUs hay que elegir INT8 o GGUF.
+- El repositorio es muy grande (431,7 GB); la descarga y gestion de espacio en disco son un punto critico.
+- Los pesos de "single file" requieren una base Q4_0 completa; no son sustitutos autonomos sin el parche correspondiente.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/t8star/Comfy-SenseNova-Realita
-- Repositorio GitHub del autor: https://github.com/T8mars/Comfyui-SenseNova-Realita-T8
+- GitHub del proyecto (T8): https://github.com/T8mars/Comfyui-SenseNova-Realita-T8
 - Guia en chino: https://github.com/T8mars/Comfyui-SenseNova-Realita-T8/blob/main/README.md
 - Guia en ingles: https://github.com/T8mars/Comfyui-SenseNova-Realita-T8/blob/main/README.en.md
-- Licencia (MiniMax H3 Community License): https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Modelo base SenseNova-Realita-V1.0: https://huggingface.co/sensenova/SenseNova-Realita-V1.0
-- Variante GGUF de LightX2V: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-GGUF
-- Variante FP8 de LightX2V: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-FP8
-- Documentacion de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
-- Parche de compatibilidad v1.3.0: https://huggingface.co/t8star/Comfy-SenseNova-Realita/resolve/main/SenseNova-Realita-V1.0-TensorCore/Realita-v1.3.0-single-loader.zip
-- Sumas SHA-256 de archivos unicos: https://huggingface.co/t8star/Comfy-SenseNova-Realita/blob/main/SenseNova-Realita-V1.0-TensorCore/SHA256SUMS-single.txt
-- Sumas SHA-256 de shards: https://huggingface.co/t8star/Comfy-SenseNova-Realita/blob/main/SenseNova-Realita-V1.0-TensorCore/SHA256SUMS.txt
+- Modelo base SenseNova: https://huggingface.co/sensenova/SenseNova-Realita-V1.0
+- Repositorio GGUF: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-GGUF
+- Repositorio FP8: https://huggingface.co/lightx2v/SenseNova-Realita-V1.0-FP8
+- Licencia Minimax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE

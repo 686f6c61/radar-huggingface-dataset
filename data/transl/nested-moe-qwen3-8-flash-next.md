@@ -2,52 +2,70 @@
 
 ## Resumen
 
-Nested-MoE-Qwen3.8-Flash-Next es un modelo multimodal de tipo mixture-of-experts desarrollado por Transl como destilado del modelo base Qwen/Qwen3.8-Flash-Next. Su propuesta principal es un esquema de expertos anidados (nested MoE) que permite exportar variantes del modelo con entre 32 y 512 expertos por capa sin reentrenar, manteniendo siempre 10 expertos activos por token. El modelo se ha destilado sobre 16.000 pares imagen-pregunta durante aproximadamente una época (125 pasos).
+Nested-MoE-Qwen3.8-Flash-Next es un modelo multimodal de tipo mixture-of-experts (MoE) anidado desarrollado por el autor Transl, obtenido por destilación del modelo Qwen/Qwen3.8-Flash-Next. Su propuesta central es una familia de exports que permiten elegir entre 32 y 512 expertos por capa enrutada sin reentrenar: cada token sigue activando 10 expertos, pero el peso total del modelo se ajusta al presupuesto de memoria disponible. El checkpoint publicado corresponde a la variante de 256 de 512 expertos, con 177.392.830.611 parámetros de pesos completos y un repositorio de 354,8 GB.
 
-La relevancia del modelo radica en la gestion del coste de despliegue: al conservar 256 de los 512 expertos originales, el tamano de los pesos se reduce de 330,42 GiB a 217,86 GiB manteniendo el 97,9 % de la puntuacion media del profesor congelado (77,29 frente a 78,93 en nueve benchmarks). El repositorio completo ocupa 354,8 GB y los pesos suman 177.392.830.611 parametros. La arquitectura es un transformer MoE multimodal con pipeline image-text-to-text y licencia Qwen Community License 1.0.
+El modelo se entrenó mediante destilación sobre 16.000 pares imagen-pregunta durante aproximadamente una época (125 pasos), combinando dos tamaños de export muestreados por paso. La variante de 256 expertos obtiene una media de 77,29 sobre nueve benchmarks, lo que representa el 97,9 % de la media del profesor congelado (78,93). Es relevante porque ofrece una vía práctica para desplegar un MoE multimodal de gran escala bajo restricciones de VRAM y disco, manteniendo una fracción muy alta del rendimiento del modelo base.
+
+La pipeline declarada es image-text-to-text y la librería transformers, con pesos en safetensors y una tabla n-gram de 95,37 GiB incluida en todos los tamaños. La licencia es Qwen Community License 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts con expertos anidados (nested MoE) y componente multimodal |
-| Parametros totales | 177.392.830.611 |
-| Parametros activos | 10 expertos activos por token (sobre 32-512 expertos por capa segun exportacion) |
+| Arquitectura | Mixture-of-experts anidado (nested MoE) multimodal, destilado de Qwen3.8-Flash-Next |
+| Parametros totales | 177.392.830.611 (metadatos del Hub para el checkpoint de 256 expertos) |
+| Parametros activos | 10 expertos por token en cada capa enrutada (parámetros activos totales no disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se documenta exportacion por numero de expertos, no cuantizacion) |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; los exports varían por número de expertos) |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (Qwen Community License 1.0, requiere licencia separada para ciertos usos comerciales) |
+| Licencia | qwen-community-1.0 (Qwen Community License 1.0) |
 | Formato de pesos | safetensors |
+
+Otras especificaciones relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Exports disponibles | 32, 64, 96, 128, 192, 256, 384 y 512 expertos por capa |
+| Rango de export valido | Cualquier entero entre 32 y 512 |
+| Tamano de pesos (256 expertos) | 217,86 GiB (frente a 330,42 GiB del export de 512) |
+| Tabla n-gram incluida | 95,37 GiB en todos los tamaños |
+| Tamano del repo en el Hub | 354,8 GB |
+| Modelo base | Qwen/Qwen3.8-Flash-Next |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.8-Flash-Next como base y aplica un proceso de destilacion sobre 16.000 pares imagen-pregunta durante aproximadamente una epoca, equivalente a 125 pasos de entrenamiento. La innovacion tecnica central es el esquema de expertos anidados: en cada capa se ordenan los expertos y se destilan conjuntamente dos tamanos muestreados por paso, de modo que las exportaciones mas pequenas conservan los primeros expertos del ranking de cada capa. Esto permite generar checkpoint de 32 a 512 expertos por capa sin reentrenar, manteniendo 10 expertos activos por token independientemente del tamano exportado.
+El modelo parte de Qwen3.8-Flash-Next, un transformer con capas de mezcla de expertos enrutadas. La innovación de Nested-MoE consiste en ordenar los expertos de cada capa y destilar conjuntamente dos tamaños de export muestreados en cada paso durante 125 pasos, lo que permite después conservar los primeros expertos del ranking de cada capa para producir un modelo más pequeño sin reentrenar. Cada token activa 10 expertos independientemente del tamaño del export, de modo que la reducción afecta al peso almacenado y no al cómputo por token de la capa enrutada.
 
-El modelo incluye ademas una tabla n-gram de 95,37 GiB en todas las exportaciones, con soporte de memory mapping para que la CPU lea filas bajo demanda. El pipeline declarado es image-text-to-text, con capacidades multimodales de vision y etiquetas de destilacion y conversacional. No se especifican en la informacion disponible detalles sobre el dataset de destilacion (composicion, procedencia), ni si se aplicaron tecnicas de RLHF o DPO.
+El entrenamiento se realizó sobre 16.000 pares imagen-pregunta durante aproximadamente una época, partiendo del modelo base ya entrenado. No se especifican en la información disponible la composición detallada del dataset, la longitud de contexto de entrenamiento ni si se aplicaron etapas de RLHF o DPO. Los exports más pequeños mantienen los primeros expertos del ranking por capa; el export de 512 expertos corresponde al checkpoint destilado. El modelo recomienda los ocho tamaños evaluados durante el entrenamiento, aunque cualquier entero entre 32 y 512 es válido para exportar.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional en formato multi-turno.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text), incluyendo lectura de graficos y figuras, como demuestra el ejemplo de la model card sobre identificar la barra mas alta de un grafico.
-- Destilacion de capacidades del profesor Qwen3.8-Flash-Next hacia variantes de menor tamano.
-- Exportacion flexible del numero de expertos por capa (32-512) para ajustar el compromiso entre calidad y huella de memoria.
-- Soporte de inferencia en CPU mediante memory mapping de la tabla n-gram y pesos.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes o modo de razonamiento extendido.
+- Generación de texto e inferencia multimodal imagen-texto: la pipeline declarada es image-text-to-text y el ejemplo de la model card resuelve una pregunta sobre un gráfico de barras.
+- Razonamiento sobre imágenes con preguntas cerradas y abiertas (el ejemplo de validación pide responder con una única letra).
+- Destilación y exportación configurable: permite generar variantes de 32 a 512 expertos por capa sin reentrenamiento.
+- Conversacional: la model card incluye la etiqueta conversational.
+- Capacidades multilingües: no se especifican idiomas soportados en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
+- Visión: sí, entrada de imágenes según pipeline image-text-to-text y el ejemplo con examples/chart.png.
 
 ## Casos de uso
 
-- Analisis de graficos y documentos visuales: el modelo puede recibir una imagen de un grafico o tabla y responder preguntas concretas sobre su contenido, como se ilustra con la tarea de identificar la barra mas alta. Es adecuado porque el pipeline image-text-to-text esta entrenado especificamente sobre pares imagen-pregunta.
-- Despliegue con restricciones de memoria: la exportacion a 32 o 64 expertos por capa (119,37 GiB y 133,44 GiB respectivamente) permite servir el modelo en infraestructura con menos VRAM que la version completa de 330,42 GiB, aceptando una caida de calidad documentada (48,50 y 58,41 de puntuacion media).
-- Ajuste fino del compromiso calidad-coste en produccion: el equipo puede exportar variantes intermedias (128, 192, 256 expertos) y medir su rendimiento en tareas propias antes de fijar el tamano definitivo, gracias a que la exportacion no requiere reentrenamiento.
-- Investigacion en destilacion de MoE: el codigo y los checkpoints publicados permiten reproducir el metodo de expertos anidados y entrenar sobre datos propios, util para estudiar la relacion entre numero de expertos y calidad.
-- Inferencia en CPU con memoria mapeada: la tabla n-gram de 95,37 GiB con memory mapping permite ejecutar el modelo en CPU leyendo filas bajo demanda, adecuado para entornos sin GPU pero con almacenamiento local rapido y RAM suficiente para la cache KV.
-- Evaluacion comparativa de variantes: los ocho tamanos evaluados con sus puntuaciones medias permiten seleccionar la exportacion optima para un presupuesto de disco y memoria dado, con datos publicados en el repositorio de resultados.
+- Análisis de documentación gráfica: el modelo recibe una imagen (por ejemplo un gráfico de barras o un diagrama) y responde preguntas concretas sobre ella. Es adecuado porque está destilado específicamente sobre 16.000 pares imagen-pregunta y el ejemplo de validación muestra respuestas cerradas correctas.
+- Evaluación de MoE bajo presupuesto de memoria: investigadores que quieren estudiar cómo degrada el rendimiento al reducir expertos pueden exportar variantes de 32 a 512 expertos con el CLI `nmoe export` y compararlas sobre sus propias tareas.
+- Despliegue en servidores con VRAM limitada: eligiendo un export de 128 expertos (161,58 GiB de pesos) o 64 expertos (133,44 GiB) se reduce el peso almacenado frente a los 330,42 GiB del export completo, manteniendo 10 expertos activos por token.
+- Inferencia en CPU con memoria mapeada: el flujo documentado con `--device cpu --mmap-ngram` permite ejecutar el modelo leyendo filas de la tabla n-gram bajo demanda, útil para entornos sin GPU dedicada.
+- Investigación sobre familias de modelos dinámicos: el método de ranking de expertos y destilación conjunta de dos tamaños por paso sirve como referencia reproducible para crear familias de checkpoints desde un único MoE preentrenado.
+- Integración en pipelines de transformers: al publicarse con librería transformers y safetensors, el checkpoint puede cargarse en herramientas compatibles con el Hub, aunque la model card recomienda el CLI `nmoe` para exportar y verificar.
+- Prototipado de asistentes visuales en entornos con disco limitado: la verificación con `nmoe plan --model Qwen3.8-Flash-Next --experts 128` permite conocer el tamaño antes de descargar los 330,44 GiB de origen.
 
 ## Benchmarks y rendimiento
 
-La model card publica la puntuacion media no ponderada de nueve benchmarks de precision (escala 0-100) para cada tamano de exportacion. El profesor congelado obtiene 78,93 y el checkpoint destilado completo (512 expertos) obtiene 80,91.
+La model card publica la media no ponderada de nueve benchmarks de precisión (escala 0-100) para cada tamaño de export:
 
-| Expertos por capa | Pesos (GiB) | Puntuacion media |
+| Expertos por capa | Peso (GiB) | Media (9 benchmarks) |
 |---:|---:|---:|
 | 32 | 119,37 | 48,50 |
 | 64 | 133,44 | 58,41 |
@@ -57,48 +75,56 @@ La model card publica la puntuacion media no ponderada de nueve benchmarks de pr
 | 256 | 217,86 | 77,29 |
 | 384 | 274,14 | 80,14 |
 | 512 | 330,42 | 80,91 |
+| Profesor congelado (referencia) | no disponible | 78,93 |
 
-No se detallan en la informacion disponible los nombres individuales de los nueve benchmarks ni sus resultados desglosados, aunque se enlaza un fichero budgets.csv en el repositorio.
+El export de 256 expertos alcanza 77,29, el 97,9 % de la media del profesor congelado (78,93). La card indica que las puntuaciones individuales por benchmark están en `results/budgets.csv` del repositorio, pero no se detallan en la información proporcionada. No se han publicado resultados desglosados de MMLU, HumanEval, GSM8K u otros benchmarks individuales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; los pesos van de 119,37 GiB (32 expertos) a 330,42 GiB (512 expertos), a lo que se suma la tabla n-gram de 95,37 GiB y la cache KV.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible. Por el tamano de pesos, las variantes pequenas superan la capacidad de GPUs consumer (RTX 4090, 24 GB) y requieren GPUs de datacenter o configuraciones multi-GPU.
-- Cabe en consumer GPU: no, ninguna exportacion cabe en una GPU consumer por el tamano minimo de 119,37 GiB de pesos.
-- Opciones de despliegue: el proyecto proporciona la herramienta nmoe (comandos plan, download, verify, run, export) con soporte de inferencia en CPU mediante memory mapping; se instala con extras [hub,infer,vision]. No se documenta en la informacion disponible integracion con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Peso en disco de los exports: 119,37 GiB (32 expertos), 133,44 GiB (64), 147,51 GiB (96), 161,58 GiB (128), 189,72 GiB (192), 217,86 GiB (256), 274,14 GiB (384) y 330,42 GiB (512). A esto se suma una tabla n-gram de 95,37 GiB presente en todos los tamaños.
+- Descarga inicial: el primer export descarga 330,44 GiB, un shard a la vez; se recomienda reservar espacio para un shard temporal de hasta 4,57 GiB además del peso final.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada; la model card remite a `docs/MEMORY.md` para comprobar memoria GPU antes del despliegue.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño de los pesos (entre 119 y 330 GiB), ningún export cabe en una GPU consumer individual ni en configuraciones de 80 GB sin reparto entre dispositivos o uso de memoria mapeada.
+- Cabe en GPU consumer: no en ninguno de los tamaños evaluados según los pesos publicados.
+- Opciones de despliegue: CLI propio `nmoe` (comandos `plan`, `download`, `verify`, `run`, `export`) con soporte de inferencia en CPU mediante mmap de la tabla n-gram (`--mmap-ngram`). Requiere PyTorch compatible con el entorno. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (media 9 benchmarks) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nested-MoE-Qwen3.8-Flash-Next (256 expertos) | 177.392.830.611 totales, 10 activos | no disponible | 77,29 media en 9 benchmarks | qwen-community-1.0 | Hugging Face |
-| Qwen/Qwen3.8-Flash-Next (profesor) | no disponible | no disponible | 78,93 media en 9 benchmarks | no disponible | Hugging Face |
-| Nested-MoE-Qwen3.8-Flash-Next (512 expertos) | 177.392.830.611 totales, 10 activos | no disponible | 80,91 media en 9 benchmarks | qwen-community-1.0 | Hugging Face |
+| Nested-MoE-Qwen3.8-Flash-Next (256 expertos) | 177.392.830.611 | no disponible | 77,29 | Qwen Community License 1.0 | Hugging Face, safetensors |
+| Nested-MoE-Qwen3.8-Flash-Next (512 expertos) | no disponible | no disponible | 80,91 | Qwen Community License 1.0 | Export desde el mismo repo |
+| Qwen/Qwen3.8-Flash-Next (profesor congelado) | no disponible | no disponible | 78,93 | no disponible en la información | Modelo base en Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de datos suficientes para comparar con otros modelos MoE multimodales de terceros.
+El único punto de comparación explícito en la información es el profesor congelado Qwen3.8-Flash-Next, con media 78,93 frente a los 77,29 del export de 256 expertos. No se han publicado comparativas con otros modelos MoE multimodales en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La precision cae de forma acusada en exportaciones pequenas: con 32 expertos la puntuacion media baja a 48,50 frente a 80,91 con 512, por lo que las variantes reducidas deben validarse en tareas propias antes de usarse en produccion.
-- La licencia Qwen Community License 1.0 exige una licencia separada para ciertos usos comerciales; es necesario revisar el fichero LICENSE y el NOTICE de modificaciones antes de desplegar comercialmente.
-- El modelo es un destilado sobre 16.000 pares imagen-pregunta durante una epoca, por lo que puede heredar sesgos y lagunas del profesor y del dataset de destilacion, cuya composicion no se detalla.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser un modelo conversacional multimodal, conviene aplicar verificacion en tareas sensibles.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que limita la planificacion de despliegues multilingues o de contexto largo.
-- El despliegue exige reservar espacio en disco para pesos (hasta 330,44 GiB de descarga inicial), shards temporales (hasta 4,57 GiB), metadatos, caches y la tabla n-gram de 95,37 GiB; se recomienda almacenamiento local rapido.
-- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse su disponibilidad sin validacion previa.
-- El modelo se publica con 0 descargas y 0 likes en el momento de la consulta, sin historial de uso en produccion que respalde su robustez.
+- El export de 256 expertos conserva el 97,9 % de la media del profesor, pero los exports más pequeños degradan notablemente el rendimiento: 48,50 con 32 expertos y 58,41 con 64 expertos sobre la misma media.
+- La model card advierte de que la precisión puede caer en tamaños reducidos y recomienda probar el export en las tareas propias antes de desplegar.
+- Licencia Qwen Community License 1.0: exige una licencia adicional para determinados usos comerciales. Debe revisarse el archivo LICENSE y el archivo NOTICE de modificaciones antes de cualquier uso en producción.
+- No se especifican los idiomas soportados; la cobertura multilingüe real no está documentada.
+- La longitud de contexto no está documentada, lo que impide dimensionar el KV cache con datos oficiales.
+- Riesgo de alucinación: no documentado explícitamente, pero es un riesgo estándar en modelos destilados sobre un conjunto relativamente pequeño de 16.000 pares imagen-pregunta y una única época.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- El despliegue exige espacio en disco muy elevado (más de 100 GiB solo en pesos, más 95,37 GiB de tabla n-gram) y el primer export descarga 330,44 GiB, lo que limita su uso a infraestructuras con almacenamiento rápido y amplio.
+- La tabla n-gram debe residir en un disco local rápido según la documentación de inferencia en CPU.
+- El repositorio ocupa 354,8 GB, con descargas registradas muy bajas (33) y sin likes (0), por lo que la validación comunitaria del checkpoint es escasa.
+- No se documentan integraciones con servidores de inferencia habituales (vLLM, TGI, llama.cpp), lo que puede complicar el despliegue en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Transl/Nested-MoE-Qwen3.8-Flash-Next
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio de codigo: https://github.com/Transl9/Nested-MoE
+- Paper (arXiv:2612.37744): https://arxiv.org/abs/2612.37744
+- Repositorio de código: https://github.com/Transl9/Nested-MoE
 - Checkpoints: https://github.com/Transl9/Nested-MoE#checkpoints
-- Guia de despliegue: https://github.com/Transl9/Nested-MoE/blob/main/docs/INFERENCE.md
-- Guia de despliegue en chino: https://github.com/Transl9/Nested-MoE/blob/main/docs/INFERENCE.zh-CN.md
-- Metodo: https://github.com/Transl9/Nested-MoE/blob/main/docs/METHODS.md
+- Guía de despliegue (inglés): https://github.com/Transl9/Nested-MoE/blob/main/docs/INFERENCE.md
+- Guía de despliegue (chino): https://github.com/Transl9/Nested-MoE/blob/main/docs/INFERENCE.zh-CN.md
+- Método: https://github.com/Transl9/Nested-MoE/blob/main/docs/METHODS.md
 - Entrenamiento con datos propios: https://github.com/Transl9/Nested-MoE/blob/main/docs/TRAINING.md
 - Memoria GPU: https://github.com/Transl9/Nested-MoE/blob/main/docs/MEMORY.md
-- Validacion: https://github.com/Transl9/Nested-MoE/blob/main/docs/VALIDATION.md
-- Resultados por presupuesto de expertos: https://github.com/Transl9/Nested-MoE/blob/main/results/budgets.csv
+- Validación: https://github.com/Transl9/Nested-MoE/blob/main/docs/VALIDATION.md
+- Resultados por presupuesto: https://github.com/Transl9/Nested-MoE/blob/main/results/budgets.csv

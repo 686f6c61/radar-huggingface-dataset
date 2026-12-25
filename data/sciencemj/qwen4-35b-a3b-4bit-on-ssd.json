@@ -5,7 +5,7 @@
   "author": "sciencemj",
   "url": "https://huggingface.co/sciencemj/Qwen4-35B-A3B-4bit-on-ssd",
   "created_at": "2026-12-25T01:05:46.000Z",
-  "updated_at": "2026-12-25T01:20:26.000Z",
+  "updated_at": "2026-12-25T10:40:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

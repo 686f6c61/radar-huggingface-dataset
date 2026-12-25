@@ -2,109 +2,95 @@
 
 ## Resumen
 
-rtts2-selective85 es un checkpoint de síntesis de voz (text-to-speech) publicado por el usuario robadugna en Hugging Face, derivado del modelo IndexTTS-2 de IndexTeam. Se trata de un ajuste fino orientado a amárico, con vocabulario extendido a oromo y tigriña, que además recupera la calidad en inglés mediante una fusión selectiva de pesos entre el modelo ajustado y el modelo original. El resultado es un único checkpoint capaz de leer amárico de forma natural sin sacrificar la clonación de voz en inglés.
+`robadugna/rtts2-selective85` es un checkpoint de síntesis de voz (text-to-speech) en amárico con clonación de voz zero-shot, construido sobre `IndexTeam/IndexTTS-2` mediante técnicas de model merging. El autor combina un fine-tune en amárico con los pesos originales de IndexTTS-2 para recuperar calidad en inglés sin perder la capacidad de leer amárico de forma natural, resolviendo el problema clásico de degradación de idioma original tras el fine-tuning.
 
-El modelo resuelve un problema concreto: el ajuste fino original en amárico degradaba la clonación de voz en inglés, mientras que sustituir el backbone por el original destruía el amárico porque los embeddings Ge'ez no existían en el modelo base. La solución es una fusión TIES con umbral de recorte graduado por profundidad (k de 0,60 en capas tempranas a 0,25 en capas tardías), que conserva los cambios grandes del ajuste fino y revierte la deriva difusa hacia los pesos originales.
+El repositorio replica toda la estructura auxiliar de IndexTTS-2 (decodificador s2mel, clasificador emocional Qwen 0.6B, tokenizador SentencePiece de 28.000 piezas, cachés de w2v-bert-2.0, BigVGAN, MaskGCT y campplus) con el checkpoint GPT sustituido por la versión fusionada. El tamaño total del repo es de 20,0 GB.
 
-El repositorio incluye no solo el checkpoint GPT fusionado, sino también el decodificador semantic-to-mel, el clasificador de emociones Qwen, las matrices de emoción y hablante, el tokenizador SentencePiece de 28.000 piezas y las cachés auxiliares necesarias, de modo que un clon del repositorio es autocontenido. El tamaño total del repositorio es de 12,7 GB según Hugging Face.
+Es relevante porque ilustra una técnica de merging específica y reproducible (trim TIES con `k` variable por profundidad, 0.60 en capas tempranas y 0.25 en tardías, más una corrección escalar de sesgo en el token de parada) para modelos de voz con fine-tunes de bajo recurso. El repositorio tiene 82 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | IndexTTS-2 (backbone transformer GPT + decodificador semantic-to-mel s2mel + vocoder BigVGAN) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en .pth de precisión completa) |
+| Arquitectura | No disponible (basada en IndexTTS-2: modelo GPT autorregresivo + decodificador semántico-a-mel s2mel + vocoder BigVGAN) |
+| Parametros totales | No disponible (checkpoint GPT de 3,6 GB; Qwen 0.6B emocional; repo total 20,0 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en `.pth` y `.safetensors` en precisión original; no se documentan GGUF ni cuantizaciones) |
 | Idiomas soportados | am (amárico), en (inglés), om (oromo), ti (tigriña) |
-| Licencia | indextts2-license (other) |
-| Formato de pesos | .pth (PyTorch), safetensors en cachés auxiliares |
-| Tamano del checkpoint GPT | 3,6 GB (gpt_graded.pth y gpt_selective85.pth) |
-| Tamano del decodificador s2mel | 1,2 GB |
-| Tamano del clasificador de emociones | 1,2 GB (qwen0.6bemo4-merge) |
-| Tokenizador | SentencePiece de 28.000 piezas (bpe_28000.model) |
-| Tamano total del repositorio | 12,7 GB (≈9,2 GB según la model card, sin contar duplicados) |
+| Licencia | `indextts2-license` (other), heredada de IndexTTS-2 |
+| Formato de pesos | `.pth` (checkpoints GPT y s2mel), `.safetensors` (cachés w2v-bert-2.0 y MaskGCT), `.pt` (BigVGAN, feat matrices) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de IndexTTS-2, un sistema TTS zero-shot con clonación de voz que combina un backbone transformer autorregresivo (GPT) con un decodificador semantic-to-mel y un vocoder BigVGAN. Sobre esta base se realizó un ajuste fino en amárico, tigriña y oromo, extendiendo el vocabulario de texto de 12.001 a 28.001 filas, con la escritura Ge'ez añadida al final (ids ≥ 12001). Este ajuste fino mejoró los idiomas objetivo pero degradó la clonación de voz en inglés.
+El modelo es un fine-tune de `IndexTeam/IndexTTS-2` posteriormente fusionado con el checkpoint original mediante un esquema de merging por profundidad. El delta `W_finetune - W_stock` está muy concentrado: el coseno entre ambos es 0.989 y el 20 % superior de coordenadas acumula el 68 % de la energía del delta. Sobre esta observación, la fusión aplica un trim estilo TIES que conserva solo los deltas grandes y revierte la deriva difusa al modelo original: `W = W_stock + delta * (|delta| >= quantile(1 - k))`. El parámetro `k` varía con la profundidad de las capas: 0.60 en las capas tempranas (que cargan la lectura de tokens y necesitan más fine-tune) y 0.25 en las tardías (que gobiernan prosodia y naturalidad y toman más stock).
 
-La innovación técnica principal es la fusión selectiva de pesos. El delta entre el modelo ajustado y el original está muy concentrado: el coseno es 0,989 y el 20 % superior de coordenadas concentra el 68 % de la energía del delta. La fusión aplica un recorte estilo TIES que conserva solo los deltas grandes y revierte la deriva difusa hacia los pesos originales, con un umbral k que varía por profundidad: k=0,60 en capas tempranas (que portan la lectura de tokens) y k=0,25 en capas tardías (que portan prosodia y naturalidad). La versión anterior (gpt_selective85.pth) usaba una máscara de activación sobre el 85 % superior de canales activos en amárico, pero nunca vio decodificación autorregresiva y protegía lo incorrecto según la evaluación auditiva del autor. El checkpoint recomendado es gpt_graded.pth, que aplica la fusión graduada por profundidad.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en la información proporcionada.
+El repositorio incluye tres checkpoints GPT alternativos: `gpt_selective85.pth` (merge anterior con máscara por activación, top 85 % protegido), `gpt_graded.pth` (TIES trim con k graduado) y `gpt_ftsv_d2_sb15.pth`, el predeterminado, que añade al merge F-TSV un sesgo escalar `mel_head.bias[8193] += 1.5` sobre el token de parada para eliminar el corte sin fade al final del audio. El decodificador s2mel, el clasificador emocional Qwen 0.6B, los `feat1.pt`/`feat2.pt`, `wav2vec2bert_stats.pt` y el vocoder BigVGAN se mantienen idénticos al upstream. El tokenizador SentencePiece de 28.000 piezas (`bpe_28000.model`) sustituye al de 12.000 piezas del upstream; el archivo `bpe.model` del repo es una copia del primero para compatibilidad con el loader.
 
 ## Capacidades
 
-- Síntesis de voz zero-shot con clonación de voz a partir de una muestra de referencia.
-- Lectura de texto en amárico con calidad natural según la evaluación del autor.
-- Soporte de vocabulario para oromo y tigriña (escritura Ge'ez), aunque la model card no detalla la calidad en estos idiomas.
-- Recuperación de la calidad de clonación en inglés (SECS de 0,837 frente a referencia).
-- Control de emoción mediante clasificador Qwen y matrices de emoción/hablante.
-- Generación de audio a 22 kHz mediante vocoder BigVGAN v2.
-- Tokenizador SentencePiece de 28.000 piezas específico para este checkpoint.
-- No se menciona soporte de tool calling, agentes ni razonamiento multi-paso (no aplica a un modelo TTS).
+- Síntesis de voz (text-to-speech) en amárico con vocabulario de oromo y tigriña, con recuperación de calidad en inglés.
+- Clonación de voz zero-shot a partir de audio de referencia.
+- Control emocional mediante el clasificador Qwen 0.6B y las matrices de emoción incluidas (`feat1.pt`, `feat2.pt`).
+- Preservación del registro de tono (pitch) de la voz de referencia: en el checkpoint `gpt_ftsv_d2_sb15`, la relación p50 de f0 entre salida y referencia se sitúa en 0.98–1.17, frente a 0.70–0.94 en la familia `graded`.
+- Repositorio autocontenido: incluye las cachés auxiliares necesarias (`w2v-bert-2.0`, `bigvgan`, `MaskGCT`, `campplus`) bajo `hf_cache/` para evitar descargas en el primer arranque.
+- No se documenta soporte de tool calling, agentes, visión ni audio de entrada analítico más allá del audio de referencia para clonación.
 
 ## Casos de uso
 
-- **Locución de contenidos en amárico**: el modelo puede generar narraciones en amárico con voz clonada a partir de una muestra de referencia, adecuado para audiolibros, noticias o material educativo dirigido al público etíope. La fusión graduada preserva la lectura natural de tokens Ge'ez que el backbone original no reconocía.
-- **Doblaje y localización multilingüe**: al soportar amárico, inglés, oromo y tigriña en un único checkpoint, permite producir una misma pieza de contenido con varias voces e idiomas sin cambiar de modelo, simplificando pipelines de localización para el Cuerno de África.
-- **Clonación de voz para preservación de idiomas**: investigadores y comunidades pueden clonar voces de hablantes nativos de oromo o tigriña para documentar y generar material en lenguas con pocos recursos digitales, usando la muestra de referencia como ancla de hablante.
-- **Asistentes de voz accesibles**: integración en aplicaciones de lectura de pantalla o asistentes para personas con discapacidad visual que necesiten síntesis en amárico con una voz personalizada, aprovechando la clonación zero-shot.
-- **Generación de audiolibros y pódcast**: producción de audio de larga duración con control de emoción mediante el clasificador Qwen, útil para editoriales que publican en lenguas etíopes y necesitan voces consistentes sin grabar horas de estudio.
-- **Prototipado de interfaces conversacionales**: desarrolladores que construyen agentes de voz para el mercado etíope pueden usar el checkpoint como capa TTS dentro de un pipeline mayor, con el tokenizador de 28.000 piezas ya incluido para evitar desajustes de tabla de texto.
-- **Investigación en fusión de modelos**: el repositorio documenta la técnica de fusión TIES graduada por profundidad con métricas concretas (SECS, dispersión de arousal), lo que lo convierte en material de referencia para estudiar merging selectivo en modelos generativos de audio.
+- Locución en amárico para medios y educación: el checkpoint lee texto amárico de forma natural (SECS frente a referencia de 0.851 en `gpt_graded`, 0.843 en `gpt_selective85`) y el `gpt_ftsv_d2_sb15` mantiene el registro de tono de la voz de referencia, adecuado para narración de contenidos formativos.
+- Doblaje y localización con voz de un hablante: la clonación zero-shot permite reproducir una voz concreta en inglés y amárico con el mismo timbre, útil en proyectos multilingües de bajo presupuesto.
+- Asistentes de voz en mercados etiópicos: el modelo cubre amárico, oromo y tigriña con vocabulario compartido, y por tanto puede atender consultas en las principales lenguas de Etiopía con una única instancia.
+- Producción de audiolibros con control emocional: las matrices `feat1.pt`/`feat2.pt` y el clasificador Qwen permiten modular emoción (enfado, calma, alegría, sorpresa); las mediciones SECS del checkpoint predeterminado son .865 (angry), .839 (calm), .798 (happy) y .792 (surprised).
+- Lenguaje accesible y lectura de documentos en amárico para personas con discapacidad visual, aprovechando la naturalidad de lectura reportada.
+- Generación de muestras para estudios de voz y análisis prosódico: el repo incluye una muestra en inglés y otra en amárico en `samples/`, útil para validación rápida cualitativa antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas comparativas entre los dos checkpoints incluidos, no frente a modelos externos:
+| Modelo | SECS amárico | SECS inglés | SER arousal spread | Nota |
+|---|---|---|---|---|
+| `gpt_graded.pth` | 0.851 | 0.837 | 0.294 | merge TIES trim con k 0.60→0.25 |
+| `gpt_selective85.pth` | 0.843 | 0.785 | 0.293 | merge con máscara por activación, top 85 % protegido |
+| `gpt_ftsv_d2_sb15.pth` | no disponible para lectura global | no disponible para lectura global | no disponible global | SECS por emoción: angry .865, calm .839, happy .798, surprised .792 |
 
-| Metrica | gpt_graded.pth (recomendado) | gpt_selective85.pth (anterior) |
-|---|---|---|
-| SECS en amárico vs referencia | 0,851 | 0,843 |
-| SECS en inglés vs referencia | 0,837 | 0,785 |
-| Dispersión de arousal (SER) | 0,294 | 0,293 |
-| Lectura en amárico (oído del autor) | Lee con naturalidad | Arrastra / impropio en algunas líneas |
-| Regla de fusión | TIES con recorte graduado k 0,60 → 0,25 | Máscara de activación, 85 % superior protegido |
-
-No se han publicado resultados de benchmarks estándar (MOS, WER, MMLU u otros) en la información disponible.
+No se publican en la información disponible resultados de MMLU, HumanEval, GSM8K ni benchmarks estándar de ASR/WER; las métricas reportadas son SECS frente a referencia (calculadas con campplus) y dispersión de arousal del SER.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El conjunto de pesos principales (GPT 3,6 GB + s2mel 1,2 GB + clasificador Qwen 1,2 GB + cachés auxiliares de ~2,9 GB) suma aproximadamente 9 GB en precisión completa, por lo que se necesita una GPU con al menos 12-16 GB de VRAM para cargar todo el pipeline.
-- GPU recomendadas: no especificadas por el autor. Por el tamaño del conjunto, una RTX 4090 (24 GB), A100 (40/80 GB) o H100 son opciones seguras; una RTX 3090 (24 GB) también debería ser suficiente.
-- ¿Cabe en GPU de consumo? Probablemente sí en tarjetas de 16 GB o más (RTX 4080, 4090, 3090), aunque no se confirma en la información disponible.
-- Opciones de despliegue: el repositorio está pensado para el árbol de código fuente de IndexTTS2, que carga los .pth con PyTorch. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El checkpoint GPT ocupa 3,6 GB, el decodificador `s2mel.pth` 1,2 GB, el clasificador Qwen 0.6B 1,2 GB, w2v-bert-2.0 2,32 GB y BigVGAN 449 MB; el pico de memoria en inferencia no está documentado en la información proporcionada.
+- GPU recomendadas: no disponible (no se especifican A100, H100, RTX 4090 ni otras).
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repo sigue la convención de IndexTTS-2 (checkpoint `.pth`, `config.yaml` con `gpt_checkpoint`, `number_text_tokens: 28000` y `bpe_model: bpe_28000.model`), por lo que se despliega con el código del árbol fuente de IndexTTS-2. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Clonación zero-shot | Licencia | Contexto |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rtts2-selective85 | no disponible | am, en, om, ti | Sí | indextts2-license | no disponible |
-| IndexTTS-2 (base) | no disponible | en (principal) | Sí | indextts2-license | no disponible |
-| XTTS-v2 (Coqui) | no disponible | multilingüe (17) | Sí | Coqui Public Model License | no disponible |
-| Bark (Suno) | no disponible | multilingüe | Limitada | MIT | no disponible |
+| `robadugna/rtts2-selective85` | no disponible | no disponible | am, en, om, ti | indextts2-license | Hugging Face, 82 descargas |
+| `IndexTeam/IndexTTS-2` (upstream) | no disponible | no disponible | no disponible en la info | indextts2-license | Hugging Face, base del modelo |
+| `gpt_graded.pth` (mismo repo) | 3,6 GB (GPT) | no disponible | am, en, om, ti | indextts2-license | incluido en el mismo repo |
+| `gpt_selective85.pth` (mismo repo) | 3,6 GB (GPT) | no disponible | am, en, om, ti | indextts2-license | incluido en el mismo repo |
 
-La comparativa se limita a características generales porque la información proporcionada no incluye parámetros ni contextos de los modelos alternativos. rtts2-selective85 se diferencia de IndexTTS-2 por el soporte nativo de amárico, oromo y tigriña con vocabulario Ge'ez, y de XTTS-v2 por estar especializado en lenguas etíopes en lugar de un multilingüismo amplio pero sin garantías en esas lenguas.
+No se dispone de información sobre modelos comparables fuera de la familia IndexTTS-2 en la búsqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia indextts2-license es de tipo "other"; es imprescindible revisar el archivo LICENSE.txt del repositorio original de IndexTTS-2 antes de cualquier uso comercial.
-- El modelo es un ajuste fino de un tercero (robadugna) sobre IndexTTS-2; no cuenta con el respaldo del equipo original y tiene solo 52 descargas y 0 likes, lo que indica validación comunitaria mínima.
-- La calidad en oromo y tigriña no está cuantificada en la model card; solo se menciona que el vocabulario las cubre.
-- El tokenizador es crítico: mezclar el checkpoint con un tokenizador de 24.000 piezas provoca desajuste de la tabla de texto. Hay que usar bpe_28000.model o el bpe.model incluido (copia del anterior).
-- El checkpoint recomendado (gpt_graded.pth) se eligió por evaluación auditiva del autor y métricas SECS internas, no por benchmarks independientes; existe riesgo de sobreajuste a las ocho líneas del guion usado para la máscara de activación.
-- Riesgo de alucinación y artefactos en la prosodia en textos largos o fuera de dominio, dado que la fusión revierte parte de la deriva del ajuste fino hacia el modelo original.
-- No se documentan sesgos de hablante, acento o género; la clonación de voz conlleva riesgos éticos y legales de suplantación que deben gestionarse con consentimiento explícito.
-- El repositorio incluye cachés auxiliares de terceros (facebook/w2v-bert-2.0, nvidia/bigvgan, amphion/MaskGCT, funasr/campplus) cuyas licencias propias también aplican.
+- El idioma principal es el amárico; oromo y tigriña aparecen con "vocabulario compartido" y la model card no reporta métricas específicas para esas dos lenguas.
+- La calidad del inglés recuperada depende del merge: `gpt_selective85` obtiene 0.785 en SECS inglés frente a 0.837 de `gpt_graded`, por lo que usar el checkpoint antiguo empeora notablemente el inglés.
+- Riesgo de alucinación en TTS: no se documenta, pero los modelos autorregresivos de voz pueden producir artefactos, cortes o pronunciaciones incorrectas.
+- Riesgo de deriva prosódica: el texto de la model card describe el problema de la familia `graded` en el que la línea "happy" sonaba como una voz distinta (relación de f0 de 0.70–0.94); el merge F-TSV es el que lo corrige.
+- Restricciones de licencia: la licencia es `indextts2-license` (otra), no Apache/MIT; el uso comercial exige revisar el `LICENSE.txt` y el `LICENSE_ZH.txt` del repositorio, no se detalla en la información disponible si permite uso comercial.
+- Tokenizador: mezclar el checkpoint con un tokenizador de 24.000 o 12.000 piezas provoca desalineación de la tabla de texto; debe usarse `bpe_28000.model` o `bpe.model` (copia idéntica).
+- El repo ha sido modificado recientemente (2026-12-25) y tiene 0 likes; la validación se basa en escucha ciega del autor según la model card, no en pruebas independientes.
+- No se documentan sesgos conocidos ni evaluación cuantitativa de sesgo lingüístico o de género.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/robadugna/rtts2-selective85
-- Modelo base IndexTTS-2: https://huggingface.co/IndexTeam/IndexTTS-2
-- Licencia de IndexTTS-2: https://huggingface.co/IndexTeam/IndexTTS-2/blob/main/LICENSE.txt
-- Caché w2v-bert-2.0: https://huggingface.co/facebook/w2v-bert-2.0
-- Caché BigVGAN v2: https://huggingface.co/nvidia/bigvgan_v2_22khz_80band_256x
-- Caché MaskGCT: https://huggingface.co/amphion/MaskGCT
-- Caché Campplus: https://huggingface.co/funasr/campplus
+- Repositorio Hugging Face: https://huggingface.co/robadugna/rtts2-selective85
+- Modelo base: https://huggingface.co/IndexTeam/IndexTTS-2
+- Licencia: https://huggingface.co/IndexTeam/IndexTTS-2/blob/main/LICENSE.txt
+- Caché `facebook/w2v-bert-2.0`: https://huggingface.co/facebook/w2v-bert-2.0
+- Caché `nvidia/bigvgan_v2_22khz_80band_256x`: https://huggingface.co/nvidia/bigvgan_v2_22khz_80band_256x
+- Caché `amphion/MaskGCT`: https://huggingface.co/amphion/MaskGCT
+- Caché `funasr/campplus`: https://huggingface.co/funasr/campplus

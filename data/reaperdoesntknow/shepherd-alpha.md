@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Shepherd-Alpha es un modelo de razonamiento táctico en inglés, ajustado mediante SFT sobre el modelo base Qwen/Qwen3-1.7B (1.720.040.448 parámetros, 28 capas transformer con atención completa). Lo desarrolla Convergent Intelligence LLC: Research Division, y se distribuye bajo licencia Apache 2.0 en Hugging Face. Su propósito es generar análisis estructurados de doble perspectiva —razonamiento de ataque y razonamiento de defensa— ante un escenario táctico dado.
+Shepherd-Alpha es un modelo de razonamiento táctico obtenido mediante ajuste fino supervisado (SFT) sobre Qwen/Qwen3-1.7B, desarrollado por Convergent Intelligence LLC (Research Division) y publicado en el Hub por el usuario reaperdoesntknow. Resuelve un problema muy concreto: dada una situación táctica, genera un análisis estructurado en doble perspectiva, con razonamiento de ataque (cómo la explotaría un adversario) y razonamiento de defensa (cómo contrarrestarla y sobrevivir), encadenando ambos mediante razonamiento paso a paso.
 
-El ajuste se realizó con una metodología propia denominada BiCell Depth Dispersal, que particiona las 28 capas en dos zonas (capas 0-13 y 14-27) y las entrena de forma asimétrica antes de una fase final de integración conjunta. El conjunto de datos empleado es ZennyKenny/tactical-military-reasoning-v.1.0, con 150 escenarios tácticos de doble perspectiva y cadenas de razonamiento (licencia MIT).
+Su relevancia radica en dos aspectos. Por un lado, es el primer modelo de "defense AI" publicado en Hugging Face con entrenamiento específico en escenarios militares tácticos, lo que permite evaluar la viabilidad de modelos pequeños (1.720 millones de parámetros) en dominios de alto riesgo. Por otro lado, introduce la metodología BiCell Depth Dispersal, un esquema de congelado asimétrico de capas por zonas de profundidad (capas 0-13 y 14-27) que busca forzar especialización real entre representación y razonamiento.
 
-Es relevante por dos motivos: es un ejemplo poco común de ajuste de dominio muy específico sobre un modelo pequeño de 1,7B parámetros, y documenta un hallazgo empírico concreto sobre el ajuste fino por dominio (las capas inferiores de representación, y no las superiores de razonamiento, son el cuello de botella durante la adaptación). Se trata de un checkpoint de investigación en fase alpha, no de un sistema listo para producción.
+El modelo tiene 1.720.040.448 parámetros, arquitectura Qwen3 con 28 capas y atención completa, licencia Apache 2.0, soporte únicamente en inglés y 2.966 descargas desde su publicación en abril de 2026. Se trata de un checkpoint de investigación en fase alfa, no de un sistema listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3, 28 capas, atención completa) |
+| Arquitectura | Transformer Qwen3 de 28 capas, atención completa (no MoE) |
 | Parametros totales | 1.720.040.448 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible; el repositorio publica pesos en safetensors (bfloat16 en entrenamiento) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de 28 capas con atención completa. El ajuste fino se realizó con BiCell Depth Dispersal, un procedimiento en tres fases: (1) se congelan las capas superiores (14-27) y se entrenan las inferiores (0-13); (2) se congelan las inferiores y se entrenan las superiores; (3) se entrenan todas las capas conjuntamente. Las tres pasadas hacia atrás acumulan gradientes antes de un único paso de optimizador, de modo que cada zona de profundidad desarrolla especialización de forma independiente antes de la integración final.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer denso de 28 capas con atención completa, y se ajusta con la metodología BiCell Depth Dispersal: las 28 capas se dividen en Zone Lo (capas 0-13) y Zone Hi (capas 14-27) y se entrenan de forma asimétrica en tres fases. En la fase 1 se congelan las capas superiores y se entrenan las inferiores; en la fase 2, al contrario; en la fase 3 se entrena todo el modelo conjuntamente. Los tres pasos de retropropagación acumulan gradientes antes de una única actualización del optimizador, de modo que cada zona desarrolla su especialización antes de integrarse.
 
-Los hiperparámetros documentados son: 3 épocas, batch size 2, learning rate 2e-5 con AdamW y weight decay 0,01, precisión bfloat16 y hardware NVIDIA A100. El enmascaramiento de etiquetas aplica la pérdida únicamente sobre los tokens del asistente (razonamiento), no sobre los prompts de escenario. El conjunto de datos consta de 150 escenarios tácticos con razonamiento de ataque y defensa en cadena de pensamiento. El autor reporta un hallazgo durante el entrenamiento: las capas inferiores producen de forma consistente una magnitud de gradiente aproximadamente 1,7 veces mayor que las superiores durante la adaptación de dominio, lo que sugiere que en SFT por dominio el cuello de botella son las capas de representación y no las de razonamiento.
+El dataset de entrenamiento es ZennyKenny/tactical-military-reasoning-v.1.0, con 150 escenarios tácticos de doble perspectiva que incluyen cadenas de razonamiento de ataque y defensa, con licencia MIT. El ajuste se realizó con 3 épocas, batch size 2, tasa de aprendizaje 2e-5 con AdamW y weight decay 0.01, precisión bfloat16 y sobre NVIDIA A100. Se aplicó label masking para calcular la pérdida únicamente sobre los tokens del asistente (el razonamiento) y no sobre el prompt del escenario. Según el autor, durante el ajuste las capas inferiores produjeron una magnitud de gradiente aproximadamente 1,7 veces mayor que las superiores, lo que sugiere que en SFT de dominio el cuello de botella está en las capas de representación y no en las de razonamiento. No se documenta uso de RLHF ni de DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés con formato estructurado de análisis de doble perspectiva (ataque y defensa).
-- Razonamiento táctico y análisis de escenarios militares o de seguridad física: amenazas, mitigación, supervivencia.
-- Razonamiento multi-paso en cadena de pensamiento (chain-of-thought) dentro de la respuesta del asistente.
-- Capacidad heredada del modelo base Qwen3-1.7B para generación de texto general, código y matemáticas, aunque no se documenta evaluación específica tras el ajuste.
-- Soporte de plantilla de chat mediante `apply_chat_template` con roles user/assistant.
-- Modo de pensamiento heredado de Qwen3: la model card advierte que el patrón de generación con etiquetas think del modelo base puede sobrescribir el formato estructurado y recomienda `enable_thinking=False` para obtener salidas más limpias.
-- No se documenta soporte de tool calling, function calling, visión, audio ni capacidades de agente.
+- Generación de texto orientada a razonamiento táctico en formato estructurado de doble perspectiva (ataque y defensa).
+- Razonamiento paso a paso encadenado sobre escenarios militares descritos en texto.
+- Análisis de contramedidas y mitigación derivado de la perspectiva de ataque generada.
+- Capacidades de generación de texto general heredadas de Qwen3-1.7B (no evaluadas de forma específica por el autor).
+- Soporte de formato conversacional mediante plantilla de chat de Qwen3.
+- Ajuste del modo de pensamiento mediante el parámetro enable_thinking; el autor recomienda desactivarlo para obtener una salida más limpia y respetar el formato estructurado.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Análisis de escenarios tácticos de entrenamiento: se introduce un escenario descrito en texto y el modelo devuelve razonamiento de ataque y de defensa en cadena de pensamiento, útil como material de estudio o generación de ejercicios para instructores.
-- Evaluación de vulnerabilidades en entornos físicos simulados: el modelo anticipa cómo un adversario explotaría una configuración dada, lo que permite a analistas revisar puntos ciegos antes de desplegar procedimientos de seguridad.
-- Generación de datos sintéticos para ajuste posterior: las salidas de doble perspectiva pueden servir como semillas para construir datasets de razonamiento táctico más amplios, dado que el propio autor indica que la próxima versión incorporará datasets aumentados con razonamiento generado por varios modelos.
-- Investigación sobre metodologías de SFT: el checkpoint y su descripción detallada de BiCell Depth Dispersal permiten reproducir o comparar el efecto de la congelación asimétrica de capas frente a SFT estándar en modelos pequeños.
-- Redacción de planes de contingencia en seguridad corporativa o protección de infraestructuras críticas: con una ventana de contexto no disponible en la documentación, el modelo puede procesar descripciones de instalaciones y proponer contramedidas estructuradas, siempre con revisión humana.
-- Educación y divulgación en defensa: por su tamaño de 1,7B parámetros y licencia Apache 2.0, puede ejecutarse en hardware modesto para demostraciones de razonamiento dual en aulas o talleres.
+- Análisis de escenarios tácticos con doble perspectiva: dado un escenario en texto, el modelo produce por un lado el razonamiento de un atacante y por otro las contramedidas defensivas, útil para entrenamiento y estudio de casos en academias o simulaciones.
+- Apoyo a la redacción de informes de evaluación de riesgo en entornos simulados: el formato de doble perspectiva se adapta a ejercicios de red team frente a blue team documentados para formación.
+- Generación de material docente para cursos de análisis táctico: los 150 escenarios del dataset proporcionan un estilo y estructura consistentes que el modelo replica y puede variar con nuevos escenarios de entrada.
+- Estudio metodológico de SFT: investigadores interesados en técnicas de congelado por zonas de profundidad pueden reproducir y comparar el esquema BiCell Depth Dispersal en dominios no militares con su propio dataset.
+- Prototipado de asistentes conversacionales en inglés de dominio específico: al basarse en Qwen3-1.7B, el modelo se despliega con la pila estándar de transformers y TGI para experimentos rápidos en una única GPU.
+- Evaluación comparativa de modelos pequeños en tareas de razonamiento estructurado: sirve como referencia para medir si un ajuste fino con 150 escenarios y 3 épocas mejora la coherencia de salida respecto al modelo base.
+- Base para ajustes posteriores en otros dominios de análisis de amenazas (seguridad, logística), aprovechando la estructura dual de ataque/defensa que el modelo ya reconoce y reproduce.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas de evaluación (MMLU, HumanEval, GSM8K ni similares) ni comparaciones numéricas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El autor no reporta métricas cuantitativas (MMLU, HumanEval, GSM8K ni evaluaciones específicas de dominio) en la model card ni en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1.720.040.448 parámetros, en bfloat16 (2 bytes por parámetro) el peso ocupa aproximadamente 3,4 GB, más la caché KV y overhead de activaciones. El tamaño del repositorio es de 3,5 GB.
-- GPU recomendadas: el entrenamiento se realizó en NVIDIA A100 según la model card. Para inferencia no se especifican GPU concretas.
-- Cabe en GPU de consumo: por el tamaño de pesos (~3,5 GB en bfloat16), es compatible con GPU de consumo con al menos 6-8 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4070, RTX 4090), aunque esto es una estimación basada en el recuento de parámetros y no un dato publicado por el autor.
-- Opciones de despliegue: la model card muestra uso con `transformers` (`AutoModelForCausalLM` y `AutoTokenizer`). El Hub incluye los tags `text-generation-inference` y `endpoints_compatible`, lo que indica compatibilidad con TGI y con los endpoints gestionados de Hugging Face. No se documentan instrucciones para vLLM, llama.cpp, Ollama ni cuantizaciones GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bfloat16: aproximadamente 3,4 GB para los pesos más overhead de activaciones y contexto; cabe en GPU de consumo.
+- GPU de consumo compatibles: RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090 con holgura; con cuantización de 8 bits o 4 bits (no oficial en el repo, pero viable con herramientas externas) cabe en GPU de 4-6 GB.
+- GPU de datacenter: A100 o H100 sobredimensionadas para este tamaño; el propio entrenamiento se realizó en NVIDIA A100.
+- Opciones de despliegue: transformers (método documentado por el autor), text-generation-inference (etiqueta text-generation-inference presente en el modelo), endpoints compatibles según etiquetas del Hub. No se menciona soporte GGUF ni llama.cpp en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Shepherd-Alpha | 1,72B | no disponible | Razonamiento táctico de doble perspectiva (SFT sobre Qwen3-1.7B) | Apache 2.0 | Hugging Face (reaperdoesntknow/Shepherd-Alpha) |
-| Qwen/Qwen3-1.7B | 1,72B | no disponible | Modelo base generalista multilingüe con modo de pensamiento | Apache 2.0 | Hugging Face (Qwen) |
-| Alternativas de razonamiento táctico de dominio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Shepherd-Alpha | 1,72 B | No disponible | Razonamiento táctico dual (ataque/defensa) | Apache 2.0 | Hugging Face (repo público) |
+| Qwen/Qwen3-1.7B (modelo base) | 1,72 B | No disponible en la información | Propósito general y razonamiento | Apache 2.0 | Hugging Face |
+| No disponible | — | — | — | — | — |
 
-El único comparable directo identificable en la información disponible es su modelo base Qwen3-1.7B, del que hereda arquitectura y tamaño pero no el ajuste de dominio. No se han identificado en la información proporcionada otros modelos de razonamiento táctico o de defensa de tamaño similar para comparar.
+No se han identificado en la información proporcionada otros modelos comparables de razonamiento táctico militar de tamaño similar; el único punto de comparación claro es su modelo base Qwen3-1.7B.
 
 ## Limitaciones y advertencias
 
-- Lanzamiento alpha: es un checkpoint de investigación, no un sistema de producción.
-- Conjunto de entrenamiento pequeño: 150 escenarios proporcionan formato y anclaje de dominio, pero profundidad táctica limitada. El autor anuncia versiones futuras con datasets aumentados y razonamiento generado por varios modelos.
-- Modo de pensamiento del modelo base: el patrón de generación con etiquetas think de Qwen3 puede sobrescribir el formato estructurado de salida; se recomienda `enable_thinking=False` en la configuración de generación.
-- No es un sistema de armas: según la model card, el modelo realiza análisis y razonamiento; no controla, apunta ni acciona nada.
-- Idioma: solo inglés; no hay soporte documentado de castellano ni de otros idiomas.
-- Longitud de contexto: no disponible en la documentación proporcionada.
-- Riesgo de alucinación: no se documenta evaluación específica; en un modelo de 1,7B ajustado con 150 ejemplos, la fidelidad factual en escenarios fuera de la distribución de entrenamiento no está verificada.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; el dataset de entrenamiento es MIT. No obstante, el dominio de aplicación (defensa) puede estar sujeto a normativa adicional ajena a la licencia del modelo.
-- Caveat para producción: la combinación de tamaño reducido, dataset limitado y estado alpha desaconseja su uso autónomo en decisiones de seguridad sin supervisión humana.
+- Checkpoint de investigación en fase alfa; el autor declara explícitamente que no es un sistema de producción.
+- Dataset de entrenamiento muy reducido (150 escenarios): aporta formato y base de dominio, pero la profundidad táctica es limitada.
+- Solo inglés: no hay soporte multilingüe documentado.
+- El patrón de generación de etiquetas think de Qwen3 puede sobrescribir el formato estructurado; el autor recomienda usar enable_thinking=False.
+- Riesgo de alucinación no cuantificado: al ser un modelo pequeño con SFT sobre 150 escenarios, la generalización a situaciones fuera de distribución es incierta.
+- Sesgos y errores de dominio no documentados; no hay evaluaciones externas de calidad ni de seguridad.
+- Licencia Apache 2.0 permite uso comercial con condiciones estándar; además, el dataset de entrenamiento es MIT, pero no se documenta análisis de sesgos ni de uso responsable.
+- El autor aclara que el modelo no controla, apunta ni acciona nada: es un modelo de análisis, no un sistema de armas.
+- Al ser un modelo publicado por un tercero (usuario reaperdoesntknow) sobre la base de Convergent Intelligence LLC, conviene verificar la autoría y el respaldo institucional antes de cualquier uso sensible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Shepherd-Alpha
+- Hugging Face: https://huggingface.co/reaperdoesntknow/Shepherd-Alpha
 - Dataset de entrenamiento: https://huggingface.co/datasets/ZennyKenny/tactical-military-reasoning-v.1.0
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Sitio del desarrollador: https://convergentintel.com
-- Paper relacionado "Structure Over Scale": https://doi.org/10.57967/hf/5165
-- Paper relacionado "DualMind Methodology": https://doi.org/10.57967/hf/5184
-- Paper relacionado "Discrepancy Calculus": https://doi.org/10.57967/hf/5194
+- Paper "Structure Over Scale": https://doi.org/10.57967/hf/5165
+- Paper "DualMind Methodology": https://doi.org/10.57967/hf/5184
+- Paper "Discrepancy Calculus": https://doi.org/10.57967/hf/5194
+- Cita recomendada por el autor: https://huggingface.co/reaperdoesntknow/Shepherd-Alpha (clave bibtex shepherd-alpha-2026)

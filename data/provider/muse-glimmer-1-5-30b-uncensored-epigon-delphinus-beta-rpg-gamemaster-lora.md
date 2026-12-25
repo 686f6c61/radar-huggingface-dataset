@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-LoRA es un adaptador LoRA PEFT publicado por el usuario Provider sobre el modelo base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, un modelo de 30.000 millones de parametros. El adaptador esta especializado en roleplay sin censura, escritura creativa y direccion de partidas de rol de mesa (TTRPG), con enfasis en reducir rechazos y en eliminar el llamado "slop" de LLM (clichés repetitivos, sermones moralizantes y respuestas genericas).
+Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-LoRA es un adaptador LoRA PEFT desarrollado por Provider sobre el modelo base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, un modelo de 30.000 millones de parámetros. El adaptador especializa al modelo base para roleplay sin censura, escritura creativa y funciones de Game Master de rol de mesa (TTRPG), con soporte nativo de tool calling orientado a Open Game Master y SillyTavern.
 
-La pieza diferencial es su entrenamiento mediante DPO con normalizacion de longitud O(N) ("De-Slop DPO"), con beta=0.10, nll_w=0.20, anchor_w=0.60, learning rate 8e-6, 188 pares auditados contra fugas y un margen final de +4.895. El adaptador anade soporte nativo de tool calling y function calling orientado a dos entornos concretos: Open Game Master (motor de partidas de rol asistidas por IA) y SillyTavern (frontend de chat para roleplay).
+Forma parte de la constelación Epigon Delphinus, una serie de adaptadores con el mismo objetivo (reducir el estilo repetitivo o "slop" y las negativas del modelo) distribuida en varias tallas (Alpha, Beta, Gamma, Delta, Epsilon). La versión Beta se apoya en Muse-Glimmer-1.5 30B y se publica también como BF16, GGUF y Basalt (NVFP4+DFlash2+Vision); esta ficha corresponde únicamente al adaptador LoRA, de 0,4 GB.
 
-Es relevante porque muestra un caso de ajuste fino muy especifico de dominio sobre un modelo de 30B, con hiperparametros y composicion de datos documentados, y porque forma parte de una familia ("Epigon Delphinus Constellation") con variantes en BF16, GGUF y LoRA para distintos modelos base.
+El adaptador se entrenó con DPO con normalización de longitud para De-Slop (beta=0,10, nll_w=0,20, anchor_w=0,60, lr=8e-6, 188 pares auditados contra fugas, margen final +4,895). Su relevancia actual reside en que ofrece una alternativa especializada y de licencia Apache-2.0 para aplicaciones de narrativa interactiva y agentes de juego, manteniendo las capacidades de tool calling del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer; arquitectura del modelo base no disponible |
-| Parametros totales | Modelo base de 30B; numero de parametros entrenables del adaptador no disponible |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el adaptador; existen variantes GGUF del modelo fusionado en la familia |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); tamano del repo 0.4 GB |
+| Arquitectura | LoRA (PEFT) sobre transformer; arquitectura exacta del modelo base no disponible |
+| Parametros totales | 30B en el modelo base; tamano del adaptador no disponible (repo de 0,4 GB) |
+| Parametros activos | no disponible (no se indica que el base sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors; el modelo base tiene variantes BF16, GGUF y NVFP4 (Basalt) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA independiente que debe aplicarse sobre OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored. La arquitectura subyacente del modelo base no se detalla en la informacion disponible; el adaptador se distribuye en formato PEFT con pesos safetensors y un tamano de repositorio de 0.4 GB, coherente con un modulo LoRA sobre un modelo de 30B.
+El adaptador se aplica sobre OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored mediante PEFT (librería `peft`), por lo que la arquitectura subyacente es la del modelo base de 30B, cuyos detalles (tipo de atención, número de capas, contexto) no se detallan en la model card. El entrenamiento se realizó con DPO de normalización de longitud orientado a De-Slop, con hiperparámetros beta=0,10, nll_w=0,20, anchor_w=0,60 y lr=8e-6, sobre 188 pares auditados contra fugas ("leak-audited") y con un margen final de +4,895.
 
-El entrenamiento se realizo con DPO con normalizacion de longitud O(N), etiquetado como "De-Slop DPO", con los hiperparametros beta=0.10, nll_w=0.20, anchor_w=0.60 y learning rate 8e-6, sobre 188 pares auditados contra fugas de datos, alcanzando un margen final de +4.895. Los datos de entrenamiento combinan datasets publicos de roleplay y tool calling (PIPPA, datasets estilo Stheno/Kalo, trazas de herramientas de SillyTavern y Open Game Master, y function calling estilo Toolmaxx) con datasets privados de roleplay, narrativa y un conjunto privado de etica y "permissive superalignment". La configuracion de inferencia recomendada es reasoning_effort en "low", temperatura 0.72-0.75, top_p 0.9, min_p 0.05, repetition penalty 1.0 y max_tokens de al menos 768.
+Los datos de entrenamiento incluyen datasets públicos de roleplay y tool calling (PIPPA, conjuntos de RP ricos al estilo Stheno/Kalo, trazas de herramientas de SillyTavern y Open Game Master, y datos de function calling al estilo Toolmaxx) junto con un conjunto privado de roleplay, historias y "ethics & permissive superalignment". También se publican datasets CC-BY-ND-4.0 asociados: Permissive Superalignment y Provider Universe Book. El ajuste busca eliminar clichés repetitivos y sermones, reducir las negativas y generar llamadas a herramientas limpias (acciones de combate, tiradas de habilidad, generación de imágenes) sin filtrar respuestas falsas de herramienta en la prosa.
 
 ## Capacidades
 
-- Generacion de texto narrativo y creativo: roleplay, storywriting y direccion de partidas de rol.
-- Tool calling y function calling nativos, orientados a acciones de combate, tiradas de habilidad y generacion de imagenes.
-- Emision de llamadas a herramientas estructuradas sin filtrar respuestas falsas de herramientas dentro de la prosa.
-- Mantenimiento de personaje a lo largo de aventuras multi-turno largas.
-- Reduccion de rechazos y de respuestas moralizantes ("uncensored").
-- Reduccion de clichés y repeticiones mediante el ajuste De-Slop DPO.
-- Integracion con SillyTavern y Open Game Master.
-- Soporte de etiquetas think con reasoning_effort configurable (valor recomendado: "low").
-- Capacidades multilingues: no disponibles.
+- Generación de narrativa y roleplay multi-turno con permanencia en personaje en aventuras largas.
+- Escritura creativa y de historias con reducción de "slop" (clichés, repetición, tono predicador).
+- Game Master de TTRPG/D&D: gestión de escenas, reglas y progresión de partida.
+- Tool calling y function calling nativos (acciones de combate, skill checks, generación de imágenes) con llamadas estructuradas limpias.
+- Integración con SillyTavern y Open Game Master.
+- Modo de razonamiento configurable mediante `reasoning_effort: "low"` (según la model card).
+- Comportamiento "uncensored" con menos negativas por defecto.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Direccion de partidas de rol de mesa (TTRPG/D&D) asistida por IA: el adaptador emite llamadas a herramientas para tiradas de habilidad, acciones de combate y resolucion de turnos, lo que permite integrarlo en Open Game Master para arbitrar partidas con reglas estructuradas.
-- Roleplay multi-turno en SillyTavern: el ajuste De-Slop DPO reduce clichés y sermones, y el entrenamiento sobre datasets de roleplay rico mantiene la coherencia de personaje en conversaciones largas.
-- Escritura creativa y narrativa interactiva: generacion de escenas, dialogos y continuaciones narrativas con menos rechazos en tematicas adultas o controvertidas.
-- Generacion de imagenes dentro de la narrativa: las llamadas a herramientas pueden disparar generacion de imagenes sin que el modelo invente respuestas falsas de la herramienta en el texto.
-- Prototipado de agentes de juego con function calling: util como banco de pruebas para pipelines de agentes que requieren llamadas estructuradas a herramientas en un dominio acotado.
-- Investigacion sobre mitigacion de "slop" y rechazos: los hiperparametros y el metodo DPO documentados permiten reproducir y comparar tecnicas de reduccion de respuestas genericas.
+- Partidas de rol asistidas por IA en Open Game Master: el adaptador emite llamadas estructuradas para tiradas de habilidad y acciones de combate sin mezclar respuestas falsas de herramienta en la narración, por lo que el motor del juego puede procesar el estado de la partida de forma fiable.
+- Chat de rol en SillyTavern: permanencia en personaje en conversaciones multi-turno y menor tendencia a clichés y sermones, adecuado para sesiones largas de RP.
+- Escritura creativa y generación de historias: redacción de escenas y diálogos con menor repetición y estilo más variado gracias al entrenamiento De-Slop.
+- Simulación de mesa para diseño de módulos: el modelo actúa como GM para probar encuentros, PNJ y reglas antes de publicar un módulo.
+- Agentes de juego con generación de imágenes: el tool calling incluye acciones de generación de imágenes, útil en pipelines de narrativa visual interactiva.
+- Prototipado de aplicaciones de narrativa interactiva: base de 30B con licencia Apache-2.0 para experimentar en entornos de desarrollo antes de escalar a producción.
+- Evaluación de técnicas de reducción de sesgo de estilo (De-Slop DPO): el adaptador y sus pares auditados sirven como referencia para investigar control de estilo y rechazo en modelos abiertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card sólo reporta métricas del entrenamiento DPO (188 pares auditados, margen final +4,895).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el modelo base de 30B en BF16 requiere del orden de 60 GB de VRAM; en cuantizacion de 4 bits, del orden de 18-20 GB, aunque estos valores no estan confirmados por la model card.
-- GPU recomendadas: no disponible. Por tamano del modelo base, cabria esperar A100/H100 de 80 GB para BF16 y GPUs consumer de 24 GB para cuantizaciones de 4 bits, sin confirmacion en la informacion.
-- Cabe en consumer GPU: no disponible de forma explicita; existe una variante GGUF del modelo fusionado en la familia Epigon Delphinus.
-- Opciones de despliegue: el adaptador es PEFT/LoRA y debe cargarse sobre el modelo base; no se documentan backends concretos (vLLM, llama.cpp, Ollama, TGI). Para la variante GGUF, llama.cpp y Ollama serian opciones habituales, no confirmadas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el adaptador LoRA ocupa 0,4 GB en disco y añade poca VRAM sobre el modelo base. Para el base de 30B: ~60 GB en BF16, ~30 GB en cuantización de 8 bits, ~18-20 GB en Q4 y ~12-14 GB en Q3 (estimaciones estándar para 30B; no aportadas por el autor).
+- GPU recomendadas: A100 80GB, H100 80GB o 2x RTX 4090 24GB para BF16; una RTX 4090/3090 24GB es suficiente para cuantizaciones Q4/Q5.
+- ¿Cabe en GPU de consumidor? Sí, con cuantización GGUF Q4/Q5 en GPUs de 24 GB; en Q3 podría entrar en 16 GB (estimación, no confirmada).
+- Despliegue: llama.cpp/Ollama con la versión GGUF del conjunto Beta; vLLM o TGI para BF16 con soporte de adaptadores LoRA; PEFT/Hugging Face Transformers para cargar el adaptador sobre el base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-LoRA | Base 30B + LoRA | No disponible | Sin benchmarks publicados | Apache 2.0 | LoRA PEFT en HF |
-| NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster (misma familia) | 95B totales, 7B activos (MoE) | No disponible | Sin benchmarks publicados | No disponible | GGUF y LoRA en HF |
-| Gemma-4-12B-Uncensored-Epigon-Delphinus-Gamma-RPG-GameMaster (misma familia) | 12B | No disponible | Sin benchmarks publicados | No disponible | BF16, GGUF y LoRA en HF |
-| Gemma-4-E4B-Uncensored-Epigon-Delphinus-Delta-RPG-GameMaster (misma familia) | 4B | No disponible | Sin benchmarks publicados | No disponible | BF16, GGUF y LoRA en HF |
+| Este adaptador (Beta LoRA) | 30B (base) | no disponible | RP/GM + tool calling | Apache-2.0 | LoRA 0,4 GB; BF16/GGUF/Basalt en el ecosistema Beta |
+| Epigon-Delphinus-Alpha (LoRA) | 95B-A7B (MoE, base NemoChonk-Nano) | no disponible | RP/GM + tool calling | no disponible en la informacion | GGUF MXFP4 y Basalt MXFP4+MTP+Vision |
+| Epigon-Delphinus-Gamma (LoRA) | 12B (base Gemma-4) | no disponible | RP/GM + tool calling | no disponible en la informacion | BF16, GGUF y LoRA |
+| Epigon-Delphinus-Delta/Epsilon (LoRA) | E4B / E2B (base Gemma-4) | no disponible | RP/GM + tool calling | no disponible en la informacion | BF16, GGUF y LoRA |
 
-No se dispone de datos de benchmarks ni de comparativas con modelos de terceros en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado entre las variantes ni de benchmarks frente a otros modelos de roleplay.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta ajustado para reducir rechazos ("uncensored"), lo que implica que puede generar contenido sensible o inapropiado; requiere moderacion y politicas de uso en produccion.
-- Riesgo de alucinacion en llamadas a herramientas: aunque el entrenamiento busca evitar respuestas falsas de herramientas en la prosa, no hay benchmarks que lo verifiquen.
-- No hay datos de benchmarks, contexto, idiomas ni latencia, lo que impide evaluar su rendimiento frente a alternativas.
-- El adaptador depende del modelo base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored; su comportamiento no es autonomo.
-- La licencia declarada es Apache 2.0, pero las condiciones del modelo base y de los datasets (los datasets de la familia se publican como CC-BY-ND-4.0) deben verificarse antes de uso comercial.
-- El ajuste se realizo sobre 188 pares de DPO, un volumen pequeno; puede haber sobreajuste al dominio de roleplay y TTRPG.
-- No se documentan sesgos conocidos ni limitaciones idiomaticas.
+- Es un adaptador LoRA: no funciona de forma autónoma, requiere cargar el base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored.
+- El ajuste "uncensored" reduce las negativas y puede producir contenido sensible o inapropiado; se recomienda filtrado y supervisión en despliegues públicos.
+- La reducción de censura y de estilo no elimina el riesgo de alucinación, especialmente en reglas de juego y hechos externos.
+- No hay datos sobre idiomas soportados ni longitud de contexto; el rendimiento multilingüe y en contextos largos no está verificado.
+- Los datasets asociados se publican con licencia CC-BY-ND-4.0, que prohíbe obras derivadas; revisar su uso si se reentrena o redistribuye.
+- Es una versión "Beta" de la constelación; puede haber cambios o inestabilidad frente a versiones futuras.
+- Parámetros de inferencia recomendados por el autor: `reasoning_effort: "low"`, temperatura 0,72-0,75, top_p 0,9, min_p 0,05, rep_pen 1,0 y max_tokens >= 768; desviarse puede degradar la calidad.
+- No se han publicado benchmarks que avalen las mejoras de calidad frente al modelo base.
 
 ## Enlaces
 
-- Hugging Face (LoRA): https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-LoRA
+- Adaptador LoRA: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-LoRA
 - Modelo base: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Version BF16: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster
-- Version GGUF: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF
-- Open Game Master: https://opengamemaster.com
-- Open Game Master (GitHub): https://github.com/Lebbitheplow/open-game-master
-- SillyTavern: https://sillytavern.app
-- SillyTavern (GitHub): https://github.com/SillyTavern/SillyTavern
-- Dataset Epigon Permissive Superalignment: https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset
+- Versión BF16: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster
+- Versión GGUF: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF
+- Versión Basalt (NVFP4+DFlash2+Vision): https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-Basalt
+- Dataset Permissive Superalignment: https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset
 - Dataset Provider Universe Book: https://huggingface.co/datasets/Provider/Provider-Universe-Book-Dataset
+- Open Game Master: https://opengamemaster.com
+- GitHub Open Game Master: https://github.com/Lebbitheplow/open-game-master
+- SillyTavern: https://sillytavern.app
+- GitHub SillyTavern: https://github.com/SillyTavern/SillyTavern

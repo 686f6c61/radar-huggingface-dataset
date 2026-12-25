@@ -2,83 +2,114 @@
 
 ## Resumen
 
-Parakeet TDT 0.6B v3 es un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por NVIDIA y redistribuido en el Hub por kjarni-ai para su uso con la librería Kjarni. El modelo transcribe voz en 25 idiomas europeos con puntuación, mayúsculas y marcas temporales a nivel de palabra, lo que lo hace adecuado para tareas de transcripción y alineación temporal.
+Parakeet TDT 0.6B v3 es un modelo de reconocimiento automático del habla (ASR) desarrollado originalmente por NVIDIA y redistribuido por kjarni-ai como paquete listo para ejecutar con la librería nativa Kjarni. Emplea una arquitectura FastConformer con decodificación TDT (Token-and-Duration Transducer) y cuenta con 627.057.286 parámetros, lo que lo sitúa en la gama de 0,6B orientada a inferencia local en CPU sin dependencias de PyTorch, NeMo, Python ni ffmpeg.
 
-La arquitectura combina un encoder FastConformer con un decodificador Token-and-Duration Transducer (TDT). Con 627 millones de parámetros en pesos completos y un tamaño de repositorio de 2,5 GB en formato safetensors, es un modelo de tamaño medio que puede ejecutarse en GPUs de consumo. La versión de kjarni-ai mantiene los archivos originales de NVIDIA sin cambios y reproduce el comportamiento de `ParakeetForTDT` de transformers con una discrepancia de encoder de 3,3e-6.
+El modelo transcribe voz en 25 idiomas europeos (entre ellos español, inglés, francés, alemán, italiano, portugués, ruso y ucraniano) con puntuación, mayúsculas y marcas temporales por palabra. Su relevancia radica en que ofrece una alternativa ligera y rápida a Whisper large-v3-turbo en entornos de CPU: en una prueba con un Intel Core i7-13700 transcribió 1 minuto y 55 segundos de audio en 6,8 segundos (incluida la carga del modelo), frente a 37,6 segundos de Whisper large-v3-turbo.
 
-Su relevancia radica en la cobertura multilingüe europea (25 idiomas, incluyendo español) con una licencia permisiva CC-BY-4.0, lo que facilita su integración en productos comerciales de transcripción.
+La distribución está publicada bajo licencia CC-BY-4.0 en el Hub de Hugging Face, con un tamaño de repositorio de 2,5 GB y soporte de despliegue mediante binding nativo en Python, Rust, C#, C++ y Go, así como interfaz de línea de comandos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer encoder + Token-and-Duration Transducer (TDT) |
-| Parametros totales | 627.057.286 (~0,6B) |
+| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer) |
+| Parametros totales | 627.057.286 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo safetensors en el repo) |
-| Idiomas soportados | 25 idiomas europeos: en, es, fr, de, bg, hr, cs, da, nl, et, fi, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, sv, ru, uk |
+| Longitud de contexto | No disponible (transcribe grabaciones de cualquier duración según la model card) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | 25: inglés, español, francés, alemán, búlgaro, croata, checo, danés, neerlandés, estonio, finés, griego, húngaro, italiano, letón, lituano, maltés, polaco, portugués, rumano, eslovaco, esloveno, sueco, ruso y ucraniano |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (formato transformers) |
+| Formato de pesos | safetensors (tamaño del repo: 2,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un encoder FastConformer, una variante optimizada de Conformer con downsampling de secuencia para reducir el coste computacional, y un decodificador TDT (Token-and-Duration Transducer). El TDT predice conjuntamente el token de salida y su duración, lo que permite decodificación no autorregresiva por saltos y mejora la eficiencia frente a transducers clásicos.
+El modelo sigue la arquitectura Parakeet TDT de NVIDIA: un codificador FastConformer combinado con un decodificador de tipo transducer que predice simultáneamente tokens y duraciones, lo que permite emitir marcas temporales por palabra directamente desde el paso de decodificación. El modelo base declarado es `nvidia/parakeet-tdt-0.6b-v3`, sobre el que kjarni-ai ha realizado un fine-tuning/redistribución para su integración con la librería Kjarni.
 
-Según la model card, los archivos son los originales de NVIDIA (revisión `541d1f99c6b0c3cd0b11a95167540bb8edefd82b`) sin modificar. No se proporcionan detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card remite a la ficha original de NVIDIA para datos de entrenamiento, evaluación y limitaciones.
+La versión distribuida por kjarni-ai se ha validado frente a la implementación `ParakeetForTDT` de transformers: las características log-mel coinciden, el codificador presenta una diferencia máxima de 3,3e-6 y se obtienen los mismos tokens y duraciones en cada paso de decodificación (en una grabación de 2 minutos ambos producen las mismas 281 palabras). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas de RLHF/DPO en la model card proporcionada.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 25 idiomas europeos.
-- Generación de puntuación y mayúsculas en la salida.
-- Marcas temporales a nivel de palabra (word-level timestamps).
-- Reconocimiento de voz multilingüe con un único modelo.
-- No se ha documentado soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se ha documentado soporte de visión, audio de entrada distinto de voz ni modo de razonamiento.
+- Reconocimiento automático del habla en 25 idiomas europeos, con detección automática del idioma aunque no lo reporta explícitamente (el campo de idioma devuelve `und` salvo que se indique uno concreto).
+- Generación de transcripciones con puntuación y mayúsculas.
+- Marcas temporales por palabra (`word_timestamps=True`), calculadas a partir del fotograma en que el decodificador emite cada token.
+- Exportación directa a SRT y WebVTT mediante `--format srt`, `--format vtt` o `result.to_srt()`.
+- Diarización de hablantes opcional (`speakers=True`) usando Nemotron 3 Diarization.
+- Transcripción en streaming mediante `transcriber.live(...)`.
+- Lectura de WAV, MP3, FLAC, Ogg, Opus, M4A, MP4, AAC y WebM sin ffmpeg.
+- No soporta traducción ni acepta prompts (la model card recomienda Whisper para esos casos).
+- No soporta tool calling ni razonamiento multi-step (es un modelo exclusivamente de ASR).
 
 ## Casos de uso
 
-- Transcripción de reuniones y videollamadas: el modelo puede convertir audio en texto con puntuación y marcas temporales por palabra, lo que facilita la generación de actas y la sincronización con subtítulos.
-- Subtitulado automático multilingüe: gracias a las marcas temporales por palabra y a la cobertura de 25 idiomas, se puede generar SRT/VTT con alineación precisa para vídeo en plataformas europeas.
-- Atención al cliente con análisis de llamadas: permite transcribir grabaciones de call centers en varios idiomas para extraer métricas, palabras clave y cumplimiento.
-- Indexación y búsqueda de archivos de audio: la transcripción con timestamps permite construir índices buscables sobre grabaciones largas (podcasts, entrevistas, archivos judiciales o médicos).
-- Accesibilidad: generación de transcripciones en directo o diferido para personas con discapacidad auditiva en contenidos en español y otras lenguas europeas.
-- Pipeline de datos para entrenamiento de modelos de voz: servir como etiquetador automático de audio para crear datasets de ASR o TTS con alineación temporal.
-- Análisis de contenido en medios: transcripción masiva de archivos de radio y televisión para monitorización de medios y análisis de tendencias.
+- Subtitulado y transcripción de vídeo: generación de ficheros SRT/VTT con marcas temporales por palabra y puntuación, integrándose en pipelines de postproducción sin necesidad de ffmpeg ni runtime de Python.
+- Actas y notas de reuniones: transcripción de grabaciones de cualquier duración con identificación de hablantes mediante diarización, útil para separar intervenciones en reuniones multiparte.
+- Atención al cliente telefónica: procesamiento de llamadas grabadas en varios idiomas europeos con marcas temporales que permiten indexar segmentos concretos para control de calidad.
+- Sistemas de accesibilidad en tiempo real: transcripción en streaming con `transcriber.live(...)` para subtitulado en directo de conferencias o clases, ejecutándose en CPU sin GPU dedicada.
+- Búsqueda y archivado de audio: conversión masiva de archivos de audio a texto indexable en 25 idiomas, aprovechando el rendimiento en CPU (6,8 s para ~2 minutos de audio en un i7-13700).
+- Aplicaciones de escritorio y embebidas: integración vía bindings nativos en C++, Rust, C# o Go, sin dependencias de Python, para productos que necesiten ASR local sin conexión a la nube.
+- Investigación y evaluación comparativa: caso de uso como referencia para comparar resultados WER frente a Whisper y Qwen3-ASR en un mismo framework (Kjarni) con normalización uniforme.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de WER (word error rate) sobre FLEURS, 200 clips por idioma, con el idioma indicado al modelo y normalización estándar de Whisper, todos ejecutados a través de Kjarni:
+
+| Idioma | Parakeet TDT 0.6B v3 | Qwen3-ASR 0.6B | Whisper large-v3-turbo | Whisper small |
+|---|---|---|---|---|
+| Inglés | 6,4 | 5,8 | 6,3 | 9,9 |
+| Francés | 6,9 | 9,7 | 7,2 | 15,8 |
+| Alemán | 7,6 | 9,0 | 6,9 | 13,1 |
+| Español | 5,2 | 6,4 | 4,7 | 7,4 |
+| Danés | 20,1 | 39,3 | 15,1 | 38,7 |
+| Sueco | 17,7 | 36,7 | 11,0 | 25,5 |
+| Finés | 15,5 | 50,7 | 10,8 | 29,8 |
+| Checo | 14,5 | 47,3 | 14,5 | 44,2 |
+
+En rendimiento de inferencia, en un Intel Core i7-13700 se transcribió una grabación de 1 minuto 55 segundos en 6,8 segundos (carga del modelo incluida), frente a 37,6 segundos con whisper-large-v3-turbo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 627M parámetros en fp32 serían aproximadamente 2,5 GB de pesos, y en fp16/bf16 alrededor de 1,3 GB, más overhead de activaciones y buffers de audio.
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, el modelo es compatible con GPUs de consumo como RTX 3090, RTX 4090 o superiores, así como con A100/H100 para despliegues de alto throughput.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM, aunque no se confirma en la documentación.
-- Opciones de despliegue: la librería nativa es Kjarni (soporte en progreso según la model card); al ser archivos de transformers, es compatible con el pipeline `automatic-speech-recognition` de transformers. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- El modelo ocupa aproximadamente 2,4 GB en disco e incluye todos los pesos en safetensors.
+- La model card indica que en Kjarni el modelo se ejecuta en CPU; el flag `--gpu` todavía no está soportado para este modelo.
+- VRAM estimada: no aplica en el modo actual (CPU); no se proporcionan requisitos de VRAM para inferencia en GPU.
+- Rendimiento medido: 1 minuto 55 segundos de audio transcritos en 6,8 segundos en un Intel Core i7-13700, incluyendo la carga del modelo.
+- Opciones de despliegue: librería nativa Kjarni (0.9.5 o superior) con bindings en Python, Rust, C#, C++ y Go, además de CLI (`kjarni transcribe -m parakeet`). No se mencionan opciones vLLM, llama.cpp, Ollama o TGI.
+- La descarga del modelo se produce automáticamente en el primer uso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kjarni-ai/parakeet-tdt-0.6b-v3 | 627M | 25 europeos | CC-BY-4.0 | Hugging Face (kjarni) |
-| nvidia/parakeet-tdt-0.6b-v3 | 627M | 25 europeos | CC-BY-4.0 | Hugging Face (NVIDIA) |
-| Whisper large-v3 (OpenAI) | ~1,55B | ~99 | MIT | Hugging Face / OpenAI |
+| Modelo | Parámetros | Idiomas | Licencia | WER español (FLEURS) | Disponibilidad |
+|---|---|---|---|---|---|
+| Parakeet TDT 0.6B v3 (Kjarni) | 627 millones | 25 europeos | CC-BY-4.0 | 5,2 | Hugging Face (kjarni-ai) |
+| Qwen3-ASR 0.6B | 0,6B | No disponible | No disponible | 6,4 | Ejecutado vía Kjarni en la comparativa |
+| Whisper large-v3-turbo | No disponible en la información facilitada | Multilingüe (amplio) | No disponible | 4,7 | Referencia ampliamente usada |
+| Whisper small | No disponible en la información facilitada | Multilingüe | No disponible | 7,4 | Referencia ampliamente usada |
 
-La diferencia principal frente al modelo original de NVIDIA es únicamente el empaquetado para Kjarni; los pesos son idénticos. Frente a Whisper large-v3, Parakeet TDT 0.6B v3 es más pequeño (627M frente a ~1,55B), cubre 25 idiomas europeos frente a ~99, y usa una arquitectura TDT con timestamps por palabra nativos, mientras que Whisper es un encoder-decoder transformer con timestamps a nivel de segmento. No se dispone de datos de benchmarks comparativos en la información proporcionada.
+La comparativa arroja ventajas de Parakeet TDT 0.6B v3 sobre Qwen3-ASR 0.6B en todos los idiomas listados (especialmente en danés, finés y checo, donde la diferencia supera los 20 puntos de WER), mientras que Whisper large-v3-turbo obtiene WER inferiores en la mayoría de idiomas pero con un tiempo de ejecución notablemente superior en CPU (37,6 s frente a 6,8 s para ~2 minutos de audio). Frente a Whisper small, Parakeet es consistentemente mejor en todos los idiomas evaluados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; la model card remite a la ficha original de NVIDIA.
-- Riesgo de alucinación: no cuantificado; como todo modelo ASR, puede producir transcripciones plausibles pero incorrectas en audio con ruido, acentos no representados o solapamiento de hablantes.
-- Limitaciones de contexto o idioma: cobertura limitada a 25 idiomas europeos; no se documenta soporte de otros idiomas ni de code-switching.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución obligatoria a NVIDIA y a kjarni-ai.
-- Caveats para producción: el soporte en Kjarni está "en progreso" según la model card, por lo que los ejemplos de uso llegarán con la release que lo añada; no se documentan cuantizaciones ni formatos alternativos (GGUF, ONNX) en el repositorio.
-- El modelo es una redistribución sin cambios de los pesos de NVIDIA; cualquier limitación del original aplica igualmente.
+- El modelo no traduce: solo transcribe en el idioma hablado. Para traducción hay que usar Whisper u otro modelo.
+- No acepta prompts de texto, por lo que no se puede guiar el vocabulario ni el contexto.
+- No informa del idioma detectado: el campo `language` devuelve `und` salvo que se especifique manualmente; un idioma fuera de la lista de 25 es rechazado.
+- No soporta GPU en la versión de Kjarni actual (`--gpu` no está habilitado), lo que limita el rendimiento en entornos con GPU disponibles.
+- Rendimiento notablemente inferior en idiomas nórdicos y eslavos (danés 20,1; sueco 17,7; finés 15,5; checo 14,5 de WER) frente a inglés, francés, alemán y español (5-8 de WER).
+- La model card no documenta sesgos demográficos ni comportamiento en audio con ruido, acentos marcados, solapamiento de hablantes o música de fondo.
+- No se dispone de información sobre cuantización ni sobre el proceso de entrenamiento (tokens, dataset, RLHF/DPO), lo que limita la evaluación reproductiva.
+- La licencia CC-BY-4.0 exige atribución en usos derivados y comerciales; no impone restricciones adicionales más allá de la atribución, pero conviene revisar los términos del modelo base de NVIDIA (`nvidia/parakeet-tdt-0.6b-v3`) por si existen cláusulas adicionales no recogidas en la información proporcionada.
+- El repositorio tiene solo 45 descargas y 0 likes en el momento de redactar esta ficha, lo que implica una validación de la comunidad todavía limitada.
 
 ## Enlaces
 
-- Hugging Face (kjarni-ai): https://huggingface.co/kjarni-ai/parakeet-tdt-0.6b-v3
-- Modelo original NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Kjarni: https://kjarni.ai
+- Hugging Face: https://huggingface.co/kjarni-ai/parakeet-tdt-0.6b-v3
+- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Sitio de Kjarni: https://kjarni.ai
+- Repositorio GitHub: https://github.com/kjarni-ai/kjarni
+- Instalación y pasos por plataforma: https://github.com/kjarni-ai/kjarni#install
+- Releases (headers y librerías para C++): https://github.com/kjarni-ai/kjarni/releases/latest
+- Repositorio de benchmarks: https://github.com/kjarni-ai/kjarni/blob/main/bench/SPEECH_WER.md
+- Blog comparativa: https://kjarni.ai/blog/whisper-vs-parakeet/
+- Blog guía en Python: https://kjarni.ai/blog/parakeet-python-without-nemo/
+- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
+- Modelo diarización: https://huggingface.co/kjarni-ai/Nemotron-3-Diarization
+- Binding Go: https://github.com/kjarni-ai/kjarni-go
+- Audio de ejemplo: https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav

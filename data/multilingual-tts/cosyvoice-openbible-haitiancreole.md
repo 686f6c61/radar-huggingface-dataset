@@ -2,116 +2,89 @@
 
 ## Resumen
 
-CosyVoice-OpenBible-HaitianCreole es un derivado de la familia CosyVoice, un sistema de síntesis de voz (text-to-speech) basado en modelos de lenguaje de gran escala desarrollado originalmente por FunAudioLLM. El repositorio, publicado por el usuario multilingual-tts, ofrece pesos en formato safetensors y ONNX con pipeline `text-to-speech`, orientado a la síntesis multilingüe con clonación de voz zero-shot. El nombre sugiere un ajuste o adaptación sobre datos del proyecto OpenBible para criollo haitiano, aunque la model card no documenta dicho ajuste ni incluye el criollo haitiano en la lista de idiomas declarada.
+CosyVoice-OpenBible-HaitianCreole es un modelo de síntesis de voz (text-to-speech) obtenido mediante fine-tuning de Fun-CosyVoice3-0.5B-2512 sobre el subconjunto de criollo haitiano del dataset OpenBibleTTS. Lo publica la organización multilingual-tts en Hugging Face con licencia Apache 2.0 y está orientado a la generación de audio en una lengua de bajos recursos (código ISO `ht`). El modelo base es un sistema TTS de 0,5 B de parámetros basado en un LLM y desarrollado por FunAudioLLM (equipo de Alibaba/ModelScope).
 
-La relevancia de este repositorio radica en que hereda las capacidades de la arquitectura CosyVoice (cobertura de nueve idiomas, clonación de voz zero-shot, streaming bidireccional con latencias de hasta 150 ms e instrucciones de control de emoción, velocidad y dialecto), pero empaquetadas en un repositorio de 13 GB con formatos de exportación (ONNX) que facilitan el despliegue en entornos de producción sin depender exclusivamente de PyTorch. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+El fine-tuning se realizó con una única GPU L40S, con tasa de aprendizaje 1e-5, weight decay 0,01, 2500 pasos de warmup, 3 épocas y 8192 tokens por lote. El autor reporta un WER medio del 49,6 % y un UTMOSv2 de 3,20. Estos valores indican un modelo experimental con calidad limitada, más adecuado para investigación o como punto de partida para ajustes adicionales que para despliegue en producción sin validación previa.
 
-Al tratarse de un repositorio con cero descargas y cero likes, y sin métricas propias publicadas, debe considerarse un artefacto experimental o derivado cuya calidad real no está validada de forma independiente.
+Su relevancia es doble: por un lado, demuestra la viabilidad de adaptar un TTS basado en LLM de 0,5 B a una lengua con pocos hablantes y escasos datos; por otro, proporciona un artefacto reproducible (instrucciones en el repositorio adapting-llm-based-tts) para otros equipos que quieran replicar el proceso con otros idiomas de OpenBibleTTS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basado en LLM (familia CosyVoice, arquitectura autoregresiva con flow matching; detalles exactos de la variante no disponibles) |
-| Parametros totales | No disponible (la variante base CosyVoice 2.0 / Fun-CosyVoice3 declara 0.5B; el tamano exacto de este derivado no se especifica) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se ofrecen pesos safetensors y ONNX; no se documentan cuantizaciones especificas) |
-| Idiomas soportados | zh, en, fr, es, ja, ko, it, ru, de (segun metadatos del repo); el criollo haitiano no aparece en la lista declarada |
+| Arquitectura | LLM-based TTS (arquitectura no detallada en la model card; heredada de Fun-CosyVoice3-0.5B-2512) |
+| Parametros totales | 0,5 B (indicados en el nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo contiene safetensors y ONNX) |
+| Idiomas soportados | `ht` (criollo haitiano) es el idioma de fine-tuning; la model card lista además `zh, en, fr, es, ja, ko, it, ru, de` entre los idiomas del modelo base |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors, ONNX; también contiene artefactos de TensorBoard |
 
 ## Arquitectura y entrenamiento
 
-La familia CosyVoice emplea un enfoque de síntesis de voz basado en modelos de lenguaje: un LLM autoregresivo genera tokens de audio discretos que posteriormente se convierten en forma de onda mediante un módulo de flow matching y un vocoder. Las versiones documentadas en la model card (CosyVoice 1.0 de 300M, CosyVoice 2.0 de 0.5B y Fun-CosyVoice3 de 0.5B) incorporan innovaciones como Repetition Aware Sampling (RAS) para estabilidad en la generación, streaming bidireccional con caché KV y SDPA para optimización del factor de tiempo real, soporte de flow matching en entrenamiento y normalización de texto sin frontend tradicional.
+La arquitectura concreta no se detalla en la model card. El modelo se presenta como un fine-tuning de Fun-CosyVoice3-0.5B-2512, que en su nomenclatura indica un TTS basado en LLM (familia CosyVoice v3) con 0,5 B de parámetros. No se especifican detalles de atención, capas, tokenizador de audio ni vocoder. El repositorio ocupa 13,0 GB e incluye archivos en safetensors y ONNX, además de registros de TensorBoard.
 
-La model card no documenta el proceso de entrenamiento específico de este derivado: no se indica el número de tokens, la composición del dataset, si hubo ajuste fino supervisado, RLHF/DPO o GRPO (aunque la familia sí soporta entrenamiento GRPO según el roadmap). Tampoco se detalla el papel de los datos OpenBible ni por qué el repositorio lleva "HaitianCreole" en el nombre mientras los metadatos declaran nueve idiomas sin incluir el criollo haitiano. Esta discrepancia es una laguna documental relevante.
+El entrenamiento se realizó sobre el subconjunto de criollo haitiano del dataset OpenBibleTTS (listado en Hugging Face como `davidguzmanr/open-bible-resources`), con una única GPU L40S, tasa de aprendizaje 1e-5, weight decay 0,01, 2500 pasos de warmup, 3 épocas y 8192 tokens por lote. No se menciona RLHF, DPO ni innovaciones técnicas adicionales. El autor enlaza a su repositorio `McGill-NLP/adapting-llm-based-tts` como referencia del procedimiento de adaptación.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe en nueve idiomas declarados (chino, inglés, francés, español, japonés, coreano, italiano, ruso y alemán).
-- Clonación de voz zero-shot, tanto multilingüe como cross-lingual, a partir de audio de referencia.
-- Control mediante instrucciones: idioma, dialecto, emoción, velocidad y volumen.
-- Streaming bidireccional (texto de entrada y audio de salida) con latencia declarada de hasta 150 ms en la familia CosyVoice 3.0.
-- Pronunciación inpainting sobre pinyin chino y fonemas CMU ingleses (capacidad heredada de Fun-CosyVoice 3.0).
-- Normalización de texto para números, símbolos especiales y formatos diversos sin frontend tradicional.
-- Conversión de voz (voice conversion) en variantes de la familia CosyVoice.
-- No se documentan capacidades de visión, audio de entrada distinto de la referencia de voz, ni tool calling.
+- Síntesis de voz (text-to-speech) en criollo haitiano, especializada en el dominio del texto bíblico de OpenBibleTTS.
+- Pipeline declarado en Hugging Face: `text-to-speech`.
+- Exportación en ONNX, lo que facilita el despliegue en entornos sin necesidad de PyTorch.
+- Compatibilidad estructural heredada del modelo base Fun-CosyVoice3-0.5B-2512, cuyas capacidades específicas (clonación de voz, control de estilo, streaming) no se detallan en esta model card.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Audiolibros y narración multilingüe: el modelo puede generar narración en nueve idiomas con control de velocidad y emoción mediante instrucciones, adecuado para catálogos de contenido donde se requiere consistencia de voz entre capítulos.
-- Clonación de voz para doblaje: con audio de referencia de un hablante, permite generar versiones en otros idiomas manteniendo el timbre, útil en localización de vídeo y pódcast.
-- Asistentes de voz en tiempo real: el soporte de streaming bidireccional con latencia de hasta 150 ms lo hace apto para interfaces conversacionales donde la respuesta hablada debe iniciarse antes de completar el texto.
-- Accesibilidad y lectura de contenido: síntesis de documentos, artículos y notificaciones en varios idiomas para usuarios con discapacidad visual, con normalización integrada de números y símbolos.
-- Generación de voces para vídeo y publicidad: producción de locuciones con control de emoción y volumen sin necesidad de estudio de grabación.
-- Integración en pipelines de datos (posible ajuste a criollo haitiano): dado el nombre del repositorio, podría emplearse en proyectos de acceso a la Biblia o material educativo en criollo haitiano, aunque la ausencia de documentación y de métricas en ese idioma obliga a validar la calidad antes de usarlo en producción.
-- Despliegue en entornos con ONNX: la presencia de pesos ONNX facilita la inferencia en runtimes no PyTorch (por ejemplo, servidores ligeros o edge), útil cuando no se dispone de GPU con CUDA.
+- Síntesis de lectura de pasajes bíblicos en criollo haitiano: es el dominio más cercano al conjunto de datos de entrenamiento y el que previsiblemente ofrece mejor cobertura fonética.
+- Generación de audiolibros y contenidos religiosos cortos: permite convertir texto en audio para comunidades haitianas con acceso limitado a locutores profesionales.
+- Accesibilidad para personas con discapacidad visual que hablen criollo haitiano, integrándolo en lectores de pantalla o aplicaciones móviles mediante el export ONNX.
+- Evaluación académica de TTS en lenguas de bajos recursos: el modelo y los hiperparámetros están documentados y sirven como línea base para comparar técnicas de adaptación.
+- Prototipos de asistencia educativa bilingüe criollo-francés: en combinación con un traductor, podría locutar materiales escolares para estudiantes haitianos.
+- Investigación sobre alineación de texto-a-voz en dominios con texto limitado (dominios religiosos), gracias a la disponibilidad del dataset y del repositorio de adaptación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para este repositorio en la información disponible. La model card incluye la tabla comparativa de la familia Fun-CosyVoice3-0.5B-2512, que se reproduce a continuación como referencia de la arquitectura base (no de este derivado):
+| Modelo | WER medio | UTMOSv2 |
+|---|---|---|
+| CosyVoice-OpenBible-HaitianCreole | 49,6 % | 3,20 |
+| Modelo base Fun-CosyVoice3-0.5B-2512 en `ht` | no disponible | no disponible |
 
-| Modelo | Open-Source | Tamano | test-zh CER (%) ↓ | test-zh SS (%) ↑ | test-en WER (%) ↓ | test-en SS (%) ↑ | test-hard CER (%) ↓ | test-hard SS (%) ↑ |
-|---|---|---|---|---|---|---|---|---|
-| Human | - | - | 1.26 | 75.5 | 2.14 | 73.4 | - | - |
-| Seed-TTS | No | - | 1.12 | 79.6 | 2.25 | 76.2 | 7.59 | 77.6 |
-| F5-TTS | Si | 0.3B | 1.52 | 74.1 | 2.00 | 64.7 | 8.67 | 71.3 |
-| Spark TTS | Si | 0.5B | 1.2 | 66.0 | 1.98 | 57.3 | - | - |
-| CosyVoice2 | Si | 0.5B | 1.45 | 75.7 | 2.57 | 65.9 | 6.83 | 72.4 |
-| FireRedTTS2 | Si | 1.5B | 1.14 | 73.2 | 1.95 | 66.5 | - | - |
-| Index-TTS2 | Si | 1.5B | 1.03 | 76.5 | 2.23 | 70.6 | 7.12 | 75.5 |
-| VibeVoice-1.5B | Si | 1.5B | 1.16 | 74.4 | 3.04 | 68.9 | - | - |
-| HiggsAudio-v2 | Si | 3B | 1.50 | 74.0 | 2.44 | 67.7 | - | - |
-| VoxCPM | Si | 0.5B | 0.93 | 77.2 | 1.85 | 72.9 | 8.87 | 73.0 |
-| Fun-CosyVoice3-0.5B-2512 | Si | 0.5B | 1.21 | 78.0 | 2.24 | 71.8 | 6.71 | 75.8 |
-| Fun-CosyVoice3-0.5B-2512_RL | Si | 0.5B | 0.81 | 77.4 | 1.68 | 69.5 | 5.44 | 75.0 |
+No se han publicado otros resultados de benchmarks en la información disponible. El UTMOSv2 de 3,20 se encuentra en la zona media-baja de la escala habitual (1-5), lo que refleja una calidad de audio natural limitada. El WER del 49,6 % es muy alto y sugiere que el modelo comete errores en aproximadamente la mitad de las palabras evaluadas, probablemente por escasez de datos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para este derivado concreto. Como referencia, la variante base de 0.5B en precisión completa requiere aproximadamente 2-4 GB de VRAM para inferencia, y menos con cuantización o exportación ONNX.
-- GPU recomendadas: no especificadas en la información disponible. La familia CosyVoice se ejecuta en GPUs NVIDIA con CUDA; la model card menciona soporte de runtime Triton TRT-LLM y vLLM para CosyVoice2, lo que indica compatibilidad con GPUs de datacenter (A100, H100) y consumer de gama alta.
-- Cabe en GPU consumer: previsiblemente sí en RTX 3060/4060 o superiores dado el tamaño de la variante base, aunque no hay confirmación para este repositorio.
-- Opciones de despliegue: el repositorio incluye pesos ONNX, lo que permite inferencia con ONNX Runtime; la familia ofrece scripts de despliegue con FastAPI, soporte vLLM, Triton TRT-LLM y servidor Gradio en ModelScope. No se documenta soporte de llama.cpp ni Ollama (no aplica a TTS).
-- Latencia y throughput: la familia declara latencia de hasta 150 ms en modo streaming; no hay mediciones específicas para este derivado.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 0,5 B de parámetros en FP16 se situaría en el orden de 1,0-1,5 GB de pesos, más el coste del vocoder y del procesamiento de audio; las cifras concretas no están publicadas.
+- GPU recomendadas: el autor usó una L40S (48 GB) solo para el fine-tuning, no para inferencia.
+- Compatibilidad con GPU de consumo: previsiblemente cabe en GPU de consumo de gama media (por ejemplo, RTX 3060 de 12 GB o superiores) por el tamaño reducido del modelo, aunque no hay mediciones publicadas.
+- Opciones de despliegue: no se listan en la model card. La presencia de ONNX sugiere soporte vía ONNX Runtime; la integración con vLLM, llama.cpp, Ollama o TGI no está documentada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (test-zh CER / test-en WER) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CosyVoice-OpenBible-HaitianCreole (este) | No disponible (base 0.5B) | No disponible | No disponible | Apache 2.0 | Hugging Face (0 descargas) |
-| CosyVoice2-0.5B | 0.5B | No disponible | 1.45% / 2.57% | Apache 2.0 | Hugging Face, ModelScope |
-| Fun-CosyVoice3-0.5B-2512 | 0.5B | No disponible | 1.21% / 2.24% | Apache 2.0 | Hugging Face, ModelScope |
-| F5-TTS | 0.3B | No disponible | 1.52% / 2.00% | Apache 2.0 (open-source) | Hugging Face |
-| VoxCPM | 0.5B | No disponible | 0.93% / 1.85% | No disponible | Hugging Face |
+| Modelo | Parámetros | Idioma principal | Licencia | Rendimiento documentado |
+|---|---|---|---|---|
+| CosyVoice-OpenBible-HaitianCreole | 0,5 B | criollo haitiano (`ht`) | Apache 2.0 | WER 49,6 %, UTMOSv2 3,20 |
+| FunAudioLLM/Fun-CosyVoice3-0.5B-2512 | 0,5 B | multilingüe (zh, en, etc.) | no disponible en esta ficha | no disponible |
+| Otros TTS para lenguas de bajos recursos | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se basa en los datos de la tabla de evaluación de la model card; este derivado no aporta métricas propias, por lo que su rendimiento relativo es desconocido.
+No se dispone de comparativas publicadas con modelos equivalentes específicos para criollo haitiano.
 
 ## Limitaciones y advertencias
 
-- Discrepancia documental: el nombre del repositorio indica criollo haitiano, pero los metadatos de idioma no lo incluyen y la model card no describe ningún ajuste ni evaluación en ese idioma. No debe asumirse calidad en criollo haitiano sin validación.
-- Sin métricas propias: no hay benchmarks, evaluaciones ni demos específicas de este derivado; el rendimiento real es desconocido.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que sugiere un artefacto no revisado por la comunidad.
-- Riesgo de alucinación y artefactos de audio: como todo TTS generativo, puede producir pronunciaciones incorrectas, prosodia antinatural o artefactos, especialmente en idiomas o dominios poco representados en el entrenamiento.
-- Sesgos: los modelos TTS heredan sesgos de los datos de voz (acentos, géneros, edades) y pueden reproducir estereotipos en la clonación; no se documentan medidas de mitigación.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la clonación de voz plantea riesgos legales y éticos (suplantación, deepfakes) que deben gestionarse con consentimiento explícito del hablante.
-- Dependencias de despliegue: la instalación de la familia CosyVoice requiere clonar el repositorio con submódulos, entorno Conda con Python 3.10 y dependencias como sox; los pesos ONNX pueden simplificar la inferencia pero no se documenta el flujo exacto para este derivado.
-- Tamaño del repositorio: 13 GB, lo que implica costes de almacenamiento y descarga considerables.
+- Calidad limitada: el WER medio del 49,6 % y el UTMOSv2 de 3,20 indican que una fracción muy alta de las palabras se sintetiza incorrectamente. No es un modelo listo para producción sin revisión.
+- Sesgo de dominio: entrenado únicamente con texto bíblico de OpenBibleTTS; el rendimiento en textos fuera de ese dominio (conversación, noticias, cifras, nombres) probablemente se degrada y no ha sido medido.
+- Sesgos de voz: no se documentan características del hablante ni demografía del dataset, lo que impide evaluar sesgos de género, edad o acento.
+- Riesgo de alucinación de audio: como en todo TTS generativo, pueden aparecer artefactos, omisiones o repeticiones de texto; no se ha publicado análisis de modos de fallo.
+- Licencia: Apache 2.0, que permite uso comercial y modificación, con atribución y avisos de licencia.
+- Idiomas: aunque la model card lista varios idiomas del modelo base, este fine-tuning está orientado a `ht`; el rendimiento multilingüe tras el ajuste no se ha evaluado.
+- Datos de entrenamiento: la información del dataset (tamaño exacto, número de hablantes, duración total) no se detalla en la ficha del modelo.
+- Reproducibilidad: el procedimiento referencia el repositorio `McGill-NLP/adapting-llm-based-tts`, pero no se especifica versión de código ni semilla.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/multilingual-tts/CosyVoice-OpenBible-HaitianCreole
-- Repositorio CosyVoice: https://github.com/FunAudioLLM/CosyVoice
-- Paper Fun-CosyVoice 3.0: https://arxiv.org/abs/2505.17589
-- Paper CosyVoice 2.0: https://arxiv.org/abs/2412.10117
-- Paper CosyVoice 1.0: https://arxiv.org/abs/2407.05407
-- Demos Fun-CosyVoice 3.0: https://funaudiollm.github.io/cosyvoice3/
-- Demos CosyVoice 2.0: https://funaudiollm.github.io/cosyvoice2/
-- Demos CosyVoice 1.0: https://fun-audio-llm.github.io
-- Modelo base Fun-CosyVoice3-0.5B-2512 (Hugging Face): https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
-- Modelo base CosyVoice2-0.5B (Hugging Face): https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B
-- Modelo base CosyVoice-300M (Hugging Face): https://huggingface.co/FunAudioLLM/CosyVoice-300M
-- ModelScope Fun-CosyVoice3-0.5B-2512: https://www.modelscope.cn/models/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
-- ModelScope CosyVoice2-0.5B: https://www.modelscope.cn/models/iic/CosyVoice2-0.5B
-- ModelScope CosyVoice-300M: https://www.modelscope.cn/models/iic/CosyVoice-300M
-- Conjunto de evaluación CV3-Eval: https://github.com/FunAudioLLM/CV3-Eval
+- Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+- Dataset: https://huggingface.co/datasets/davidguzmanr/open-bible-resources
+- Repositorio de procedimiento: https://github.com/McGill-NLP/adapting-llm-based-tts

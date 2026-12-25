@@ -2,89 +2,91 @@
 
 ## Resumen
 
-`Onfa/microduck-sock-skater` es una política de control para el robot bípedo Microduck, desarrollada por el usuario Onfa como fine-tuning de dos modelos previos de la comunidad (zhoumiaosen/microduck-running y pollen-robotics/microduck-policies). Resuelve una tarea concreta de locomoción: recorrer los 6 metros de la prueba "Sock Heist" de Microduck Arena con una estrategia de parar-y-seguir, avanzando cuando la luz está verde y deteniéndose cuando está roja.
+`Onfa/microduck-sock-skater` es una política de control por refuerzo para el reto "Sock Heist" de 6 metros del Microduck Arena, un entorno de simulación para el robot bípedo Microduck de Pollen Robotics. El modelo implementa un controlador de marcha "stop-and-go": avanza cuando el semáforo del circuito está en verde y se detiene cuando está en rojo. No es una grabación de trayectorias, sino una política entrenada sobre arranques y secuencias de luces aleatorias, nunca sobre las cinco tablas oficiales del arena.
 
-El modelo se entrenó exclusivamente en simulación mediante refuerzo (PPO) durante unos 30 minutos en CPU de un Mac, y se distribuye en formato ONNX como un controlador de dos redes conmutadas por la señal de comando. Es relevante como ejemplo de política de RL ligera y reproducible para robótica de bajo coste, aunque el propio autor advierte que nunca se ha probado en un robot físico y que carece de la aleatorización necesaria para transferencia sim-a-real.
+Lo desarrolla el usuario Onfa y se distribuye en formato ONNX bajo licencia Apache-2.0, con 59 descargas y sin likes en el momento de la consulta. Se trata de un fine-tune de dos políticas previas: la red de avance parte de `zhoumiaosen/microduck-running` y la de parada de `velstand.onnx` dentro de `pollen-robotics/microduck-policies`. Su relevancia es acotada pero clara: sirve como referencia reproducible de entrenamiento RL (PPO) en CPU para tareas de locomoción con condicionamiento temporal, y como ejemplo de controlador con memoria implícita mediante contador codificado en las acciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dos redes neuronales de política (una para marcha, otra para parada) conmutadas por el comando de avance; entrenadas con PPO |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de control robótico, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Dos redes neuronales (políticas) conmutadas por la orden de avance; arquitectura interna no disponible |
+| Parametros totales | No disponible (repo de 0.0 GB; pesos ONNX) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de observación de 61 entradas a 50 Hz (sin memoria recurrente declarada) |
+| Tipos de cuantizacion | No disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (modelo de robótica, sin entrada/salida de texto) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-La política combina dos redes neuronales: una red de marcha que actúa cuando el comando de avance es distinto de cero, y una red de parada que mantiene la postura cuando el comando es cero. Ambas se entrenaron conjuntamente con PPO durante aproximadamente 30 minutos en la CPU de un Mac, en una copia por lotes del simulador de Microduck Arena. La interfaz de observación tiene 61 entradas, la de acción 14 salidas, con frecuencia de control de 50 Hz, escala de acción 1.0 y normalizadores incluidos.
+El controlador combina dos redes que se activan según la orden de avance: una ejecuta la marcha cuando el comando forward es distinto de cero y la otra detiene y mantiene la postura cuando es cero. Ambas se entrenaron conjuntamente con PPO durante aproximadamente 30 minutos en la CPU de un Mac, sobre una copia vectorizada (batched) del simulador del arena. La función de recompensa premia la velocidad hacia delante y la quietud mientras el robot está siendo observado, y penaliza movimientos bruscos y la salida del carril. Ser atrapado, caer o atravesar el suelo con la cabeza termina el episodio; los límites de tolerancia se endurecen progresivamente de 15 cm y 20 mm a 2,5 cm y 12 mm.
 
-La función de recompensa premia la velocidad hacia delante y la quietud mientras el robot es observado, con penalizaciones pequeñas por movimientos bruscos y por salirse del carril. Las condiciones de terminación del episodio son ser detectado, caer o atravesar el suelo con la cabeza; los límites de tolerancia se endurecen progresivamente durante el entrenamiento (de 15 cm y 20 mm hasta 2.5 cm y 12 mm). El autor indica que se entrenó con arranques aleatorios y secuencias de luz aleatorias, nunca con las cinco oficiales.
+Una particularidad técnica destacable es el temporizador de salida: en rojo y durante los primeros 0,7 s tras un verde se suma a las acciones una corrección fija obtenida por búsqueda. Como la red no tiene memoria, codifica un contador de pasos en los decimales pequeños (por debajo de 0,001) de sus dos acciones de cabeza y lo recupera desde la parte de "última acción" de sus observaciones. Ese contador solo almacena el tiempo desde el último cambio de comando y qué comando fue; no conoce la tabla de luces y no anticipa el semáforo.
 
 ## Capacidades
 
-- Control de locomoción bípeda hacia delante a 50 Hz.
-- Estrategia stop-and-go: avanza con luz verde y se detiene con luz roja.
-- Política reactiva basada en 61 observaciones y 14 acciones.
-- Ejecución en simulación dentro de Microduck Arena (scorer v0.7.0).
-- No incluye visión, lenguaje natural, tool calling ni razonamiento multi-paso: es un controlador de bajo nivel.
-- No dispone de capacidades multilingües ni de generación de texto.
+- Locomoción bípeda hacia delante a velocidad controlada en el simulador del Microduck Arena.
+- Parada y mantenimiento de postura al recibir orden de detención, con una reverencia profunda que acerca la cabeza al suelo.
+- Condicionamiento temporal mediante contador de pasos codificado en las acciones de cabeza (ventana de 0,7 s tras el verde).
+- Generalización a arranques aleatorios y tablas de luces no vistas durante el entrenamiento.
+- Interfaz de 61 observaciones y 14 acciones a 50 Hz, con escala de acción 1,0 y normalizadores incluidos.
+- No dispone de generación de texto, razonamiento lingüístico, visión, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Investigación en RL para robótica de bajo coste: sirve como política base reproducible para experimentar con PPO en un entorno simulado ligero, dado su entrenamiento corto y su licencia permisiva.
-- Benchmark de control en Microduck Arena: permite evaluar estrategias stop-and-go frente a las cinco secuencias de luz oficiales usando el scorer v0.7.0.
-- Punto de partida para fine-tuning: al derivar de `zhoumiaosen/microduck-running` y `pollen-robotics/microduck-policies`, puede reentrenarse para tareas de marcha con paradas sincronizadas.
-- Estudio de transferencia sim-a-real: útil como caso negativo o de partida para analizar qué aleatorización falta antes de desplegar en hardware físico.
-- Docencia en aprendizaje por refuerzo: ejemplo compacto de entrenamiento PPO en CPU con recompensa multiobjetivo (velocidad, quietud, suavidad, carril).
-- Pruebas de integración de pipelines ONNX en robótica: el formato ONNX y los normalizadores incluidos facilitan integrarlo en runtimes de inferencia embebidos.
+- Evaluación de políticas RL en el Microduck Arena: el modelo se carga como controlador ONNX y se ejecuta en el simulador para medir tiempos de finalización y tasa de éxito en las tablas oficiales (6,921 s y 5/5 en la ejecución oficial).
+- Referencia docente de entrenamiento PPO en CPU: reproduce un pipeline completo (observaciones, recompensa, currículo de límites) en unos 30 minutos de cómputo, útil para cursos de RL aplicado a robótica.
+- Investigación sobre memoria implícita en políticas sin estado: el truco del contador en los decimales de las acciones sirve como caso de estudio para discutir latencia de reacción frente a anticipación.
+- Pruebas de robustez a perturbaciones temporales: los 400 arranques con nuevas tablas de luces (371 finalizados, 93 %, 6,47 s de media) permiten medir sensibilidad a cambios en la señal de parada.
+- Validación de pipelines de conversión ONNX y de integración con la librería `microduck`: el modelo incluye normalizadores y una interfaz fija de 61/14, lo que facilita pruebas de extremo a extremo en simulación.
+- Línea base para fine-tuning de habilidades de marcha: al derivar de `microduck-running` y `velstand.onnx`, sirve como punto de partida para entrenar variantes con requisitos de velocidad o postura distintos.
+- Detección de discrepancias entre modelos de colisión: el aviso de 17 mm bajo el suelo en el modelo de colisión completo frente al del arena es un caso práctico para auditar simuladores antes de transferir políticas.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado |
+| Test | Resultado |
 |---|---|
-| Arena scorer v0.7.0, ejecución local | 7.026 s, 5/5 finalizaciones |
-| 200 arranques nuevos con secuencias de luz nuevas | 92 % de finalización, 6.65 s de media |
-| Punto más bajo de cabeza y patas (modelo de colisión completo) | 16 mm por debajo del suelo en algunos frenados |
+| Ejecución oficial en el arena | 6,921 s, 5/5 finalizados (primera versión: 7,036 s) |
+| Arena scorer v0.7.0, ejecución local | 6,192 s, 5/5 finalizados (primera versión: 7,026 s) |
+| 400 arranques nuevos con tablas de luces nuevas | 371 finalizados (93 %), 6,47 s de media (primera versión: 363, 6,71 s) |
+| Punto más bajo de cabeza y patas en modelo de colisión completo | 17 mm bajo el suelo durante un instante en algunas paradas (el modelo del arena no colisiona esas partes) |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible; los únicos datos son las métricas de simulación anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (el tamaño del repositorio es 0.0 GB y no se detallan parámetros; por la naturaleza del controlador, la inferencia es muy ligera).
-- GPU recomendadas: no disponible; el entrenamiento se realizó en CPU de un Mac.
-- Cabe en cualquier GPU consumer, y también en CPU, dado el reducido tamaño de las redes.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime, etc.) dentro del simulador de Microduck Arena; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible; el control opera a 50 Hz.
+- Inferencia en CPU: el entrenamiento se completó en unos 30 minutos en la CPU de un Mac, lo que indica que la inferencia a 50 Hz con 61 entradas y 14 salidas es viable en CPU de consumo.
+- GPU: no se documentan requisitos; por el tamaño del repositorio (0,0 GB) y el formato ONNX, no se espera necesidad de GPU dedicada.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) y en portátiles sin GPU, aunque no hay mediciones de VRAM publicadas.
+- Opciones de despliegue: runtime ONNX con la librería `microduck`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de robótica).
+- Latencia y throughput: no disponibles; la interfaz fija la frecuencia de control en 50 Hz (20 ms por paso).
+- Ejecución real: el autor advierte que solo se ha probado en simulación, nunca en un robot físico.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Uso | Estado |
-|---|---|---|---|---|
-| `Onfa/microduck-sock-skater` | Política RL stop-and-go (ONNX) | Apache-2.0 | Simulación | Publicado |
-| `zhoumiaosen/microduck-running` | Política RL de marcha | Apache-2.0 | Simulación | Modelo base |
-| `pollen-robotics/microduck-policies` | Conjunto de políticas (incluye `velstand.onnx`) | Apache-2.0 | Simulación | Modelo base |
-
-No se dispone de datos comparativos de rendimiento entre estas políticas en la información proporcionada.
+| Modelo | Tipo | Contexto / interfaz | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Onfa/microduck-sock-skater | Política RL ONNX (stop-and-go) | 61 obs / 14 acciones a 50 Hz | 6,921 s, 5/5 en el arena oficial; 93 % en 400 arranques nuevos | Apache-2.0 | Hugging Face, 59 descargas |
+| zhoumiaosen/microduck-running | Política RL base (marcha continua) | No disponible | No disponible en la información proporcionada | Apache-2.0 (según la model card) | Hugging Face |
+| pollen-robotics/microduck-policies | Colección de políticas (incluye `velstand.onnx`) | No disponible | No disponible en la información proporcionada | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo simulación: el autor advierte explícitamente que nunca se ha probado en un robot real.
-- Sin aleatorización para sim-a-real: se entrenó en el simulador de la arena sin la aleatorización que un robot físico requeriría.
-- Colisión problemática: en algunos frenados la cabeza y las patas bajan hasta 16 mm por debajo del suelo en un modelo de colisión completo; el modelo de la arena no detecta esas colisiones.
-- Postura de parada agresiva: se detiene con una reverencia profunda que acerca la cabeza al suelo.
-- Entrenamiento limitado: unas 0.5 horas de PPO en CPU, con recompensa heurística y límites de tolerancia ajustados manualmente.
-- Sin datos de sesgo, alucinación o multilingüismo por no ser un modelo de lenguaje.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar el archivo `NOTICE` por las dependencias de los modelos base.
+- Solo simulación: el autor indica explícitamente que nunca se ha probado en un robot real y que el entrenamiento carece de la aleatorización necesaria para transferir a hardware.
+- Colisiones: en el modelo de colisión completo, la cabeza y las patas llegan a 17 mm por debajo del suelo en algunas paradas; el simulador del arena no colisiona esas partes, por lo que el fallo queda oculto allí.
+- Postura de parada: la detención se realiza con una reverencia profunda que acerca la cabeza al suelo, lo que puede ser problemático en entornos físicos.
+- Memoria: el controlador no tiene memoria recurrente; la noción de tiempo depende de un contador codificado en los decimales de las acciones de cabeza, un mecanismo frágil ante ruido numérico o redondeos en la integración.
+- Generalización temporal: el contador solo cubre 0,7 s tras el cambio de comando; no hay anticipación del semáforo y el rendimiento cae fuera de las condiciones de entrenamiento (tasa de finalización del 93 % en tablas nuevas).
+- Sin datos de idiomas, cuantizaciones ni parámetros: no es posible estimar coste de despliegue más allá de la evidencia anecdótica de CPU.
+- Licencia Apache-2.0: permite uso comercial, pero el aviso `NOTICE` y la atribución a los modelos base deben conservarse.
+- Riesgo de alucinación no aplica (no genera texto); el riesgo equivalente es la extrapolación del contador y la dependencia de un simulador concreto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Onfa/microduck-sock-skater
 - Modelo base (marcha): https://huggingface.co/zhoumiaosen/microduck-running
-- Modelo base (políticas): https://huggingface.co/pollen-robotics/microduck-policies
+- Modelo base (parada): https://huggingface.co/pollen-robotics/microduck-policies
 - Repositorio de entrenamiento: https://github.com/pollen-robotics/microduck_rl
-- Microduck Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Arena de evaluación: https://huggingface.co/spaces/pollen-robotics/microduck-arena

@@ -45,5 +45,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "作为「飞行爱好者」，你会必备哪些相关的APP？ - 知乎",
+      "url": "https://www.zhihu.com/question/355858183",
+      "snippet": "飞常准业内版，用来看机场的情况，天气，航行通告。 flightradar24：用于看天上实况的飞机。 liveatc：可以听一些机场的陆空通 …Read more"
+    },
+    {
+      "title": "对于飞友来说，flightradar24好用还是 飞常准（业内版）好用？",
+      "url": "https://www.zhihu.com/question/412176568",
+      "snippet": "Aug 5, 2020 · 相比来说感觉FR24更好用。但运行环境会比较苛刻 1、性能上，FR不会抽风，免费版屏蔽的内容还比飞常准少一点 …Read more"
+    }
+  ]
 }

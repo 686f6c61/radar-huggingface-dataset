@@ -2,109 +2,102 @@
 
 ## Resumen
 
-Iridel es un modelo vision-language de muy pequeno tamano (47 millones de parametros) desarrollado por Noham Ouazine, disenado para tareas de image captioning, listado de objetos, localizacion aproximada en rejilla y respuesta a preguntas de tipo si/no sobre imagenes. A diferencia de la mayoria de modelos vision-language actuales, no utiliza un encoder de imagen preentrenado: se entrena desde cero sobre COCO 2017, Flickr30k y Visual Genome, lo que lo convierte en un caso de estudio interesante sobre que es posible conseguir con recursos minimos (dos GPU T4 gratuitas).
+Iridel es un modelo de visión-lenguaje de pequeño tamaño (90 millones de parámetros) desarrollado por Noham Ouazine, orientado a tareas de image-to-text: descripción de imágenes, listado de objetos, localización aproximada de objetos sobre una rejilla de 10×10 y respuesta a preguntas de tipo sí/no sobre la presencia de un objeto. Su rasgo diferencial es que no utiliza un codificador de imagen preentrenado: tanto la torre de visión como los bloques multimodales se entrenan desde cero.
 
-El modelo procesa imagenes de 160x160 pixeles divididas en parches de 16x16, y genera texto token a token mediante una arquitectura hibrida con bloques especificos de imagen seguidos de bloques compartidos imagen-texto. Su relevancia radica en que demuestra que un modelo de menos de 100 MB en fp16 puede ofrecer capacidades basicas de comprension visual y generacion de descripciones, con una licencia Apache 2.0 permisiva y un coste de despliegue practicamente nulo.
+La versión actual, Iridel 5, amplía el entrenamiento respecto a Iridel 4 incorporando 504.000 fotografías de Open Images V7, lo que le permite reconocer 174 tipos de objetos frente a los 82 de la versión anterior. El modelo emplea una arquitectura de transformer con 8 bloques solo de imagen seguidos de 8 bloques compartidos de imagen y texto que generan la respuesta token a token, con una entrada de imagen de 160×160 píxeles dividida en parches de 16×16.
 
-La version actual publicada es Iridel 2, con resultados modestos pero medidos con rigor sobre 1.000 imagenes de validacion de COCO 2017 que el modelo no vio durante el entrenamiento.
+Es relevante para desarrolladores e investigadores interesados en modelos multimodales extremadamente pequeños que puedan ejecutarse en el navegador o en hardware muy limitado: el repositorio ocupa 0,6 GB, los pesos en fp16 pesan 181 MB y existe una versión cuantizada en int8 de 91 MB para inferencia local en el navegador sin enviar la imagen a ningún servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido vision-texto (4 bloques solo imagen + 8 bloques compartidos imagen-texto) |
-| Parametros totales | 47M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (generacion token a token, sin contexto extendido documentado) |
-| Tipos de cuantizacion | fp16 (pesos publicados en fp16, 95 MB) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer multimodal con 8 bloques solo de imagen y 8 bloques compartidos de imagen y texto; entrada de 160×160 píxeles en parches de 16×16 con posiciones aprendidas |
+| Parametros totales | 90 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de generación token a token sobre tareas específicas) |
+| Tipos de cuantizacion | fp16 (181 MB) e int8 (91 MB, versión web `iridel-5-web.bin`) |
+| Idiomas soportados | Inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (.pt), 95 MB en fp16 |
+| Formato de pesos | PyTorch (`.pt`) y binario int8 para navegador (`.bin`) |
 
 ## Arquitectura y entrenamiento
 
-Iridel divide la imagen de entrada (160x160 pixeles) en parches de 16x16 con posiciones aprendidas. La primera fase del modelo consta de 4 bloques que procesan unicamente la informacion visual; a continuacion, 8 bloques compartidos entre imagen y texto generan la respuesta token a token. El modelo soporta cuatro tareas diferenciadas mediante tokens de inicio especificos: describir la imagen, listar objetos, listar objetos con su posicion en una rejilla de 10x10 y responder preguntas del tipo "is there a ...?".
+Iridel procesa la imagen dividiéndola en parches de 16×16 píxeles sobre una entrada de 160×160, con embeddings posicionales aprendidos. La primera mitad de la red son 8 bloques que operan solo sobre la imagen; la segunda mitad son 8 bloques compartidos de imagen y texto que generan la respuesta token a token. El modelo se entrena en cuatro tareas diferenciadas por un token de inicio específico: describir la imagen, listar objetos, listar objetos con su posición en una rejilla de 10×10 y responder preguntas del tipo "¿hay un...?".
 
-El entrenamiento se realizo sobre COCO 2017 (captions y objetos), Flickr30k (captions) y Visual Genome (objetos, excluyendo las imagenes ya presentes en COCO). No se menciona el uso de RLHF ni DPO en la informacion disponible. El modelo se entreno en dos GPU T4 gratuitas, lo que subraya su caracter de proyecto de bajo coste computacional. No se especifica el numero total de tokens de entrenamiento ni la composicion exacta del dataset mas alla de las fuentes citadas.
+Los datos de entrenamiento provienen de COCO 2017 (descripciones y objetos), Flickr30k (descripciones), Visual Genome (objetos, excluyendo las imágenes ya presentes en COCO) y Open Images V7 (descripciones de Localized Narratives, etiquetas verificadas por humanos y cajas). Iridel 4 incorpora mejoras de entrenamiento como un bloque de imagen del doble de tamaño que en Iridel 3, dropout de bloques completos, enmascaramiento del 15 % de las palabras de entrada para forzar el uso de la imagen y recortes más agresivos. El coste de entrenamiento de Iridel 5 fue de aproximadamente 3 horas en una sola H100.
 
 ## Capacidades
 
-- Generacion de descripciones de imagenes (image captioning) en ingles.
-- Listado de objetos presentes en una imagen.
-- Localizacion aproximada de objetos sobre una rejilla de 10x10.
-- Respuesta a preguntas binarias del tipo "is there a ...?" sobre el contenido de la imagen.
-- Procesamiento de imagenes de 160x160 pixeles con parches de 16x16.
-- Generacion token a token mediante bloques compartidos imagen-texto.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente.
-- No se documenta modo de razonamiento extendido ni etiquetas think.
-- Capacidad multilingue limitada al ingles.
+- Descripción de imágenes en inglés (image captioning).
+- Listado de objetos presentes en la imagen.
+- Localización aproximada de objetos sobre una rejilla de 10×10 celdas.
+- Respuesta a preguntas binarias de presencia de objeto ("¿hay un...?").
+- Reconocimiento de 174 tipos de objetos distintos según la evaluación del autor en Open Images.
+- No dispone de soporte documentado de tool calling, function calling ni modo agente.
+- No dispone de capacidades de audio ni de vídeo.
 
 ## Casos de uso
 
-- Etiquetado automatico de imagenes en pipelines de datos: el modelo puede generar descripciones y listas de objetos para preanotar grandes volumenes de imagenes antes de un etiquetado humano, reduciendo el coste de revision manual.
-- Prototipado educativo de modelos vision-language: al no usar encoder preentrenado y tener solo 47M de parametros, es adecuado para ensenar como se construye un modelo multimodal desde cero en cursos y talleres.
-- Aplicaciones moviles o embebidas de descripcion de imagenes: con 95 MB en fp16 y la demo incluida (telephone.py), puede ejecutarse en un servidor local y servirse a un movil en la misma red wifi, util para demos de bajo coste.
-- Filtrado de imagenes por contenido: la tarea de respuesta si/no ("is there a ...?") permite construir filtros rapidos para clasificar imagenes segun la presencia de objetos concretos en un catalogo.
-- Investigacion sobre entrenamiento de bajo presupuesto: sirve como referencia reproducible para estudiar que rendimiento se obtiene con dos GPU T4 y datasets publicos, y como linea base para comparar tecnicas de entrenamiento.
-- Generacion de metadatos para catalogos de imagenes: la combinacion de descripcion, lista de objetos y posicion en rejilla permite enriquecer fichas de productos o archivos fotograficos con informacion estructurada basica.
-- Demostracion de despliegue local sin dependencias de nube: el script de descarga y ejecucion con huggingface_hub y torch permite montar una demo funcional en minutos en una maquina con GPU modesta.
+- Descripción automática de imágenes para accesibilidad: el modelo genera una frase en inglés describiendo el contenido principal de una foto, útil para alt-text ligero en aplicaciones web donde no se requiere alta precisión.
+- Etiquetado rápido de conjuntos de imágenes: la tarea de listado de objetos permite obtener etiquetas aproximadas de forma local y sin GPU dedicada, aprovechando los 91 MB de la versión int8.
+- Filtrado de contenido por presencia de objetos: la tarea de pregunta sí/no permite comprobar si aparece un objeto concreto antes de pasar a un pipeline más costoso.
+- Aplicaciones de privacidad en el dispositivo: la demo web ejecuta el modelo en el navegador sin enviar la imagen a ningún servidor, adecuado para escenarios con datos sensibles.
+- Prototipado educativo o de investigación: al ser un modelo de 90M parámetros entrenado desde cero sin codificador preentrenado y con código abierto, sirve para estudiar el comportamiento de redes multimodales pequeñas.
+- Clasificación por localización aproximada: la salida sobre rejilla de 10×10 permite un recorte o recorte preliminar de la zona de interés en flujos sencillos de preprocesado.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 1.000 imagenes de validacion de COCO 2017 no vistas durante el entrenamiento. La metrica principal es si la descripcion nombra el objeto principal (el anotado de mayor tamano).
+Evaluación en 1.000 imágenes de validación de COCO 2017 no vistas durante el entrenamiento:
 
-| Metrica | Iridel 2 | Iridel 2 (lista de objetos) | Referencia: responder siempre "person" | Referencia: caption humana |
-|---|---|---|---|---|
-| Objeto principal nombrado | 56,7% | 58,9% | 32,9% | 78,8% |
-| Objeto principal nombrado (sin imagenes con persona) | 38,3% | 43,1% | no disponible | 72,0% |
+| Metrica | Iridel 2 | Iridel 3 | Iridel 4 | Iridel 5 | Humano |
+|---|---|---|---|---|---|
+| Objeto principal nombrado en la descripción | 56,7 % | 53,4 % | 62,4 % | 58,4 % | 78,8 % |
+| Objeto principal en la lista de objetos | 58,9 % | 56,9 % | 64,6 % | 65,4 % | — |
+| Preguntas sí/no respondidas correctamente (mitad sobre objeto ausente) | — | 79,4 % | 81,6 % | 78,9 % | — |
+| Objetos descritos que no están en la imagen | — | 43,4 % | 37,8 % | 40,0 % | 13,0 % |
+| Objeto principal colocado en la celda correcta o adyacente en rejilla 10×10 | — | 67,7 % | 70,7 % | 75,5 % | — |
 
-Evolucion entre versiones: Iridel 1 (solo COCO, una GPU) alcanzo 48,4%. Iridel 3, que anade posiciones y preguntas si/no, no tiene resultados publicados en la informacion disponible.
+Evaluación en 1.000 imágenes de validación de Open Images no vistas, con etiquetas verificadas por humanos:
 
-Ejemplos cualitativos de aciertos y errores publicados:
+| Metrica | Iridel 4 | Iridel 5 |
+|---|---|---|
+| Tipos de objetos nombrados correctamente | 82 | 174 |
+| Preguntas sí/no correctas (mitad sobre objeto ausente) | 53,0 % | 62,4 % |
+| Objetos listados que sí están en la foto | 10,8 % | 32,6 % |
 
-| Objeto principal | Respuesta de Iridel |
-|---|---|
-| refrigerator | a kitchen with a refrigerator and a microwave |
-| bear | a bear that is laying down on some grass |
-| stop sign | a stop sign with a sticker on it |
-| bed | a living room with a couch and a tv (incorrecto) |
-| teddy bear | a dog is sleeping on a couch with a remote (incorrecto) |
+Nota del autor: responder siempre "person" obtiene un 32,9 % en la línea de objeto principal nombrado en la descripción sobre COCO.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, inferior a 1 GB en fp16 (pesos de 95 MB mas activaciones de una imagen de 160x160 y secuencias de texto cortas).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el propio autor lo entreno en dos T4, pero la inferencia cabe en GPUs consumer muy basicas.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso en CPU con tiempos de inferencia mayores.
-- Opciones de despliegue: el repositorio oficial proporciona un script de demo local (telephone.py) con torch, numpy, pillow y huggingface_hub. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: por debajo de 1 GB tanto en fp16 (181 MB de pesos) como en int8 (91 MB), dado el tamaño de 90M parámetros; las activaciones para una imagen de 160×160 son reducidas.
+- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM es suficiente; el autor entrenó Iridel 5 en aproximadamente 3 horas sobre una H100, pero la inferencia no requiere hardware de datacenter.
+- Cabe en GPU de consumo (RTX 4090, RTX 3060, GTX 1650, etc.) y también en CPU; incluso corre en el navegador con la versión int8.
+- Opciones de despliegue: PyTorch mediante el script `iridel/telephone.py` incluido en el repositorio, y demo web ejecutada en el dispositivo; no hay documentación de integración con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con otros modelos en la informacion disponible. Como referencia estructural, Iridel se situa en la categoria de modelos vision-language de menos de 100M de parametros sin encoder preentrenado, donde no abundan alternativas publicas comparables. Cualquier comparacion con modelos como BLIP, GIT o los modelos tipo SmolVLM requeriria datos de benchmarks que no se han proporcionado.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Iridel 5 | 90M | No disponible | Apache 2.0 | Pesos `.pt` en HF, demo web, repo en GitHub | Entrenado desde cero sin codificador preentrenado; inglés; cuatro tareas fijas |
+| Modelos comparables de image-to-text de escala reducida | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables de alternativas similares en la información proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Iridel 2 | 47M | no disponible | Apache 2.0 | Hugging Face y GitHub |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables verificables dentro de la información proporcionada, por lo que no se incluye una comparación cuantitativa con alternativas del mismo tamaño o tarea.
 
 ## Limitaciones y advertencias
 
-- Rendimiento modesto: el objeto principal se nombra en el 56,7% de las imagenes (58,9% con lista de objetos), frente al 78,8% de las captions humanas; en imagenes sin personas baja al 38,3%.
-- Sesgo hacia la clase "person": responder siempre "person" ya acierta el 32,9%, lo que indica una fuerte dependencia de esa clase en el dataset.
-- Riesgo de alucinacion: los ejemplos publicados muestran errores claros (una cama descrita como salon con sofa y television; un oso de peluche descrito como perro durmiendo en un sofa).
-- Solo ingles: el modelo no soporta castellano ni otros idiomas.
-- Resolucion de entrada fija y baja (160x160), lo que limita la deteccion de objetos pequenos o detalles finos.
-- Sin encoder de imagen preentrenado: la capacidad de representacion visual es limitada en comparacion con modelos que parten de CLIP o ViT preentrenados.
-- Localizacion aproximada: las posiciones se expresan sobre una rejilla de 10x10, no como bounding boxes precisas.
-- Proyecto de autor individual con 0 descargas y 0 likes en el momento de la consulta; no hay garantia de mantenimiento ni soporte.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los datasets de entrenamiento (COCO, Flickr30k, Visual Genome) tienen sus propias condiciones que deben revisarse para productos comerciales.
-- No se documenta soporte de tool calling, agentes ni contexto largo, lo que limita su uso en pipelines complejos.
+- Sesgos y errores de calibración: el autor documenta que Iridel 5 aprende parcialmente a distinguir el formato JPEG (asociado a Open Images) del resto de fuentes, lo que incrementa el número de tipos listados cuando la foto está en JPEG; se recomienda usar copia JPEG para la tarea de listado de objetos.
+- Alucinación de objetos: el 40,0 % de los objetos descritos en COCO no están en la imagen, frente al 13,0 % de un anotador humano; el modelo tiende a listar cosas que no aparecen.
+- Idiomas: solo inglés, sin soporte multilingüe.
+- Rendimiento inferior en COCO para Iridel 5 respecto a Iridel 4 en algunas métricas, por dedicar el mismo cómputo a un abanico mayor de tipo de objetos.
+- Aplicaciones restringidas: las cuatro tareas están fijadas (describir, listar, listar con posición, pregunta sí/no); no se documenta uso general conversacional.
+- Licencia: Apache 2.0 permite uso comercial, pero los datos de Flickr30k tienen licencia de uso solo para investigación, lo que conviene revisar antes de un despliegue comercial.
+- Repositorio muy pequeño en número de descargas (0) y recién creado (diciembre de 2026), sin ecosistema de terceros ni validación independiente de las métricas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nohamouazine/iridel
-- Repositorio GitHub: https://github.com/nohamouazine/iridel
-- Web del autor: https://noham.is-a.dev
-- Dataset COCO: https://cocodataset.org
-- Dataset Flickr30k: no disponible en la informacion proporcionada
-- Dataset Visual Genome: no disponible en la informacion proporcionada
+- Repositorio de código: https://github.com/nohamouazine/iridel
+- Demo web: https://noham.is-a.dev/iridel/
+- Sitio del autor: https://noham.is-a.dev

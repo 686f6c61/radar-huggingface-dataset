@@ -1,123 +1,121 @@
 # changh95/cosmos3-nano-base-p150
 
 ## Resumen
+Cosmos3-Nano-Base-P150 es un paquete de megakernel persistente y modular para el modelo de robotica NVIDIA Cosmos3-Nano, portado a aceleradores Tenstorrent Blackhole (P150 y QuietBox 2 P300C). Lo mantiene el usuario changh95 dentro del proyecto tt-lerobot y permite ejecutar la tuberia completa de vision-lenguaje-accion (VAE encoder, pathway de comprension Qwen3-VL de 36 capas y bucle de denoising por flow matching) íntegramente en chip, con activaciones residentes en L1.
 
-`cosmos3-nano-base-p150` es un paquete de megakernel persistente y modular para ejecutar el modelo de robotica NVIDIA Cosmos3-Nano sobre hardware Tenstorrent Blackhole (chips `p150` y QuietBox 2 `p300c`). Lo publica el usuario `changh95` dentro del port `tt-lerobot`, y no contiene pesos: el repositorio apunta a `nvidia/Cosmos3-Nano` y a `lerobot/Cosmos3-Nano-Policy-LIBERO`, que se descargan en tiempo de ejecucion desde el Hugging Face Hub. El tamano del repositorio es de 0.0 GB precisamente por esa razon.
+El modelo base es un modelo mundo-accion (world action model, WAM) que combina un codificador de vision congelado derivado de Wan2.2, un tronco de comprension basado en Qwen3-VL de 4096 dimensiones de ocultas y una cabeza generativa que produce video y acciones mediante integracion de ecuaciones diferenciales (UniPC o Euler) sobre un objetivo de flow matching. La version P150 aporta un megakernel de tres etapas compiladas a trazas de Metal y reutilizables con `ttnn.generic_op`.
 
-Tecnicamente es un World-Action Model (WAM) para robotica construido sobre un backbone Qwen3-VL de 36 capas con dimension oculta 4096 y 151936 tokens de vocabulario. El paquete implementa dos etapas persistentes en dispositivo: una etapa de comprension (`C3N_PREFIX`) con atencion FlashAttn causal GQA 4:1 y RoPE 3D M-RoPE, y una etapa de generacion (`C3N_GEN_DENOISE`) que ejecuta un bucle de denoising por flow-matching con sampler UniPC o Euler sobre 99 nucleos de computo. El objetivo es demostrar inferencia de politica robotica de bajo nivel en silicio Tenstorrent sin recompilacion ni recaptura de trazas al cambiar parametros de muestreo.
-
-Su relevancia actual es de nicho pero concreta: ofrece una alternativa de despliegue en hardware no-GPU (Blackhole) para politicas de manipulacion, con latencias medidas y una evaluacion cerrada en el simulador LIBERO-Spatial con un 95.0% de exito (19/20).
+Su relevancia es practica: demuestra inferencia de un modelo de robotica de gran tamano en hardware no-GPU, con latencia de extremo a extremo de unos 717 ms en bucle cerrado sobre la tarea LIBERO-Spatial y una tasa de exito de 19/20 episodios (95,0%). El repositorio no contiene pesos: estos se descargan en tiempo de ejecucion desde el Hub de NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone Qwen3-VL de 36 capas (H=4096, I=12288, H_Q=32, H_KV=8, HD=128) con pathway de comprension y pathway de generacion por flow-matching; megakernel persistente `ttnn.generic_op` sobre Tenstorrent Blackhole |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como ventana de texto; buckets de prompt de 128, 192 y 256 tokens para la ruta de comprension |
-| Tipos de cuantizacion | bfp8 con bancos striping en QKV (ct=2), O (ct=4), GU (ct=4) y DOWN (ct=2, piece=48); residual add en fp32; paso ODE UniPC/Euler en fp32 |
-| Idiomas soportados | no disponibles |
-| Licencia | other |
-| Formato de pesos | no disponible (el repo no incluye pesos; se descargan de `nvidia/Cosmos3-Nano` y `lerobot/Cosmos3-Nano-Policy-LIBERO` en runtime) |
+| Arquitectura | Hibrida: VAE causal 2D congelado (Wan2.2) + pathway de comprension tipo transformer Qwen3-VL (36 capas) + cabeza generativa de flow matching (denoising iterativo) |
+| Parametros totales | No disponible (depende del modelo base nvidia/Cosmos3-Nano) |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | Presupuesto de tokens de comprension configurable por bucket: 128, 192, 224 o 256 tokens; filas generativas alineadas a tile con 288 filas base (GT=9) |
+| Tipos de cuantizacion | bfp8 en convoluciones del VAE (8 bancos) y operaciones fp32 para splice, paso ODE y ruido; sin cuantizacion de pesos de extremo a extremo documentada |
+| Idiomas soportados | No disponible |
+| Licencia | other (heredada del modelo base nvidia/Cosmos3-Nano) |
+| Formato de pesos | No incluido en este repositorio (el repo ocupa 0,0 GB); los pesos se descargan de Hugging Face Hub en tiempo de ejecucion |
 
 ## Arquitectura y entrenamiento
+El paquete organiza la inferencia en tres etapas persistentes compiladas en trazas de Metal y reejecutadas mediante `ttnn.generic_op` en Blackhole:
 
-El modelo hereda el backbone de NVIDIA Cosmos3-Nano, basado en Qwen3-VL con 36 capas, `H=4096`, `I=12288`, 32 cabezas de query y 8 de key/value (GQA 4:1), dimension de cabeza 128, RMSNorm pre-norm con `eps=1e-6`, QK-Norm y M-RoPE 3D interleaved split-half con `theta=5e6`. Sobre ese backbone, el paquete separa dos rutas: la de comprension (`C3N_PREFIX`), que incluye embedding de tokens en dispositivo, atencion FlashAttn causal de un solo chunk con normalizacion DST fusionada y produce 36 caches consolidados `(K_ALL, V_ALL)`; y la de generacion (`C3N_GEN_DENOISE`), que ejecuta un bucle persistente de denoising por flow-matching con `vae2llm` y `action2llm` (dominio 5), embedding de timestep sinusoidal enmascarado, atencion bidireccional conjunta GQA 4:1 sobre `[PT, 9]` y proyecciones `llm2vae`/`llm2action`. El paso ODE (UniPC o Euler) se ejecuta en fp32 en dispositivo, controlado por `CTRL_SCHED` en tiempo de ejecucion sin recompilar.
+- **Stage 0 (`C3N_VAE_ENC`)**: codificador VAE causal 2D congelado de Wan2.2 de un fotograma, con reduccion espacial `192x320 -> 96x160 -> 48x80 -> 24x40 -> 12x20`, convoluciones bfp8, AverageDown3D en FPU pura, atencion intermedia a `12x20`, recorte a `10x20`, `quant_conv[:48]`, normalizacion `(mu-mean)/std`, patchify `2x2` y splice fp32 enmascarado sobre `X_VID[0..1, 0..5]`.
+- **Stage 1 (`C3N_PREFIX`)**: embedding de tokens de `151936 x 4096` y pathway de comprension Qwen3-VL de 36 capas con `H=4096`, `I=12288`, 32 cabezas de consulta, 8 de clave/valor, `HD=128` y `eps=1e-6`; memoria DRAM local 50/50 Oeste/Este, Dual-NoC con `WF_Y=9`, anillos bidireccionales de 1 salto, activaciones 100% residentes en L1 y atencion causal de 2 cabezas en una sola pasada (`ROW_MOP`), que consolida 36 caches `(K_ALL, V_ALL)`.
+- **Stage 2 (`C3N_GEN_DENOISE`)**: bucle persistente de denoising multi-paso con flow matching, atencion bidireccional conjunta en una pasada sobre `[PT | 9]` y paso ODE en fp32 (UniPC o Euler) gobernado por `CTRL_SCHED` en tiempo de ejecucion, sin recompilacion ni recaptura de trazas.
 
-El paquete incluye ademas un codificador de condicion congelado (Wan2.2 VAE Encoder, que reduce `192x320` a un latente de condicion `48x1x10x20`) y un postprocesador LIBERO que desnormaliza cuantiles de LeRobot sobre un vector 10D (`dpos(3)`, `rot6d(6)`, `gripper`) y convierte `rot6d` a eje-angulo mediante SVD en SO(3) para producir acciones de 7 grados de libertad con `chunk_size=16` y `n_action_steps=16`. No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Sobre el entrenamiento del modelo base no hay informacion en la documentacion disponible: no se indica numero de tokens, composicion del dataset ni uso de RLHF o DPO. El paquete es una adaptacion de inferencia (finetune/port declarado respecto a `nvidia/Cosmos3-Nano`), no un reentrenamiento.
 
 ## Capacidades
-
-- Generacion de acciones roboticas de 7 DoF a partir de dos imagenes RGB (vista de agente y vista de muneca) y una descripcion de tarea en lenguaje natural en formato JSON.
-- Comprension multimodal de la escena mediante el pathway Qwen3-VL de 36 capas con tokens de prompt en buckets de 128, 192 o 256.
-- Generacion por flow-matching con denoising multi-paso configurable entre 1 y 32 pasos, con samplers UniPC y Euler intercambiables en runtime.
-- Control de la trayectoria de muestreo mediante `sampling_shift` y `dt` opcional, sin recompilacion del kernel.
-- Ejecucion de inferencia de bajo nivel sobre Tenstorrent Blackhole mediante megakernel persistente con reproductividad de trazas Metal.
-- Soporte de rejilla de workers escalable (`11x10` en tensix o `12x10` en eth) y fidelidad de atencion/matmul configurable (HiFi2 o HiFi3).
-- No se mencionan en la informacion disponible capacidades de tool calling, agentes multi-paso, audio ni thinking mode.
+- Generacion conjunta de video y acciones para control robotico mediante flow matching con muestreadores UniPC y Euler.
+- Comprension multimodal de imagenes: dos camaras (`agentview_rgb` y `wrist_rgb`) concatenadas en un lienzo lateral.
+- Seguimiento de instrucciones en lenguaje natural con captions de tarea en formato JSON de Cosmos3.
+- Atencion conjunta bidireccional entre tokens de prompt y filas generativas, con dos niveles de fidelidad (HiFi2 y HiFi3) para operaciones matriciales y de atencion.
+- Ejecucion persistente en un solo chip Blackhole con rejilla escalable `11x10` (Tensix) o `12x10` (ethernet).
+- Parametros en tiempo de ejecucion sin recompilar: `num_steps` de 1 a 32, `sampler`, `sampling_shift`, `dt`, `prompt_bucket` y `seed`.
+- Servidor FastAPI de inferencia incluido en el port `tt-lerobot`.
+- No se documentan capacidades de tool calling, agentes multi-paso, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
-
-- Manipulacion robotica en simulacion LIBERO: el paquete ha sido evaluado en bucle cerrado sobre MuJoCo `libero_spatial` con un 95.0% de exito (19/20), lo que lo hace adecuado para validar politicas antes de trasladarlas a hardware fisico.
-- Despliegue en hardware Tenstorrent Blackhole: sirve como referencia de implementacion de un WAM sobre `p150` o QuietBox 2 `p300c` con latencias medidas de 69.01 ms (1 paso, bucket 128) a 1302.54 ms (30 pasos, bucket 256) por chip.
-- Servicio de inferencia de politica via API HTTP: el repositorio incluye un servidor FastAPI (`code/server/app.py`) con endpoints `/health` e `/info`, apto para integrarse en un bucle de control de robot que consulte predicciones a traves de `curl` o cliente HTTP.
-- Investigacion en megakernels persistentes: al usar programas de dispositivo `ttnn.generic_op` reproducidos desde trazas Metal, es una base para estudiar recompilacion cero y recaptura cero al cambiar parametros de muestreo.
-- Evaluacion comparativa de samplers ODE en robotica: la posibilidad de alternar UniPC y Euler en runtime permite medir el impacto de cada sampler en la tasa de exito sin recompilar.
-- Prototipado de politicas con chunking de acciones: la salida de 16 pasos de accion (`chunk_size=16`, `n_action_steps=16`) encaja en esquemas de control por bloques donde el robot ejecuta una secuencia antes de volver a consultar al modelo.
-- Conversion de representaciones de rotacion: el postprocesador `rot6d -> axis-angle` mediante SVD en SO(3) es reutilizable en cualquier pipeline que necesite traducir salidas de red a comandos de efector final de 7 DoF.
+- **Manipulacion robotica en bucle cerrado**: el modelo recibe pares de imagenes (vista de agente y muneca) y un prompt de tarea, y devuelve acciones en decenas de milisegundos por paso; con `num_steps=30` la latencia medida es de 717 ms, adecuada para politicas de control de baja frecuencia en laboratorio.
+- **Evaluacion estandarizada en LIBERO-Spatial**: reproduce la demo del autor con MuJoCo y `MUJOCO_GL=egl`, con 19/20 episodios resueltos, util para comparar politicas y configuraciones de sampler sobre el mismo benchmark.
+- **Reduccion de dependencia de GPU en robotica embebida**: despliega inferencia sobre una tarjeta Tenstorrent P150 o un QuietBox 2 P300C, evitando CuPy/CUDA en puestos de laboratorio o cabinas con restricciones termicas y de consumo.
+- **Prototipado de world action models**: los puntos de control de fidelidad (`C3N_MM_FID`, `C3N_ATT_FID`) y el numero de pasos permiten barrer precision frente a latencia (por ejemplo, `n1_full` a 47,19 ms frente a `n30_full` a 710,07 ms).
+- **Servicio de inferencia via API**: el servidor FastAPI del port permite exponer inferencia remota sobre HTTP para orquestadores de experimentos que envian imagenes y prompts JSON.
+- **Investigacion en compilacion de megakernels**: la separacion entre parametros compilados (rejilla, numero de camaras, buckets, fidelidad) y de tiempo de ejecucion (pasos, sampler, shift, seed) sirve como caso de estudio de reejecucion de trazas sin recompilacion.
 
 ## Benchmarks y rendimiento
-
-Evaluacion cerrada en LIBERO-Spatial (MuJoCo, `MUJOCO_GL=egl`, 1 chip Blackhole, rejilla `11x10`):
+Resultados publicados por el autor en el cierre LIBERO-Spatial con los pesos de demostracion `lerobot/Cosmos3-Nano-Policy-LIBERO`:
 
 | Metrica | Valor |
 |---|---|
-| Tasa de exito | 19/20 (95.0%) |
-| Intervalo de confianza Wilson al 95% | [76.4%, 99.1%] |
-| Latencia mediana de politica | 1271.57 ms |
-| Latencia p10 | 1269.36 ms |
-| Latencia p90 | 1275.58 ms |
-| Numero de llamadas en bucle cerrado | 149 |
+| Tasa de exito LIBERO-Spatial | 19/20 (95,0%), IC de Wilson al 95% [76,4%, 99,1%] |
+| Llamadas en bucle cerrado | 147 |
+| Latencia mediana de politica | 713,62 ms (p10 712,13 ms, p90 716,13 ms) |
+| Latencia E2E mediana | 716,67 ms (p10 714,99 ms, p90 721,42 ms) |
 
-Latencias por preset (1 chip Blackhole, rejilla `11x10`):
+Latencia de reejecucion por preset en 1 chip Blackhole con rejilla `11x10`:
 
 | Preset | Mediana | p10 | p90 |
 |---|---|---|---|
-| `p128_g288_n1_full` | 69.01 ms | 68.75 ms | 69.10 ms |
-| `p192_g288_n1_full` | 74.04 ms | 73.91 ms | 74.24 ms |
-| `p256_g288_n1_full` | 77.32 ms | 76.75 ms | 77.99 ms |
-| `p192_g288_n1_gen` | 41.16 ms | 40.93 ms | 41.30 ms |
-| `p128_g288_n10_full` | 434.18 ms | 433.35 ms | 435.01 ms |
-| `p192_g288_n10_full` | 443.89 ms | 443.23 ms | 444.63 ms |
-| `p256_g288_n10_full` | 455.63 ms | 454.22 ms | 457.93 ms |
-| `p192_g288_n10_gen` | 411.00 ms | 410.46 ms | 412.72 ms |
-| `p128_g288_n30_full` | 1246.07 ms | 1244.12 ms | 1247.58 ms |
-| `p192_g288_n30_full` | 1271.81 ms | 1267.61 ms | 1273.78 ms |
-| `p256_g288_n30_full` | 1302.54 ms | 1299.57 ms | 1305.34 ms |
-| `p192_g288_n30_gen` | 1240.21 ms | 1239.32 ms | 1242.22 ms |
+| `vae_enc_192x320` | 4,26 ms | 4,24 ms | 4,29 ms |
+| `p128_g288_n1_full` | 47,19 ms | 47,09 ms | 47,25 ms |
+| `p192_g288_n1_full` | 47,84 ms | 47,73 ms | 47,94 ms |
+| `p224_g288_n1_full` | 48,10 ms | 47,99 ms | 48,22 ms |
+| `p256_g288_n1_full` | 48,61 ms | 48,40 ms | 48,81 ms |
+| `p192_g288_n1_gen` | 26,95 ms | 26,78 ms | 27,09 ms |
+| `p128_g288_n10_full` | 251,92 ms | 251,36 ms | 252,40 ms |
+| `p192_g288_n10_full` | 255,45 ms | 255,07 ms | 256,10 ms |
+| `p224_g288_n10_full` | 256,85 ms | 256,31 ms | 257,26 ms |
+| `p256_g288_n10_full` | 258,04 ms | 257,55 ms | 258,53 ms |
+| `p192_g288_n10_gen` | 235,03 ms | 234,62 ms | 235,31 ms |
+| `p128_g288_n30_full` | 710,07 ms | 709,34 ms | 710,69 ms |
+| `p192_g288_n30_full` | 717,04 ms | 716,22 ms | 717,81 ms |
+| `p224_g288_n30_full` | 719,71 ms | 718,74 ms | 721,00 ms |
+| `p256_g288_n30_full` | 722,69 ms | 721,89 ms | 723,67 ms |
+| `p192_g288_n30_gen` | 695,78 ms | 694,94 ms | 697,29 ms |
 
-No se han publicado resultados de benchmarks estandar de lenguaje (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de proposito general (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no aplica; el destino es hardware Tenstorrent Blackhole (`p150` o QuietBox 2 `p300c`), no GPU NVIDIA.
-- GPU recomendadas: no disponibles para este paquete; las latencias medidas corresponden a 1 chip Blackhole con rejilla de workers `11x10` (tensix) o `12x10` (eth).
-- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: servidor FastAPI incluido en el repo (`code/server/app.py`) sobre la pila `tt-lerobot`, con `ttnn` y `tt-metal`; el entorno se activa con `source scripts/tt_env.sh 1chip 0`.
-- Latencia y throughput: mediana de 69.01 ms con 1 paso de denoising y bucket 128; 1271.81 ms con 30 pasos y bucket 192; la evaluacion en bucle cerrado registro 149 llamadas con mediana de 1271.57 ms.
-- Memoria: no disponible.
+- **Acelerador objetivo**: un chip Tenstorrent Blackhole en configuracion P150 o QuietBox 2 P300C; la rejilla de trabajadores se compila a `11x10` (Tensix escalable) o `12x10` (ethernet).
+- **VRAM/DRAM**: no se publica cifra explicita; la documentacion indica memoria DRAM local 50/50 banco Oeste/Este y activaciones residentes en L1, con pesos descargados en tiempo de ejecucion desde el Hub.
+- **GPU consumer**: no aplica; el megakernel depende de trazas de Metal y de `ttnn.generic_op` de Tenstorrent, no de CUDA.
+- **Despliegue**: port `tt-lerobot` (clonacion del repositorio, `source scripts/tt_env.sh 1chip 0`) y servidor FastAPI en `code/server/app.py`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia**: mediana de 47,19 ms con un paso de denoising (prompt de 128 tokens) y de 717,04 ms con 30 pasos (prompt de 192 tokens); el codificador VAE tarda 4,26 ms.
+- **Dependencias**: el servidor descarga los pesos de `lerobot/Cosmos3-Nano-Policy-LIBERO` o `nvidia/Cosmos3-Nano` desde Hugging Face Hub en el arranque.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Resultado disponible |
 |---|---|---|---|---|---|
-| `changh95/cosmos3-nano-base-p150` | no disponible | buckets de prompt 128/192/256 | 95.0% en LIBERO-Spatial (19/20); 1271.57 ms de latencia mediana | other | Hugging Face (paquete de kernel, sin pesos) |
-| `nvidia/Cosmos3-Nano` | no disponible | no disponible | no disponible en esta informacion | no disponible | Hugging Face (modelo base) |
-| `lerobot/Cosmos3-Nano-Policy-LIBERO` | no disponible | no disponible | no disponible en esta informacion | no disponible | Hugging Face (pesos de politica para la demo) |
+| Cosmos3-Nano-Base-P150 | No disponible | Buckets de 128 a 256 tokens | Tenstorrent Blackhole P150/P300C | other | 95,0% en LIBERO-Spatial (1 chip) |
+| nvidia/Cosmos3-Nano (base) | No disponible | No disponible | No disponible | other | No disponible aqui |
+| lerobot/Cosmos3-Nano-Policy-LIBERO | No disponible | No disponible | No disponible | No disponible | Pesos de la demo sobre este port |
+| Alternativas de robotica con VLM | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas externas de la misma categoria (por ejemplo, otras politicas VLA de tamano similar), por lo que la comparativa se limita a los tres artefactos relacionados del propio ecosistema Cosmos3-Nano.
+La informacion proporcionada no incluye otros modelos comparables con datos de rendimiento; la comparativa se limita a las variantes del mismo linaje Cosmos3-Nano.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene pesos: su tamano es de 0.0 GB y los pesos se descargan de `nvidia/Cosmos3-Nano` y `lerobot/Cosmos3-Nano-Policy-LIBERO` en tiempo de ejecucion, por lo que su funcionamiento depende de la disponibilidad de esos repositorios.
-- La licencia es `other` y no se detallan en la informacion disponible los terminos exactos para uso comercial; es necesario consultar la licencia del modelo base `nvidia/Cosmos3-Nano` antes de un despliegue productivo.
-- El paquete esta atado a hardware Tenstorrent Blackhole (`p150` / `p300c`) y a la pila `ttnn`/`tt-metal`; no es portable a GPU sin reimplementar los programas de dispositivo.
-- Varios parametros estan fijados en tiempo de compilacion (`worker_grid`, `num_cameras`, `prompt_bucket`, `gen_row_bucket`, `mm_fidelity`, `att_fidelity`) y cambiarlos exige reconstruir la traza o el binario.
-- La evaluacion se limita a un unico entorno simulado (LIBERO-Spatial) con 20 episodios y un intervalo de confianza amplio ([76.4%, 99.1%]); no hay evidencia publicada de transferencia a robot fisico.
-- La latencia mediana de politica en bucle cerrado (1271.57 ms) es elevada para control reactivo de alta frecuencia; es adecuada para esquemas de chunking de 16 acciones.
-- No se han publicado datos sobre sesgos, riesgo de alucinacion en la ruta de comprension ni cobertura idiomatica del prompt.
-- El codigo y los kernels provienen de un unico autor (`changh95`) con 0 descargas y 0 likes en el momento de la consulta; el nivel de mantenimiento y soporte comunitario es bajo.
+- **Licencia**: la etiqueta es `other`; las condiciones concretas heredan del modelo base y deben revisarse antes de cualquier uso comercial.
+- **Repositorio sin pesos**: el espacio Hugging Face ocupa 0,0 GB; el despliegue requiere acceso de red al Hub para descargar pesos y un entorno Tenstorrent configurado.
+- **Dependencia de hardware exotico**: el megakernel esta acoplado a Blackhole, `ttnn` y `tt-metal`; no es portable a GPU sin reescritura.
+- **Parametros compilados**: rejilla de trabajadores, numero de camaras, buckets de prompt y fidelidad matmul/atencion estan fijados en compilacion; cambiarlos exige recompilar la traza.
+- **Resolucion y camaras fijas**: el VAE asume entrada de `192x320` en dos vistas combinadas; no se documenta soporte para otro numero de camaras o resoluciones.
+- **Idiomas**: no se documentan idiomas soportados; el prompt debe seguir el formato de caption JSON de Cosmos3.
+- **Generalizacion**: los unicos resultados son LIBERO-Spatial con 20 episodios; la tasa del 95,0% tiene un intervalo de confianza amplio ([76,4%, 99,1%]) y no garantiza rendimiento en entornos fisicos reales.
+- **Latencia**: 717 ms por paso de accion limita el uso a politicas de baja frecuencia; no hay datos de despliegues multi-chip.
+- **Sesgos y alucinacion**: no hay informacion sobre evaluaciones de sesgo ni sobre tasas de alucinacion visual o de la cabeza generativa.
+- **Modelo de investigacion**: el proyecto procede de un port comunitario, no de un canal de soporte oficial de dos fabricantes.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/changh95/cosmos3-nano-base-p150
+- Repositorio del modelo: https://huggingface.co/changh95/cosmos3-nano-base-p150
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Nano
 - Pesos de la politica de demo: https://huggingface.co/lerobot/Cosmos3-Nano-Policy-LIBERO
-- Port y codigo: https://github.com/changh95/tt-lerobot
+- Port y servidor: https://github.com/changh95/tt-lerobot
 - Paper: https://arxiv.org/abs/2501.03575
-- Video de la demo LIBERO-Spatial: https://huggingface.co/changh95/cosmos3-nano-base-p150/resolve/main/demo/cosmos3_nano_libero_spatial.mp4
-- Poster de la demo: https://huggingface.co/changh95/cosmos3-nano-base-p150/resolve/main/demo/cosmos3_nano_libero_spatial_poster.png
-- Metricas por episodio: https://huggingface.co/changh95/cosmos3-nano-base-p150/blob/main/demo/manifest.json
-- Documentacion de la demo: https://huggingface.co/changh95/cosmos3-nano-base-p150/blob/main/demo/README.md
-- Guia de servicio: https://huggingface.co/changh95/cosmos3-nano-base-p150/blob/main/SERVING.md
+- Demo y metricas: https://huggingface.co/changh95/cosmos3-nano-base-p150/resolve/main/demo/manifest.json y https://huggingface.co/changh95/cosmos3-nano-base-p150/resolve/main/demo/README.md
+- Video de la demo: https://huggingface.co/changh95/cosmos3-nano-base-p150/resolve/main/demo/cosmos3_nano_libero_spatial.mp4

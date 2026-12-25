@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "suatkocar/addis-scribe-swahili-streaming-GGUF",
+  "slug": "suatkocar-addis-scribe-swahili-streaming-gguf",
+  "author": "suatkocar",
+  "url": "https://huggingface.co/suatkocar/addis-scribe-swahili-streaming-GGUF",
+  "created_at": "2026-12-25T15:03:37.000Z",
+  "updated_at": "2026-12-25T15:10:13.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transcribe.cpp",
+  "languages": [
+    "sw"
+  ],
+  "tags": [
+    "transcribe.cpp",
+    "gguf",
+    "automatic-speech-recognition",
+    "sw",
+    "base_model:addisai/addis-scribe-swahili-streaming",
+    "base_model:quantized:addisai/addis-scribe-swahili-streaming",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 637991968,
+  "parameters_human": "638.0M",
+  "storage_bytes": 495831264,
+  "storage_human": "496 MB",
+  "context_length": null,
+  "base_model": "addisai/addis-scribe-swahili-streaming",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

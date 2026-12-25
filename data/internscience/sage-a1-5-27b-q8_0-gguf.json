@@ -48,11 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "InternScience/Sage-A1.5-Q8_0-GGUF - AtomGit",
-      "url": "http://go/v1/AYgmIHLTVnQiayp1BAFFfCR3VAlfz-NCCVzYdPCQg_ZBz0TsttjlAlafrzumz_6FV2BGcbp1w1WKt4pqCB8XFBUNDt5PrVJMRIQSenUGcownn9N2qR2JlJHJJqR8FGkAcGihIIWsZEDr_NcmVK2M109fI8VWG2vFHbS5RjB-Pobn0ed-UN5ZnducmeoPAfBgbY5AWhJ-ne4eHKnbGRBnK8xhVAba-HjSR6QK",
-      "snippet": "[!Note] This repository contains GGUF model weights for Sage-A1.5, quantized to Q8_0, for deployment with llama.cpp, Ollama, LM Studio, and other…"
-    }
-  ]
+  "sources": []
 }

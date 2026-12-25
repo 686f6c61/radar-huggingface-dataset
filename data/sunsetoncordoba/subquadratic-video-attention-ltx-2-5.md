@@ -2,48 +2,53 @@
 
 ## Resumen
 
-`subquadratic-video-attention-ltx-2.5` es un ajuste fino (finetune) del modelo de generación de vídeo Lightricks/LTX-2.5, publicado por el usuario SunsetOnCordoba. Su rasgo distintivo es la incorporación de un mecanismo de atención subcuadrática orientado a la generación de vídeo, una técnica que busca reducir el coste computacional de la atención clásica (que escala de forma cuadrática con la longitud de la secuencia) en contextos de vídeo, donde el número de tokens latentes es muy elevado.
+`SunsetOnCordoba/subquadratic-video-attention-ltx-2.5` es un fine-tuning del modelo de generación de vídeo `Lightricks/LTX-2.5`, publicado por el usuario SunsetOnCordoba el 22 de diciembre de 2026. El nombre del repositorio indica una modificación centrada en la atención del modelo para reducir la complejidad computacional del mecanismo de self-attention en el dominio del vídeo, pasando de un coste cuadrático a uno subcuadrático respecto a la longitud de la secuencia de tokens espacio-temporales.
 
-Se trata de un repositorio de 0,9 GB con pesos en PyTorch, etiquetado como `base_model:finetune` respecto a LTX-2.5 y distribuido bajo la LTX-2.x Community License Agreement. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargarlo. En el momento de la consulta el repositorio no registra descargas ni "likes", lo que indica que es una publicación reciente y de nicho, sin validación comunitaria todavía.
+El modelo se distribuye en formato PyTorch, ocupa 0,9 GB en el repositorio y está sujeto al acuerdo de licencia comunitaria de LTX 2.x. El acceso es restringido: es necesario aceptar las condiciones en Hugging Face antes de poder descargar los pesos. Con cero descargas y cero «likes» en el momento de la consulta, se trata de una publicación reciente y sin validación comunitaria todavía.
 
-La relevancia de esta ficha es doble: por un lado documenta una variante experimental de atención eficiente aplicada a un modelo de vídeo de última generación; por otro, advierte de que no existe información pública sobre entrenamiento, benchmarks ni hiperparámetros, por lo que cualquier uso en producción debe considerarse exploratorio.
+A fecha de esta ficha no se dispone de una model card pública con detalles de arquitectura, datos de entrenamiento, benchmarks ni requisitos de hardware, por lo que todos esos apartados se documentan como «no disponible» o se derivan únicamente de lo declarado en los metadatos del repositorio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de generación de vídeo basado en el modelo base Lightricks/LTX-2.5, con modificación de atención subcuadrática (detalles internos no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch; no se listan variantes GGUF/INT8/FP8) |
-| Idiomas soportados | no disponible (el modelo es de generación de vídeo, no de texto) |
-| Licencia | LTX-2.x Community License Agreement (acceso restringido / gated) |
-| Formato de pesos | PyTorch (tamaño de repo: 0,9 GB) |
+| Arquitectura | No disponible (el nombre del repo sugiere mecanismo de atención subcuadrático aplicado sobre LTX-2.5; no se detalla en la información disponible) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | LTX-2.x Community License Agreement (`ltx-2.x-community-license-agreement`) |
+| Formato de pesos | PyTorch (tag `pytorch`) |
+| Tamaño del repositorio | 0,9 GB |
+| Modelo base | Lightricks/LTX-2.5 (fine-tune) |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Pipeline declarado | No disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Lightricks/LTX-2.5, un generador de vídeo de la familia LTX, y añade una variante de atención subcuadrática. La motivación técnica es conocida en la literatura de modelos de difusión para vídeo: la atención completa sobre secuencias espacio-temporales de tokens latentes tiene un coste O(n²) que se vuelve prohibitivo al aumentar la resolución, la duración o la tasa de fotogramas. Las técnicas subcuadráticas (atención lineal, kernelizada, dispersa o jerárquica) reducen ese coste a O(n log n) o O(n), permitiendo contextos más largos con menos memoria.
+No se ha publicado información sobre la arquitectura concreta, el número de parámetros ni el proceso de entrenamiento en los metadatos disponibles. El identificador del repositorio (`subquadratic-video-attention`) apunta a una variante del mecanismo de atención diseñada para operar con complejidad subcuadrática sobre secuencias de vídeo, donde la longitud de secuencia crece de forma notable al combinar resolución, fotogramas y tokens temporales. Esta interpretación procede exclusivamente del nombre del repositorio y no está respaldada por documentación técnica en la información proporcionada.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF, DPO o fine-tuning supervisado. Tampoco se documentan innovaciones adicionales como decodificación especulativa, destilación o schedules de muestreo concretos. El tamaño de 0,9 GB sugiere que el repositorio contiene únicamente los módulos modificados o un subconjunto de pesos, no necesariamente el modelo completo; conviene verificarlo antes de asumir que es autosuficiente.
+Tampoco se especifican el volumen de datos de entrenamiento, la composición del dataset, si se emplearon técnicas de alineación como RLHF o DPO, ni innovaciones adicionales como decodificación especulativa o atención lineal. El modelo es un fine-tune del base `Lightricks/LTX-2.5`, pero se desconoce qué parámetros se congelaron, la tasa de aprendizaje, el número de pasos ni si el ajuste afectó únicamente a las capas de atención.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto o condiciones multimodales, heredadas del modelo base LTX-2.5.
-- Atención subcuadrática que, en principio, reduce el coste de memoria y cómputo en secuencias largas de tokens de vídeo.
-- Compatibilidad con el pipeline de inferencia de LTX-2.5 (no verificada en la información disponible).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo "thinking".
-- No se documenta soporte multilingüe (no aplica a un generador de vídeo).
-- No se documentan capacidades de visión, audio o edición de vídeo más allá de las del modelo base.
+- Generación de vídeo: el modelo se publica bajo el tag `video-generation`, orientado a la síntesis de contenido de vídeo.
+- Atención subcuadrática: por el identificador del repositorio, se espera que soporte secuencias espacio-temporales más largas con un coste de atención inferior al cuadrático, aunque no hay documentación que lo confirme.
+- Capacidades multilingües: no disponibles.
+- Tool calling / function calling: no disponible.
+- Razonamiento agéntico o multi-paso: no disponible.
+- Modo de razonamiento explícito (etiquetas think), visión o audio: no disponible.
+- Cualquier otra capacidad: no disponible.
 
 ## Casos de uso
 
-- Generación de clips cortos de vídeo en investigación: el modelo puede emplearse para experimentar con atención subcuadrática en un pipeline de difusión de vídeo conocido, comparando calidad y coste frente al LTX-2.5 original.
-- Prototipado de vídeo con contextos largos: si la atención subcuadrática cumple su promesa, permitiría generar secuencias más largas o a mayor resolución con el mismo presupuesto de VRAM que el modelo base.
-- Evaluación académica de mecanismos de atención eficiente: útil como punto de partida para reproducir o extender experimentos sobre atención lineal/dispersa en difusión de vídeo.
-- Integración en pipelines de creación de contenido bajo demanda: siempre que se acepte la licencia comunitaria y se valide la calidad frente al modelo base antes de usarlo en producción.
-- Fine-tuning posterior sobre dominios concretos (estilo, productos, animación): al estar publicado como `base_model:finetune`, puede servir de punto de partida para ajustes específicos.
-- Benchmarking interno de infraestructura: comparar throughput y consumo de VRAM frente a LTX-2.5 en el mismo hardware para decidir si merece la pena adoptar la variante subcuadrática.
+- Generación de clips de vídeo a partir de texto o imagen: el modelo hereda la finalidad del base LTX-2.5 y el ajuste apunta a mantener la calidad en secuencias más largas gracias al mecanismo de atención subcuadrático.
+- Prototipado de demostraciones en investigación: el tamaño del repo (0,9 GB) sugiere que los pesos pueden cargarse en estaciones de trabajo sin grandes requisitos de almacenamiento, útil para experimentar con variantes de atención en vídeo.
+- Experimentos comparativos sobre eficiencia de atención: al ser un fine-tune del base, permite medir el impacto de la atención subcuadrática frente a LTX-2.5 original en coste y calidad.
+- Integración en pipelines de generación de vídeo de cara a productos de creación de contenido, sujeto a la licencia comunitaria LTX 2.x.
+- Evaluación como base para nuevos fine-tunes en dominios específicos (por ejemplo, vídeo estilizado), al estar disponible bajo una licencia comunitaria.
+- Uso educativo o de análisis de arquitecturas de atención eficiente en vídeo, con acceso previo mediante la aceptación de condiciones en Hugging Face.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +56,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 0,9 GB, pero el modelo base LTX-2.5 y el pipeline completo de difusión de vídeo requieren bastante más memoria; no se puede estimar con rigor sin conocer la configuración de inferencia.
-- GPU recomendadas: no disponible. Por la naturaleza de los modelos de vídeo de la familia LTX, se espera que requieran GPU de gama alta (A100, H100, RTX 4090 o superiores), pero no hay datos confirmados en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; probablemente limitada a modelos con 16-24 GB de VRAM o más, según resolución y duración del vídeo.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusión de vídeo). Se espera uso vía PyTorch y el pipeline de LTX-2.5, sin confirmar.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (0,9 GB) corresponde a un subconjunto de pesos o a un checkpoint comprimido, pero no permite inferir el total de parámetros ni la VRAM requerida.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo (RTX 4090 y similares): no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; al ser un modelo de vídeo, las opciones habituales no aplican directamente y no hay documentación sobre Difusión/PyTorch personalizado.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SunsetOnCordoba/subquadratic-video-attention-ltx-2.5 | no disponible | no disponible | no disponible | LTX-2.x Community License (gated) | Hugging Face, acceso restringido |
-| Lightricks/LTX-2.5 (modelo base) | no disponible | no disponible | no disponible | LTX-2.x Community License | Hugging Face |
-| Otros generadores de vídeo open source (p. ej. familias Wan, HunyuanVideo, Mochi) | no disponible | no disponible | no disponible | variables según modelo | Hugging Face / GitHub |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| SunsetOnCordoba/subquadratic-video-attention-ltx-2.5 | Fine-tune de vídeo | No disponible | No disponible | No disponible | LTX-2.x Community License | Gated en Hugging Face |
+| Lightricks/LTX-2.5 | Modelo base de vídeo | No disponible | No disponible | No disponible | LTX-2.x Community License | Hugging Face |
+| Otros modelos de vídeo de la familia LTX | Vídeo | No disponible | No disponible | No disponible | LTX-2.x Community License | Hugging Face |
 
-No se dispone de datos suficientes para una comparativa cuantitativa rigurosa; la tabla refleja únicamente lo que consta en la información proporcionada.
+No se dispone de datos comparativos de benchmarks ni de especificaciones detalladas de alternativas; la comparativa se limita a los metadatos de los repositorios.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin validación comunitaria: 0 descargas y 0 "likes" en el momento de la consulta; no hay evidencia pública de que el fine-tuning funcione correctamente.
-- Ausencia total de documentación técnica: no se especifican hiperparámetros, dataset, método de entrenamiento ni métricas de calidad.
-- Acceso restringido (gated): es obligatorio aceptar la LTX-2.x Community License Agreement en Hugging Face antes de descargar los pesos.
-- Licencia comunitaria: no es una licencia open source estándar; pueden existir restricciones para uso comercial, redistribución o despliegue en productos. Revisar el texto completo antes de usarla en producción.
-- Tamaño del repo (0,9 GB) potencialmente insuficiente para contener el modelo completo; verificar si requiere descargar además el modelo base Lightricks/LTX-2.5.
-- Riesgo de artefactos y alucinaciones visuales inherente a los modelos de difusión de vídeo; no hay evaluación publicada de calidad.
-- Sin información sobre sesgos, idiomas de los prompts ni comportamiento en dominios sensibles.
-- No apto para producción sin una evaluación exhaustiva previa frente al modelo base.
+- Riesgo de alucinación y artefactos visuales: al ser un modelo generativo de vídeo, es esperable obtener contenido sintético con posibles inconsistencias temporales o espaciales, aunque no hay documentación específica.
+- Sesgos conocidos: no disponible.
+- Restricciones de licencia: el uso se rige por el LTX-2.x Community License Agreement, que impone condiciones de uso comercial y de redistribución. Es necesario revisar el texto íntegro antes de cualquier despliegue productivo.
+- Acceso gated: la descarga requiere aceptar las condiciones en Hugging Face; no está disponible para uso inmediato sin autenticación.
+- Ausencia de validación comunitaria: 0 descargas y 0 «likes» en la fecha de la consulta indican que el modelo no ha sido validado de forma pública.
+- Idiomas y contexto: no disponibles; no se puede garantizar el comportamiento multilingüe.
+- Especificaciones de hardware: al no conocerse los parámetros totales ni el formato exacto, no se puede estimar el coste de despliegue.
+- No se ha verificado que la atención subcuadrática no introduzca pérdida de calidad frente al base LTX-2.5.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SunsetOnCordoba/subquadratic-video-attention-ltx-2.5
 - Modelo base: https://huggingface.co/Lightricks/LTX-2.5
-- Licencia LTX-2.x Community License Agreement: disponible en la página del modelo base en Hugging Face (no se ha proporcionado URL directa).
+- Acuerdo de licencia: no disponible (referenciado como `ltx-2.x-community-license-agreement` en el repositorio)

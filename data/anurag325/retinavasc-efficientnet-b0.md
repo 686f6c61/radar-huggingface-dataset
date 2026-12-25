@@ -2,86 +2,99 @@
 
 ## Resumen
 
-RetinaVasc EfficientNet-B0 es un clasificador de imagenes de fondo de ojo (retinografia) desarrollado por el usuario anurag325, entrenado para puntuar la presencia de cambios visibles de retinopatia hipertensiva en fotografias de fondo ocular. Se basa en EfficientNet-B0 (pesos ImageNet de la libreria timm) afinado con una unica salida logit y exportado a ONNX con un tamano de fichero de aproximadamente 15 MB.
+RetinaVasc EfficientNet-B0 es un clasificador de imagen oftalmológica entrenado para detectar signos visibles de retinopatía hipertensiva en fotografías de fondo de ojo. Lo desarrolla el usuario de Hugging Face anurag325 y se distribuye en formato ONNX con un peso de unos 15 MB, exportado desde un EfficientNet-B0 de la librería timm inicializado con pesos de ImageNet y ajustado con una única salida logit.
 
-El modelo resuelve una tarea de cribado: asigna una puntuacion de ranking a cada imagen, acompanada de un mapa Grad-CAM generado de forma cerrada dentro del propio grafo ONNX, lo que permite visualizar las regiones de la retina que influyen en la prediccion. Se entrenó sobre ODIR-5K (6.304 fotografias de 3.330 pacientes), con una prevalencia muy baja de positivos (3 % de las imagenes, 103 pacientes positivos).
-
-Es relevante como ejemplo de modelo de imagen medica ligero y desplegable en navegador, pero debe tratarse estrictamente como modelo de investigacion: no es un dispositivo medico, no mide presion arterial y su licencia depende de los terminos de ODIR-5K, que no estan declarados.
+El modelo resuelve una tarea de cribado con clases muy desbalanceadas (alrededor del 3 % de positivos en ODIR-5K), devolviendo una puntuación de ranking y un mapa Grad-CAM calculado dentro del propio grafo. Su relevancia es metodológica: demuestra cómo exportar un clasificador médico ligero con explicabilidad integrada y calibración Platt, aunque el propio autor lo etiqueta como modelo de investigación y no como dispositivo médico. La arquitectura es una CNN EfficientNet-B0 con entrada de 1 x 3 x 224 x 224 píxeles; no dispone de ventana de contexto textual ni de capacidades generativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EfficientNet-B0 (CNN, timm, pesos ImageNet) con una unica salida logit |
-| Parametros totales | no disponible (EfficientNet-B0 estandar, ~5,3 M segun la arquitectura base; no confirmado en la model card) |
+| Arquitectura | EfficientNet-B0 (CNN, timm) con una unica salida logit |
+| Parametros totales | no disponible (pesos ONNX de ~15 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada 1 x 3 x 224 x 224) |
-| Tipos de cuantizacion | no disponible (exportacion ONNX; no se detallan cuantizaciones) |
-| Idiomas soportados | no aplica (modelo de imagen) |
-| Licencia | other / odir-5k-no-stated-licence (licencia de ODIR-5K no declarada) |
-| Formato de pesos | ONNX (retinavasc_b0.onnx, ~15 MB) |
+| Longitud de contexto | no aplica (modelo de clasificacion de imagen, entrada 1 x 3 x 224 x 224) |
+| Tipos de cuantizacion | no disponible (solo se distribuye el export ONNX indicado) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | other / odir-5k-no-stated-licence |
+| Formato de pesos | ONNX (`retinavasc_b0.onnx`, ~15 MB) |
+| Entrada | Tensor 1 x 3 x 224 x 224 normalizado con media y desviacion de ImageNet |
+| Salidas | `prob` (n) y `cam` (n x 224 x 224, Grad-CAM escalado min-max a [0, 1]) |
+| Metrica principal | ROC-AUC |
+| Dataset de entrenamiento | ODIR-5K (6.304 fotos de 3.330 pacientes tras control de calidad, split por paciente) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional EfficientNet-B0 inicializada con pesos ImageNet de timm y afinada con una unica salida (un logit) para clasificacion binaria de retinopatia hipertensiva. La exportacion a ONNX devuelve dos tensores: `prob` (puntuacion cruda, sigmoide del logit, interpretada como score de ranking y no como probabilidad) y `cam` (Grad-CAM sobre la ultima capa convolucional, reescalado min-max a [0, 1]). El Grad-CAM se calcula en forma cerrada dentro del grafo y coincide con el Grad-CAM de PyTorch con un error de 6e-7.
+El modelo parte de un EfficientNet-B0 de timm con pesos preentrenados en ImageNet y se ajusta con una sola salida logit para la etiqueta "H" de ODIR-5K (retinopatía hipertensiva diagnosticada a partir de la imagen). El export a ONNX (`scripts/export_onnx.py`) calcula Grad-CAM en forma cerrada sobre la última capa convolucional dentro del grafo, con una coincidencia de 6e-7 respecto a la implementación de Grad-CAM en PyTorch. El preprocesado consistente en recortar el borde negro (canal rojo por encima de 15, apertura 5 x 5, bounding box más 4 píxeles), redimensionar el lado corto a 224 con remuestreo bilineal de Pillow y recorte central a 224.
 
-El preprocesado consiste en recortar el borde negro (canal rojo por encima de 15, apertura 5 x 5, bounding box mas 4 px), redimensionar el lado corto a 224 con remuestreo bilineal de Pillow y aplicar un recorte central de 224. Se incluye un calibrador Platt ajustado solo sobre el split de validacion: `p = 1 / (1 + exp(-(0.5314 * logit(score) - 2.8250)))`.
-
-Los datos de entrenamiento provienen de ODIR-5K (challenge ODIR-2019 de la Universidad de Pekin, via Kaggle): 6.304 fotografias de 3.330 pacientes tras un control de calidad, con particion por paciente. La etiqueta "H" corresponde a retinopatia hipertensiva diagnosticada a partir de la imagen; solo el 3 % de las fotografias son positivas (103 pacientes positivos).
+El entrenamiento se realizó sobre ODIR-5K (challenge ODIR-2019 de la Universidad de Pekín, vía Kaggle), con 6.304 fotografías de 3.330 pacientes y un split por paciente. Solo el 3 % de las imágenes son positivas (103 pacientes positivos). Se incluye un calibrador Platt (`calibrator.json`, ajustado únicamente sobre el split de validación) con la fórmula `p = 1 / (1 + exp(-(0.5314 * logit(score) - 2.8250)))`. No se informa de número de tokens, RLHF, DPO ni técnicas de aumento de datos más allá del pipeline descrito.
 
 ## Capacidades
 
-- Clasificacion binaria de imagenes de fondo de ojo para cambios visibles de retinopatia hipertensiva.
-- Salida de score de ranking (`prob`) y mapa de atencion Grad-CAM (`cam`) en una sola pasada ONNX.
-- Calibracion de probabilidades mediante funcion Platt ajustada en validacion.
-- Inferencia en navegador mediante demo Space (las fotos no se suben a servidor).
-- No soporta generacion de texto, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
-- No mide ni predice presion arterial: la etiqueta es el hallazgo visible en la foto.
+- Clasificación binaria de retinopatía hipertensiva visible en fotografías de fondo de ojo, con una puntuación de ranking y no una probabilidad bruta.
+- Explicabilidad integrada: devuelve un mapa Grad-CAM de 224 x 224 normalizado a [0, 1] en la misma pasada de inferencia.
+- Calibración Platt opcional para transformar el score en una probabilidad comparable con la tasa base del 3 %.
+- Ejecución local en navegador mediante la demo Space asociada, sin subida de imágenes.
+- Inferencia en formato ONNX, sin dependencias de PyTorch en producción.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües, visión general, audio ni generación de texto.
 
 ## Casos de uso
 
-- Cribado preliminar en investigacion oftalmologica: el modelo puede priorizar fotografias de fondo de ojo con posible retinopatia hipertensiva antes de la revision por un especialista, usando el score como ranking y el Grad-CAM para localizar las regiones relevantes.
-- Herramientas de educacion y demostracion: la demo en navegador permite mostrar a estudiantes como un clasificador CNN detecta signos vasculares en retinografias sin infraestructura de servidor.
-- Analisis retrospectivo de cohortes: sobre conjuntos ODIR-5K o similares, el modelo puede generar scores por imagen para estudiar asociaciones con variables clinicas, siempre con validacion externa.
-- Integracion en pipelines de investigacion de imagen medica: al ser ONNX de 15 MB, se puede incrustar en scripts de Python o en aplicaciones web ligeras para procesar lotes de imagenes.
-- Comparacion de tecnicas de interpretabilidad: el Grad-CAM embebido en el grafo permite evaluar tecnicas de explicabilidad en modelos medicos sin dependencias adicionales.
-- Prototipado de sistemas de triaje en entornos con recursos limitados: el bajo coste computacional de EfficientNet-B0 a 224 x 224 permite ejecucion en CPU o en dispositivos modestos para experimentos de cribado.
+- Cribado preliminar en investigación oftalmológica: ordenar un lote de fotografías de fondo de ojo por score para priorizar la revisión de casos sospechosos en estudios poblacionales con recursos limitados.
+- Análisis de cohortes retrospectivas: procesar los fondos de ojo de un estudio clínico y usar el score como variable continua en modelos de riesgo cardiovascular.
+- Auditoría visual de predicciones: inspeccionar el mapa Grad-CAM para comprobar que el clasificador atiende a regiones vasculares relevantes antes de aceptar un resultado.
+- Validación de pipelines de preprocesado retinal: servir de caso de prueba para comprobar que el recorte de borde negro y el redimensionado se implementan igual que en entrenamiento.
+- Despliegue en entorno web o embebido: los 15 MB del ONNX permiten ejecutar la inferencia en el navegador con la demo Space o en dispositivos de baja capacidad.
+- Estudio de transferencia entre hospitales: la evaluación en JSIEC sin reentrenamiento lo hace útil como referencia para medir el desplazamiento de dominio en imágenes de otra institución.
+- Docencia y divulgación sobre clasificadores médicos con explicabilidad: ejemplo reproducible con código, pesos ONNX y calibración documentada.
 
 ## Benchmarks y rendimiento
 
-| Test | Resultado |
+| Prueba | Resultado |
 |---|---|
-| ODIR-5K held-out test (905 fotos, 476 pacientes, 15 positivos) | AUROC 0,843 [IC 95 % 0,727; 0,936]; baseline de edad y sexo 0,509 |
-| Mismo test tras calibracion Platt | Brier score de 0,111 a 0,026; AUROC sin cambios |
-| JSIEC (otro hospital, sin reentrenamiento; 15 fotos de retinopatia hipertensiva severa) | 0,816 frente a las otras 985; 0,993 frente a ojos normales; 0,689 frente a enfermedades de apariencia similar |
+| ODIR-5K held-out test (905 fotos, 476 pacientes, 15 positivos) | AUROC 0,843 [IC 95 % 0,727; 0,936] (semilla 42) |
+| Baseline de edad y sexo | AUROC 0,509 |
+| Misma receta con otras dos semillas | AUROC 0,757 y 0,737 |
+| Promedio de las tres semillas | AUROC 0,835 [0,742; 0,923] |
+| Calibración Platt (esta ejecución) | Brier score 0,111 a 0,026; AUROC sin cambios |
+| JSIEC, otro hospital, sin reentrenamiento (15 fotos de retinopatía hipertensiva severa) | AUROC 0,816 frente a las otras 985; 0,993 frente a ojos normales; 0,689 frente a enfermedades de aspecto similar |
 
-Los intervalos de confianza provienen de bootstrap a nivel de paciente (a nivel de imagen para JSIEC, que no tiene identificadores de paciente).
+Los intervalos de confianza provienen de un bootstrap a nivel de paciente en ODIR-5K y a nivel de imagen en JSIEC, donde no hay identificadores de paciente. No se han publicado resultados de MMLU, HumanEval ni GSM8K porque no son aplicables a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; el fichero ONNX ocupa ~15 MB y la entrada es 1 x 3 x 224 x 224, por lo que cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU, en GPUs integradas y en cualquier GPU consumer (RTX 3050, RTX 4090, etc.) sin restricciones practicas.
-- Cabe en GPU consumer: si, en todas las actuales; tambien en navegador via ONNX Runtime Web segun la demo del autor.
-- Opciones de despliegue: ONNX Runtime (Python, C++, web), la demo Space del autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: inferior a 1 GB por lote pequeño; el ONNX pesa unos 15 MB y la entrada es de 1 x 3 x 224 x 224.
+- GPU recomendadas: cualquier GPU con soporte ONNX Runtime, incluidas RTX 3060, RTX 4090, A100 y H100; el modelo no aprovecha aceleradores de gran escala.
+- Cabe en GPU de consumo y también en CPU; la demo Space oficial lo ejecuta en navegador.
+- Opciones de despliegue: ONNX Runtime, ejecución en navegador, y exportación a otros formatos desde el repositorio de código; no se informa de soporte de vLLM, llama.cpp, Ollama ni TGI por no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia arquitectonica, EfficientNet-B0 es una CNN estandar de ~5,3 M de parametros ampliamente usada en clasificacion de imagen medica, pero no se dispone de comparativas publicadas en la model card frente a otros modelos de retinopatia hipertensiva.
+| Modelo | Tarea | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| RetinaVasc EfficientNet-B0 | Retinopatía hipertensiva en fondo de ojo | no disponible (~15 MB ONNX) | no aplica | AUROC 0,843 en test ODIR-5K; 0,816 en JSIEC | other / odir-5k-no-stated-licence | Hugging Face y GitHub del autor |
+| Clasificadores EfficientNet-B0 genericos con ImageNet | Clasificación general de imagen | no disponible | no aplica | no evaluado en retinopatía | Apache-2.0 (timm) | timm |
+| Soluciones de participantes de ODIR-2019 | Varias enfermedades retinianas | no disponible | no aplica | no disponible | variable | Kaggle |
+| Otros modelos de retinopatía hipertensiva | Clasificación de fondo de ojo | no disponible | no aplica | no disponible | variable | no disponible |
+
+No hay en la información proporcionada comparativas directas con modelos equivalentes; la única referencia disponible es el baseline de edad y sexo de ODIR-5K (AUROC 0,509).
 
 ## Limitaciones y advertencias
 
-- La etiqueta es retinopatia hipertensiva visible en fotografias, no hipertension sistemica; el modelo no mide ni predice presion arterial.
-- Muy pocos positivos: 15 pacientes positivos en cada uno de los splits de validacion y test.
-- Falta de especificidad: en JSIEC, la oclusion de vena central de retina puntua tan alto como los casos verdaderos.
-- Las probabilidades calibradas son bajas para todos los casos (tasa base del 3 %); deben compararse con esa tasa base.
-- ODIR-5K no tiene licencia declarada; hay que revisar sus terminos antes de reutilizar los pesos.
-- Modelo de investigacion, no dispositivo medico: no debe usarse en decisiones clinicas sin validacion regulatoria y externa.
-- No se ha evaluado en poblaciones diversas ni en condiciones de adquisicion distintas a las de los conjuntos de entrenamiento y JSIEC.
+- La etiqueta corresponde a retinopatía hipertensiva visible en la foto, no a hipertensión sistémica; el modelo no mide ni predice presión arterial.
+- Es un modelo de investigación, no un dispositivo médico; no debe usarse para diagnóstico clínico.
+- Pocos positivos: 15 pacientes positivos en validación y otros 15 en test, lo que provoca variación entre semillas (AUROC de test entre 0,737 y 0,843).
+- Falta de especificidad: en JSIEC, casos de oclusión de la vena retiniana central puntúan tan alto como los positivos reales.
+- Las probabilidades calibradas son bajas para todos los casos por la tasa base del 3 %; deben compararse con esa tasa.
+- ODIR-5K no declara licencia; hay que revisar sus términos antes de reutilizar los pesos, y la licencia del propio modelo es "other" con identificador odir-5k-no-stated-licence.
+- Riesgo de alucinación no aplica en sentido textual, pero sí existe riesgo de falsos positivos en enfermedades de aspecto similar (AUROC 0,689 frente a enfermedades parecidas en JSIEC).
+- Sin capacidades multilingües ni de contexto textual; el modelo solo acepta imágenes de fondo de ojo con el preprocesado documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anurag325/retinavasc-efficientnet-b0
 - Demo Space: https://huggingface.co/spaces/anurag325/retinavasc-demo
-- Repositorio GitHub (codigo, evaluacion y limitaciones): https://github.com/Anurag-YadavIIH/retinal-cardiovascular-risk
-- Pesos ONNX en el repositorio: https://github.com/Anurag-YadavIIH/retinal-cardiovascular-risk/blob/main/docs/web/retinavasc_b0.onnx
+- Repositorio con código y evaluación: https://github.com/Anurag-YadavIIH/retinal-cardiovascular-risk
+- Pesos ONNX: https://github.com/Anurag-YadavIIH/retinal-cardiovascular-risk/blob/main/docs/web/retinavasc_b0.onnx
+- Dataset ODIR-5K (ODIR-2019, Universidad de Pekín, vía Kaggle): no disponible como enlace directo en la información proporcionada.

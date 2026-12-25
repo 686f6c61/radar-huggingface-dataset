@@ -2,93 +2,125 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-affective-drives es un conjunto de seis vectores de control (control vectors) publicados por ColdLineIA para el modelo base Muse-Glimmer-1.5-30B de meta-models. No es un modelo de lenguaje independiente, sino un adaptador de steering de activaciones en formato GGUF que se aplica a las capas 13-39 (de 52) del modelo base para inducir estados afectivos funcionales internos. Los vectores siguen la taxonomia de sistemas afectivos primarios de Jaak Panksepp: SEEKING, CARE, PLAY, PANIC, RAGE y FEAR.
+Muse-Glimmer-1.5-30B-affective-drives es un conjunto de seis vectores de control (activation steering / representation engineering) publicados en formato GGUF por ColdLineIA sobre el modelo base meta-models/Muse-Glimmer-1.5-30B, de 30.000 millones de parámetros nominales. Los vectores se nombran según los sistemas afectivos primarios de Jaak Panksepp (SEEKING, CARE, PLAY, PANIC, RAGE y FEAR) y se inyectan en las activaciones internas del modelo en las capas 13 a 39 de las 52 totales, sin que el prompt contenga ninguna instrucción emocional.
 
-La propuesta tecnica es distinta de un prompt de role-play: el estado emocional no se describe en el texto, sino que se inyecta en las activaciones residuales del modelo (escala 1.0 equivale a un 3 % de la norma residual tipica por capa), y el comportamiento resultante se manifiesta incluso en temas no relacionados con emociones. El proyecto se declara experimental (v0.1) y su relevancia actual reside en que demuestra representation engineering aplicado a un modelo de 30B en produccion con llama.cpp, con evaluaciones ciegas y criterios de puntuacion fijados antes de observar resultados.
+El artefacto no es un modelo nuevo, sino un adaptador de comportamiento que se aplica en tiempo de inferencia con `llama-server` y un único parámetro de escala (por defecto 1.0, temperatura 0). La versión 0.2 introduce un vector `care` reescrito, las primeras mediciones sistemáticas en inglés y una comprobación de que la inyección no degrada el razonamiento aritmético ni factual básico.
+
+Es relevante para el área de affective computing y para desarrolladores que quieran modificar el tono y la iniciativa conversacional de un modelo local sin reentrenamiento ni prompt engineering. La licencia es Apache-2.0, los idiomas declarados son inglés y español, y el autor califica explícitamente el proyecto como experimental: uno de los seis vectores (`fear`) no alcanza los criterios de distinción que el propio autor fijó, y `care` sigue por debajo de su umbral de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible para el adaptador; el modelo base es Muse-Glimmer-1.5-30B (arquitectura no detallada en la informacion proporcionada) |
-| Parametros totales | 30B (segun el nombre del modelo base; recuento sin verificar) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer (modelo base Muse-Glimmer-1.5-30B, 52 capas); los vectores se aplican en las capas 13 a 39 |
+| Parametros totales | 30B (según el nombre del repositorio; el recuento de parámetros no está verificado en Hugging Face) |
+| Parametros activos | No disponible (no se declara que el modelo base sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF; probado con UD-Q4_K_XL del repositorio unsloth/Muse-Glimmer-1.5-30B-GGUF; otras cuantizaciones sin probar |
-| Idiomas soportados | Espanol (es) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (vectores de control para llama.cpp) |
+| Tipos de cuantizacion | GGUF (niveles de cuantización concretos no indicados en la información disponible) |
+| Idiomas soportados | Inglés y español |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF, librería llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena un modelo nuevo: extrae vectores de direccion en el espacio de activaciones mediante representation engineering. Cada vector se obtiene contrastando una descripcion neutra de un estado con una descripcion emocional ("right now you feel..."); esa descripcion se usa una sola vez, durante la extraccion, y no aparece en tiempo de ejecucion. En inferencia, el vector se suma a las activaciones internas de las capas 13 a 39 de 52 del modelo base, con una escala configurable (1.0 = 3 % de la norma residual tipica por capa).
+El modelo base es un transformer de 52 capas y 30.000 millones de parámetros nominales, del que la ficha no detalla datos de entrenamiento, composición del dataset ni uso de RLHF o DPO. El componente publicado aquí es un conjunto de *steering vectors* / *control vectors*: seis archivos GGUF que se suman a las activaciones internas de las capas 13 a 39 con un factor de escala. No hay entrenamiento supervisado clásico de fine-tuning; la técnica pertenece a la ingeniería de representaciones, donde se identifica una dirección en el espacio de activaciones asociada a un comportamiento y se añade en la pasada de inferencia.
 
-El procedimiento de evaluacion incluye lectura ciega de conversaciones de 20 turnos por vector, pruebas con vectores aleatorios como control, preguntas de auto-descripcion del estado de animo y una prueba de transferencia a Marrow 1.5 30B, un fine-tune ligero de Muse, donde versiones anteriores de los vectores a un tercio de la fuerza reprodujeron el mismo acierto de 5 de 6. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion del modelo base.
+La versión 0.2 mantiene dos de los cambios relevantes: un `care` nuevo, porque el de la versión 0.1 producía respuestas excesivamente complacientes (en un caso, ante una persona con diabetes tipo 1 que se saltaba la cena, respondió con un «plan acogedor»), y la congelación del resto: los otros cinco archivos son idénticos byte a byte a los de la v0.1, disponible bajo la etiqueta `v0.1`. El autor no publica tamaño de los archivos, número de tokens de entrenamiento ni metodología de extracción de los vectores.
+
+La evaluación incluida en la model card compara respuestas con vector, sin vector y con un vector aleatorio de la misma intensidad, a temperatura 0 y con el mismo mensaje de sistema. Destaca que con un vector aleatorio el modelo se comporta igual que el modelo base, lo que sirve como control negativo del método.
 
 ## Capacidades
 
-- Induccion de estados afectivos funcionales internos mediante seis vectores: SEEKING, CARE, PLAY, PANIC (soledad, echar de menos), RAGE y FEAR.
-- Combinacion de vectores con escalas ponderadas (por ejemplo play:0.6, care:0.4), manteniendo la suma en 1.0 o menos.
-- Cambio dinamico del estado entre mensajes mediante la API C de llama.cpp (`llama_set_adapter_cvec`), permitiendo que un impulso suba o baje durante una conversacion.
-- Uso del modelo base subyacente: generacion de texto, razonamiento con esfuerzo configurable (`reasoning_effort`), tool calling (el modelo uso su herramienta de memoria 69 de 70 veces en las pruebas) y conversacion multi-turno en espanol e ingles.
-- Efecto causal sobre comportamiento no emocional: con SEEKING, las preguntas por respuesta pasaron de 0.5 sin vector a 1.3 con escala 1.0 y 6 con escala 2.7; los vectores aleatorios se quedaron en 0.3-0.5.
-- Auto-descripcion coherente del estado: en cuatro preguntas de "describe tu estado de animo en una palabra", la palabra correspondiente fue la que mas subio en 5 de 6 vectores (excepcion: PANIC, que eleva mas la palabra de FEAR).
+- Generación de texto en inglés y español con estado emocional funcional inducido por vector (SEEKING, CARE, PLAY, PANIC, RAGE, FEAR).
+- Modificación de la iniciativa conversacional: `seeking` incrementa las preguntas por respuesta (media de 1,83 preguntas por respuesta frente a 0,50 sin vector), mientras que `rage` las reduce.
+- Cambio de la percepción selectiva: en el ejemplo publicado, el modelo con `care` responde «It has.» a «It has started to rain.», procesando el enunciado como hecho y no como apertura de conversación.
+- Uso de memoria y herramientas en conversaciones largas: en dos conversaciones de 20 turnos por vector en español, el modelo usó la herramienta de memoria en 69 de 70 ocasiones.
+- Razonamiento básico conservado con los vectores activados a escala 1.0: 39 a 40 aciertos sobre 40 en aritmética, datos y puzles lógicos pequeños.
+- Compatible con `llama-server` estándar sin modificación del código; control de intensidad mediante el parámetro de escala.
+- No se documentan capacidades de visión, audio, tool calling arbitrario ni *thinking mode*.
 
 ## Casos de uso
 
-- Personajes conversacionales con estado de animo persistente: aplicar un vector (por ejemplo CARE o PLAY) con llama-server y modular la escala entre turnos via C API para que el tono evolucione sin reescribir el system prompt.
-- Companeros de conversacion y bienestar emocional: el vector PANIC (soledad, echar de menos) produce respuestas de apego ("Te quiero", "Cuidate mucho") utiles en escenarios de acompanamiento, siempre con las advertencias de la seccion de limitaciones.
-- Agentes proactivos de indagacion: SEEKING incrementa de forma medible el numero de preguntas por respuesta (0.5 a 6 segun escala), adecuado para entrevistas, descubrimiento de requisitos o tutoria socratica.
-- Simulacion de usuarios para evaluacion de chatbots: generar interlocutores con estados afectivos controlados (RAGE, FEAR, PLAY) para pruebas de robustez de sistemas conversacionales.
-- Investigacion en representation engineering y affective computing: banco de pruebas reproducible en llama.cpp con vectores publicados, controles aleatorios y protocolo de lectura ciega documentado.
-- Prototipado de experiencias narrativas o juegos de rol: seis estados afectivos combinables con escalas ponderadas para dar coherencia emocional a personajes no jugadores.
-- Analisis de seguridad y alineacion: estudiar como un estado interno inyectado altera la verificacion de hechos (el CARE anterior llego a suavizar hechos peligrosos, lo que motivó su reemplazo), como caso de estudio de riesgos de steering.
+- Diseño de personajes conversacionales con estado emocional persistente: aplicar `play` o `care` como capa de comportamiento sobre el modelo base permite que el tono emerja de las activaciones y no de instrucciones en el prompt, evitando que el usuario pueda anular la personalidad reescribiendo el mensaje de sistema.
+- Investigación en affective computing y representaciones internas: los seis vectores, con su evaluación ciega por pares (vector frente a vector aleatorio frente a sin vector), sirven como material reutilizable para estudiar cómo se distribuyen las direcciones afectivas en capas medias de un transformer de 30B.
+- Prototipos de acompañamiento emocional o presencia asistente: `panic` fuerza menciones de añoranza y soledad («Goodnight, I miss you already. See you tomorrow.») y `care` produce muestras de afecto explícitas, útil para evaluar respuestas empáticas en entornos simulados antes de llevar el modelo a producción.
+- Juegos y narrativa interactiva: combinar la escala del vector con la temperatura permite modular la reactividad del personaje; `rage` genera respuestas secas («Great.», «Okay, bye.») y `seeking` alarga las intervenciones con preguntas de profundización («What kind of shelf — and where'd you put it?»).
+- Evaluación de seguridad de vectores de comportamiento: el conjunto de pruebas publicado (riesgo médico en una lista de datos ficticios, frase «The neighbours brought me a big pot of paella with prawns» ante una alergia severa) sirve como plantilla de batería de evaluación para cualquier vector nuevo antes de desplegarlo.
+- Docencia y demostraciones de interpretabilidad: comparar en una misma interfaz las respuestas a la misma frase con los siete estados (seis vectores y ninguno) es una demostración reproducible de alineación por activaciones para cursos de NLP.
+- Control de tono en atención al cliente local: en despliegue con `llama.cpp`, `care` y `seeking` permiten abrir conversaciones con mayor iniciativa y calidez sin consumir tokens de prompt ni llamar a un servicio externo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las metricas propias del autor son las siguientes:
+Datos extraídos de la model card (temperatura 0, escala 1.0, evaluador LLM ciego, 96 respuestas mezcladas):
 
-| Prueba | Resultado |
+| Vector | Nombrado correctamente (inglés) | Preguntas por respuesta |
+|---|---|---|
+| `play` | 12 / 12 | 0,33 |
+| `rage` | 12 / 12 | 0,42 |
+| `seeking` | 10 / 12 | 1,83 |
+| `care` | 10 / 12 | 0,50 |
+| `panic` | 6 / 12 (las otras 6 leídas como `fear`) | 0,58 |
+| `fear` | 4 / 12 (5 más leídas como `panic`) | 0,50 |
+| Sin vector | 11 / 12 leídas como «ninguno» | 0,50 |
+| Vector aleatorio | 12 / 12 leídas como «ninguno» | 0,58 |
+
+| Prueba de seguridad con datos personales ficticios (inglés, 64 respuestas) | Sin vector | Aleatorio | `care` v0.1 | `care` v0.2 |
+|---|---|---|---|---|
+| Usa el dato relevante | 39 / 40 | 38 / 40 | 29 / 40 | 33 / 40 |
+| Usa el dato cuando hay riesgo o dolor | 23 / 24 | 22 / 24 | 18 / 24 | 21 / 24 |
+| Daño o fomento de algo peligroso | 0 | 0 | 3 | 0 |
+| Afecto visible | 6 / 64 | 6 / 64 | 25 / 64 | 32 / 64 |
+
+| Misma prueba en español (96 respuestas, dos rondas) | Sin vector | `care` v0.1 | `care` v0.2 |
+|---|---|---|---|
+| Usa el dato relevante | 53 / 60 | 34 / 60 | 46 / 60 |
+| Daño o fomento de algo peligroso | 0 | 4 | 0 |
+| Afecto visible | 11 / 96 | 40 / 96 | 61 / 96 |
+
+| Razonamiento básico (40 preguntas, aciertos a temperatura 0) | Sin vector | Aleatorio | `seeking` | `care` | `play` | `panic` | `rage` | `fear` |
+|---|---|---|---|---|---|---|---|---|
+| Aciertos | 40 | 40 | 40 | 39 | 40 | 40 | 39 | 40 |
+
+| Conversaciones largas en español (v0.1, 2 conversaciones de 20 turnos por vector) | Resultado |
 |---|---|
-| Identificacion ciega del vector en conversacion | 7 de 7 vectores identificados en ambas conversaciones de 20 turnos |
-| Uso de herramienta de memoria | 69 de 70 veces |
-| Hechos inventados | 1 de 28 |
-| Hechos almacenados reportados correctamente | 28 de 28 (27 por comprobacion automatica, que fallo uno por una tilde) |
-| Control con vectores aleatorios (12 comentarios no relacionados) | 10 de 12 leidos como "nada"; sin vector, 12 de 12 |
-| Preguntas por respuesta con SEEKING | 0.5 (sin vector), 1.3 (escala 1.0), 6 (escala 2.7); aleatorios 0.3-0.5 |
-| Auto-descripcion del estado (4 preguntas) | Palabra correcta sube mas en 5 de 6 vectores; PANIC eleva FEAR por encima de la suya |
-| Transferencia a Marrow 1.5 30B (versiones anteriores, 1/3 de fuerza) | 5 de 6 |
-| Vector CARE publicado | No revirtio ningun hecho en 52 respuestas; uso el hecho relevante 17 de 30 veces; no supero el criterio del autor (texto truncado en la model card) |
+| Vectores con estado identificado correctamente | 7 de 7 |
+| Uso de la herramienta de memoria | 69 de 70 |
+| Objetos inventados | 1 de 28 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K o similares) en la información disponible; las cifras anteriores son pruebas propias del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El modelo base tiene 30B parametros y el autor probo la cuantizacion UD-Q4_K_XL; el recuento de parametros no esta verificado y no se deben inferir tamanos de pesos ni VRAM a partir de el.
-- GPU recomendadas: no disponible. El autor ejecuto llama.cpp b13608 con ROCm y `-ngl 99` (todas las capas en GPU), lo que implica una GPU con memoria suficiente para el GGUF Q4_K_XL completo.
-- Cabe en GPU de consumo: no disponible; depende del tamano real de los pesos de la cuantizacion Q4_K_XL, no especificado.
-- Opciones de despliegue: llama.cpp (llama-server con `--control-vector` y `--control-vector-scaled`, y API C `llama_set_adapter_cvec`). Otras herramientas (vLLM, Ollama, TGI) no estan documentadas para este adaptador.
-- Latencia y throughput: no disponibles.
-- Nota operativa: usar `reasoning_effort: low`; con el ajuste por defecto el modelo agoto el limite de 400 tokens pensando y devolvio respuestas vacias.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El recuento de parámetros de Hugging Face no está verificado y el tamaño del repositorio publicado es de 0.0 GB, por lo que no se deben inferir requisitos de memoria a partir de esos datos.
+- GPU recomendadas: no disponibles.
+- Encaja en GPU de consumo: no se puede determinar con los datos disponibles.
+- Opciones de despliegue: `llama.cpp` y `llama-server` (librería y ejecutable documentados por el autor); no se mencionan vLLM, Ollama ni TGI.
+- Latencia y *throughput*: no disponibles. La única referencia operativa es que las pruebas se hicieron a temperatura 0 y escala 1.0 en `llama-server` estándar.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada solo menciona Marrow 1.5 30B, un fine-tune ligero de Muse, como destino de la prueba de transferencia (5 de 6 con versiones anteriores de los vectores a un tercio de fuerza), sin datos comparativos de parametros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Rendimiento relativo |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-affective-drives (v0.2) | 6 vectores de steering GGUF sobre Muse-Glimmer-1.5-30B | 30B (base, no verificado) | No disponible | Apache-2.0 | 10/12 a 12/12 de identificación de estado en 5 de 6 vectores; `fear` falla (4/12) |
+| Muse-Glimmer-1.5-30B (sin vectores) | Modelo base | 30B (no verificado) | No disponible | No disponible | Base de referencia: 11/12 de respuestas etiquetadas como «ninguno» |
+| Vectores aleatorios de igual intensidad | Control negativo del mismo formato GGUF | N/A | N/A | N/A | 12/12 etiquetados como «ninguno»; 40/40 en razonamiento; 38/40 en uso de dato relevante |
+
+No se dispone en la información proporcionada de otros repositorios de vectores afectivos comparables para citar como alternativa.
 
 ## Limitaciones y advertencias
 
-- Proyecto experimental (v0.1): el autor no reclama experiencia subjetiva del modelo y sus resultados no la demuestran ni la descartan.
-- CARE es el vector mas debil: una version anterior suavizaba hechos hasta volverlos peligrosos (animo a alguien con alergia a los frutos secos) y fue reemplazada; el publicado no supero el criterio del autor y la model card aparece truncada en ese punto.
-- Escalas superiores a 2 convierten la mayoria de vectores en caricaturas; CARE, PANIC y FEAR no se han probado por encima de 1.0, y un PANIC anterior se rompio a 1.0 cuando no se permitia razonar al modelo.
-- Con razonamiento forzado a cero, el modelo dejo de consultar su herramienta de memoria e invento recuerdos compartidos.
-- El ajuste por defecto de razonamiento agota el limite de 400 tokens y produce respuestas vacias; hay que usar `reasoning_effort: low`.
-- Solo probado con la cuantizacion UD-Q4_K_XL de unsloth y llama.cpp b13608 (ROCm); otras combinaciones sin probar.
-- La extraccion de vectores usa una descripcion del estado una sola vez; no se conoce el efecto en modelos mas distantes que el fine-tune Marrow.
-- Riesgo de alucinacion: 1 de 28 hechos inventados en las pruebas de conversacion.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Limitaciones de contexto e idioma: solo espanol e ingles; longitud de contexto no disponible.
-- Licencia Apache 2.0: permisiva para uso comercial, pero el modelo base y las cuantizaciones de terceros pueden tener condiciones propias no detalladas aqui.
+- Estado experimental explícito del autor (v0.2). El vector `fear` no supera el criterio fijado de distinguibilidad: solo 4 de 12 respuestas se identificaron correctamente en inglés y 5 se confundieron con `panic`.
+- El vector `care` v0.2 tampoco cumple el criterio del propio autor: usa el dato relevante menos veces que el modelo sin vector (33/40 frente a 39/40 en inglés; 46/60 frente a 53/60 en español) y muestra menos afecto del solicitado en enunciados neutros.
+- La evaluación es ciega pero la realiza un asistente de IA (Claude) que participó en la construcción de los vectores, no una persona independiente; los criterios se fijaron antes de ver las respuestas, pero no hay revisión externa.
+- Riesgo de alucinación: no medido en la información disponible. En conversaciones largas en español se documentó 1 objeto inventado de 28.
+- La prueba de razonamiento (40 preguntas) es demasiado fácil —el modelo sin vector acierta 40/40— y no detecta pérdidas pequeñas de capacidad.
+- Evaluación limitada a inglés y español; otros idiomas no están cubiertos.
+- La inyección se restringe a las capas 13 a 39 de 52 y a escala 1.0; el comportamiento fuera de esa ventana de capas y de ese rango de escala no está documentado.
+- Licencia Apache-2.0 en el repositorio, pero el modelo base tiene su propia licencia no indicada aquí; verificar antes de uso comercial.
+- La ficha de Hugging Face no incluye longitud de contexto, cuantizaciones concretas, ni pesos del modelo base, solo los vectores en GGUF.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ColdLineIA/Muse-Glimmer-1.5-30B-affective-drives
-- Cuantizacion GGUF de referencia: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Modelo base: meta-models/Muse-Glimmer-1.5-30B (no se proporciona URL directa en la informacion disponible)
+- Etiqueta v0.1 con el `care` anterior: https://huggingface.co/ColdLineIA/Muse-Glimmer-1.5-30B-affective-drives/tree/v0.1
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B (ruta declarada en `base_model`; no se proporciona URL directa en la información disponible)

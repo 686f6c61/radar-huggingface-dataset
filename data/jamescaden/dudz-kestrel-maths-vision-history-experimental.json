@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "jamescaden/DudZ-Kestrel-Maths-Vision-History-Experimental",
+  "slug": "jamescaden-dudz-kestrel-maths-vision-history-experimental",
+  "author": "jamescaden",
+  "url": "https://huggingface.co/jamescaden/DudZ-Kestrel-Maths-Vision-History-Experimental",
+  "created_at": "2026-12-25T17:59:17.000Z",
+  "updated_at": "2026-12-25T17:59:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "dudz",
+    "experimental",
+    "math",
+    "vision",
+    "handwriting",
+    "adapter",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2523136,
+  "parameters_human": "2.5M",
+  "storage_bytes": 8031209,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "NVIDIA Corporation (NVDA) Stock Price, News, Quote & History",
+      "url": "https://ca.finance.yahoo.com/quote/NVDA/",
+      "snippet": "Find the latest NVIDIA Corporation (NVDA) stock quote, history, news and other vital information to help you with your stock trading …Read more"
+    },
+    {
+      "title": "Nebius Group N.V. (NBIS) Stock Price, News, Quote & History",
+      "url": "https://ca.finance.yahoo.com/quote/NBIS/",
+      "snippet": "Find the latest Nebius Group N.V. (NBIS) stock quote, history, news and other vital information to help you with your stock trading …Read more"
+    }
+  ]
+}

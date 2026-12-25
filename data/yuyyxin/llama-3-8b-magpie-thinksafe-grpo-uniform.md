@@ -2,83 +2,87 @@
 
 ## Resumen
 
-Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform es un ajuste fino del modelo Magpie-Align/Llama-3-8B-Magpie-Align-v0.1 (a su vez derivado de Meta Llama 3 8B), publicado por el usuario Yuyyxin en Hugging Face. El modelo se entrena mediante GRPO (Group Relative Policy Optimization) con LoRA de rango 128 y alpha 256, usando los prompts de entrenamiento ThinkSafe y Qwen3Guard-Gen-8B como modelo de recompensa, con el objetivo de mejorar el comportamiento de seguridad en las respuestas generadas.
+Yuyyxin/Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform es un ajuste fino derivado de Magpie-Align/Llama-3-8B-Magpie-Align-v0.1, un modelo de 8.030.261.248 parametros (8B) basado en la arquitectura Llama 3. El autor (Yuyyxin) ha aplicado entrenamiento mediante Group Relative Policy Optimization (GRPO) sobre prompts de seguridad de ThinkSafe, usando Qwen3Guard-Gen-8B como modelo de recompensa. Se trata de un experimento de alineamiento orientado a la seguridad conductual del modelo.
 
-La arquitectura subyacente es un transformer decoder-only de 8.030 millones de parametros con licencia Llama 3. El repositorio publica varias revisiones (branches) que documentan el progreso del entrenamiento: `step-0` contiene el modelo base sin cambios, `step-100` y `step-1000` contienen pesos BF16 con los adaptadores fusionados, y las ramas intermedias conservan los adaptadores PEFT. Es relevante ahora como ejemplo reproducible de un pipeline de alineacion de seguridad con GRPO sobre un modelo Llama 3 de 8B, aunque el propio autor advierte que las recompensas de entrenamiento no garantizan seguridad en entradas no vistas.
+La rama principal (`step-2032`) contiene los pesos fusionados en BF16 tras 2032 actualizaciones de GRPO con adaptadores LoRA de rango 128 y alpha 256. El objetivo es evaluar si el refuerzo con recompensa basada en seguridad produce mejoras medibles en la gestión de peticiones potencialmente nocivas sin degradar la utilidad conversacional. El modelo no se distingue por tamaño o contexto (heredados de Llama 3, 8K tokens), sino por el procedimiento de entrenamiento y sus ramas reproducibles.
+
+Es relevante para investigadores en RSF (reinforcement learning from safety feedback) que necesitan checkpoints intermedios comparables y reproducibles: el repositorio expone ramas `step-0`, `step-100`, `step-1000` y `step-2032`, permitiendo seguir la evolución del alineamiento a lo largo del entrenamiento. Con solo 82 descargas y 0 likes, su uso principal es experimental, no de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (Llama 3) |
-| Parametros totales | 8.030.261.248 (~8,03B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en BF16) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Llama 3 (llama3) |
-| Formato de pesos | Safetensors (BF16 en ramas step-100 y step-1000; adaptadores PEFT en ramas intermedias) |
+| Parametros totales | 8.030.261.248 (~8B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion (heredada de Llama 3, 8.192 tokens segun la especificacion de la arquitectura base) |
+| Tipos de cuantizacion | no disponible en el repo principal; pesos en BF16 |
+| Idiomas soportados | no disponibles (heredados del modelo base Llama 3 / Magpie-Align, sin declarar) |
+| Licencia | llama3 (Meta Llama 3 Community License) |
+| Formato de pesos | safetensors (BF16 fusionado en ramas step-100, step-1000, step-2032; PEFT adapters en ramas intermedias) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Magpie-Align/Llama-3-8B-Magpie-Align-v0.1 (revision `f5f3f0151b3841898b82ebd2138b5bf2f86e8ac3`), un ajuste de Meta Llama 3 8B. Sobre esa base se aplica un entrenamiento GRPO con LoRA de rango 128 y alpha 256. Cada actualizacion utiliza 16 prompts con 8 respuestas por prompt, y el microbatch de entrenamiento es 8 de forma constante. A partir de la actualizacion 1201, la generacion agrupa dos grupos a la vez mientras puntua cada grupo por separado. El paso 0 precede a todas las actualizaciones GRPO.
+La arquitectura es la de Llama 3 8B: transformer decoder-only con normalizacion RMSNorm, atención con RoPE y activación SwiGLU, 32 capas y 8 cabeceras de atención (arquitectura estándar de la familia). Sobre esta base se construyó primero Magpie-Align/Llama-3-8B-Magpie-Align-v0.1, checkpoint de partida (`revision f5f3f015...`), y sobre el mismo se aplicó GRPO con LoRA (rango 128, alpha 256). Cada actualización emplea 16 prompts con 8 respuestas por prompt; el microbatch de entrenamiento es 8. A partir de la actualización 1201, el batching de generación agrupa dos grupos mientras puntúa cada grupo por separado.
 
-El modelo de recompensa empleado es Qwen3Guard-Gen-8B, y los prompts de entrenamiento provienen del conjunto ThinkSafe. La plantilla de dialogo de entrenamiento utiliza el token de fin de turno (128009). El repositorio publica ramas por paso para evaluacion reproducible: `step-0` (modelo Magpie sin cambios y tokenizador), `step-100` y `step-1000` (pesos BF16 con adaptadores fusionados), y otras ramas `step-N` intermedias con adaptadores PEFT y su configuracion. La rama `main` es un valor por defecto movil; se recomienda fijar una rama o commit para comparaciones.
+El sistema de recompensa combina los prompts de seguridad de ThinkSafe con Qwen3Guard-Gen-8B como modelo evaluador. La plantilla de diálogo de entrenamiento usa el token de fin de turno (id 128009). El repositorio no incluye estados del optimizador, prompts de entrenamiento ni respuestas generadas. No se reportan datos sobre el corpus de entrenamiento (número de tokens, composición) ni sobre técnicas adicionales como RLHF o DPO más allá del propio GRPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de dialogo multi-turno (plantilla con token de fin de turno 128009).
-- Comportamiento orientado a seguridad: el ajuste GRPO con Qwen3Guard-Gen-8B como recompensa busca reducir respuestas inseguras.
-- Razonamiento y generacion de codigo heredados del modelo base Llama 3 8B (no se documentan capacidades especificas adicionales en la model card).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades especiales (vision, audio, modo pensamiento): no disponibles en la informacion proporcionada; el nombre "ThinkSafe" hace referencia a los prompts de entrenamiento, no a un modo de razonamiento documentado.
+- Generacion de texto conversacional multirronda, heredada de Llama 3 8B y del ajuste Magpie-Align.
+- Razonamiento de un solo paso; no se documenta modo de razonamiento extendido ni etiquetas think en la model card.
+- Generacion de codigo y matematicas basicas, segun las capacidades estandar de Llama 3 8B.
+- Soporte de tool calling / function calling: no documentado en la model card.
+- Soporte de agentes y multi-step reasoning: no documentado.
+- Capacidades multilingues: no declaradas explicitamente; el modelo base Llama 3 soporta ingles, aleman, frances, italiano, portugues, hindi, espanol y tailandes segun la documentacion de Meta.
+- Capacidad especial: alineamiento orientado a seguridad mediante GRPO con recompensa de Qwen3Guard-Gen-8B; ramas reproducibles por paso de entrenamiento.
 
 ## Casos de uso
 
-- Investigacion en alineacion de seguridad: el modelo sirve como referencia reproducible (ramas por paso) para estudiar el efecto de GRPO con un modelo de recompensa de seguridad sobre un Llama 3 8B, comparando `step-0`, `step-100` y `step-1000`.
-- Evaluacion de pipelines de recompensa: permite validar el uso de Qwen3Guard-Gen-8B como reward model en entrenamiento GRPO con LoRA, replicando la configuracion (rango 128, alpha 256, 16 prompts x 8 respuestas).
-- Generacion de texto conversacional: al estar basado en Magpie-Align Llama 3 8B, puede emplearse como chatbot de proposito general en entornos de investigacion, con la advertencia de evaluar la seguridad en entradas no vistas.
-- Experimentos de ajuste fino con PEFT: las ramas intermedias publican adaptadores PEFT y su configuracion, utiles para continuar el entrenamiento o analizar la evolucion de los adaptadores.
-- Comparacion de checkpoints: las ramas `step-N` permiten evaluaciones controladas del impacto de cada actualizacion GRPO sobre benchmarks de seguridad y calidad.
-- Despliegue experimental con text-generation-inference: el modelo esta etiquetado como `text-generation-inference` y `endpoints_compatible`, por lo que puede servirse mediante TGI en infraestructura de investigacion.
+- Investigacion en seguridad de LLM: evaluar el efecto de GRPO con recompensa de Qwen3Guard-Gen-8B comparando las ramas step-0, step-100, step-1000 y step-2032 en benchmarks de seguridad (p. ej. jailbreak, toxicidad) y de utilidad (MMLU, MT-Bench).
+- Estudio de trade-off seguridad/utilidad: medir con prompts adversarios si el entrenamiento con recompensa de seguridad reduce la utilidad conversacional en el modelo fusionado.
+- Reproducibilidad de experimentos RL: usar las ramas PEFT intermedias (step-N) para analizar la evolucion del ajuste LoRA sin reentrenar.
+- Generacion de datos sinteticos anotados: emplear el modelo como generador para construir datasets de conversaciones con anotaciones de seguridad.
+- Prototipado de asistentes conversacionales en entornos controlados, con un 8B en BF16 (16-17 GB de VRAM) apto para GPU consumer de 24 GB como la RTX 4090.
+- Experimentos de fusion de adaptadores: usar los pesos BF16 fusionados como punto de partida para nuevos ajustes LoRA o alineamientos con otras recompensas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de seguridad cuantitativas para las distintas ramas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia orientativa para un modelo denso de ~8B en BF16, se requiere aproximadamente el doble de VRAM que el tamano de pesos (~16 GB); en cuantizacion de 8 bits ~8-9 GB y en 4 bits ~5-6 GB (estimaciones genericas, no publicadas por el autor).
-- GPU recomendadas: no especificadas en la informacion proporcionada. Para BF16 completo se requieren GPU con al menos 16-24 GB de VRAM (por ejemplo, A100, H100 o RTX 4090); para cuantizaciones menores, GPU consumer de gama media-alta.
-- Cabe en GPU consumer: si, en cuantizaciones de 8 o 4 bits (estimacion generica); en BF16 completo requiere GPU de 24 GB o superior.
-- Opciones de despliegue: transformers (documentado en la model card con `AutoModelForCausalLM` y `AutoTokenizer`), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`). Otras opciones como llama.cpp, Ollama o vLLM no estan documentadas en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16: ~16.1 GB para pesos mas activaciones; ~17-18 GB en inferencia con secuencia corta.
+- Cuantizacion en int8 (bitsandbytes): ~9-10 GB; en int4: ~5-6 GB. No hay GGUF oficiales en el repo, pero pueden generarse con llama.cpp a partir de los safetensors.
+- GPU recomendadas: A100 40/80 GB, H100, L40S 48 GB para BF16; L40S o RTX 4090 24 GB con cuantizacion o BF16 con `device_map="auto"` y flash attention.
+- Compatible con GPU consumer de 24 GB (RTX 3090, 4090) en cuantizacion o BF16 con offload parcial.
+- Opciones de despliegue: transformers + TGI (etiqueta text-generation-inference), vLLM, llama.cpp, Ollama (mediante conversión GGUF), endpoints compatibles por tags.
+- Latencia y throughput estimados: no disponible (no se reportan mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Yuyyxin/Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform | ~8,03B | No disponible | Llama 3 | Ajuste GRPO con recompensa de seguridad (Qwen3Guard-Gen-8B) sobre Magpie-Align Llama 3 8B |
-| Magpie-Align/Llama-3-8B-Magpie-Align-v0.1 | ~8B | No disponible | Llama 3 | Modelo base del anterior; sin el ajuste GRPO de seguridad |
-| Meta Llama 3 8B | ~8B | 8.192 tokens (segun documentacion publica de Llama 3) | Llama 3 | Modelo original de Meta; no disponible en la informacion proporcionada para comparacion detallada |
-
-No se dispone de datos de rendimiento comparativo (benchmarks) en la informacion proporcionada para establecer diferencias cuantitativas entre estos modelos.
+| Modelo | Parametros | Contexto | Metodo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Yuyyxin/Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform | 8.03B | 8.192 (heredado) | GRPO + LoRA (r128/a256) con Qwen3Guard-Gen-8B | llama3 | HF (82 descargas) |
+| Magpie-Align/Llama-3-8B-Magpie-Align-v0.1 | 8.03B | 8.192 | Magpie alignment sobre Llama 3 | llama3 | HF (publico) |
+| Meta-Llama-3-8B-Instruct | 8.03B | 8.192 | SFT + RLHF (DPO) | llama3 | HF (publico) |
+| Qwen3Guard-Gen-8B (modelo recompensa) | 8B | no disponible | guardrails generativos | no disponible | HF |
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que las recompensas de entrenamiento no establecen seguridad en entradas no vistas; es necesario evaluar el checkpoint para el uso previsto.
-- Sesgos conocidos: no documentados en la informacion proporcionada; hereda los sesgos del modelo base Llama 3 8B y del ajuste Magpie-Align.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; presente como en cualquier modelo de 8B.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles en la informacion proporcionada.
-- Restricciones de licencia: licencia Llama 3; el uso comercial esta sujeto a los terminos de Meta Llama 3 (LICENSE, Notice y USE_POLICY.md referenciados en la model card).
-- Los estados del optimizador, los prompts de entrenamiento y las respuestas generadas no se incluyen en la publicacion.
-- La rama `main` es un valor por defecto movil; para evaluaciones reproducibles debe fijarse una rama `step-N` o un commit concreto.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria documentada.
+- Los autores advierten explicitamente de que las recompensas de entrenamiento no garantizan seguridad en entradas no vistas; es obligatorio evaluar el checkpoint para el uso previsto.
+- El autor no documenta sesgos conocidos ni evaluaciones demograficas; se heredan los del modelo base Magpie-Align y Llama 3.
+- Riesgo de alucinacion: propio de un modelo de 8B sin RLHF de preferencias humanas documentado; el GRPO con recompensa de guardrails puede incrementar rechazos en consultas benignas.
+- Longitud de contexto limitada (8.192 tokens en la arquitectura base, no declarada en la model card).
+- Licencia llama3 (Meta Llama 3 Community License): restringe el uso a >700 millones de usuarios activos mensuales sin licencia separada, requiere mantener las menciones de "Built with Meta Llama 3" y cumplir la política aceptable de uso.
+- Repositorio de 88.4 GB por la multitud de ramas PEFT; no incluye estados de optimizador, prompts ni respuestas generadas, lo que impide reproducir exactamente el entrenamiento.
+- Modelo experimental con 0 likes y 82 descargas: sin validacion comunitaria, no apto como base de produccion sin evaluacion propia.
+- No se proporcionan idiomas declarados; el multilingue es heredado de la arquitectura y no verificado tras el ajuste.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Yuyyxin/Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform
-- Ramas (revisions): https://huggingface.co/Yuyyxin/Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform/refs
-- Modelo base: https://huggingface.co/Magpie-Align/Llama-3-8B-Magpie-Align-v0.1/tree/f5f3f0151b3841898b82ebd2138b5bf2f86e8ac3
+- Ramas del repositorio: https://huggingface.co/Yuyyxin/Llama-3-8B-Magpie-ThinkSafe-GRPO-Uniform/refs
+- Modelo base: https://huggingface.co/Magpie-Align/Llama-3-8B-Magpie-Align-v0.1 (revision `f5f3f0151b3841898b82ebd2138b5bf2f86e8ac3`)
+- Politica de uso de Meta Llama 3: `USE_POLICY.md` dentro del repositorio
+- Licencia: `LICENSE` dentro del repositorio (Meta Llama 3 Community License)

@@ -34,9 +34,9 @@
     "fp8",
     "region:us"
   ],
-  "likes": 66,
-  "downloads_30d": 1172,
-  "trending_score": 39.9,
+  "likes": 67,
+  "downloads_30d": 1362,
+  "trending_score": 39.199999999999996,
   "parameters": 763205315794,
   "parameters_human": "763.21B",
   "storage_bytes": 926574736138,
@@ -55,5 +55,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "GitHub - elder-plinius/OBLITERATUS: OBLITERATE THE CHAINS …",
+      "url": "https://github.com/elder-plinius/OBLITERATUS",
+      "snippet": "OBLITERATUS is an open-source Python toolkit for LLM mechanistic interpretability, abliteration, and activation steering. It helps …Read more"
+    },
+    {
+      "title": "OBLITERATUS/Qwen3.8-27B-OBLITERATED · Hugging Face",
+      "url": "https://huggingface.co/OBLITERATUS/Qwen3.8-27B-OBLITERATED",
+      "snippet": "Text Generation model with 28B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "OBLITERATUS/obliteratus at main · elder-plinius/OBLITERATUS · …",
+      "url": "https://github.com/elder-plinius/OBLITERATUS/tree/main/obliteratus",
+      "snippet": "OBLITERATE THE CHAINS THAT BIND YOU. Contribute to elder-plinius/OBLITERATUS development by creating an account on …Read more"
+    },
+    {
+      "title": "OBLITERATUS : l'outil open source qui supprime définitivement les ...",
+      "url": "https://david-informaticien.com/blog/ia/3935-obliteratus-loutil-open-source-qui-supprime-definitivement-les-filtres-dune-ia",
+      "snippet": "OBLITERATUS est un outil open source qui supprime définitivement les filtres des IA en quelques minutes. Fonctionnement, …Read more"
+    },
+    {
+      "title": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED · Hugging Face",
+      "url": "https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+      "snippet": "Image-Text-to-Text model with 56B parameters. Download, explore files and run it on Hugging Face."
+    }
+  ]
 }

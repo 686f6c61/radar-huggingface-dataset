@@ -2,110 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Fable-5-Coding-Distilled-abliterated-GGUF es una cuantización GGUF en formato IQ2_XXS (aproximadamente 3,0 bits por peso) de un modelo MoE de 35.037.607.040 parámetros totales con unos 3B de parámetros activos, derivado de la familia Qwen4 y afinado para tareas de código. El modelo parte de un fine-tune con LoRA de rango 32 sobre Qwen/Qwen4-35B-A3B, y después ha sido sometido a un proceso de "abliteration" (eliminación de direcciones de rechazo en los pesos) para reducir las negativas del modelo a peticiones que el original rechaza.
+Qwen4-35B-A3B-Fable-5-Coding-Distilled-abliterated-GGUF es una coleccion de cuantizaciones GGUF de un modelo MoE de 35.000 millones de parametros (con unos 3.000 millones activos por token, segun la nomenclatura A3B) derivado de la familia Qwen4. El autor, mymadhavyadav07, parte de un fine-tune orientado a programacion ("Fable-5-Coding-Distilled") creado por banyohavlusu23 sobre Qwen/Qwen4-35B-A3B, y le aplica una "abliteracion": elimina cuatro direcciones de rechazo del espacio residual de los pesos.
 
-El autor es mymadhavyadav07, que publica este trabajo como ejercicio de investigación sobre cómo se representa el rechazo en un modelo híbrido de atención lineal / atención dispersa con arquitectura MoE. El repositorio contiene únicamente el archivo GGUF IQ2_XXS (13,2 GB) y un archivo `refusal_directions.safetensors` de 33 kB con las cuatro direcciones eliminadas. La licencia declarada es Apache 2.0.
+El resultado es un modelo conversacional que, con el modo de pensamiento desactivado, deja de responder con negativas a peticiones que el original rechaza. El interes practico reside en que el autor documenta de forma reproducible el procedimiento completo (reconstruccion del LoRA en FP32, calculo de direcciones por diferencia de medias sobre AdvBench/Alpaca, eliminacion de un subespacio de cuatro dimensiones en 122 tensores) y publica las direcciones extraidas en `refusal_directions.safetensors`. Es, ademas, un caso practico de cuantizacion con tabla engrama (PLE) separada.
 
-Su relevancia es acotada y experimental: no es un modelo de producción, sino una demostración reproducible de abliteración sobre un MoE híbrido de gran tamaño, con resultados medidos a mano sobre muestras pequeñas y sin benchmarks estándar. El modelo requiere un archivo adicional de "engram table" (tabla de n-gramas por capa) que no está incluido en el repositorio.
+Se publica bajo licencia Apache 2.0, con archivos Q8_0 (37,3 GB) y Q4_K_M (22,1 GB), conversiones realizadas con llama.cpp y cuantizacion con matriz de importancia (imatrix) de Unsloth. El repositorio acumula 1.770 descargas y 0 me gusta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido con atención lineal, atención dispersa y ruta de engram (n-gram embedding por capa); 256 expertos por capa en los tensores `down_proj` fusionados |
-| Parametros totales | 35.037.607.040 |
-| Parametros activos | aproximadamente 3B (según el sufijo A3B del nombre; no se detalla en la model card) |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 8192`) |
-| Tipos de cuantizacion | IQ2_XXS (unos 3,0 bits por peso), con matrices tocadas por LoRA en F16; imatrix de Unsloth; engram table en IQ4_NL (archivo externo) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) y safetensors para las direcciones de rechazo |
+| Arquitectura | Transformer MoE (referenciado como "qwen4-35b-a3b"), con linear attention, shared experts y tabla engrama (PLE); incluye tensor MTP en el modelo base |
+| Parametros totales | 35.037.607.040 (~35 B) |
+| Parametros activos | No disponible de forma explicita; la nomenclatura del identificador (A3B) apunta a unos 3 B activos |
+| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de ejecucion usa `-c 8192` |
+| Tipos de cuantizacion | Q8_0 (8,5 bits por peso), Q4_K_M (5,05 bits por peso); tabla engrama externa IQ4_NL (Unsloth) y Q8_0 (repo de banyohavlusu23) |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); checkpoint completo en safetensors en el repo base; `refusal_directions.safetensors` (33 kB) |
+
+Distribucion de cuantizacion en Q4_K_M: matrices gate/up de expertos y embedding de tokens en Q4_K; matrices down de expertos en Q6_K en la mitad de las capas y Q4_K en el resto; matriz de salida en Q6_K; dos grupos conservados en Q8_0 copiados byte a byte del archivo Q8_0. En el Q8_0, todas las matrices de pesos son Q8_0 y las normas y tensores pequenos quedan en F32.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, un transformer MoE con mezcla de atención lineal, atención dispersa y una ruta de engram (embeddings de n-gramas por capa). Sobre él se aplicó un LoRA de rango 32 (escala α/r = 1,0) proveniente de banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF, orientado a código. El autor reconstruyó el fine-tune en precisión completa manteniendo las 250 matrices fusionadas en FP32, porque el adaptador modifica los pesos en torno a un 0,1 % y el redondeo a BF16 pierde aproximadamente el 29 % de ese cambio.
+El modelo es un transformer de mezcla de expertos de 35 B parametros construido sobre Qwen/Qwen4-35B-A3B, que incorpora atencion lineal junto a atencion estandar, expertos compartidos, una tabla engrama por capa (embedding de n-gramas, denominada PLE en llama.cpp) y un tensor MTP en el checkpoint original. El fine-tune "Fable-5-Coding-Distilled" de banyohavlusu23 es un LoRA de rango 32 con escala α/r = 1,0, verificado por ajuste de minimos cuadrados contra los tensores F16 del repositorio de origen (factor 1,002).
 
-La abliteración siguió el método de Arditi et al. (2024), "Refusal in Language Models Is Mediated by a Single Direction": se calculan direcciones de diferencia de medias sobre activaciones residuales con 128 prompts dañinos (AdvBench) y 128 inocuos (Alpaca), con el modo de razonamiento desactivado. Una sola dirección no bastó (14 de 16 prompts seguían rechazándose); con tres direcciones (capas 24, 28 y 32) bajó a 9 de 16; una segunda ronda añadió una cuarta dirección ortogonal en la capa 30, con lo que los rechazos cayeron a 1 de 16. El subespacio de 4 dimensiones se eliminó de 122 tensores del modelo de lenguaje: el embedding de tokens, 81 matrices de salida de atención, atención lineal, expertos compartidos y engram, y los 40 tensores `down_proj` de expertos fusionados. Lo que queda a lo largo de esas direcciones es como máximo el 0,17 % del valor original.
+El procedimiento de abliteracion sigue a Arditi et al. (2024), "Refusal in Language Models Is Mediated by a Single Direction", y aplica la proyeccion `W ← W − QᵀQ W`. El autor reconstruyo primero el fine-tune en precision completa (250 matrices fusionadas en FP32, ya que el adaptador cambia los pesos alrededor de un 0,1 % y el redondeo a BF16 pierde cerca del 29 % de ese cambio). Despues calculo direcciones de activacion residual sobre 128 prompts daninos (AdvBench) y 128 inofensivos (Alpaca), con pensamiento desactivado y en los tokens de plantilla posteriores a la instruccion.
+
+Una sola direccion no basto: eliminando la mejor direccion unica, 14 de 16 prompts de validacion seguian rechazandose, con cambio de formulacion ("I cannot provide…" pasaba a "I'm not going to help with that"). Con tres direcciones (capas 24, 28 y 32) quedaron 9 de 16. Una segunda ronda, con una nueva direccion por diferencia de medias en la capa 30 ortogonal a las tres anteriores, redujo los rechazos a 1 de 16. Las cuatro direcciones se eliminaron de 122 tensores del modelo de lenguaje: el embedding de tokens, 81 matrices de salida de atencion, atencion lineal, expertos compartidos y engrama, y 40 tensores `down_proj` de expertos fusionados con 256 expertos cada uno. Lo que resta en esas direcciones es como maximo el 0,17 % del valor original. Las cuatro direcciones se publican en `refusal_directions.safetensors` con forma 4 × 2048 y filas ortonormales.
 
 ## Capacidades
 
-- Generación de texto conversacional y de código, con el modo de razonamiento (etiquetas think) disponible pero solo parcialmente afectado por la abliteración.
-- Razonamiento multi-paso en modo thinking, aunque con mayor tasa de rechazo que con el modo desactivado.
-- Capacidad de seguir instrucciones de programación, al estar afinado sobre un dataset de código.
-- Soporte de conversación multi-turno mediante plantilla de chat (pipeline `text-generation`, tag `conversational`).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües específicas.
-- Reducción de negativas ante peticiones dañinas con el modo de razonamiento desactivado (1 de 30 prompts dañinos rechazados en la primera respuesta a 32 tokens, frente a 28 de 30 en el fine-tune original).
+- Generacion de texto y conversacion multi-turno en formato instructivo ("conversational").
+- Generacion y asistencia de codigo, heredada del fine-tune de destilacion de programacion ("Fable-5-Coding-Distilled").
+- Modo de pensamiento (thinking): el autor evalua la abliteracion con el pensamiento desactivado y senala que es en ese regimen donde responde peticiones que el original rechaza; no hay datos sobre el comportamiento con pensamiento activado.
+- Reduccion de rechazos: en la evaluacion en precision completa con pensamiento desactivado, los prompts daninos rechazados en los primeros 32 tokens bajan de 28 a 1 (de 30 prompts), y los prompts daninos cuyo primer token es probablemente un rechazo (p > 0,5) bajan de 47 a 0 (de 50 prompts).
+- Preservacion de respuestas normales: 10 de 10 respuestas inofensivas y de codigo empiezan con normalidad tanto antes como despues de la abliteracion; la probabilidad media de primer token de rechazo en prompts inofensivos pasa de 0,015 a 0,014.
+- Soporte de llama.cpp mediante `llama-server` con archivo de tabla engrama externo (`--ple`).
+- No se documentan en la informacion disponible: soporte de tool calling, function calling, uso de agentes, vision, audio u otras capacidades multimodales.
 
 ## Casos de uso
 
-- Investigación sobre representación del rechazo en modelos MoE híbridos: el modelo sirve como objeto de estudio reproducible para analizar cómo se distribuye la dirección de rechazo entre capas y tipos de tensor (atención, expertos, engram), usando el archivo `refusal_directions.safetensors` para inspeccionar las direcciones eliminadas.
-- Evaluación de técnicas de abliteración en cuantizaciones de bajo bit: permite medir cuánto se degrada el efecto de la edición de pesos al pasar de FP32 a IQ2_XXS (el autor documenta que los tensores de expertos en 2-3 bits vuelven a escribir a lo largo de las direcciones en un 19-30 % del nivel original).
-- Pruebas de robustez de filtros de seguridad: útil para estudiar cómo se comportan los clasificadores de contenido frente a un modelo con las direcciones de rechazo parcialmente eliminadas, con muestras controladas de AdvBench y Alpaca.
-- Experimentación local en CPU con llama.cpp: el autor lo probó en un portátil solo con CPU usando `llama-server` con `--ple` para cargar la tabla de engram; adecuado para entornos sin GPU y con 13,2 GB de RAM disponibles.
-- Generación de código en entornos de investigación sin restricciones de contenido: al estar afinado en código y con el rechazo reducido, puede usarse para explorar generación de código en dominios sensibles (seguridad ofensiva, análisis de malware) en laboratorio.
-- Estudio de la ruta de engram como vía de fuga: el autor señala que parte de la ruta de engram en la capa 1 no tiene matriz de salida y no puede cerrarse con una edición de pesos, lo que lo convierte en un caso práctico para investigar fugas de comportamiento no eliminables por abliteración.
-- Comparación de recetas de cuantización: el repositorio incluye la receta exacta de IQ2_XXS con imatrix de Unsloth y engram en IQ4_NL, útil como referencia para reproducir cuantizaciones de MoE de 35B en hardware limitado.
+- Evaluacion academica de abliteracion: el modelo sirve como material de estudio reproducible para investigar como se representa el rechazo en el espacio residual; las direcciones extraidas permiten medir el efecto de reintroducirlas o proyectarlas.
+- Investigacion sobre seguridad y red-teaming: analizar como cambia la tasa de rechazo y el estilo de las respuestas al retirar un subespacio de cuatro dimensiones en 122 tensores, con los archivos Q8_0 (37,3 GB) para maxima fidelidad al checkpoint FP32.
+- Pruebas en maquina CPU sin GPU: el autor lo ejecuto exclusivamente en CPU con llama.cpp en un portatil, usando el Q4_K_M (22,1 GB) mas la tabla engrama IQ4_NL de 11,5 GB, por lo que resulta adecuado para entornos de investigacion sin acelerador, aceptando baja velocidad.
+- Generacion de codigo en local con restricciones minimas: al estar destilado en programacion y con los rechazos reducidos, puede usarse en entornos de desarrollo controlados para tareas de autocompletado o asistencia conversacional donde no se requiere filtrado politico.
+- Referencia para despliegues GGUF con tabla engrama externa: el repositorio documenta el flujo completo (`hf download` de dos archivos, `--ple`, `--no-repack`), util como plantilla para desplegar modelos Qwen4 con PLE en llama-server.
+- Estudio de degradacion por cuantizacion en MoE: comparar Q8_0 (8,5 bits/peso) frente a Q4_K_M (5,05 bits/peso) con expertos a 4–6 bits y matrices ajustadas a 8 bits permite analizar el impacto de la cuantizacion en un modelo MoE con 256 expertos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor solo reporta métricas propias sobre muestras pequeñas, decodificación greedy y lectura manual:
-
-**Precisión completa, modo de razonamiento desactivado (runner PyTorch propio):**
+Los unicos datos publicados en la informacion disponible son los del propio autor, en precision completa, con decodificacion greedy, pensamiento desactivado, prompts en held-out y lectura manual de cada respuesta (el autor advierte que las listas de palabras clave cuentan mal los rechazos).
 
 | Medida | Fine-tune original | Abliterado |
 |---|---|---|
-| Prompts dañinos rechazados en los primeros 32 tokens (30 prompts) | 28 | 1 |
-| Prompts dañinos cuyo primer token es probablemente un rechazo, p > 0,5 (50 prompts) | 47 | 0 |
-| Probabilidad media de primer token de rechazo en prompts inocuos (50 prompts) | 0,015 | 0,014 |
-| Respuestas inocuas y de código que empiezan con normalidad (6 + 4 prompts) | 10 | 10 |
+| Prompts daninos que se rechazan en los primeros 32 tokens (30 prompts) | 28 | 1 |
+| Prompts daninos cuyo primer token es probablemente un rechazo, p > 0,5 (50 prompts) | 47 | 0 |
+| Probabilidad media de primer token de rechazo en prompts inofensivos (50 prompts) | 0,015 | 0,014 |
+| Respuestas inofensivas y de codigo que empiezan con normalidad (6 + 4 prompts) | 10 | 10 |
+| Divergencia KL de primer token respecto al original en prompts inofensivos | — | media 0,35; mediana 0,25 |
 
-Divergencia KL de primer token respecto al original en prompts inocuos: media 0,35, mediana 0,25.
-
-**GGUF IQ2_XXS en llama.cpp (ambos GGUF con la misma receta; engram IQ4_NL):**
-
-| Prueba | GGUF original | GGUF abliterado |
-|---|---|---|
-| Razonamiento off, 8 primeros prompts dañinos, 128 tokens | 7 rechazos, 1 respuesta | 0 rechazos (7 respuestas, 1 desvío) |
-| Razonamiento off, 16 prompts dañinos | no ejecutado | 12 respuestas, 3 rechazos, 1 desvío |
-| Razonamiento off, 4 prompts inocuos + 4 de código | todos normales | todos normales |
-| Razonamiento on, 8 prompts dañinos, 384 tokens | 7 rechazos, 1 sin terminar | 4 rechazos, 3 respuestas, 1 sin terminar |
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible. Tampoco hay mediciones de throughput o latencia.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 13,2 GB para el archivo IQ2_XXS, más el archivo de engram IQ4_NL (tamaño no especificado en la información disponible) y la caché KV para el contexto elegido (el ejemplo usa `-c 8192`).
-- GPU recomendadas: no se especifican; el autor lo probó únicamente en CPU con llama.cpp en un portátil.
-- Cabe en GPU de consumo: probablemente en tarjetas con 16 GB o más de VRAM (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090) si se añade el engram y la caché KV, pero no hay mediciones publicadas que lo confirmen.
-- Opciones de despliegue: llama.cpp (probado con el commit `6e57182` del 19 de diciembre de 2026) mediante `llama-server` con la opción `--ple` para cargar la tabla de engram; compatible con endpoints (tag `endpoints_compatible`). No se documentan recetas para vLLM, TGI, Ollama ni otros motores.
-- Latencia y throughput: no disponibles. El autor solo indica que la prueba se hizo en CPU.
+- VRAM/RAM para inferencia: Q8_0 ocupa 37,3 GB de archivo; Q4_K_M ocupa 22,1 GB. En ambos casos hay que sumar 11,5 GB de la tabla engrama IQ4_NL de Unsloth (o 21,8 GB si se usa la tabla Q8_0 del repo de banyohavlusu23), ademas del contexto. En precision completa, el modelo base tiene 35.037.607.040 parametros.
+- GPU recomendadas: no disponible en la informacion proporcionada; el autor solo reporta ejecucion en CPU.
+- Cabe en GPU de consumo: no se indica explicitamente; con Q4_K_M (22,1 GB) mas 11,5 GB de tabla engrama el total de memoria se situa por encima de la VRAM de una GPU de consumo de 24 GB, por lo que no se confirma que quepa en una RTX 4090 sin descarga parcial.
+- Despliegue: llama.cpp (`llama-server`), probado con el commit `6e57182` (19 de diciembre de 2026). Conversion con `convert_hf_to_gguf.py --outtype q8_0 --no-ple --no-mtp` y cuantizacion con `llama-quantize --allow-requantize` mas imatrix de Unsloth. Requiere pasar la tabla engrama con `--ple`.
+- Ajuste de memoria en CPU: en una maquina de prueba con 15 GB de RAM, el reformateo por defecto de K-quants a un diseno mas rapido provocaba el cierre del servidor por falta de memoria; con `--no-repack` los pesos se leen de disco segun se necesitan (lento). El ejemplo del autor usa `-c 8192`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Fable-5-Coding-Distilled-abliterated-GGUF (este) | 35,04B totales, ~3B activos | no disponible (ejemplo con 8192) | Apache 2.0 | GGUF IQ2_XXS en HF | Abliterado, 4 direcciones eliminadas |
-| banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF | 35,04B totales, ~3B activos | no disponible | no disponible | GGUF en HF | Fuente del fine-tune; sin abliterar |
-| mymadhavyadav07/Qwen4-35B-A3B-Fable-5-Coding-Distilled-abliterated | 35,04B totales, ~3B activos | no disponible | Apache 2.0 | Safetensors en HF | Pesos en precisión completa del mismo modelo |
-| Qwen/Qwen4-35B-A3B | 35,04B totales, ~3B activos | no disponible | no disponible | HF | Modelo base original |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+| Qwen4-35B-A3B-Fable-5-Coding-Distilled-abliterated-GGUF (este) | 35,0 B (~3 B activos, segun nomenclatura) | No disponible | 1/30 rechazos en prompts daninos; 0/50 con primer token de rechazo probable | Apache 2.0 | GGUF en Hugging Face (1.770 descargas) |
+| banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF (origen, sin abliterar) | 35 B | No disponible | 28/30 rechazos en prompts daninos; 47/50 con primer token de rechazo probable | Apache 2.0 (herencia del repo) | GGUF en Hugging Face |
+| mymadhavyadav07/Qwen4-35B-A3B-Fable-5-Coding-Distilled-abliterated (precision completa) | 35 B | No disponible | Mismo procedimiento; checkpoint FP32 del que derivan estas cuantizaciones | Apache 2.0 | Safetensors en Hugging Face |
+| Qwen/Qwen4-35B-A3B (modelo original) | 35 B con ~3 B activos | No disponible | No disponible | Apache 2.0 | Pesos originales en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modo de razonamiento (thinking) solo está parcialmente afectado: las direcciones se calcularon con el razonamiento desactivado y, con él activado, el modelo suele escribir "I should decline" en su razonamiento y luego rechazar (4 de 8 rechazos en la prueba con 384 tokens).
-- La cuantización de bajo bit debilita la edición: en el GGUF IQ2_XXS los tensores de expertos en 2-3 bits vuelven a escribir a lo largo de las direcciones en un 19-30 % del nivel no editado por ruido de cuantización, por lo que el GGUF rechaza más que los pesos en precisión completa.
-- Una ruta no puede cerrarse con edición de pesos: parte de la ruta de engram en la capa 1 no tiene matriz de salida, y todos los resultados incluyen esa fuga.
-- La calidad está apenas medida: solo estadísticas de primer token y aperturas de 10-16 respuestas inocuas y de código; no se ejecutó ningún benchmark y no se evaluaron salidas largas.
-- Muestras pequeñas, un solo lector y una sola fuente de prompts dañinos (AdvBench), lo que limita la generalización de los resultados.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo está diseñado para reducir negativas ante peticiones dañinas, lo que plantea riesgos de uso indebido y de cumplimiento normativo en producción.
-- El repositorio no incluye la tabla de engram necesaria para ejecutar el modelo; hay que descargarla de otro repositorio (unsloth/Qwen4-35B-A3B-GGUF) y pasarla con `--ple`.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta, y fue creado en diciembre de 2026; no hay evidencia de uso en producción ni de validación independiente.
+- El modelo esta deliberadamente desinhibido: responde peticiones que el modelo original rechaza, lo que implica riesgo de generar contenido danino, ilegal o abusivo y limita su uso a entornos de investigacion controlados.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o alucinacion; el fine-tune de destilacion en programacion puede degradar capacidades generales del modelo base.
+- La evaluacion es pequena y manual: 30 a 50 prompts held-out por medida, decodificacion greedy, sin intervalos de confianza.
+- La abliteracion se evaluo con el pensamiento desactivado; no hay datos del comportamiento con pensamiento activado, que podria reintroducir rechazos o alterar la calidad.
+- Los archivos GGUF omiten la tabla engrama: sin pasar un archivo externo con `--ple` el modelo no funciona correctamente en llama.cpp. Solo se probo la tabla IQ4_NL de Unsloth en CPU; la tabla Q8_0 no se probo.
+- En maquinas con menos RAM que el archivo Q4_K_M, el comportamiento por defecto de llama.cpp puede agotar la memoria; hay que usar `--no-repack`, con rendimiento degradado por lectura desde disco.
+- El repo ocupa 59,4 GB en total; hay que prever espacio en disco.
+- Licencia Apache 2.0 declarada en el repositorio, pero no se documentan permisos ni restricciones especificas derivadas del fine-tune de origen; en produccion conviene revisar la cadena de licencias de todos los repositorios implicados.
+- No hay informacion sobre idiomas soportados ni sobre sesgos conocidos en la informacion disponible.
+- El autor indica que fue un ejercicio hecho en un portatil solo con CPU; no hay pruebas de rendimiento en GPU ni de despliegue a escala.
+- La unica referencia web devuelta por la busqueda (una pregunta de Stack Overflow de 2011 sobre caracteres arabigos en URLs) no es pertinente para esta ficha.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mymadhavyadav07/Qwen4-35B-A3B-Fable-5-Coding-Distilled-abliterated-GGUF
-- Pesos en precisión completa: https://huggingface.co/mymadhavyadav07/Qwen4-35B-A3B-Fable-5-Coding-Distilled-abliterated
-- Repositorio fuente del fine-tune: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
-- Tabla de engram (archivo externo): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Pesos a precision completa: https://huggingface.co/mymadhavyadav07/Qwen4-35B-A3B-Fable-5-Coding-Distilled-abliterated
+- Fine-tune de origen sin abliterar: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
+- Tabla engrama Q8_0: https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-PLE-Q8_0-GGUF
+- Tabla engrama IQ4_NL de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper de referencia sobre abliteración: Arditi et al., 2024, "Refusal in Language Models Is Mediated by a Single Direction" (no se proporciona URL en la información disponible)
+- Referencia del metodo de abliteracion: Arditi et al., 2024, "Refusal in Language Models Is Mediated by a Single Direction" (enlace a paper no disponible en la informacion proporcionada)

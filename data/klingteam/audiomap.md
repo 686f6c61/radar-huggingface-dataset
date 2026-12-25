@@ -2,83 +2,95 @@
 
 ## Resumen
 
-AudioMap es un repositorio publicado en Hugging Face por la organizacion KlingTeam bajo licencia Apache 2.0. La model card asociada no contiene descripcion tecnica, documentacion de arquitectura ni instrucciones de uso: unicamente la declaracion de licencia. Por el nombre del repositorio cabe inferir que se trata de un proyecto relacionado con audio y mapas o representaciones de audio, pero no hay informacion que permita confirmar su naturaleza, su proposito ni su funcionamiento.
+AudioMap es un modelo de audio-captioning denso con conciencia temporal (time-aware dense audio captioning, TDAC) desarrollado por KlingTeam. Se construye mediante fine-tuning de Qwen2.5-Omni en sus variantes de 3B y 7B parámetros, y su objetivo es generar descripciones detalladas de audio con marcas de tiempo precisas para cada evento acústico. El problema que aborda es la dificultad de los métodos supervisados clásicos para producir simultáneamente descripciones densas (múltiples atributos por evento) y alineación temporal fiable.
 
-En el momento de la consulta el repositorio registra 0 descargas y 0 likes, con fecha de creacion y ultima actualizacion identicas (22 de diciembre de 2026), lo que sugiere un lanzamiento sin actividad publica posterior. No se declara pipeline, ni idiomas soportados, ni pesos, ni resultados de evaluacion.
+La contribución técnica principal es un marco de aprendizaje por refuerzo (RL) que sustituye las recompensas clásicas por un paradigma unificado de cloze-and-choice, combinado con una Evidence Sufficiency Reward (ESR) jerárquica y una Event-Conditioned Temporal Reward (ECTR) basada en IoU temporal. Además, los autores publican AudioMapCap-50K, un conjunto de datos con 49.924 anotaciones temporales sobre 39.940 clips de audio y 9.984 vídeos.
 
-Dado que no existe documentacion tecnica verificable, esta ficha recoge la informacion disponible y marca explicitamente como "no disponible" todos los datos que el autor no ha publicado. Cualquier uso en produccion requeriria contactar con el equipo responsable o inspeccionar directamente los archivos del repositorio.
+El modelo es relevante en diciembre de 2026 tras su aceptación en AAAI 2027 y la publicación del preprint arXiv 2608.09559. Ambos pesos (3B y 7B) se distribuyen bajo licencia Apache 2.0, con decodificación multimodal audio/vídeo, y el repositorio ocupa 27,5 GB en safetensors.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura |
+| Parámetros totales | 3B (AudioMap-3B) y 7B (AudioMap-7B) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo de audio, una representacion o un componente auxiliar. Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
+AudioMap es un fine-tuning de Qwen2.5-Omni-3B y Qwen2.5-Omni-7B, modelos multimodales con torre de audio, torre de visión y un nexo de fusión con backbone de lenguaje. Sobre ese backbone se aplica un entrenamiento por refuerzo específico para TDAC. El método introduce dos recompensas: la Evidence Sufficiency Reward (ESR) aplica una puntuación jerárquica asimétrica para favorecer la precisión fina y la riqueza descriptiva en varios ejes acústicos; la Event-Conditioned Temporal Reward (ECTR) vincula de forma estructural timestamps y semántica del evento mediante IoU temporal. Un aspecto distintivo es la estrategia de currículum dual que facilita la convergencia del RL sobre captions de forma libre, donde las expresiones temporales son variables.
 
-La unica informacion tecnica disponible es la licencia Apache 2.0, que permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. No hay documentacion de innovaciones tecnicas, mecanismos de atencion, decodificacion especulativa ni detalles de inferencia.
+El entrenamiento combina audio y fotogramas de vídeo como contexto opcional. La base del dataset es AudioMapCap-44K (44K captions anotados en el artículo) y su versión ampliada liberada como AudioMapCap-50K, con 49.924 anotaciones temporales sobre 39.940 clips de audio y 9.984 vídeos. Los datos de entrenamiento permiten describir eventos solapados, transiciones musicales, efectos sonoros instantáneos y voces superpuestas con rangos de tiempo concretos. No se han publicado detalles sobre número total de tokens de entrenamiento ni sobre el uso de RLHF/DPO adicional.
 
 ## Capacidades
 
-- No se ha documentado ninguna capacidad concreta del modelo.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingue.
-- No consta ninguna capacidad especial (modo de razonamiento, audio, vision u otras).
-- El nombre del repositorio sugiere una relacion con audio, pero no hay evidencia documentada que lo confirme.
+- Generación de descripciones densas de audio con marcas de tiempo `[mm:ss - mm:ss]` asociadas a cada evento.
+- Reconocimiento de múltiples atributos acústicos por evento: voz, música, efectos de sonido, ambiente y eventos solapados.
+- Condicionamiento multimodal: acepta fotogramas de vídeo como contexto para desambiguar la descripción.
+- Distinción de eventos solapados y sucesivos, con alineación temporal (temporal grounding).
+- Detección de cortes instantáneos, transiciones musicales y cambios abruptos.
+- Generación en inglés en los ejemplos publicados (contenido de voz transcrito en otros idiomas como el chino).
+- No se documenta soporte de tool calling, agentes ni modo thinking.
 
 ## Casos de uso
 
-- Evaluacion de la idoneidad del repositorio: antes de plantear cualquier uso, un desarrollador deberia inspeccionar los archivos publicados en Hugging Face para determinar si contienen pesos, codigo o solo documentacion. No es posible recomendar escenarios concretos sin esa verificacion.
-- Integracion en pipelines de audio: si el repositorio contiene un modelo de audio, podria emplearse en tareas de procesamiento o representacion de senal, pero no hay documentacion que describa la interfaz de entrada y salida.
-- Uso como componente en proyectos de investigacion: la licencia Apache 2.0 facilita su incorporacion en trabajos academicos y comerciales, siempre que se respete la atribucion.
-- Auditoria de licencias: el repositorio puede servir como referencia para equipos que necesiten verificar los terminos de uso de componentes publicados por KlingTeam.
-- Base para solicitar informacion al autor: los datos de contacto y la pagina del repositorio permiten abrir una incidencia para obtener documentacion tecnica.
-- Prototipado condicionado a inspeccion previa: solo tras confirmar el contenido del repositorio tendria sentido plantear un caso de uso concreto; en su estado actual no es posible garantizar ningun escenario de produccion.
+- Indexación de archivos de audio y vídeo: para generar transcripciones descriptivas con timestamps que permitan búsqueda semántica y navegación por eventos en archivos largos.
+- Accesibilidad audiovisual: para producir descripciones detalladas con marcas temporales que alimenten pistas de audiodescripción para personas con discapacidad auditiva.
+- Etiquetado automático para entrenamiento de modelos de audio: para construir datasets anotados temporalmente sin intervención manual, aprovechando la precisión del grounding temporal.
+- Análisis de contenido audiovisual para moderación: para detectar eventos acústicos concretos (voces superpuestas, sonidos de alarma, impactos) en clips de vídeo y discriminar su localización temporal.
+- Monitorización de medios de radiodifusión: para generar informes automáticos de eventos (transiciones musicales, cortes publicitarios, locuciones) con marcas de tiempo verificables.
+- Investigación en audio-captioning: como referencia SOTA open source para comparar métricas de descriptividad y precisión temporal frente a otros sistemas TDAC.
+- Preparación de datos para anotación semiautomática: combinando la salida densa de AudioMap con revisión humana en pipelines de anotación de corpus.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados numéricos de benchmarks en la información disponible. El artículo afirma alcanzar rendimiento SOTA entre modelos open source y resultados competitivos o superiores a modelos propietarios en los benchmarks evaluados, pero la ficha no dispone de las cifras concretas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el tamano del modelo ni el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el repositorio incluya pesos en formatos compatibles con estos motores.
-- Latencia y throughput estimados: no disponible.
+- AudioMap-7B: VRAM estimada de 16 GB o más en fp16 solo para los pesos; con contexto y caché activación puede requerir 20-24 GB.
+- AudioMap-3B: VRAM estimada de 8-10 GB en fp16, aproximadamente 6-8 GB con cuantización 8-bit.
+- GPU servidor recomendadas: A100 40/80 GB, H100 80 GB, L40S.
+- En GPU de consumo: AudioMap-3B cabe en una RTX 3090/4090 con margen; AudioMap-7B cabe en RTX 4090 (24 GB) si se usan cuantizaciones o procesamiento por lotes reducido.
+- Despliegue: la model card menciona explícitamente vLLM sobre dos GPU (índices 0 y 1) para los ejemplos de inferencia. No se documenta soporte para llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles.
+- Repositorio total: 27,5 GB (incluye pesos de 3B y 7B y el archivo de anotaciones).
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables de forma rigurosa.
+| Modelo | Tamaño | Contexto | Enfoque | Licencia | Estado |
+|---|---|---|---|---|---|
+| AudioMap-7B | 7B | no disponible | TDAC con RL | Apache 2.0 | disponible |
+| AudioMap-3B | 3B | no disponible | TDAC con RL | Apache 2.0 | disponible |
+| Qwen2.5-Omni-7B | 7B | no disponible | Modelo base multimodal | Apache 2.0 (según el repo base) | disponible |
+| Qwen2.5-Omni-3B | 3B | no disponible | Modelo base multimodal | Apache 2.0 (según el repo base) | disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AudioMap (KlingTeam) | no disponible | no disponible | Apache 2.0 | Repositorio en Hugging Face sin documentacion |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+Los modelos comparables como sistemas TDAC específicos no están disponibles en la información proporcionada. La comparativa más relevante es frente a los propios modelos base, que no ofrecen la especialización temporal de AudioMap.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de la arquitectura, los datos de entrenamiento ni el uso previsto, lo que impide evaluar sesgos y riesgos.
-- Riesgo de alucinacion: no evaluable sin documentacion ni pesos.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero exige conservar el aviso de copyright y la declaracion de cambios, y no ofrece garantia alguna.
-- Repositorio sin actividad: 0 descargas y 0 likes en la fecha de consulta; no hay evidencia de mantenimiento ni de soporte por parte del autor.
-- No se debe asumir que el repositorio contenga pesos utilizables: podria tratarse de documentacion, codigo o un proyecto en estado inicial.
-- Para produccion seria imprescindible obtener del autor una descripcion tecnica completa, una evaluacion de calidad y una politica de soporte.
+- Los benchmarks numéricos no están publicados en la información disponible; las afirmaciones de SOTA y competitividad con modelos propietarios provienen del abstract del artículo y requieren verificación.
+- No se especifican idiomas soportados ni la cobertura lingüística del entrenamiento; los ejemplos muestran inglés y voz en chino, pero no hay documentación formal.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Omni debe cumplir sus propias condiciones según la variante.
+- Riesgo de alucinación en la generación de timestamps para segmentos ambiguos o con audio de baja relación señal-ruido.
+- Restricciones de contexto no documentadas; el manejo de clips largos podría requerir segmentación previa.
+- El paradigma RL cloze-and-choice y las recompensas ESR/ECTR son específicos de este modelo y no están empaquetados como librería pública.
+- No consta (a la fecha del repositorio) un espacio de demo ni datos de descargas (0 descargas, 1 like), lo que indica madurez temprana de publicación.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/KlingTeam/AudioMap
-- Perfil del autor en Hugging Face: https://huggingface.co/KlingTeam
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Página del proyecto: https://ryysayhi.github.io/AudioMap/
+- Artículo en arXiv: https://arxiv.org/abs/2608.09559
+- Versión PDF del artículo: https://arxiv.org/pdf/2608.09559
+- Directorio de pesos: https://huggingface.co/KlingTeam/AudioMap/tree/main
+- Dataset AudioMapCap-50K: https://huggingface.co/KlingTeam/AudioMap/blob/main/AudioMapCap_50k_captioning.jsonl
+- Pesos AudioMap-7B: https://huggingface.co/KlingTeam/AudioMap/tree/main/Audiomap-7B
+- Pesos AudioMap-3B: https://huggingface.co/KlingTeam/AudioMap/tree/main/Audiomap-3B
+- Modelo base 7B: https://huggingface.co/Qwen/Qwen2.5-Omni-7B
+- Modelo base 3B: https://huggingface.co/Qwen/Qwen2.5-Omni-3B

@@ -5,7 +5,7 @@
   "author": "syed-waleed-ahmed",
   "url": "https://huggingface.co/syed-waleed-ahmed/fastapi-assistant-gguf",
   "created_at": "2026-11-13T19:07:43.000Z",
-  "updated_at": "2026-11-14T19:06:48.000Z",
+  "updated_at": "2026-12-24T19:51:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 246,
+  "downloads_30d": 427,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

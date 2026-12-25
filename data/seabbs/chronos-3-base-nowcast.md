@@ -1,83 +1,92 @@
 # seabbs/chronos-3-base-nowcast
 
 ## Resumen
+`seabbs/chronos-3-base-nowcast` es un adaptador LoRA sobre el modelo de series temporales `amazon/chronos-3-base` (Chronos-3, de Amazon), desarrollado por Sam Abbott y colaboradores (Charlotte Holt, Nina Schmid, Samuel P. C. Brand). Su objetivo es el nowcasting y la prediccion a corto plazo de casos de enfermedades infecciosas a partir de triangulos de notificacion: conteos por fecha de evento y fecha de informe, con retrasos de notificacion.
 
-`seabbs/chronos-3-base-nowcast` es un modelo publicado en Hugging Face por el usuario seabbs bajo licencia Apache 2.0. El nombre sugiere que se trata de una variante del modelo de series temporales Chronos-3 en su version base, orientada a tareas de nowcasting (estimacion del estado presente de una serie temporal cuando los datos mas recientes aun no estan disponibles o son incompletos). La model card publicada no contiene descripcion tecnica, documentacion de arquitectura ni detalles de entrenamiento.
+El problema que resuelve es que los conteos mas recientes de un brote casi siempre estan subestimados porque los informes tardan en llegar. El adaptador, dado un triangulo de notificacion, estima mediante cuantiles cual sera el conteo una vez estabilizada la notificacion (nowcast) y hacia donde evoluciona (forecast), sin necesidad de configurar un modelo estadistico especifico. Se ha entrenado exclusivamente sobre brotes simulados con modelos epidemiologicos establecidos.
 
-El repositorio presenta cero descargas y cero likes en el momento de la consulta, y la model card se limita a la declaracion de licencia. No hay informacion sobre parametros, contexto, idiomas, datos de entrenamiento ni resultados de evaluacion. Por tanto, esta ficha recoge los datos verificables disponibles (identificador, autor, licencia, fechas y URL) y marca explicitamente como no disponible todo aquello que el autor no ha documentado.
-
-A pesar de la ausencia de documentacion, el modelo resulta relevante para quienes trabajan con prediccion de series temporales y nowcasting, ya que la familia Chronos es conocida en el ecosistema open source por aplicar modelos de lenguaje de tipo transformer a la modelizacion de series temporales mediante tokenizacion de valores. Cualquier evaluacion practica de esta variante concreta requerira inspeccionar los pesos del repositorio.
+Es relevante porque aplica un modelo fundacional de series temporales a un dominio aplicado de salud publica con un ajuste muy ligero (LoRA de rango 8), y porque su uso requiere una libreria especifica (`nowcastfoundation`) que aplica sesgos de atencion aprendidos entre series relacionadas. Es un modelo de investigacion, con evaluacion en curso y sin puntuacion todavia sobre datos reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere familia Chronos, no confirmado en la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no se especifica safetensors, GGUF ni otro) |
+| Arquitectura | Modelo base Chronos-3 (serie temporal, attention de grupo entre series relacionadas); adaptador LoRA sobre el base |
+| Parametros totales | No disponible (depende del base `amazon/chronos-3-base`; el adaptador añade LoRA de rango 8, alpha 16) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo numerico de series temporales) |
+| Licencia | Apache-2.0 (codigo de entrenamiento bajo MIT) |
+| Formato de pesos | safetensors (via PEFT) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA (rank 8, alpha 16) sobre `amazon/chronos-3-base` en la revision `82143e8cca0640097599f53020829e66423e1f20`. Ademas de los pesos LoRA, entrena `series_bias`: sesgos aprendidos sobre la atencion de grupo de Chronos-3 entre series relacionadas (conteo y series de lag de un mismo lugar en ambas direcciones, hijo a padre y padre a hijo), un conjunto por capa del encoder, compartido entre las cabezas y añadido a la mascara de grupo. Estos sesgos solo los aplica el paquete `nowcastfoundation`; usar PEFT por si solo los descarta con una advertencia y produce predicciones incorrectas.
 
-La model card no documenta la arquitectura del modelo. Por el identificador `chronos-3-base-nowcast` cabe inferir que se trata de una variante de la familia Chronos orientada a series temporales y a tareas de nowcasting, pero no hay confirmacion en el repositorio sobre si emplea un transformer encoder-decoder, un decoder autoregresivo, tokenizacion de valores escalares o cualquier otra tecnica. Tampoco se indica si es un modelo base o si ha pasado por fases de ajuste fino o RLHF/DPO.
-
-No hay informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, la resolucion temporal de las series empleadas ni la ventana de contexto. Tampoco se describen innovaciones tecnicas como decodificacion especulativa, atencion lineal o mecanismos de cuantizacion. Todo lo relacionado con arquitectura y entrenamiento debe considerarse no disponible hasta que el autor publique documentacion adicional.
+El entrenamiento se realizo sobre el dataset `seabbs/simulated-outbreak-reporting`, que contiene brotes simulados con modelos epidemiologicos establecidos. No se especifica en la informacion disponible el numero de tokens, la composicion exacta del dataset ni si hubo RLHF/DPO (en el contexto de un modelo de series temporales no aplica de forma directa). El horizonte de entrenamiento corresponde al conteo tras el retraso de notificacion del 98% desde la fecha de referencia.
 
 ## Capacidades
-
-- Generacion de predicciones sobre series temporales: presumiblemente, dada la nomenclatura, aunque no esta confirmado en la model card.
-- Nowcasting: el identificador indica que el modelo esta orientado a estimar valores presentes o muy recientes de una serie, pero no se documentan protocolos de uso ni entradas/salidas esperadas.
-- Generacion de texto, codigo, matematicas, vision o audio: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modos especiales (thinking mode, vision, audio): no disponible.
+- Nowcasting de conteos por fecha de evento a partir de triangulos de notificacion (conteos por fecha de referencia y fecha de informe).
+- Prediccion a corto plazo (forecast) con cuantiles configurables (por ejemplo 0.1, 0.5, 0.9).
+- Manejo de retrasos de notificacion de 0 a varios dias/semanas segun el triangulo.
+- Soporte de multiples lugares o series relacionadas mediante los sesgos de atencion entre series.
+- Entrada en formato de triangulo (`pandas.DataFrame` indexado por fechas de referencia) con celdas `NaN` para datos no reportados todavia.
+- Ejecucion en CPU por defecto; soporte opcional de `cuda` o `mps` mediante parametro `device` o variable de entorno `DEVICE`.
+- Compatible con Hugging Face Inference Endpoints (incluye `handler.py`).
 
 ## Casos de uso
-
-- Nowcasting de indicadores economicos: si el modelo confirma su orientacion a series temporales, podria emplearse para estimar el valor presente de indicadores macroeconomicos (PIB, inflacion, empleo) antes de que se publiquen los datos oficiales, aprovechando series de mayor frecuencia como proxy.
-- Prediccion de demanda energetica: integracion en pipelines de prevision a corto plazo para ajustar la generacion electrica en funcion de series historicas de consumo y variables exogenas, siempre que se valide el formato de entrada del modelo.
-- Monitorizacion de sensores industriales: deteccion temprana de desviaciones en series de telemetria (temperatura, presion, vibracion) mediante predicciones a horizonte corto que permitan anticipar fallos.
-- Prevision de afluencia o trafico: estimacion del estado actual de flujos de trafico o afluencia de personas cuando los datos mas recientes presentan retraso, como apoyo a sistemas de gestion urbana.
-- Analisis financiero de alta frecuencia: nowcasting de variables de mercado con retrasos de publicacion, util para modelos de riesgo o alertas tempranas, sujeto a validacion exhaustiva por el riesgo de alucinacion en series.
-- Investigacion academica en series temporales: uso como punto de partida para reproducir o comparar metodos de nowcasting de la familia Chronos, siempre que el autor publique la configuracion y los datos de evaluacion.
+- Vigilancia de brotes en curso: dado un triangulo de notificacion semanal o diario de un pais o region, el modelo estima los conteos recientes corrigiendo los retrasos de informe, lo que permite a los equipos de salud publica disponer de cifras mas realistas sin modelos estadisticos a medida.
+- Comparacion de curvas epidemicas entre localidades: con multiples series relacionadas (lugares), los sesgos de atencion entre series permiten al modelo compartir informacion entre zonas, util para estimar conteos en zonas con notificacion escasa.
+- Apoyo a decisiones de respuesta rapida: los cuantiles (0.1, 0.5, 0.9) permiten cuantificar incertidumbre en las estimaciones recientes y priorizar recursos con margenes de seguridad.
+- Integracion en pipelines de vigilancia automatizada: la API `chronos_ft.forecast_triangle` acepta un DataFrame y devuelve cuantiles por fecha y horizonte, lo que facilita su inclusion en flujos de datos periodicos.
+- Experimentacion metodologica en nowcasting: sirve como referencia o linea base ajustada en estudios que comparan modelos fundacionales de series temporales frente a modelos estadisticos especificos de retrasos de notificacion.
+- Demostracion docente o de investigacion: el Space y el video asociados permiten ilustrar el efecto de los retrasos de notificacion y del ajuste en un modelo base.
 
 ## Benchmarks y rendimiento
+La evaluacion esta en curso. Segun los primeros controles publicados por el autor:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Perdida cuantil ponderada (brotes simulados no vistos en entrenamiento, menor es mejor) | 0,89 (modelo ajustado) frente a 1,87 (Chronos-3 base sin ajustar) |
+| Datos reales | No puntuado todavia |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; esos benchmarks no aplican a un modelo de series temporales.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, etc.): no disponible; no se especifica el formato de pesos ni si existe soporte en alguna de estas herramientas.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada (depende del tamaño del modelo base `amazon/chronos-3-base`).
+- GPU recomendadas: no disponible. El modelo puede ejecutarse en CPU por defecto; se puede seleccionar `cuda` o `mps` mediante `device` o la variable de entorno `DEVICE`.
+- Cabida en GPU de consumo: no confirmado; al ser un adaptador sobre el base, la memoria dependera del base.
+- Opciones de despliegue: `nowcastfoundation` (requerido) con `chronos-forecasting==3.0.0`, `peft>=0.17` y `torch>=2.7`; Hugging Face Inference Endpoints (incluye `handler.py`, aunque segun el autor solo se ha probado en su propia maquina, no todavia en un endpoint). No indicado para vLLM, Ollama, llama.cpp o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
+Se compara con el modelo base sobre el que se ajusta:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| seabbs/chronos-3-base-nowcast | no disponible | no disponible | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| Chronos (familia original de Amazon) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
-| Alternativas de nowcasting de series temporales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Relacion | Perdida cuantil ponderada (simulados no vistos) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `seabbs/chronos-3-base-nowcast` | Adaptador LoRA sobre Chronos-3 base | 0,89 | Apache-2.0 | Hugging Face Hub + `nowcastfoundation` |
+| `amazon/chronos-3-base` (sin ajustar) | Modelo base | 1,87 | Apache-2.0 | Hugging Face Hub + `chronos-forecasting` |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con modelos de la misma categoria.
+Otros modelos comparables de nowcasting epidemiologico (por ejemplo especificos de retrasos de notificacion) no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion: la model card no describe arquitectura, datos de entrenamiento, formato de entrada ni protocolo de evaluacion, lo que impide un uso responsable en produccion sin inspeccion previa del repositorio.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluado; en modelos de series temporales, la generacion de valores fuera de rango o inconsistentes con la serie historica es un riesgo que debe validarse.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; no obstante, al no existir documentacion tecnica, la idoneidad para produccion no esta respaldada por el autor.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que sugiere que el modelo no ha sido validado por la comunidad.
-- Fecha de creacion y actualizacion simultaneas (2026-12-22), sin historial de versiones visible.
+- Entrenado exclusivamente con brotes simulados; la notificacion real puede diferir de lo que produce el simulador.
+- No puntuado todavia con datos reales; las cifras de rendimiento son comprobaciones tempranas.
+- Las predicciones mas alla del horizonte de entrenamiento y las entradas fuera del formato esperado quedan fuera de alcance.
+- No sustituye el juicio epidemiologico en decisiones de salud publica.
+- Es imprescindible usar el paquete `nowcastfoundation`; con PEFT solo se descartan los sesgos de atencion aprendidos (con advertencia) y las predicciones resultan incorrectas.
+- El despliegue en Inference Endpoints no se ha validado todavia en un endpoint (solo en maquina local).
+- Restricciones de licencia: el adaptador es Apache-2.0, igual que el base; el codigo de entrenamiento es MIT. No se recogen restricciones adicionales en la informacion proporcionada.
+- Sesgos conocidos y riesgos de alucinacion especificos: no disponibles (modelo numerico de series temporales, no generativo de texto).
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/seabbs/chronos-3-base-nowcast
+- Modelo en Hugging Face: https://huggingface.co/seabbs/chronos-3-base-nowcast
+- Modelo base: https://huggingface.co/amazon/chronos-3-base
+- Demo (Space): https://huggingface.co/spaces/seabbs/chronos-3-nowcast
+- Video de demostracion: https://samabbott.co.uk/bdbv-hub-modelling/demo/
+- Repositorio de codigo: https://github.com/seabbs/bdbv-hub-modelling
+- Paquete `nowcastfoundation`: https://github.com/seabbs/bdbv-hub-modelling#subdirectory=packages/nowcastfoundation
+- Metodologia: https://samabbott.co.uk/bdbv-hub-modelling/methods/finetuned-chronos/
+- Borrador del paper: https://samabbott.co.uk/bdbv-hub-modelling/paper/
+- Dataset de simulacion: https://huggingface.co/datasets/seabbs/simulated-outbreak-reporting
+- Zenodo (software): https://doi.org/10.5281/zenodo.23942616

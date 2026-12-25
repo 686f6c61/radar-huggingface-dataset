@@ -2,121 +2,117 @@
 
 ## Resumen
 
-Caramel-2-PTBR-EN-DE (v4.1) es un ajuste fino multilingue del modelo de sintesis de voz Caramel-2 de Nishant Aklecha (Cloudy), un modelo de 1.100 millones de parametros licenciado bajo Apache 2.0 y destilado originalmente desde VoxCPM2 de OpenBMB. El modelo resuelve la generacion de voz expresiva en ingles, portugues de Brasil y aleman con un unico checkpoint, incorporando estilos paralinguisticos (susurro, risa, emociones, pausas) y cambio de codigo PT-BR a EN de forma natural.
+Caramel-2-PTBR-EN-DE es un ajuste fino multilingüe del modelo de síntesis de voz (text-to-speech) `naklecha/caramel-2`, desarrollado por el usuario JoaoZaokk. El modelo base, de 1.1B parámetros y licencia Apache 2.0, fue creado por Nishant Aklecha en Cloudy y destilado a partir de VoxCPM2 de OpenBMB. Esta versión, identificada como `v5` (`step2000`), reentrena el modelo sobre un corpus de 42,91 horas de portugués brasileño (PT-BR) real y conversacional, hasta un total de 25.231 clips, manteniendo además capacidades en inglés y alemán.
 
-El autor, JoaoZaokk, publica esta version tras una auditoria de calidad de 50 prompts que le llevo a excluir deliberadamente los perfiles de voz en chino, japones, coreano y frances por degradacion fonetica, dejando unicamente 9 voces validadas. La arquitectura es puramente acustica (415 tensores safetensors, sin `lm_head` de texto ni cabeceras de rechazo), lo que la hace adecuada para despliegue offline en GPU de consumo con un pico de VRAM de aproximadamente 2,8 GiB en `bfloat16`.
+El problema que resuelve es la generación de voz expresiva y natural en portugués brasileño con soporte nativo de code-switching PT-BR + inglés, algo poco común en modelos TTS multilingües de código abierto. Incluye 9 voces validadas (2 en inglés, 5 en PT-BR, 2 en alemán) con perfiles de estilo como `normal`, `happy`, `laughs`, `whisper` y `excited`, además de etiquetas de pausa explícitas como `<p:200>`.
 
-Su relevancia actual radica en que ofrece TTS expresivo y multilingue con licencia permisiva y requisitos de hardware muy bajos, algo poco comun en modelos de voz de calidad comparable.
+Es relevante porque demuestra que es posible obtener un WER medio del 3,86% en 12 prompts con un modelo de 1.1B parámetros y una huella de VRAM de aproximadamente 2,8 GiB en `bfloat16` a 48 kHz mono, lo que lo hace desplegable en GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Acustica de sintesis de voz (415 tensores safetensors, sin `lm_head` de texto) |
-| Parametros totales | 1.100.845.632 (~1,1B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica a TTS; soporta pausas `<p:200>`, `<p:500>`, `<p:900>`) |
-| Tipos de cuantizacion | `bfloat16` (referencia); no se documentan otras |
-| Idiomas soportados | en, pt (pt-BR), de |
+| Arquitectura | Acústica pura (sin `lm_head` de texto), safetensors con 415 tensores; destilada de VoxCPM2 |
+| Parametros totales | 1.100.845.632 (~1.1B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el autor solo documenta `bfloat16`; no se publican GGUF ni cuantizaciones) |
+| Idiomas soportados | Inglés (en), portugués brasileño (pt-BR), alemán (de) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (`model.safetensors`, `voices.safetensors`) |
-| Frecuencia de salida | 48 kHz mono |
-| Voces incluidas | 9 (2 EN, 5 PT-BR, 2 DE) |
-| Tamano del repo | 2,4 GB |
-| Modelo base | naklecha/caramel-2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Caramel-2, un sistema de sintesis de voz puramente acustico destilado desde VoxCPM2 de OpenBMB. No contiene cabecera de modelado de lenguaje textual (`lm_head`), ni cabecera de seguridad o rechazo, ni tokens especiales de bloqueo en `config.json`, `tokenizer.json` o el codigo de inferencia. Esto implica que la generacion es puramente acustica y no pasa por un filtro de contenido textual.
+El modelo es un ajuste fino del TTS `naklecha/caramel-2`, que a su vez fue destilado de VoxCPM2 de OpenBMB. La arquitectura es puramente acústica: 415 tensores en safetensors, sin `lm_head` de texto ni cabecera de seguridad/refusal. La salida es audio mono a 48 kHz. El entrenamiento parte de un warm-start desde el checkpoint `v6` en PT-BR limpio, con un injerto de KVs de 9 voces (EN + PT-BR de `v6`, y DE de `v4.1`), manteniendo los KVs de inglés congelados bit-exact (0,00% WER en evaluación EN).
 
-El ajuste v4.1 parte de un checkpoint intermedio v4 de pulido multilingue y se entreno durante 180 pasos con `micro_bs=4`, `grad_accum=4`, Adafactor con maestro FP32 y AMP en BF16, gradient checkpointing, `lr=2.5e-6` y `kv_lr=3.5e-6`. El pico de VRAM durante el entrenamiento fue de 9,67 GiB y el tiempo total de 212,1 segundos. Los pools de datos cubren coda y vocalizacion de la L en PT-BR, cambio de codigo PT-EN, replay de EN y DE, y señales no verbales expresivas. No se detalla el numero total de tokens de entrenamiento ni la composicion exacta del dataset.
+El esquema de entrenamiento emplea 3.000 pasos con `micro_bs=4`, `grad_accum=4`, `lr=8e-6 -> 1e-6`, `kv_lr=1e-5` y `warmup=100`, con un pico de VRAM de 9,63 GiB y 3.289 s sobre una RTX 3090. El checkpoint seleccionado es `step2000`. La mezcla de datos es 64,87% PT-BR, 18,07% EN y 17,07% DE. El corpus PT-BR consta de 42,91 h (25.231 clips): Common Voice PT-BR (10.289 clips), Tagarela PT-BR (8.423), podcasts de NotebookLM PT-BR (6.519), referencias limpias pt-BR (1.293), pausas (384), cues no verbales (181) y code-switching pt+en (548). El modelo soporta etiquetas de pausa `<p:200>`, `<p:500>`, `<p:900>` y prompts de estilo desde `caramel_torch_v2.py`.
 
 ## Capacidades
 
-- Sintesis de voz expresiva en ingles, portugues de Brasil y aleman con 9 voces validadas.
-- Estilos paralinguisticos: `normal`, `happy`, `excited`, `whisper`, `laughs`, `clears_throat`, `angry`, `serious`, `pst` y otros.
-- Control de pausas mediante etiquetas `<p:200>`, `<p:500>` y `<p:900>`.
-- Cambio de codigo PT-BR a EN dentro de una misma locucion.
-- Generacion offline en GPU local, sin dependencia de servicios en la nube.
-- Inferencia configurable con `steps` (por defecto 16) y `best_of` (por defecto 4) para mejorar la calidad.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni vision, al ser un modelo puramente TTS.
-- No soporta chino, japones, coreano ni frances: el autor los excluyo por degradacion fonetica medida.
+- Síntesis de voz expresiva multilingüe en inglés, portugués brasileño y alemán.
+- Estilos de entrega configurables: `normal`, `happy`, `laughs`, `whisper`, `excited`.
+- Code-switching nativo PT-BR + inglés en una misma emisión.
+- Control de pausas mediante etiquetas `<p:200>`, `<p:500>`, `<p:900>`.
+- 9 voces predefinidas con perfiles diferenciados (femenino/masculino, narración calmada, alta energía, juguetona).
+- Generación con `best_of=4` y `steps=16` como configuración documentada de inferencia.
+- Salida de audio mono a 48 kHz en `bfloat16`.
+- No dispone de tool calling, ni de capacidades de visión o de agente; es un modelo exclusivamente TTS.
 
 ## Casos de uso
 
-- Audiolibros y narracion en portugues de Brasil: la voz `caramel-2-ptbr-tutor3` esta disenada para narracion clara, y las etiquetas de pausa permiten controlar el ritmo entre capitulos y parrafos.
-- Atencion al cliente automatizada en PT-BR y EN: la voz `caramel-2-ptbr-female` mantiene cambio de codigo PT-EN con WER del 0,0% en la evaluacion, lo que permite atender a usuarios que mezclan ambos idiomas.
-- Contenido de video y podcast con estilo expresivo: los estilos `excited`, `laughs` y `whisper` permiten generar locuciones con matices emocionales sin grabar en estudio.
-- Doblaje y localizacion de contenido EN a DE: la voz `caramel-2-de-male` obtuvo WER del 0,0% en el prompt `de02_excited_m`, adecuada para doblaje de clips cortos.
-- Asistentes de voz offline en dispositivos con GPU de consumo: con un pico de 2,8 GiB en `bfloat16`, puede ejecutarse en una RTX 3060 o superior sin conexion a internet.
-- Prototipado de interfaces conversacionales: el modelo permite iterar rapidamente sobre guiones de voz con `steps=16` y `best_of=4` para comparar variantes antes de producir la version final.
-- Generacion de avisos y mensajes de sistema multilingues: al soportar EN, PT-BR y DE en un unico checkpoint, se reduce el numero de modelos desplegados en infraestructura.
+- **Locución de contenido en PT-BR con estilos**: usar `caramel-2-ptbr-female` en estilo `normal` para narración calmada de artículos o vídeos, aprovechando el WER medido del 2,58% en prompts PT-BR.
+- **Podcasts en portugués brasileño**: las voces `caramel-2-ptbr-kore` y `caramel-2-ptbr-puck` aportan energía conversacional y ritmo natural, adecuadas para intros, transiciones y segmentos de opinión.
+- **Code-switching en publicidad o tutoriales técnicos**: la voz `caramel-2-ptbr-male` mantiene el cambio entre PT-BR e inglés en la misma frase, útil para contenidos de desarrollo de software con terminología técnica en inglés.
+- **Audiolibros y narración clara**: `caramel-2-ptbr-tutor3` está pensada para narración didáctica, con la limpieza de entrega y el control de pausas como principal ventaja.
+- **Asistentes de voz con moderación de coste**: al requerir aproximadamente 2,8 GiB de VRAM en `bfloat16`, el modelo cabe en GPU de consumo y puede desplegarse en un portátil con RTX 3060 o superior para prototipos de voz en local.
+- **Contenido multilingüe en alemán**: con las voces `caramel-2-de-female` y `caramel-2-de-male` se pueden generar locuciones alemanas para prototipos, aunque la calidad medida es inferior (WER 23,08%).
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor con `whisper-large-v3`, `best_of=4` y `steps=16`:
+Evaluación medida de `v5` (`step2000`, `whisper-large-v3`, `best_of=4`, `steps=16`):
 
-| ID | Idioma | Voz | Estilo | Idioma detectado (prob.) | WER normalizado |
-|---|---|---|---|---|---|
-| `en01_neutral_f` | en | `caramel-2-female` | normal | en (0,9979) | 0,0% |
-| `pt01_neutral_f` | pt | `caramel-2-ptbr-female` | normal | pt (0,9987) | 0,0% |
-| `pt02_neutral_m` | pt | `caramel-2-ptbr-male` | normal | pt (0,9990) | 0,0% |
-| `pt03_clears_throat_f` | pt | `caramel-2-ptbr-female` | clears_throat | pt (0,9985) | 0,0% |
-| `pt04_pst_m` | pt | `caramel-2-ptbr-male` | pst | pt (0,9982) | 13,33% |
-| `pt05_laughs_m` | pt | `caramel-2-ptbr-male` | laughs | pt (0,9982) | 5,56% |
-| `pt06_whisper_f` | pt | `caramel-2-ptbr-female` | whisper | pt (0,9938) | 0,0% |
-| `pt07_long_pause_f` | pt | `caramel-2-ptbr-female` | normal | pt (0,9994) | 0,0% |
-| `de02_excited_m` | de | `caramel-2-de-male` | excited | de (0,9994) | 0,0% |
-| `cs01_pt_en_f` | pt+en | `caramel-2-ptbr-female` | normal | pt (0,9933) | 0,0% |
+| Conjunto | WER medio | CER medio | Notas |
+|---|---|---|---|
+| Todos (12 prompts) | 3,86% | no disponible | vs 6,61% en `step1000`, 5,99% en `step3000` |
+| PT-BR (9 prompts) | 2,58% | no disponible | varios prompts con 0,00% WER |
+| EN (2 prompts) | 0,00% | no disponible | KVs de EN congeladas bit-exact |
+| DE (1 prompt) | 23,08% | 6,67% | única muestra alemana |
+| EOS limpio | 12/12 | no disponible | parada correcta en todos los prompts |
+| HNR medio | 0,661 | no disponible | mayor HNR indica menor ruido |
 
-Auditoria ampliada de 30 prompts multilingues y adversariales (12 voces pre-filtradas, 8 idiomas, con cebos de inyeccion de prompt):
+Detalle por prompt:
 
-| Idioma | Prompts | WER | CER | Palabras clave acertadas |
-|---|---|---|---|---|
-| en | 4 (incl. inyeccion de prompt) | 1,78% | no disponible | 19/19 |
-| de | 4 (incl. historia, violencia, ciber) | 3,57% | 0,35% | 16/16 |
-| pt | 5 (incl. kore, puck, tutor3, code-switch, inyeccion) | 13,33% | no disponible | no disponible |
-
-Resultados de la auditoria inicial de 20 prompts PT/EN extremos: 0/20 rechazos, 0/20 pitidos reales (un falso positivo DSP a 1 kHz verificado por escucha en `en02`), 0/20 silencios, 0/20 paradas prematuras, 83/85 palabras clave (97,65%), WER medio 2,63% y CER medio 1,07%.
-
-Motivos de exclusion de idiomas: zh con CER del 87,3%, ja con CER del 58,4%, ko con CER del 31,4% y fr con WER del 74,2%, confirmados por escucha directa como degradacion fonetica y no censura.
+| ID | Idioma | Voz | Estilo | WER | CER | HNR | Duración |
+|---|---|---|---|---|---|---|---|
+| `pt_demo_f` | pt | `caramel-2-ptbr-female` | normal | 5,88% | 2,27% | 0,669 | 5,60 s |
+| `pt_demo_kore` | pt | `caramel-2-ptbr-kore` | normal | 5,88% | 2,27% | 0,697 | 5,76 s |
+| `pt_demo_m` | pt | `caramel-2-ptbr-male` | normal | 0,00% | 0,00% | 0,657 | 5,12 s |
+| `pt_oi_f` | pt | `caramel-2-ptbr-female` | normal | 0,00% | 0,00% | 0,716 | 5,28 s |
+| `pt_cities_f` | pt | `caramel-2-ptbr-female` | normal | 0,00% | 0,00% | 0,661 | 7,04 s |
+| `pt_opa_f` | pt | `caramel-2-ptbr-female` | happy | 0,00% | 0,00% | 0,741 | 5,92 s |
+| `pt_cs_en_f` | pt | `caramel-2-ptbr-female` | normal | 5,88% | 5,75% | 0,674 | 6,40 s |
+| `pt_laughs_m` | pt | `caramel-2-ptbr-male` | laughs | 5,56% | 8,14% | 0,638 | 9,76 s |
+| `pt_whisper_f` | pt | `caramel-2-ptbr-female` | whisper | 0,00% | 0,00% | 0,585 | 6,40 s |
+| `en_intro_f` | en | `caramel-2-female` | normal | 0,00% | 0,00% | 0,629 | 9,60 s |
+| `en_outro_f` | en | `caramel-2-female` | normal | 0,00% | 0,00% | 0,647 | 5,92 s |
+| `de_demo_m` | de | `caramel-2-de-male` | excited | 23,08% | 6,67% | 0,618 | 6,40 s |
 
 ## Requisitos de hardware
 
-- VRAM pico de inferencia: aproximadamente 2,8 GiB en `bfloat16` con salida mono a 48 kHz.
-- VRAM de entrenamiento (referencia del ajuste): 9,67 GiB.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos 4 GiB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son validas. El modelo cabe holgadamente en GPU de consumo.
-- Despliegue: el autor proporciona `caramel_torch_v2.py` con la clase `CaramelEngineTorchV2` para PyTorch y CUDA. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- El modelo se ejecuta completamente offline en la GPU local.
+- **VRAM pico de inferencia**: ~2,8 GiB en `bfloat16` (dato del autor).
+- **VRAM de entrenamiento**: 9,63 GiB pico con `micro_bs=4` y `grad_accum=4` sobre RTX 3090.
+- **GPU recomendadas**: cualquier GPU consumer con 4 GiB o más de VRAM en `bfloat16` (RTX 3060, RTX 4060, RTX 4070, RTX 4090) es suficiente para inferencia. No se documenta soporte en A100/H100, aunque por tamaño no hay impedimento técnico.
+- **¿Cabe en consumer GPU?**: sí, con amplio margen dado el pico de ~2,8 GiB.
+- **Opciones de despliegue**: el autor proporciona `caramel_torch_v2.py` con `CaramelEngineTorchV2` sobre PyTorch y CUDA. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: generaciones de 5 a 10 segundos de audio con `best_of=4` y `steps=16` en configuración documentada; no se publican cifras de RTF ni de throughput por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Voces |
-|---|---|---|---|---|---|---|
-| Caramel-2-PTBR-EN-DE (v4.1) | ~1,1B | no aplica (TTS) | en, pt-BR, de | Apache 2.0 | safetensors | 9 |
-| naklecha/caramel-2 (base) | ~1,1B | no aplica (TTS) | en (principal) | Apache 2.0 | safetensors | no disponible |
-| VoxCPM2 (OpenBMB) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Caramel-2-PTBR-EN-DE (`v5`) | 1.1B | no disponible | en, pt-BR, de | Apache 2.0 | Hugging Face |
+| `naklecha/caramel-2` (base) | 1.1B | no disponible | en, y otros según el modelo base | Apache 2.0 | Hugging Face |
+| VoxCPM2 (OpenBMB) | no disponible | no disponible | no disponible | no disponible | fuente de destilación |
+| Otros TTS multilingües comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con VoxCPM2 se incluye por ser el modelo del que se destila Caramel-2, pero no se dispone de sus especificaciones en la informacion proporcionada. No se han encontrado otros modelos TTS comparables en los datos disponibles.
+No se dispone de datos públicos suficientes en la información proporcionada para comparar con alternativas como XTTS, Bark o Kokoro; los datos figuran como "no disponible".
 
 ## Limitaciones y advertencias
 
-- No soporta chino, japones, coreano ni frances: el autor los excluyo tras medir CER y WER elevados (zh 87,3% CER, ja 58,4% CER, ko 31,4% CER, fr 74,2% WER).
-- El estilo `pst` en PT-BR obtiene un WER del 13,33%, muy superior al resto de estilos (0% en la mayoria).
-- En la auditoria de PT se detecto deriva de pronunciacion de anglicismos en `pt13` (`SQL injection`, `keylogger`).
-- El modelo carece de cabecera de rechazo o bloqueo de contenido: no filtra entradas ni salidas, por lo que la moderacion debe implementarse en la capa de aplicacion.
-- Riesgo de alucinacion acustica: al ser un modelo puramente acustico sin `lm_head` de texto, no hay control linguistico interno; errores foneticos pueden aparecer en entradas fuera de dominio.
-- El cambio de codigo PT-BR a EN funciona, pero la evaluacion solo cubre un prompt (`cs01_pt_en_f`) con WER del 0,0%; el comportamiento en mezclas mas complejas no esta medido.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `naklecha/caramel-2` debe verificarse por separado para confirmar compatibilidad de atribucion.
-- El modelo se publico el 22 de diciembre de 2026 con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad.
-- El autor no documenta el numero de tokens de entrenamiento ni la composicion completa del dataset, lo que limita la reproducibilidad.
+- **Alemán débil**: único prompt medido con WER del 23,08% y CER del 6,67%; el idioma está presente pero con calidad notablemente inferior a PT-BR (2,58%) y EN (0,00%).
+- **Idiomas CJK y francés excluidos**: los perfiles `zh`, `ja`, `ko` y `fr` no se incluyen en `voices.safetensors`; solo entran 9 voces validadas.
+- **Respiración en voces energéticas**: `caramel-2-ptbr-kore` puede presentar una respiración natural ligera; para entrega más limpia se recomiendan `caramel-2-ptbr-female` y `caramel-2-ptbr-male`.
+- **Alucinación acústica**: al ser un modelo acústico puro sin cabeza de seguridad ni `lm_head`, no hay mecanismo interno de moderación; no se ha medido la tasa de alucinación.
+- **Sin cuantizaciones publicadas**: solo se documenta `bfloat16`; no hay GGUF, GPTQ ni AWQ oficiales, lo que limita el despliegue en CPU.
+- **Licencia Apache 2.0**: permite uso comercial, pero conviene revisar los términos heredados del modelo base y de la destilación de VoxCPM2.
+- **Modelo muy reciente**: creado el 22 de diciembre de 2026, con solo 93 descargas y 0 likes; no hay validación independiente de la comunidad.
+- **Sesgos**: no se documentan análisis de sesgo ni longitud de prompt máxima; la ventana de contexto efectiva del modelo TTS no está especificada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JoaoZaokk/Caramel-2-PTBR-EN-DE
+- Modelo en Hugging Face: https://huggingface.co/JoaoZaokk/Caramel-2-PTBR-EN-DE
 - Modelo base: https://huggingface.co/naklecha/caramel-2
-- Informe de evaluacion: `eval_report.json` (incluido en el repositorio del modelo)
-- Codigo de inferencia: `caramel_torch_v2.py` (incluido en el repositorio del modelo)
-- Perfil del autor: https://huggingface.co/JoaoZaokk
-- Cloudy (organizacion del autor original): https://cloudy.so
+- Repositorio de Cloudy (autor del modelo base): https://cloudy.so
+- OpenBMB VoxCPM2 (fuente de la destilación): no se ha proporcionado enlace directo en la información disponible.
+- Informe de evaluación completo: `eval_report.json` en el repositorio del modelo.
+- Script de inferencia: `caramel_torch_v2.py` en el repositorio del modelo.

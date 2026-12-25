@@ -2,50 +2,49 @@
 
 ## Resumen
 
-embeddinggemma-2-GGUF es la version cuantizada en formato GGUF del modelo de embeddings google/embeddinggemma-2, publicada por el usuario ggufvault. Se trata de un modelo de extraccion de caracteristicas (feature-extraction) disenado para generar representaciones vectoriales densas de textos, imagenes, audio y video, lo que lo hace adecuado para pipelines de recuperacion aumentada por generacion (RAG), busqueda semantica y sistemas de recomendacion.
+embeddinggemma-2-GGUF es la version cuantizada en formato GGUF del modelo de embeddings google/embeddinggemma-2, distribuida por el usuario ggufvault. Se trata de un modelo de extraccion de caracteristicas (feature-extraction) especializado en generar representaciones vectoriales para tareas de recuperacion y RAG, con soporte multimodal que incluye vision, audio y video, y cobertura multilingue. La cuantizacion permite ejecutarlo en local mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI sin necesidad de GPU de gran capacidad.
 
-El modelo base pertenece a la familia EmbeddingGemma de Google y emplea la arquitectura EmbeddingGemma2Model (embedding_gemma2), con 744 millones de parametros segun la model card del repositorio cuantizado (271 millones segun los metadatos de pesos completos del Hub). La cuantizacion la realiza ggufvault con llama.cpp, ofreciendo cinco variantes de precision (F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M) optimizadas para similitud coseno en RAG.
+El repositorio ofrece cinco variantes de precision: F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M, con tamanos que van de 0,43 GB a 0,25 GB. La arquitectura declarada es EmbeddingGemma2Model (embedding_gemma2) y la licencia Apache 2.0, lo que facilita su uso comercial. Con 2.288 descargas y actualizacion reciente, es una opcion practica para desplegar pipelines de RAG y busqueda semantica en entornos locales o de borde.
 
-Su relevancia actual radica en que permite desplegar localmente un modelo de embeddings multimodal y multilingue en hardware de consumo, con tamanos de archivo que van de 0,25 GB a 0,43 GB, compatible con Ollama, llama.cpp, LM Studio, Jan y Open WebUI bajo licencia Apache 2.0.
+La relevancia actual reside en la combinacion de embeddings multimodales (texto, imagen, audio y video) en un modelo de menos de 1 GB y bajo licencia permisiva, lo que reduce la barrera para construir sistemas de recuperacion multimodal sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EmbeddingGemma2Model (embedding_gemma2) |
-| Parametros totales | 744M (segun model card); 271.002.648 segun metadatos del Hub |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | EmbeddingGemma2Model (embedding_gemma2), transformer |
+| Parametros totales | 744M (segun model card); 271.002.648 segun metadatos del Hub (dato no coincidente) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | multilingue |
+| Idiomas soportados | Multilingue (lista de idiomas no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (tambien disponible en transformers para el modelo base) |
+| Formato de pesos | GGUF (tambien transformers segun la libreria declarada) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura EmbeddingGemma2Model, disenada especificamente para tareas de embedding y extraccion de caracteristicas, no para generacion autoregresiva de texto. La model card del repositorio cuantizado no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es google/embeddinggemma-2, de arquitectura EmbeddingGemma2Model, un transformer orientado a la generacion de embeddings en lugar de a la generacion autoregresiva de texto. La cuantizacion GGUF se ha realizado con llama.cpp mediante metodos de precision directa (F16, Q8_0, Q6_K) y cuantizacion K-quant (Q5_K_M, Q4_K_M), optimizada para similitud coseno en RAG. El repositorio incluye la plantilla de chat Gemma copiada del modelo original, con tokens de parada ``, y admite marcadores multimodales ``, `` y `` en la plantilla Jinja2.
 
-La cuantizacion se ha realizado con llama.cpp mediante cuantizacion directa de precision (F16, Q8_0 y Q6_K) y cuantizacion K (Q5_K_M, Q4_K_M), con ajuste especifico para preservar la similitud coseno en RAG. El repositorio incluye una plantilla de chat de tipo Gemma (heredada de google/embeddinggemma-2) con tokens especiales `<|image|>`, `<|video|>` y `<|audio|>` para entrada multimodal, y token de fin de turno `<end_of_turn>`.
+No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, composicion del dataset, tecnicas de RLHF/DPO ni innovaciones tecnicas especificas del modelo base. La model card de la version GGUF no describe el proceso de entrenamiento de google/embeddinggemma-2.
 
 ## Capacidades
 
-- Generacion de embeddings densos para textos, imagenes, audio y video (multimodal-embedding).
-- Extraccion de caracteristicas (feature-extraction) para tareas de similitud semantica.
-- Soporte multilingue.
-- Compatible con sentence-transformers y con el pipeline de feature-extraction de transformers.
-- Plantilla de chat tipo Gemma con marcadores de modalidad para imagen, video y audio.
-- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
-- No es un modelo generativo: no produce texto libre, solo representaciones vectoriales.
+- Generacion de embeddings de texto para busqueda semantica, similitud y recuperacion.
+- Embeddings multimodales: soporte declarado de vision, audio y video mediante marcadores en la plantilla de chat.
+- Procesamiento multilingue (idiomas concretos no especificados en la informacion disponible).
+- Compatibilidad con sentence-transformers y con el pipeline feature-extraction de transformers.
+- Pensado para RAG: las cuantizaciones estan ajustadas para preservar la similitud coseno.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento, porque el modelo es de extraccion de caracteristicas y no de generacion de texto.
 
 ## Casos de uso
 
-- RAG sobre documentacion corporativa: el modelo genera embeddings de fragmentos de texto y consultas para recuperar los pasajes mas relevantes antes de pasarlos a un LLM. Su cuantizacion Q4_K_M (0,25 GB) permite ejecutarlo en CPU o en GPU de gama baja.
-- Busqueda semantica multilingue: al soportar multiples idiomas, permite indexar documentos en varios idiomas y recuperar resultados independientemente del idioma de la consulta.
-- Clasificacion y clustering de textos: los vectores generados sirven como entrada para clasificadores o algoritmos de clustering (k-means, HDBSCAN) en tareas de moderacion, etiquetado o analisis de opiniones.
-- Recuperacion multimodal: gracias a los marcadores `<|image|>`, `<|video|>` y `<|audio|>`, puede indexar y recuperar contenido audiovisual junto con texto en un mismo espacio vectorial.
-- Deduplicacion de contenido: comparar embeddings de articulos, tickets o mensajes para detectar duplicados o near-duplicates en bases de datos grandes.
-- Sistemas de recomendacion: calcular similitud entre items y perfiles de usuario a partir de sus representaciones vectoriales.
-- Motor de busqueda local en aplicaciones de escritorio: al ejecutarse con llama.cpp u Ollama, se integra en herramientas como Open WebUI o LM Studio sin depender de APIs externas.
+- RAG for local: indexar documentos y generar embeddings con Q4_K_M o Q5_K_M en llama.cpp u Ollama, manteniendo todo el pipeline en local sin llamadas a APIs externas.
+- Busqueda semantica multilingue: usar el modelo para recuperar pasajes en varios idiomas, aprovechando su soporte multilingue declarado.
+- Recuperacion multimodal en aplicaciones de archivo: generar embeddings de imagenes, audio y video junto con texto para buscar contenido dentro de una biblioteca mixta.
+- Sistemas de recomendacion basados en similitud: calcular vectores de articulos o contenidos y usar la similitud coseno para sugerencias en tiempo real.
+- Deduplicacion y clustering de documentos: agrupar noticias, tickets o registros por similitud semantica en pipelines batch.
+- Despliegue en dispositivo: ejecutar el modelo cuantizado en portatiles o equipos de borde con menos de 1 GB de RAM/VRAM para asistentes locales o herramientas de escritorio.
+- Integracion con Open WebUI o LM Studio: aportar la capa de embeddings a interfaces de chat local que ya gestionan documentos mediante RAG.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +52,25 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun la model card: F16 ~1,0 GB; Q8_0 ~0,9 GB; Q6_K ~0,9 GB; Q5_K_M ~0,9 GB; Q4_K_M ~0,8 GB.
-- Cabe en cualquier GPU de consumo moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU, dado el reducido tamano del modelo.
-- Opciones de despliegue: llama.cpp (llama-server con `--embeddings --pooling mean`), Ollama, LM Studio, Jan, Open WebUI.
-- El repositorio indica `-ngl 99` para descargar todas las capas en GPU en llama-server.
+- VRAM/RAM minima segun archivo: F16 ~1,0 GB; Q8_0 ~0,9 GB; Q6_K ~0,9 GB; Q5_K_M ~0,9 GB; Q4_K_M ~0,8 GB.
+- Tamano de archivo: F16 0,43 GB; Q8_0 0,31 GB; Q6_K 0,28 GB; Q5_K_M 0,26 GB; Q4_K_M 0,25 GB.
+- Cabe en cualquier GPU consumer actual (por ejemplo, RTX 3060, RTX 4090) y en CPU con suficiente RAM; el modelo es lo bastante pequeno para ejecutarse en portatiles.
+- Opciones de despliegue: llama.cpp (llama-server con `--embeddings --pooling mean`), Ollama, LM Studio, Jan y Open WebUI.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| embeddinggemma-2-GGUF (este) | 744M (card) / 271M (Hub) | no disponible | Si (texto, imagen, audio, video) | Apache 2.0 | GGUF en HF |
-| google/embeddinggemma-2 | no disponible | no disponible | Si (segun tags del repo) | Apache 2.0 | HF (modelo base) |
-| Otros modelos de embeddings de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas concretas como BGE, E5 o Nomic Embed.
+No disponible. La informacion proporcionada no incluye datos de benchmarks ni de modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo es de extraccion de caracteristicas, no generativo: no debe usarse para tareas de generacion de texto.
-- Existe una discrepancia en el numero de parametros entre la model card (744M) y los metadatos del Hub (271M); conviene verificar el modelo base google/embeddinggemma-2 para confirmar la cifra real.
-- No se dispone de informacion sobre la longitud de contexto soportada, lo que limita la planificacion de pipelines con documentos largos.
-- No se han publicado benchmarks en la informacion disponible, por lo que el rendimiento real frente a otros modelos de embeddings no esta verificado.
-- La cuantizacion Q4_K_M, aunque recomendada por el autor, puede degradar ligeramente la calidad de los embeddings frente a F16 en tareas sensibles a la similitud coseno.
-- El repositorio es una cuantizacion de terceros (ggufvault), no una publicacion oficial de Google; conviene contrastar con el modelo base antes de usarlo en produccion.
-- Aunque la licencia es Apache 2.0, deben revisarse las condiciones del modelo base google/embeddinggemma-2 por si impone restricciones adicionales.
-- Riesgo de sesgos y alucinaciones en las representaciones: no disponible en la informacion proporcionada.
+- El modelo esta disenado para extraccion de caracteristicas; no debe usarse para generacion de texto conversacional.
+- Los datos de parametros no coinciden entre la model card (744M) y los metadatos del Hub (271.002.648); conviene verificar la configuracion real antes de planificar recursos.
+- La longitud de contexto no esta documentada, lo que limita el dimensionamiento de chunks en RAG.
+- Los idiomas concretos soportados no se detallan; el tag "multilingual" es generico.
+- No se han publicado benchmarks, por lo que el impacto de la cuantizacion en la calidad de los embeddings (especialmente Q4_K_M) no esta cuantificado.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base google/embeddinggemma-2.
+- La plantilla de chat es la de Gemma y usa tokens especiales multimodales; una integracion incorrecta puede degradar la calidad de los embeddings.
 
 ## Enlaces
 
@@ -86,4 +78,8 @@ No se dispone de datos suficientes en la informacion proporcionada para comparar
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
 - Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Descarga directa Q4_K_M: https://huggingface.co/ggufvault/embeddinggemma-2-GGUF/resolve/main/embeddinggemma-2-Q4_K_M.gguf
+- Archivo recomendado Q4_K_M: https://huggingface.co/ggufvault/embeddinggemma-2-GGUF/resolve/main/embeddinggemma-2-Q4_K_M.gguf
+- Archivo F16: https://huggingface.co/ggufvault/embeddinggemma-2-GGUF/blob/main/embeddinggemma-2-F16.gguf
+- Archivo Q8_0: https://huggingface.co/ggufvault/embeddinggemma-2-GGUF/blob/main/embeddinggemma-2-Q8_0.gguf
+- Archivo Q6_K: https://huggingface.co/ggufvault/embeddinggemma-2-GGUF/blob/main/embeddinggemma-2-Q6_K.gguf
+- Archivo Q5_K_M: https://huggingface.co/ggufvault/embeddinggemma-2-GGUF/blob/main/embeddinggemma-2-Q5_K_M.gguf

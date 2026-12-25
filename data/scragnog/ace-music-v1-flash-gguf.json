@@ -5,7 +5,7 @@
   "author": "scragnog",
   "url": "https://huggingface.co/scragnog/ACE-Music-V1-Flash-GGUF",
   "created_at": "2026-12-11T22:41:03.000Z",
-  "updated_at": "2026-12-18T19:49:50.000Z",
+  "updated_at": "2026-12-24T17:21:17.000Z",
   "license": "ace-music-v1-flash-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -19,7 +19,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 23735,
+  "downloads_30d": 25262,
   "trending_score": 0,
   "parameters": 181078274,
   "parameters_human": "181.1M",

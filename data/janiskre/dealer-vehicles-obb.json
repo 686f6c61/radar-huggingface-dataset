@@ -57,20 +57,32 @@
     {
       "task": "Vehicle counting per site",
       "dataset": "German dealership orthophotos (20 held-out test sites)",
-      "metric": "Total relative count error (WAPE)",
-      "value": 0.049
+      "metric": "Count error (WAPE) in %, lower is better",
+      "value": 4.9
     },
     {
       "task": "Vehicle counting per site",
       "dataset": "German dealership orthophotos (20 held-out test sites)",
-      "metric": "Average count error per site (vehicles)",
+      "metric": "Count bias in %, 0 is best",
+      "value": -3.7
+    },
+    {
+      "task": "Vehicle counting per site",
+      "dataset": "German dealership orthophotos (20 held-out test sites)",
+      "metric": "Vehicles off per site, lower is better",
       "value": 7.05
     },
     {
-      "task": "Vehicle counting per site",
+      "task": "Vehicle detection on single image tiles",
       "dataset": "German dealership orthophotos (20 held-out test sites)",
-      "metric": "Count bias",
-      "value": -0.0372
+      "metric": "Precision in %, higher is better",
+      "value": 96.1
+    },
+    {
+      "task": "Vehicle detection on single image tiles",
+      "dataset": "German dealership orthophotos (20 held-out test sites)",
+      "metric": "Recall in %, higher is better",
+      "value": 89.3
     }
   ],
   "sources": []

@@ -2,119 +2,117 @@
 
 ## Resumen
 
-DFlash2 para Qwen4-35B-A3B es un modelo borrador (*drafter*) de decodificacion especulativa publicado por el usuario san-digital sobre el checkpoint base de Chris0105, que a su vez deriva del drafter original de RadixArk para la familia Qwen4-35B-A3B. No es un modelo generativo autonomo: su funcion es proponer hasta 7 tokens candidatos por paso que el modelo objetivo Qwen4-35B-A3B verifica en paralelo en la GPU, acelerando la generacion sin alterar la salida final del modelo grande.
+DFlash2 es un modelo borrador (*drafter*) para decodificación especulativa que acompaña a Qwen4-35B-A3B, desarrollado por el usuario san-digital a partir de un ajuste fino de `Chris0105/Qwen4-35B-A3B-Loop-DFlash2`. No es un modelo generativo autónomo: su función es proponer hasta 7 tokens por paso que el modelo principal de Qwen4 verifica en paralelo en la GPU, acelerando la inferencia sin alterar la salida. Se publica en dos formatos: un checkpoint BF16 en safetensors (unos 790 MB junto con `config.json`) y un GGUF Q8_0 de 431 MB para llama.cpp.
 
-El artefacto se distribuye en dos formatos: un checkpoint BF16 en `safetensors` (790 MB junto con `config.json`) pensado para el runtime tokspur en Apple Silicon, y un GGUF cuantizado Q8_0 de 431 MB para llama.cpp. El repositorio ocupa 2,9 GB en total y acumula 2.716 descargas. Su relevancia actual radica en que, segun el autor, con este borrador y pesos Q4_K del modelo objetivo se alcanzaron 194,26 tokens/s en un Mac con M5 Max de 128 GB, y una aceleracion de 8,1x frente a la generacion sin borrador en 11 pruebas con tokspur v0.7.0, manteniendo identicos los 484 tokens de salida.
+El interés inmediato está en su rendimiento medido: según la model card, sobre un Mac M5 Max de 128 GB con tokspur v0.7.0 y el vocabulario borrador de 98K, la generación con DFlash2 fue 8,1 veces más rápida que sin borrador, con los 484 tokens de salida idénticos byte a byte. Con tokspur v0.11.0 y pesos Q4_K del modelo base, alcanzó 194,26 tokens/s en el benchmark Anubis, primer puesto entre 21 entradas de Qwen4-35B-A3B el 19 de diciembre de 2026.
 
-La ficha describe el borrador y el ecosistema de ejecucion asociado (tokspur, llama.cpp, Metal), no el modelo Qwen4-35B-A3B completo, cuyos pesos se enlazan desde el repositorio oficial de ggml-org.
+El modelo está orientado a ejecución local en Apple silicon (Metal 3.2 en M1-M4, Metal 4 en M5) con 32 GB de RAM o más, y también funciona en llama.cpp desde la revisión 8e86d543. La licencia Apache 2.0 y el soporte de vocabulario japonés en una rama separada lo hacen utilizable en producción sin restricciones comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (borrador de decodificacion especulativa DFlash2 para Qwen4-35B-A3B; se infiere arquitectura transformer, sin detalle en la model card) |
-| Parametros totales | 395.158.784 (metadatos del Hub para los pesos completos) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible para el borrador; el modelo objetivo se ejecuta con `-c 65536` en el ejemplo de llama.cpp y el autor reporta una prueba con prompt de 65.447 tokens |
-| Tipos de cuantizacion | BF16 (safetensors) y Q8_0 (GGUF); el modelo objetivo usa Q4_K |
-| Idiomas soportados | Ingles (`en` en metadatos); existe una variante de borrador para japones en la rama `japanese` |
+| Arquitectura | Borrador de decodificacion especulativa (DFlash2) sobre Qwen4-35B-A3B; arquitectura interna no disponible |
+| Parametros totales | 395.158.784 (pesos completos, metadatos del Hub) |
+| Parametros activos | no disponible (el modelo base es A3B, pero el drafter no detalla activos) |
+| Longitud de contexto | Depende del modelo base: 65.536 tokens en Mac de 32 GB y 1.048.576 tokens en Mac de 128 GB con DFlash2 activo |
+| Tipos de cuantizacion | BF16 (safetensors) y Q8_0 (GGUF); el modelo base asociado usa Q4_K en 3 shards |
+| Idiomas soportados | Ingles; rama `japanese` disponible para documentos en japones |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (BF16) y GGUF (Q8_0) |
+| Formato de pesos | safetensors (`model.safetensors` + `config.json`) y GGUF (`Qwen4-35B-A3B-tokspur-DFlash2-Q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador de decodificacion especulativa del tipo DFlash2, disenado para sugerir hasta 7 tokens por paso que Qwen4-35B-A3B verifica conjuntamente en la GPU. El vocabulario de borrador por defecto cubre 98.000 tokens en el preset de velocidad, con cobertura completa de 248.320 tokens disponible mediante `--drafter dflash2 --shared-prefix-cache` en tokspur. El checkpoint BF16 y el borrador comparten un espacio de trabajo de 50 MiB en tokspur v0.13.0 sobre M5 con Metal 4.
+DFlash2 es un mecanismo de decodificación especulativa: propone hasta 7 tokens candidatos por paso que el modelo Qwen4-35B-A3B verifica conjuntamente en la GPU. El drafter se apoya en un vocabulario de borrador completo de 248.320 tokens en la configuración por defecto, con una variante de 98K tokens usada en las pruebas de velocidad. El repo incluye el checkpoint BF16 para tokspur y el GGUF Q8_0 para llama.cpp; el modelo base se distribuye aparte en tres shards Q4_K (unos 33,7 GB en total con el drafter BF16).
 
-El entrenamiento parte del checkpoint de RadixArk, adaptado por Chris0105 para Surgical Loop, y desde ahi san-digital ejecuto un piloto de 256 pasos seguido de 1.536 pasos de entrenamiento usando como profesor al objetivo Qwen4-35B-A3B en Q4_K. Se anadieron 576 conversaciones que cubren codigo, matematicas, llamadas a herramientas, datos estructurados e instrucciones multilingues, manteniendo fuera del entrenamiento los 11 prompts de evaluacion y la peticion Rust en cache. Los datasets declarados en metadatos son `google-research-datasets/mbpp` y `openai/gsm8k`. No se detalla el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
+Los datos de entrenamiento del drafter no están detallados en la información disponible. La model card lista `google-research-datasets/mbpp` y `openai/gsm8k` como datasets asociados, pero no especifica el número de tokens, la composición del conjunto ni si hubo etapas de RLHF o DPO. El modelo base figura como un ajuste fino de `Chris0105/Qwen4-35B-A3B-Loop-DFlash2`, con relación `finetune`. Entre las innovaciones documentadas destacan la caché de prefijo compartida (`--shared-prefix-cache`), la reutilización de tramos largos de código coincidente a temperatura cero y las bifurcaciones de KV en vivo (*live forks*), que permiten iniciar hasta 3 respuestas adicionales desde el mismo punto de la conversación.
 
 ## Capacidades
 
-- Decodificacion especulativa: propone hasta 7 tokens candidatos por paso para verificacion paralela por el modelo objetivo.
-- Aceleracion de generacion de texto: 8,1x frente a generacion sin borrador en 11 pruebas con tokspur v0.7.0, con coincidencia byte a byte en los 484 tokens de salida.
-- Soporte de vocabulario de borrador reducido (98K) para el preset de velocidad orientado a codigo y respuestas en ingles.
-- Cobertura completa de vocabulario (248.320 tokens) para uso multilingue mediante configuracion de tokspur.
-- Variante especifica para japones en la rama `japanese`, con un 6,4% de mejora de velocidad en una revision de contrato de 12 turnos.
-- Integracion con llama.cpp mediante `--spec-type draft-dflash2` y `--spec-draft-n-max 7`.
-- Integracion con tokspur en Apple Silicon (Metal 3.2 en M1-M4, Metal 4 en M5 con macOS 27 o posterior).
-- No es un modelo generativo autonomo: no produce respuestas por si mismo, solo borradores para el modelo objetivo.
+- Aceleración de inferencia mediante decodificación especulativa con hasta 7 tokens propuestos por paso.
+- Verificación conjunta en GPU de los tokens candidatos, con salida idéntica a la del modelo base (484 tokens coincidentes en la prueba documentada).
+- Reutilización de código coincidente en memoria con tokspur a temperatura cero, útil en flujos de revisión y corrección de tests.
+- Integración con agentes de programación y revisión de contratos, incluyendo comentarios y control de cambios en DOCX.
+- Bifurcaciones de KV en vivo (*live forks*) para lanzar respuestas paralelas desde un mismo prefijo, hasta 4 respuestas simultáneas.
+- Soporte multilingüe limitado al inglés en la rama principal; existe una rama `japanese` para documentos en japonés.
+- Compatibilidad con llama-server (llama.cpp) desde la revisión 8e86d543 y con el servidor tokspur v1.1.0.
+- Punto de control en SSD opcional (`--checkpoint-cap-gib 6`) para conservar estado entre sesiones.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en Mac Apple Silicon: el borrador se empareja con los pesos Q4_K de Qwen4-35B-A3B en tokspur para reducir latencia en generacion de codigo y respuestas en ingles; el autor reporta 194,26 tokens/s en un M5 Max de 128 GB.
-- Asistentes de programacion en terminal: mediante la integracion documentada con Claude Code y Codex CLI, el borrador acelera las respuestas del modelo objetivo en flujos de edicion de codigo, donde el preset de 98K de vocabulario esta optimizado.
-- Revision de contratos y documentos: el autor documenta un flujo que genera un DOCX con comentarios y cambios registrados a partir de un original de Word; la variante japonesa mejora un 6,4% la velocidad en revisiones de contrato de 12 turnos.
-- Servidores locales con llama.cpp: el ejemplo oficial levanta `llama-server` con contexto de 65.536 tokens y un solo slot (`-np 1`), adecuado para uso individual o equipos pequenos con una GPU o un Mac de memoria unificada amplia.
-- Procesamiento de prompts largos: el autor reporta la lectura de un prompt nuevo de 65.447 tokens con respuesta correcta de 3 tokens en 72,3 segundos con un limite de worker de 25 GiB en un M5 Max de 128 GB.
-- Flujos con cache de prompt: con un prompt Rust de 2.059 tokens en cache, el primer payload llego en 38 ms y los 256 tokens completos en 0,71 segundos (tokspur 0.11.0 en M5 Max de 128 GB).
-- Evaluacion reproducible de decodificacion especulativa: el borrador sirve para comparar configuraciones de vocabulario (98K frente a completo) y variantes linguisticas sobre un objetivo fijo, con pruebas de repetibilidad documentadas (50 prompts ejecutados dos veces con reinicio del servidor y salidas identicas a temperatura cero).
+- Corrección de tests fallidos en local: el flujo documentado pregunta por qué falla un test y luego solicita la corrección, manteniendo el código al inicio de ambos prompts y la pregunta al final; la caché de prefijo compartida evita recalcular el contexto largo.
+- Agentes de programación sobre Apple silicon: con `tokspur --model qwen4 serve --drafter dflash2`, un agente conectado puede iterar sobre código con una ventana de hasta 1.048.576 tokens en Mac de 128 GB y 65.536 en Mac de 32 GB.
+- Revisión de contratos y documentos Word: tokspur puede insertar comentarios y control de cambios en un DOCX nuevo a partir del original, aprovechando el contexto largo del modelo base.
+- Servidores de inferencia con llama.cpp: el GGUF Q8_0 de 431 MB se carga con `llama-server -m ... -md ...` en la revisión 8e86d543, permitiendo desplegar Qwen4-35B-A3B con aceleración especulativa fuera del ecosistema tokspur.
+- Respuestas paralelas en asistentes conversacionales: las bifurcaciones de KV en vivo permiten que una aplicación inicie hasta 3 respuestas adicionales desde el mismo punto de la conversación con `prompt` o `latest`, cada una independiente.
+- Procesamiento de documentos en japonés: la rama `japanese` del repositorio cubre el caso de uso de revisión y generación sobre documentación nipona.
+- Evaluación de rendimiento en placas Apple: con el vocabulario de 98K y `--speed-preset` se obtienen 194,26 tokens/s en Anubis (M5 Max, 128 GB, Q4_K, quinta ejecución con prompt en caché).
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor corresponden a mediciones de velocidad, no a benchmarks de calidad del modelo objetivo.
-
-| Metrica | Resultado | Condiciones |
+| Prueba | Configuracion | Resultado |
 |---|---|---|
-| Throughput en Anubis (tarea de palindromos en Python) | 194,26 tokens/s; media de 5 ejecuciones: 195,42 tokens/s incluyendo tokens de razonamiento | tokspur 0.11.0, vocabulario de borrador 98K, M5 Max de 128 GB, 14 de diciembre de 2026; primer puesto entre 18 entradas de Qwen4-35B-A3B |
-| Aceleracion frente a generacion sin borrador | 8,1x | 11 pruebas con tokspur v0.7.0 en el mismo Mac; 484 tokens de salida identicos |
-| Throughput solo de generacion | 343,93 tokens/s con 98K; 42,59 tokens/s sin borrador | 11 pruebas en tokspur v0.7.0 |
-| Throughput en los 6 prompts puntuados | 405 tokens/s | Ajuste 98K, tokspur v0.7.0 |
-| Latencia al primer payload | 38 ms con prompt Rust de 2.059 tokens en cache; 2,10 s con prompt nuevo | tokspur 0.11.0, M5 Max de 128 GB |
-| Tiempo para 256 tokens | 0,71 s | Prompt Rust en cache, tokspur 0.11.0 |
-| Prompt largo | 65.447 tokens leidos, respuesta correcta de 3 tokens en 72,3 s | Limite de worker de 25 GiB en M5 Max de 128 GB, version candidata v0.13.0 |
-| Repetibilidad | 50 prompts identicos byte a byte a temperatura cero | Release firmada v0.13.0, dos ejecuciones con reinicio del servidor |
-| Revision de contrato en japones | +6,4% de velocidad frente al borrador por defecto | 12 turnos, M5 Max de 128 GB |
+| Velocidad de generacion (11 tests, M5 Max 128 GB, tokspur v0.7.0) | DFlash2 con vocabulario borrador de 98K frente a sin borrador | 8,1x mas rapido; 484 tokens de salida identicos |
+| Anubis (M5 Max 128 GB, tokspur v0.11.0) | BF16 drafter + pesos Q4_K, quinta ejecucion con prompt en cache, incluyendo tokens de razonamiento | 194,26 tokens/s; primer puesto entre 21 entradas Qwen4-35B-A3B el 19-12-2026 |
+| Prompt largo (128 GB M5 Max, tokspur v0.13.0 candidato) | Prompt nuevo de 65.447 tokens, limite de worker 25 GiB | Respuesta correcta de 3 tokens en 72,3 s |
+| Repetibilidad (v0.13.0 firmado) | 50 prompts ejecutados dos veces con reinicio del servidor, temperatura cero | 50 respuestas identicas byte a byte |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K y similares) en la informacion disponible; los datos anteriores miden exclusivamente velocidad y repetibilidad de la decodificacion especulativa.
 
 ## Requisitos de hardware
 
-- Memoria unificada: tokspur requiere un Mac Apple Silicon con al menos 32 GB de memoria unificada y macOS 26 o posterior; M1 a M4 usan Metal 3.2 y M5 con Metal 4 requiere macOS 27 o posterior.
-- Espacio para el borrador: 790 MB (BF16 con `config.json`) o 431 MB (GGUF Q8_0).
-- Espacio para el modelo objetivo: el ejemplo de llama.cpp indica reservar 33,33 GB para el modelo Q4_K de tres shards mas el borrador Q8_0.
-- GPU recomendadas: el autor solo documenta Apple Silicon (M5 Max de 128 GB como referencia principal, con pruebas adicionales en configuracion equivalente a un Mac de 32 GB mediante un limite de worker de 25 GiB). No hay datos para GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: si, en Mac con 32 GB o mas de memoria unificada segun el autor; no hay datos para RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: tokspur v0.13.0 (comandos `pull` y `serve`, con `--speed-preset`, `--drafter dflash2`, `--shared-prefix-cache` y `--dflash2-variant japanese`) y llama.cpp con soporte de Qwen4 DFlash2 (probado en la revision `8e86d543` sobre Metal, con `--spec-type draft-dflash2` y `--spec-draft-n-max 7`).
-- Latencia y throughput: ver la seccion de benchmarks; los valores mas altos reportados son 194,26 tokens/s en Anubis y 405 tokens/s en los 6 prompts puntuados bajo condiciones especificas.
+- VRAM/RAM estimada: el drafter BF16 ocupa 790 MB y el GGUF Q8_0 431 MB; con el modelo base Qwen4-35B-A3B Q4_K en tres shards, el conjunto ronda 33,7 GB (toksput) o 33,33 GB (llama.cpp con modelo y drafter Q8_0).
+- RAM recomendada: Apple silicon con 32 GB o más; la model card indica 32 GB como mínimo y 128 GB para ventanas de hasta 1.048.576 tokens.
+- GPU compatibles: Apple M1-M4 con Metal 3.2 (macOS 26 o posterior) y M5 con Metal 4 (macOS 27 o posterior). No se documentan requisitos para GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: no aplica al ecosistema Apple; en el caso de llama.cpp, el consumo de 33,33 GB excede tarjetas de 24 GB como la RTX 4090, por lo que no cabe sin cuantización adicional del modelo base.
+- Despliegue: tokspur v1.1.0 (`tokspur --model qwen4 serve --drafter dflash2`) y llama.cpp desde la revisión 8e86d543 con soporte Qwen4 DFlash2 en Metal.
+- Latencia y throughput: 194,26 tokens/s en Anubis sobre M5 Max de 128 GB; 72,3 s para un prompt de 65.447 tokens con worker limitado a 25 GiB; 8,1x de aceleración frente a decodificación sin borrador.
+- Espacio en disco: 2,9 GB para el repositorio del drafter; hasta 6 GiB adicionales si se habilitan puntos de control en SSD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| san-digital/Qwen4-35B-A3B-tokspur-DFlash2 (este) | Borrador DFlash2 para Qwen4-35B-A3B | 395.158.784 | No disponible (objetivo a 65.536) | 194,26 tokens/s en Anubis; 8,1x de aceleracion | Apache 2.0 | Hugging Face, safetensors y GGUF Q8_0 |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | Borrador DFlash2 original | No disponible | No disponible | No disponible | No disponible | Hugging Face (checkpoint `162f0a55...`) |
-| Chris0105/Qwen4-35B-A3B-Loop-DFlash2 | Borrador adaptado para Surgical Loop | No disponible | No disponible | No disponible | No disponible | Hugging Face (checkpoint `523cc924...`) |
-| ggml-org/Qwen4-35B-A3B-GGUF | Modelo objetivo Qwen4-35B-A3B en GGUF | No disponible (nombre indica 35B totales, A3B activos) | No disponible | 42,59 tokens/s sin borrador en las pruebas del autor | Apache 2.0 | Hugging Face |
+| Modelo | Rol | Parametros del drafter | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| san-digital/Qwen4-35B-A3B-tokspur-DFlash2 | Drafter DFlash2 para Qwen4-35B-A3B | 395.158.784 | Apache 2.0 | Hugging Face, GGUF + safetensors |
+| Chris0105/Qwen4-35B-A3B-Loop-DFlash2 | Modelo base del ajuste (drafter Loop) | no disponible | no disponible | Hugging Face |
+| ggml-org/Qwen4-35B-A3B-GGUF | Modelo principal Qwen4-35B-A3B en GGUF | no aplica (35B A3B) | Apache 2.0 | Hugging Face |
+| Rama `japanese` del mismo repo | Variante del drafter para japones | no disponible | Apache 2.0 | Hugging Face (rama `japanese`) |
 
-La comparativa se limita a los artefactos enlazados en la model card; no se dispone de datos de otros borradores de decodificacion especulativa para establecer una comparacion mas amplia.
+No se dispone de datos comparativos de calidad ni de velocidad frente a otros drafters especulativos (por ejemplo, borradores EAGLE o Medusa) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera texto de forma autonoma: requiere siempre un modelo objetivo Qwen4-35B-A3B y un runtime con soporte de DFlash2 (tokspur o una build reciente de llama.cpp).
-- La aceleracion depende del hardware y del runtime; las cifras publicadas se midieron exclusivamente en Apple Silicon con Metal y pueden no trasladarse a otras plataformas.
-- El preset de velocidad usa un vocabulario de borrador de 98K optimizado para codigo e ingles; para cobertura multilingue completa hay que activar el vocabulario de 248.320 tokens.
-- El idioma declarado en metadatos es solo ingles; el soporte para japones depende de una variante separada en la rama `japanese`.
-- La calidad de la decodificacion especulativa depende de la tasa de aceptacion del borrador; no se publican metricas de aceptacion por dominio.
-- No hay datos publicados de sesgos, tasas de alucinacion ni evaluaciones de seguridad del borrador; al no generar contenido propio, estos riesgos recaen en el modelo objetivo.
-- Las cifras de rendimiento provienen del propio autor y de su leaderboard (Anubis); no se han verificado de forma independiente en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el objetivo tienen sus propias condiciones que deben revisarse antes de desplegar en produccion.
-- El repositorio se creo en diciembre de 2026 y tiene un solo like; el ecosistema de soporte (tokspur, builds de llama.cpp con DFlash2) es reciente y puede cambiar.
+- Dependencia fuerte del runtime: el checkpoint BF16 está pensado para tokspur y el GGUF Q8_0 requiere una build de llama.cpp con soporte Qwen4 DFlash2 (revisión 8e86d543 como mínimo probada).
+- Plataforma limitada: solo se documenta soporte en Apple silicon con Metal; no hay evidencia de funcionamiento en CUDA ni en CPU convencional.
+- Idioma: la rama principal solo declara inglés; el japonés requiere la rama `japanese` y el resto de idiomas no están cubiertos por los metadatos.
+- Restricciones del modo de bifurcación en vivo: solo funciona con Chat Completions de texto, temperatura cero, razonamiento desactivado y sin herramientas ni cadenas de parada personalizadas; compartir tiempo de GPU entre ramas hace variable el tiempo total.
+- Ajuste de velocidad (`--speed-preset`): con el vocabulario de 98K deja la validación de argumentos de herramientas al agente, lo que traslada la responsabilidad de seguridad al cliente.
+- Puntos de control en SSD: los archivos de hasta 6 GiB contienen estado no cifrado derivado de los prompts y deben mantenerse privados.
+- Riesgo de alucinación: no evaluado en la información disponible, pero al ser un drafter la salida depende del modelo base; la verificación en GPU reduce el riesgo de divergencia respecto a la decodificación estándar, no el riesgo semántico del modelo principal.
+- Datos de entrenamiento del drafter sin documentar: no se puede auditar la composición del dataset ni posibles sesgos heredados del ajuste.
+- Licencia Apache 2.0 sin restricciones comerciales conocidas, pero el uso en producción exige comprobar también la licencia del modelo base Qwen4 y de tokspur.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/san-digital/Qwen4-35B-A3B-tokspur-DFlash2
 - Rama japonesa: https://huggingface.co/san-digital/Qwen4-35B-A3B-tokspur-DFlash2/tree/japanese
-- Checksums: https://huggingface.co/san-digital/Qwen4-35B-A3B-tokspur-DFlash2/blob/main/SHA256SUMS
-- Pesos objetivo Qwen4-35B-A3B GGUF: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Checkpoint de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2/tree/162f0a55c9d0649a91eaf7d4514df15f6c5c95c8
-- Checkpoint de Chris0105: https://huggingface.co/Chris0105/Qwen4-35B-A3B-Loop-DFlash2/tree/523cc924254c86bb46b2121e6866880edf221029
-- Leaderboard Anubis: https://devpadapp.com/leaderboard.html#q=qwen4-35b-a3b
-- Resultados de tokspur: https://tokspur.com/results/
-- Resultados nativos de Qwen4: https://tokspur.com/results/#qwen4-native
-- Resultados de contexto: https://tokspur.com/results/#qwen4-context
-- Resultados de repetibilidad: https://tokspur.com/results/#repeatability
-- Resultados de Anubis: https://tokspur.com/results/#anubis
-- Metodologia de medicion: https://tokspur.com/results/methodology/#qwen4-clocks
-- Instalacion de tokspur: https://tokspur.com/get-started/
-- Integracion con agentes: https://tokspur.com/docs/integrations/agents/
-- Guia de revision de contratos: https://tokspur.com/guides/review-a-contract/
-- Commit de llama.cpp con soporte DFlash2: https://github.com/ggml-org/llama.cpp/commit/8e86d543c8aa4eec47596480d769102894ec3e05
+- Sumas de verificación SHA256: https://huggingface.co/san-digital/Qwen4-35B-A3B-tokspur-DFlash2/blob/main/SHA256SUMS
+- Modelo base: https://huggingface.co/Chris0105/Qwen4-35B-A3B-Loop-DFlash2
+- Pesos GGUF de Qwen4-35B-A3B: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- Documentación de tokspur (configuración y caché): https://tokspur.com/docs/configuration/#cache
+- Documentación de tokspur (configuración Qwen4): https://tokspur.com/docs/configuration/#qwen4
+- Documentación de tokspur (SSD checkpoints): https://tokspur.com/docs/configuration/#ssd
+- Documentación de tokspur (integraciones): https://tokspur.com/docs/integrations/#clients
+- Documentación de tokspur (revisión de documentos): https://tokspur.com/docs/review/#document
+- Documentación de tokspur (API live forks): https://tokspur.com/docs/api/#live-forks
+- Guía de live forks en Python: https://tokspur.com/guides/live-forks/#example
+- Instalación de tokspur: https://tokspur.com/get-started/#prepare
+- Primera petición en tokspur: https://tokspur.com/get-started/#first-request
+- Resultados de tokspur (Qwen4 nativo): https://tokspur.com/results/#qwen4-native
+- Resultados de tokspur (live forks): https://tokspur.com/results/#live-forks
+- Resultados de tokspur (contexto Qwen4): https://tokspur.com/results/#qwen4-context
+- Resultados de tokspur (repetibilidad): https://tokspur.com/results/#repeatability
+- Leaderboard Anubis (Qwen4-35B-A3B): https://devpadapp.com/leaderboard.html#q=qwen4-35b-a3b
+- Commit de llama.cpp probado: https://github.com/ggml-org/llama.cpp/commit/8e86d543c8aa4eec47596480d769102894ec3e05
+- Dataset MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k

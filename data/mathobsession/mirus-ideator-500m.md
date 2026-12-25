@@ -2,87 +2,96 @@
 
 ## Resumen
 
-Mirus Ideator 0.6B es un adaptador LoRA experimental publicado por el usuario MathObsession sobre el modelo base Qwen/Qwen3-0.6B. No es un modelo entrenado desde cero: se trata de un adaptador de rango 16 entrenado mediante aprendizaje supervisado para generar "blueprints" de producto a partir de plantillas. El repositorio ocupa aproximadamente 0,1 GB y se distribuye en formato PEFT/safetensors bajo licencia Apache 2.0.
+Mirus Ideator 500M es un adaptador LoRA de rango 16 sobre el modelo base Qwen/Qwen3-0.6B, publicado por el usuario MathObsession bajo licencia Apache 2.0. El autor lo describe como un checkpoint intermedio de un generador de "blueprints" de producto: el adaptador se entrenó con completados supervisados sobre plantillas, y su objetivo declarado era formar parte de un sistema mayor (un scorer de dos torres y un índice de cobertura de proyectos) que no llegó a completarse.
 
-El propio autor advierte de que el entrenamiento no se completó: el run falló durante la carga del dataset de proyectos después de guardar el checkpoint, y la evaluación de las salidas generadas está pendiente. El mejor paso guardado fue el 1200, con una pérdida de validación de 0,03399, y el generador se detuvo en el paso 1955 por límite de tiempo de pared. El autor indica explícitamente que la pérdida de validación no debe interpretarse como evidencia de originalidad, viabilidad o calidad del producto.
+La relevancia de esta ficha es fundamentalmente negativa. La propia model card advierte de que el entrenamiento falló durante la carga del conjunto de datos de proyectos después de guardar este checkpoint, que los dos prompts de evaluación manual produjeron objetos mal formados o incompletos y que el modelo repite el enunciado de la tarea. El autor indica explícitamente que no debe interpretarse la pérdida de validación como evidencia de originalidad, viabilidad o calidad de producto, y que el checkpoint se conserva únicamente por reproducibilidad, sin aprobación para uso en producción.
 
-Su relevancia es limitada y de carácter experimental: sirve como ejemplo de adaptador LoRA de bajo coste sobre un modelo pequeño de 0,6B, pero no está conectado a ninguna aplicación en producción ni cuenta con resultados de evaluación publicados.
+Con 0 descargas y 0 likes en el momento de la consulta, el repositorio ocupa 0,1 GB (solo el adaptador; el modelo base debe descargarse aparte) y no declara idiomas soportados. No es un modelo entrenado desde cero ni contiene los pesos originales de los investigadores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3) con adaptador LoRA de rango 16 sobre el modelo base |
-| Parametros totales | No disponible (el adaptador LoRA es una fracción del modelo base Qwen3-0.6B, cuyo tamaño exacto no se detalla en la información proporcionada) |
+| Arquitectura | Adaptador LoRA de rango 16 sobre un transformer Qwen3-0.6B (PEFT) |
+| Parametros totales | No disponible (el adaptador LoRA no declara su número de parámetros; el modelo base Qwen/Qwen3-0.6B tiene 0,6B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible (depende del modelo base Qwen/Qwen3-0.6B; no se especifica en la model card) |
+| Tipos de cuantizacion | No disponible (el adaptador se publica en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT; requiere cargar por separado el modelo base Qwen/Qwen3-0.6B) |
+| Formato de pesos | Safetensors (librería peft; carga mediante PEFT desde `adapter/` sobre el modelo base descargado aparte) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 acoplado a Qwen/Qwen3-0.6B, un transformer de 0,6 mil millones de parámetros. El entrenamiento consistió en aprendizaje supervisado sobre completaciones de "blueprints" de producto derivadas de plantillas. El mejor paso registrado fue el 1200, con una pérdida de tokens de validación de 0,03399387374520302; el entrenamiento se detuvo en el paso 1955 al alcanzar el límite configurado de tiempo de pared.
+El modelo es un adaptador LoRA de rango 16 aplicado sobre Qwen/Qwen3-0.6B (Apache 2.0), con entrenamiento supervisado sobre completados de blueprints de producto derivados de plantillas. El autor indica que el mejor paso guardado fue el 1200, con una pérdida de tokens de validación de 0,03399387374520302, y que el entrenamiento se detuvo en el paso 1955 tras alcanzar el límite de tiempo de pared configurado. El repositorio incluye un `dataset_summary.json` que registra las fuentes de entrenamiento importadas y las declaraciones de licencia; no se incluyen los registros crudos de entrenamiento ni campos personales de las fuentes.
 
-El autor señala que el dataset de entrenamiento proviene de fuentes importadas con declaraciones de licencia registradas en `dataset_summary.json`, y que los objetivos son blueprints de producto generados a partir de plantillas. Advierte de que una pérdida de tokens baja puede reflejar un formato repetitivo en lugar de calidad real. No se incluyen los registros de entrenamiento en bruto ni campos personales de las fuentes. El componente de puntuación de dos torres y el índice de cobertura de proyectos propuestos no llegaron a completarse, ya que el run falló durante la carga del dataset de proyectos tras guardar este checkpoint.
+La model card advierte de que la pérdida de tokens puede reflejar simplemente formato repetitivo, dada la naturaleza de plantilla de los objetivos, y que no se dispone todavía de resultados de generación ni de ranking sobre datos retenidos. El sistema completo previsto —un scorer de dos torres y un índice de cobertura de proyectos— no llegó a completarse: la ejecución falló durante la carga del conjunto de datos de proyectos después de guardar este checkpoint. La evaluación manual de humo falló el esquema completo de blueprint requerido: ambos prompts generaron objetos mal formados o incompletos y repitieron el enunciado de la tarea. No se documentan técnicas de RLHF, DPO ni innovaciones de decodificación.
 
 ## Capacidades
 
-- Generación de texto orientada a completar blueprints de producto a partir de plantillas.
-- Aprendizaje supervisado sobre un modelo base de razonamiento y generación de texto (Qwen3-0.6B).
-- No se ha documentado soporte de tool calling ni function calling.
-- No se ha documentado soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles (el campo de idiomas aparece vacío en la información del repositorio).
-- No se documentan capacidades especiales como modo de pensamiento, visión o audio.
-- Evaluación de las salidas generadas pendiente según el propio autor.
+- Generación de texto condicionada sobre el modelo base Qwen/Qwen3-0.6B, orientada a completar blueprints de producto a partir de plantillas, según los objetivos de entrenamiento declarados.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (el repositorio no declara idiomas).
+- Capacidad especial: ninguna documentada; el autor etiqueta el modelo como "experimental".
+- Evaluación funcional: la única evaluación documentada (dos prompts manuales) falló el esquema de salida requerido, con objetos mal formados o incompletos y eco del enunciado.
 
 ## Casos de uso
 
-- Prototipado experimental de generación de blueprints de producto: el adaptador puede completar plantillas de descripción de producto, aunque sin evaluación publicada que respalde la calidad de las salidas.
-- Investigación sobre adaptadores LoRA de bajo rango: sirve como referencia de un run de ajuste fino con rango 16 sobre un modelo de 0,6B y pérdida de validación registrada.
-- Reproducción de experimentos de fine-tuning supervisado: el repositorio documenta paso óptimo, pérdida de validación y límite de tiempo, lo que permite replicar el procedimiento.
-- Estudio de fallos en pipelines de entrenamiento: el caso ilustra un run interrumpido por un fallo en la carga del dataset de proyectos tras guardar el checkpoint.
-- Base para experimentos de comparación con Qwen3-0.6B sin adaptar: permite medir el efecto del adaptador frente al modelo base en tareas de generación de plantillas.
-- Docencia y formación en PEFT: ejemplo práctico de carga de un adaptador con la librería PEFT y safetensors sobre un modelo base descargado por separado.
+- Reproducibilidad de experimentos: cargar el adaptador con PEFT sobre Qwen/Qwen3-0.6B junto con el paso 1200 y la pérdida de validación registrada para replicar el estado del entrenamiento; es el único uso que el autor aprueba explícitamente.
+- Estudio del fallo de formato en objetivos de plantilla: analizar por qué la pérdida baja (0,03399) convive con salidas mal formadas, como ejemplo de desajuste entre pérdida de tokens y validez estructural.
+- Investigación sobre ecos de instrucción: examinar el comportamiento de repetición del enunciado de la tarea en adaptadores LoRA pequeños entrenados con completados supervisados.
+- Comparación de adaptadores LoRA sobre Qwen3-0.6B en tareas de generación estructurada, siempre con evaluación manual previa y sin uso en producción.
+- Banco de pruebas de validación de esquemas: disponer de un generador conocido por fallar el esquema para calibrar validadores de JSON/blueprint.
+- Docencia sobre PEFT: ilustrar el flujo de descarga del modelo base y carga del adaptador desde `adapter/` con rango 16.
+
+No usar este checkpoint para la aplicación Mirus en vivo ni para generación de blueprints destinhados a toma de decisiones: el propio autor lo prohíbe de forma expresa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato numérico reportado es la pérdida de tokens de validación de 0,03399387374520302 en el paso 1200, que el autor advierte explícitamente que no debe interpretarse como evidencia de calidad, originalidad o viabilidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+| Métrica | Valor |
+|---|---|
+| Mejor paso de entrenamiento guardado | 1200 |
+| Mejor pérdida de tokens de validación | 0,03399387374520302 |
+| Paso de parada | 1955 (límite de tiempo de pared) |
+| Evaluación manual de humo | Fallida (2 prompts; objetos mal formados o incompletos y eco del enunciado) |
+| MMLU, HumanEval, GSM8K u otros | No disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre Qwen3-0.6B, el requisito vendrá determinado por el modelo base (del orden de unos pocos GB en precisión completa, menor con cuantización), aunque no se proporcionan cifras concretas.
-- GPU recomendadas: no disponibles en la información proporcionada.
-- Compatibilidad con GPU de consumo: no documentada; el tamaño del modelo base (0,6B) sugiere que podría ejecutarse en GPU de consumo, pero no hay confirmación en la ficha.
-- Opciones de despliegue: carga mediante la librería PEFT sobre el modelo base Qwen/Qwen3-0.6B; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible de forma específica para el adaptador; depende del modelo base Qwen/Qwen3-0.6B (0,6B parámetros), que cabe en GPUs de consumo con cuantización en 4 u 8 bits.
+- GPU recomendadas: no disponibles; por tamaño del base, cualquier GPU con 8-16 GB de VRAM es suficiente para inferencia en precisión reducida.
+- ¿Cabe en consumer GPU? Sí, al ser el modelo base de 0,6B; no se documentan requisitos concretos.
+- Opciones de despliegue: carga mediante PEFT sobre el modelo base; el repositorio no documenta vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mirus Ideator 0.6B (adaptador LoRA) | Adaptador rango 16 sobre Qwen3-0.6B | No disponible | Sin benchmarks publicados; evaluación pendiente | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3-0.6B (modelo base) | 0,6B | No disponible en esta ficha | No disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Alternativas de 0,6B de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Mirus Ideator 500M (este) | Adaptador LoRA r16 sobre Qwen3-0.6B; adaptador no declarado | No disponible | Evaluación de humo fallida; sin benchmarks | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| Qwen3-0.6B (modelo base) | 0,6B | No disponible en esta ficha | Benchmarks publicados por Qwen (no consultados aquí) | Apache 2.0 | Hugging Face |
+| Otros adaptadores LoRA de generación estructurada sobre Qwen3-0.6B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
+El único comparable bien definido es el modelo base: este adaptador añade un LoRA de rango 16 que, según el autor, degrada la generación respecto a los criterios de esquema en la evaluación manual, y no aporta mejoras verificadas.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el autor indica que el entrenamiento no se completó y que el run falló durante la carga del dataset de proyectos.
-- Evaluación pendiente: no hay resultados de generación ni de ranking sobre conjuntos de validación retenidos.
-- La pérdida de validación baja (0,03399) puede reflejar un formato repetitivo derivado de plantillas, no calidad real del contenido generado.
-- No está conectado a la aplicación Mirus en producción.
-- No es un modelo entrenado desde cero ni contiene los pesos originales de los investigadores; requiere descargar el modelo base Qwen/Qwen3-0.6B por separado.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados.
-- Idiomas soportados: no disponibles; no hay garantía de cobertura multilingüe.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el estado experimental y la ausencia de evaluación desaconsejan su uso en producción.
-- No se incluyen los registros de entrenamiento en bruto ni campos personales de las fuentes.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta.
+- Entrenamiento incompleto: la ejecución falló durante la carga del conjunto de datos de proyectos; el scorer de dos torres y el índice de cobertura no se completaron.
+- Salidas no válidas: la evaluación manual de humo falló el esquema requerido de blueprint con objetos mal formados o incompletos y eco del enunciado de la tarea, en ambos prompts.
+- La pérdida de validación baja (0,03399) no debe interpretarse como evidencia de originalidad, viabilidad ni calidad de producto, según el propio autor.
+- No aprobado para uso en producción: el autor lo declara explícitamente "not approved for live Mirus use" y desvinculado de la aplicación Mirus en vivo.
+- Sesgos conocidos: no documentados, pero el adaptador hereda los sesgos del modelo base Qwen/Qwen3-0.6B y los del conjunto de datos de plantillas no publicado.
+- Riesgo de alucinación: no evaluado; no hay datos sobre generación sobre datos retenidos.
+- Limitaciones de idioma: el repositorio no declara idiomas; no se garantiza ningún idioma concreto.
+- Licencia: Apache 2.0 permite uso comercial del adaptador, pero el modelo base Qwen/Qwen3-0.6B debe descargarse y cumple su propia licencia Apache 2.0; no se han publicado registros crudos de entrenamiento ni campos personales de las fuentes.
+- Repositorio de 0,1 GB sin descargas ni validación comunitaria; el estado experimental ("experimental") está declarado en las etiquetas del repositorio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/MathObsession/mirus-ideator-500m
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Librería PEFT: https://huggingface.co/docs/peft
+- PEFT (librería de carga del adaptador): https://github.com/huggingface/peft
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.

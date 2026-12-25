@@ -2,99 +2,111 @@
 
 ## Resumen
 
-MiniMax-H3 CrispVAE es un decodificador de vídeo (VAE decoder) publicado por el usuario indhic-ai para los latentes del modelo MiniMax-H3. No es un modelo generativo completo: recibe latentes normalizados con el mismo formato que el VAE de vídeo de H3 y devuelve fotogramas en el mismo layout, por lo que se usa como sustituto del decodificador original en pipelines de image-to-video. La codificación sigue dependiendo del VAE de H3 y el VAE de audio no se modifica.
+MiniMax-H3-CrispVAE es un decodificador VAE de vídeo derivado de Sol-H3-VAE, el VAE de 24 capas de NVIDIA, y afinado por el usuario indhic-ai para reconstruir los latentes normalizados del VAE de vídeo de MiniMax-H3. No es un modelo generativo: es la pieza que convierte latentes en fotogramas (y, en los ficheros todo-en-uno, también los codifica), y su objetivo es acelerar la descodificación y añadir microdetalle fino en piel, poros, pelo y superficies respecto al VAE estándar de 36 capas de H3.
 
-Técnicamente parte de Sol-H3-VAE de NVIDIA (24 capas, backbone NonCausalViT3D) y le añade un ancla de contenido a escala de clip y una pequeña cabeza de detalle, entrenadas contra el VAE de 36 capas de H3. El resultado es un decodificador más rápido (1,66 s para 5 s de vídeo 1280x736 y 4,70 s para 15 s en una RTX 5090 con implementación tela en INT8, entre 2,2 y 2,4 veces más rápido que la build tiled INT8 del VAE de 36 capas) y con más microdetalle en latentes de difusión crudos (poros, suciedad, pelo).
+La propuesta técnica es concreta: parte del Sol-H3-VAE de 24 capas, le añade un anclaje de contenido a nivel de clip y una pequeña cabeza de detalle, y lo entrena contra el VAE de 36 capas de H3. En una RTX 5090 con ComfyUI y la ruta nativa INT8 decodifica 5 s a 1280×736 en 2,08 s y 15 s en 6,02 s, frente a 15,03 s del VAE de H3 en INT8 y unos 29 s en FP16, es decir, unas 2,5 y 4,8 veces más rápido respectivamente.
 
-Su relevancia es práctica: reduce el cuello de botella de decodificación en flujos de generación de vídeo y se distribuye con un nodo de ComfyUI en PyTorch puro, sin dependencias de Triton, FlashAttention-4 ni QuACK. El repositorio ocupa 5,1 GB e incluye pesos en INT8 (1,557 GiB) y BF16 (3,055 GiB).
+Su relevancia ahora es práctica: llega como nodo de ComfyUI sin dependencias extra de `pip` (sin Triton, FlashAttention-4 ni QuACK), en ficheros de 2,23 GiB en INT8 y 3,73 GiB en BF16 que incluyen codificador y decodificador, y mantiene compatibilidad exacta de latentes con el codificador estándar de H3. La contrapartida es que la licencia es comunitaria y no abierta estándar, y que el "crisp" añade detalle sintético que no equivale al VAE original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VAE decoder basado en NonCausalViT3D (24 capas) con ancla de contenido por clip y cabeza de detalle |
+| Arquitectura | VAE convolucional de vídeo (24 capas, derivado de NVIDIA Sol-H3-VAE) con anclaje de contenido por clip y cabeza de detalle |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana espacial de 16x16 tokens sobre ventanas temporales de 5 latentes) |
-| Tipos de cuantizacion | INT8 (convrot) y BF16 |
-| Idiomas soportados | no disponible (modelo de vídeo, sin entrada de texto) |
-| Licencia | minimax-h3-community-license-agreement (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (`minimax_h3_crispvae_int8_convrot.safetensors`, `minimax_h3_crispvae_bf16.safetensors`) |
+| Longitud de contexto | no aplica (VAE de vídeo; latentes `[B, 24, T, H, W]`) |
+| Tipos de cuantizacion | INT8 (ConvRot-256) y BF16 |
+| Idiomas soportados | no disponibles (modelo de vídeo, no de texto) |
+| Licencia | minimax-h3-community-license-agreement (license: other) |
+| Formato de pesos | safetensors |
+
+Datos adicionales: repositorio de 11,5 GB, pipeline `image-to-video`, 16.382 descargas y 34 likes en el momento de la consulta; modelos base MiniMaxAI/MiniMax-H3 y Efficient-Large-Model/Sol-H3-VAE (relación `finetune`).
 
 ## Arquitectura y entrenamiento
 
-El backbone es el layout de Sol-H3-VAE de NVIDIA: un NonCausalViT3D de 24 capas que opera sobre ventanas espaciales de 16x16 tokens y ventanas temporales de 5 latentes. Sobre esa base, CrispVAE incorpora dos componentes nuevos: un ancla de contenido a escala de clip y una cabeza de detalle de pequeño tamaño. El modelo se entrena como fine-tuning de Sol-H3-VAE (relación `base_model_relation: finetune` en los metadatos) tomando como referencia el VAE de 36 capas de MiniMax-H3.
+El componente es un VAE de vídeo que hereda la estructura de 24 capas de Sol-H3-VAE y la amplía con dos módulos: un anclaje de contenido a escala de clip, que mantiene la coherencia global entre fotogramas, y una cabeza de detalle pequeña que añade microdetalle a la salida. El entrenamiento se hace como fine-tune contra el VAE de 36 capas de H3, de modo que los latentes de entrada y la disposición de fotogramas coinciden con los de H3: la entrada es `[B, 24, T, H, W]` normalizada y la salida es `[B, F, 16H, 16W, 3]` en `float32` dentro de `[0,1]`. El VAE de audio de H3 no se modifica.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO, algo esperable en un decodificador de VAE. La innovación destacable es de eficiencia: el decodificador ya transmite por bloques (streaming block by block), de modo que los ajustes de decodificación por tiles se ignoran, y la cuantización INT8 con convrot reduce el fichero a 1,557 GiB. En PyTorch el fichero INT8 se expande a BF16 al cargar, por lo que el ahorro es de descarga y disco, no de VRAM ni de tiempo.
+La innovación relevante es de inferencia: el decodificador procesa en streaming bloque a bloque (por eso se ignoran los ajustes de decodificación por tiles) y expone una ruta INT8 `ConvRot-256`. Dentro de ComfyUI v0.3.0 ejecuta directamente el decodificador INT8 de 1,56 GiB con las operaciones nativas `comfy_kitchen` INT8 ConvRot-256 y la gestión de memoria de `ModelPatcher`; en Python fuera de ComfyUI los pesos INT8 se expanden a BF16 al cargar. Según el autor, la decodificación INT8 en ComfyUI v0.3.0 coincide con la decodificación BF16 en PyTorch plano con un PSNR de 55,4–56,6 dB, y la codificación es la del propio codificador H3 de ComfyUI (diferencia máxima 0.0 respecto al nodo `Load VAE` estándar en un fotograma de 1280×736 y en secuencias de 17 y 22 fotogramas). No se documentan en la información disponible ni la composición del dataset de fine-tune ni el uso de RLHF o DPO, que no aplican a un VAE.
 
 ## Capacidades
 
-- Decodificación de latentes de vídeo de MiniMax-H3 a fotogramas, con el mismo layout de salida que el VAE de vídeo de H3.
-- Entrada esperada: tensor de latentes normalizados con forma `[B, 24, T, H, W]`; salida: `[B, F, 16H, 16W, 3]` en float32 en rango [0, 1], en CPU.
-- Decodificación rápida con streaming por bloques, sin necesidad de tiling manual.
-- Mayor microdetalle sobre latentes de difusión crudos: poros de piel, suciedad y pelo.
-- Integración con ComfyUI mediante nodo propio ("Load MiniMax-H3 CrispVAE" y "MiniMax-H3 CrispVAE Decode") en PyTorch puro, sin Triton, FlashAttention-4 ni QuACK.
-- Integración con la herramienta tela mediante detección automática del decodificador a partir del fichero (`--video-vae-decode`).
-- No incluye codificador: la codificación debe hacerse con el VAE de H3. El VAE de audio no se modifica.
-- No es un modelo de texto: no hay generación de lenguaje, tool calling, razonamiento ni capacidades multilingües.
+- Decodificación de latentes de vídeo normalizados de MiniMax-H3 a fotogramas RGB, con el mismo diseño de salida que el VAE de H3.
+- Codificación de fotogramas a latentes H3 en los ficheros `enc` (todo-en-uno), compatible bit a bit con el codificador estándar.
+- Integración nativa en ComfyUI mediante el nodo "Load MiniMax-H3 CrispVAE", con soporte para flujos I2V, FL2V y Ref2V.
+- Ruta INT8 acelerada (ConvRot-256) y alternativa BF16, con paridad medida de 55,4–56,6 dB PSNR frente a BF16 en PyTorch.
+- Decodificación en streaming bloque a bloque, sin necesidad de configurar tiles.
+- API de Python independiente (`load_crispvae`, `decode_latent`) desde el repositorio del nodo.
+- Añadido de microdetalle (poros, grano de piel, pelo) sobre latentes de difusión en bruto.
+- No soporta texto, código, razonamiento, tool calling ni agentes: es un componente de vídeo.
 
 ## Casos de uso
 
-- Aceleración de pipelines de image-to-video en producción: sustituir el decodificador de 36 capas por CrispVAE reduce el tiempo de decodificación entre 2,2 y 2,4 veces (1,66 s para 5 s de vídeo 1280x736 en RTX 5090 con INT8), lo que permite más generaciones por hora en el mismo hardware.
-- Flujos de trabajo en ComfyUI: el nodo en PyTorch puro evita instalar kernels especializados (Triton, FlashAttention-4, QuACK), simplificando el despliegue en entornos de usuario final y en máquinas con drivers problemáticos.
-- Renderizado de planos con primeros planos de piel y cabello: la cabeza de detalle añade poros, suciedad y pelo sobre latentes de difusión crudos, útil en publicidad, moda o retrato donde el microdetalle es el criterio de calidad.
-- Vídeos largos de hasta 15 s: la decodificación en 4,70 s para 15 s a 1280x736 hace viable la generación de clips largos en una sola pasada sin trocear la decodificación.
-- Evaluación comparativa de VAE: el repositorio incluye clips lado a lado (Sol vs CrispVAE y VAE de 36 capas FP16 vs CrispVAE) sobre prompts retenidos, útiles como referencia para decidir qué decodificador usar en un pipeline concreto.
-- Investigación sobre decodificadores de vídeo: al ser un fine-tuning documentado de Sol-H3-VAE con ancla de contenido y cabeza de detalle, sirve como base para experimentos de post-entrenamiento de decodificadores sobre latentes de H3.
-- Despliegue con tela: la detección automática del decodificador permite cambiar de VAE sin reescribir la configuración del pipeline, siempre que se use una build de desarrollo de tela (la implementación C++/CUDA no está aún en una release pública).
+- Aceleración de flujos de imagen a vídeo en ComfyUI: sustituir el VAE de H3 por el fichero `minimax_h3_crispvae_enc_int8_convrot.safetensors` en los nodos MiniMax-H3 de imagen y primer/último fotograma reduce la decodificación de 15 s a 6,02 s en clips de 15 s a 1280×736 en RTX 5090.
+- Edición y retoque de vídeo generado: la cabeza de detalle añade poros, grano y pelo sobre latentes de difusión en bruto, útil en tomas de primer plano de rostro antes de cualquier compresión con pérdida.
+- Iteración rápida de prompts en producción: al decodificar 5 s en 2,08 s, el cuello de botella pasa a ser el modelo de difusión y no la reconstrucción de fotogramas, lo que permite más ciclos de prueba por hora.
+- Despliegue con VRAM limitada: el decodificador INT8 de 1,56 GiB (o 2,23 GiB con codificador) cabe en GPU de consumo y permite ejecutar flujos I2V en tarjetas donde el VAE FP16 de H3 no entra con holgura.
+- Vacío completo por lotes (FL2V y Ref2V): el nodo codifica y decodifica con el mismo cargador, de modo que los pipelines de primer/último fotograma y referencia con varias imágenes comparten latentes exactos con el VAE original y su resultado es intercambiable.
+- Integración personalizada en Python: `load_crispvae` + `decode_latent` permiten insertar el decodificador en un servicio o script fuera de ComfyUI, expandiendo INT8 a BF16 en carga, para renderizar latentes almacenados en disco.
+- Cadenas de postprocesado de vídeo que necesiten reconstrucción fiel: los latentes codificados coinciden exactamente con los del VAE de H3, por lo que la salida de este módulo puede sustituir a la del VAE estándar sin recalibrar pipelines.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos son tiempos de decodificación medidos por el autor:
+| Metrica | CrispVAE INT8 | VAE H3 36 capas INT8 | VAE H3 36 capas FP16 |
+|---|---|---|---|
+| Decodificacion 5 s a 1280x736 | 2,08 s | no disponible | no disponible |
+| Decodificacion 15 s a 1280x736 | 6,02 s | 15,03 s | ~29 s |
+| Velocidad relativa (15 s) | 2,5x vs INT8 / 4,8x vs FP16 | 1x | ~0,52x |
+| PSNR INT8 vs BF16 PyTorch | 55,4-56,6 dB | no disponible | no disponible |
+| Diferencia de latentes en codificacion | 0.0 respecto a Load VAE | referencia | - |
+| Peso decodificador | 1,56 GiB (INT8) / 3,05 GiB (BF16) | no disponible | no disponible |
+| Peso codificador+decodificador | 2,23 GiB (INT8) / 3,73 GiB (BF16) | no disponible | no disponible |
 
-| Escenario | Tiempo | Hardware / configuración |
-|---|---|---|
-| 5 s de vídeo 1280x736 | 1,66 s | RTX 5090, tela, INT8 |
-| 15 s de vídeo 1280x736 | 4,70 s | RTX 5090, tela, INT8 |
-| Comparación con VAE de 36 capas tiled INT8 | 2,2-2,4x más rápido | RTX 5090, tela, INT8 |
-
-La model card cita además tiempos de NVIDIA para Sol (5,0 s) y para el VAE de 36 capas FP16 (12,5 s), medidos por NVIDIA a 768p; no son mediciones del autor.
+Mediciones del autor en RTX 5090 con ComfyUI y ruta INT8 nativa. La ganancia depende de resolución y duración: en tamaños pequeños (en torno a 0,2 MP) la decodificación pesa poco en el tiempo total y la mejora puede ser nula. El autor cita además que las cifras de 5,0 s (Sol) y 12,5 s (36 capas FP16) de su comparativa proceden de la model card de NVIDIA, medidas a 768p. No se han publicado resultados de benchmarks estándar (PSNR/LPIPS sobre conjuntos públicos, VBench, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El fichero INT8 ocupa 1,557 GiB y el BF16 3,055 GiB; en PyTorch el INT8 se expande a BF16 al cargar, por lo que la huella en VRAM se acerca a la del BF16 más las activaciones de decodificación.
-- GPU recomendadas: RTX 5090 para las cifras publicadas (1,66 s / 4,70 s). No se han publicado mediciones en A100, H100 ni otras GPU.
-- GPU de consumo: el tamaño de pesos (3,055 GiB en BF16) sugiere que cabe en GPUs de consumo con 8 GB o más, aunque no hay datos de rendimiento publicados para esas tarjetas.
-- Opciones de despliegue: ComfyUI (nodo propio), Python con el módulo `crispvae` (`load_crispvae`, `decode_latent`) y tela (con build de desarrollo, no en release pública). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un decoder de vídeo.
-- Latencia y throughput: 1,66 s para 5 s de vídeo y 4,70 s para 15 s a 1280x736 en RTX 5090 con tela INT8.
+- VRAM estimada: el decodificador INT8 ocupa 1,56 GiB y el BF16 3,05 GiB; con codificador incluido, 2,23 GiB (INT8) o 3,73 GiB (BF16). A ello hay que sumar latentes y fotogramas de salida en memoria.
+- GPU de referencia: RTX 5090, plataforma donde se midieron 2,08 s (5 s de vídeo) y 6,02 s (15 s) a 1280×736. No se publican tiempos para A100, H100 u otras.
+- GPU de consumo: los 1,56–3,05 GiB del decodificador permiten ejecutarlo en tarjetas con 8 GB o más; con el modelo de difusión H3 en marcha la memoria disponible real será el factor limitante.
+- Despliegue: nodo de ComfyUI (`github.com/dheeai/ComfyUI-H3-CrispVAE`) con soporte nativo de INT8 ConvRot-256; fuera de ComfyUI, Python con los ficheros safetensors y expansión a BF16. No se menciona soporte de vLLM, llama.cpp ni TGI, que no aplican a un VAE.
+- Dependencias: ninguna adicional de `pip` (sin Triton, FlashAttention-4 ni QuACK).
+- Porción decodificador: los ficheros `decoder only` no pueden codificar y no los carga el nodo estándar `Load VAE`.
+- Latencia y rendimiento: véase la tabla de benchmarks; no hay datos de throughput en clips por segundo ni de latencia p99.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Capas / tamaño | Velocidad decodificación | Licencia | Disponibilidad |
+| Modelo | Tipo | Capas / tamano | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax-H3 CrispVAE | Decoder de vídeo (fine-tuning de Sol-H3-VAE) | 24 capas; 1,557 GiB INT8 / 3,055 GiB BF16 | 1,66 s (5 s) y 4,70 s (15 s) en RTX 5090, tela INT8 | minimax-h3-community-license-agreement | Hugging Face, ComfyUI, tela (build dev) |
-| Sol-H3-VAE (NVIDIA) | VAE de vídeo base | 24 capas | 5,0 s (5 s) según NVIDIA a 768p | no disponible | Hugging Face (Efficient-Large-Model/Sol-H3-VAE) |
-| VAE de 36 capas de MiniMax-H3 | VAE de vídeo original | 36 capas | 12,5 s (12,5 s de vídeo) según NVIDIA a 768p; build tiled INT8 2,2-2,4x más lenta que CrispVAE | minimax-h3-community-license-agreement | Incluido con MiniMax-H3 |
+| MiniMax-H3-CrispVAE (este) | VAE de vídeo con cabeza de detalle | 24 capas + anclaje + cabeza de detalle; 1,56 GiB INT8 | 16H×16W, latentes 24 canales | minimax-h3-community-license-agreement | Hugging Face y nodo ComfyUI |
+| VAE de MiniMax-H3 | VAE de vídeo de referencia | 36 capas; peso no disponible | mismo diseño y canales | licencia de MiniMax-H3 | vía MiniMaxAI/MiniMax-H3 |
+| Sol-H3-VAE (NVIDIA) | VAE base | 24 capas; peso no disponible | compatible con H3 | no disponible | Efficient-Large-Model/Sol-H3-VAE |
+
+En rendimiento, el VAE de 36 capas tarda 15,03 s (INT8) y unos 29 s (FP16) en decodificar 15 s a 1280×736, frente a 6,02 s de CrispVAE. En calidad no hay tablas de PSNR/LPIPS frente al VAE original en la información disponible; el único dato objetivo es el PSNR de 55,4–56,6 dB de la ruta INT8 de CrispVAE frente a su propia decodificación BF16. Las cifras de 5,0 s del Sol original y 12,5 s del VAE de 36 capas en FP16 que cita el autor provienen de la model card de NVIDIA a 768p.
 
 ## Limitaciones y advertencias
 
-- Solo decodifica: no incluye codificador. Hay que mantener el VAE de H3 para codificar latentes. El VAE de audio no se modifica.
-- "Crisp" no equivale al VAE original: añade microdetalle sobre latentes de difusión crudos, lo que puede no ser deseable si se busca fidelidad al VAE de referencia.
-- Los clips de comparación son H.264 sin audio y con detalle más blando que la decodificación cruda, por lo que no sirven para juzgar calidad final al píxel.
-- La implementación C++/CUDA para tela no está en ninguna release ni rama pública; las cifras de tela se midieron en una build de desarrollo.
-- En PyTorch el fichero INT8 se expande a BF16 al cargar: no ahorra VRAM ni tiempo, solo descarga y disco.
-- Los ajustes de decodificación por tiles se ignoran, ya que el decoder hace streaming por bloques.
-- La licencia es la MiniMax-H3 Community License Agreement, no una licencia open source estándar; hay que revisar sus términos antes de uso comercial.
-- No hay información sobre sesgos, idiomas ni alucinación, al no ser un modelo de lenguaje.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo se creó el 22 de diciembre de 2026: es un artefacto muy reciente y poco validado por la comunidad.
-- No se han publicado benchmarks de calidad (PSNR, SSIM, FVD) ni mediciones en GPU distintas de la RTX 5090.
+- Licencia comunitaria `minimax-h3-community-license-agreement`: no es una licencia abierta estándar; revisar el archivo LICENSE antes de cualquier uso comercial.
+- El decodificador no es equivalente al VAE original: el autor advierte explícitamente de que "crisp" añade microdetalle en latentes de difusión en bruto y no debe asumirse que produce la misma salida que el VAE de H3.
+- La ganancia de velocidad es dependiente de la resolución: en tamaños pequeños (en torno a 0,2 MP) el ahorro puede ser nulo en el tiempo total de generación.
+- Los ficheros `decoder only` no pueden codificar y el nodo estándar `Load VAE` los ignora; solo los ficheros `enc` sirven para el flujo completo.
+- En ComfyUI debe usarse el nodo "Load MiniMax-H3 CrispVAE": el nodo estándar carga los archivos `enc`, codifica bien, pero decodifica en silencio sin las cabezas de anclaje y detalle, por lo que la salida no es CrispVAE.
+- Las configuraciones de decodificación por tiles se ignoran, ya que el decodificador hace streaming bloque a bloque; no se pueden aplicar ese tipo de ajustes finos.
+- Fuera de ComfyUI, la carga INT8 expande a BF16, por lo que se pierde la ventaja de memoria de la ruta nativa `comfy_kitchen`.
+- No hay información sobre sesgos, sesgo demográfico ni comportamiento en dominios específicos; es un decodificador, no un modelo generativo.
+- Riesgo de alucinación de detalle: al añadir microdetalle sobre latentes, puede introducir texturas plausibles no presentes en los datos originales (poros, pelo, grano).
+- No se documentan idiomas, límites de duración/resolución máximos ni resultados en conjuntos de evaluación públicos.
+- Los tiempos publicados proceden de una sola configuración (RTX 5090, ComfyUI, INT8 nativo); la reproducibilidad en otras GPU no está verificada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE
-- Modelo base Sol-H3-VAE: https://huggingface.co/Efficient-Large-Model/Sol-H3-VAE
-- MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- tela (repositorio): https://github.com/sfumato-ai/tela
-- Ejemplo de comparación (piel, Sol vs CrispVAE): https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE/resolve/main/examples/p001_skin_sol_vs_crispvae.mp4?download=true
-- Ejemplo de comparación (acción 15 s, stock 36L vs CrispVAE): https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE/resolve/main/examples/kuno_15s_stock36l_vs_crispvae.mp4?download=true
-- Ejemplo de comparación (multishot, stock 36L vs CrispVAE): https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE/resolve/main/examples/p034_multishot_stock36l_vs_crispvae.mp4?download=true
+- Repositorio Hugging Face: https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE
+- Fichero recomendado (INT8, codificador+decodificador): https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE/resolve/main/minimax_h3_crispvae_enc_int8_convrot.safetensors
+- Fichero BF16 (codificador+decodificador): https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE/resolve/main/minimax_h3_crispvae_enc_bf16.safetensors
+- Nodo de ComfyUI: https://github.com/dheeai/ComfyUI-H3-CrispVAE
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- VAE base Sol-H3-VAE: https://huggingface.co/Efficient-Large-Model/Sol-H3-VAE
+- Licencia: https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE/blob/main/LICENSE
+- Integración nativa (layout de tensores): https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE/blob/main/NATIVE_INTEGRATION.md
+- Exportador de checkpoints: https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE/blob/main/export_fast_vae_safetensors.py
+- Vídeo comparativo de ejemplo: https://huggingface.co/indhic-ai/MiniMax-H3-CrispVAE/resolve/main/examples/p001_skin_sol_vs_crispvae.mp4?download=true

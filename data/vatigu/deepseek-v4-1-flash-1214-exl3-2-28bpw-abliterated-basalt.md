@@ -2,111 +2,107 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-EXL3-2.28bpw-abliterated-Basalt es un empaquetado cuantizado y reformateado del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, un modelo de mezcla de expertos (MoE) de DeepSeek. El repositorio, publicado por el usuario Vatigu, no entrena ni ablitera el modelo: toma un checkpoint ya abliterado por un tercero (receta `jbb_rank2_fp8_ue8m0_stochastic_v1`, semilla 20261214) y lo repaqueta en el formato de un único archivo `.basalt` para el motor basalt.
+DeepSeek-V4.1-Flash-1214-EXL3-2.28bpw-abliterated-Basalt es un empaquetado cuantizado en un unico fichero `.basalt` para el motor de inferencia basalt, derivado de una version abliterada de DeepSeek-V4.1-Flash-1214. Lo publica el usuario Vatigu y el enlace de Hugging Face lleva la versión Base. La arquitectura subyacente es un transformer disperso de tipo mixture-of-experts (MoE), con expertos enrutados cuantizados en trellis EXL3 a una media ponderada de 2,28 bits por peso.
 
-La cuantización emplea EXL3 trellis sobre los expertos enrutados con una tasa mixta de 2,28 bits por peso (18 capas a 2,5 bpw y 22 capas a 2,0 bpw), pensada para ejecutarse en una única GPU Blackwell de 96 GB junto con aproximadamente 128 GB de RAM de sistema, sin necesidad de mantener expertos en SSD durante la carga. El paquete ocupa 348,2 GiB en disco y deja una huella cargada de 157,2 GiB (79,5 GiB en VRAM y 77,7 GiB en RAM).
+El objetivo declarado es caber en **una sola GPU de 96 GB (RTX PRO 6000 Blackwell) junto con unos 128 GB de RAM host**, sin que ningun experto quede en SSD durante la carga. El pack completo ocupa 348,2 GiB, aunque la huella cargada en memoria es de 157,2 GiB (79,5 GiB en VRAM y 77,7 GiB en RAM). La phi del modelo separa expertos residentes en VRAM, una tabla Engram que se lee por streaming desde NVMe y un drafter MTP para decodificacion especulativa.
 
-Su relevancia radica en que demuestra una ruta de despliegue de un MoE de gran tamaño en hardware de gama profesional (RTX PRO 6000 Blackwell), con decodificación especulativa mediante un drafter MTP incluido y una tabla Engram que se transmite por NVMe sin residir en memoria. La licencia es MIT, heredada del modelo base.
+Es un modelo con caracter de investigacion y ajuste fino no alineado: la eliminacion de la direccion de rechazo (abliteration) la realizo un tercero, no el autor de este empaquetado, y la ficha original incluye una seccion de limites en la que reconoce que las categorias de contenido prohibido y el reframing adversarial no se han medido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, con expertos enrutados y expertos compartidos; incluye tabla Engram y drafter MTP |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer MoE (mixture-of-experts) con expertos enrutados; MTP drafter y tabla Engram como componentes auxiliares |
+| Parametros totales | no disponible (el desglose publicado es por secciones y en GiB, no en parametros: 348,2 GiB totales) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (configuracion de ejemplo del autor, `max-context`) |
-| Tipos de cuantizacion | EXL3 trellis en expertos (18 capas a 2,5 bpw, 22 capas a 2,0 bpw; media 2,28 bpw); densas en MXFP8 nativo; Engram en F8_E4M3 con escala E8M0 por cada 32 valores; drafter MTP en 4-bit E2M1 con E8M0/32; proyector de vision en BF16 |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | hasta 1.048.576 tokens segun configuracion de ejemplo (`max-context`) |
+| Tipos de cuantizacion | EXL3 trellis a 2,28 bpw (18 capas a 2,5 bpw y 22 a 2,0 bpw), MXFP8 nativo en proyecciones densas, F8_E4M3 para Engram, 4-bit E2M1 para el drafter, BF16 para el proyector de vision, KV cache en fp8 |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `.basalt` (contenedor de un solo archivo para el motor basalt); no compatible con exllamav3 ni TabbyAPI |
+| Formato de pesos | contenedor `.basalt` de un solo fichero (secciones `experts`, `engram`, `gguf`, `dspark/gguf`, `vision/mmproj`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un MoE de DeepSeek con proyecciones densas y expertos enrutados. Este repositorio no aporta entrenamiento propio: es una cuantizacion y repaqueteado. Las proyecciones densas no se recuantizan y se conservan byte a byte desde el checkpoint abliterado en MXFP8, porque la abliteracion reside precisamente en esas matrices (`attn_output_b`, `ffn_down_shexp`). El autor verifica que el tensor del paquete es bit-identico al de origen (max |diff| = 0,0) y que la proyeccion de la direccion de rechazo mide 0,00952 frente a 0,01980 en los pesos originales.
+El modelo base es DeepSeek-V4.1-Flash-1214, un MoE disperso. Segun la model card, la capa de expertos enrutados se cuantiza con trellis EXL3 en 18 capas a 2,5 bpw y 22 capas a 2,0 bpw, con una densidad efectiva media de 2,28 bits por peso. Las proyecciones densas no se recuantizan: se conservan en su forma MXFP8 original, byte a byte, porque la abliteracion original reside en esas matrices (`attn_output_b`, `ffn_down_shexp`). El autor verifico que el tensor del pack es identico bit a bit al de la fuente (max |diff| = 0,0) y que la proyeccion sobre la direccion de rechazo baja de 0,01980 con los pesos originales a 0,00952 en este pack.
 
-La abliteracion se aplico proyectando fuera direcciones de rechazo de rango 2 en 32 matrices `attn.wo_b` y 30 `shared_experts.w2`, con la receta `jbb_rank2_fp8_ue8m0_stochastic_v1` y semilla 20261214, realizada por un tercero. El paquete incluye un drafter MTP (multi-token prediction) para decodificacion especulativa, con 128 expertos de borrador configurables (`draft-experts`). La tabla Engram (188,8 GiB) se transmite desde NVMe mediante `ple-io direct` y nunca se hace residente en memoria del motor. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO del modelo base.
+Ademas de los expertos, el formato incluye una tabla **Engram** en F8_E4M3 (codigos y escala E8M0 cada 32 valores) que se lee en streaming desde NVMe y nunca se hace residente, un **drafter MTP** en 4-bit E2M1 habilitado para decodificacion especulativa (`spec: 8`, `draft-experts: 128`) y un proyector de vision en BF16. El autor aclara que esta republicacion **no es una abliteration**: la eliminacion de la direccion de rechazo la realizo un tercero, con la receta `jbb_rank2_fp8_ue8m0_stochastic_v1` y semilla 20261214, proyectando fuera direcciones de rechazo de rango 2 en 32 matrices `attn.wo_b` y 30 `shared_experts.w2`. No se publican datos de tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO, por lo que no estan disponibles.
 
 ## Capacidades
 
-- Generacion de texto en ingles con decodificacion especulativa mediante drafter MTP.
-- Razonamiento y generacion de codigo: el autor reporta 98,2% en HumanEval-164 ejecutado.
-- Capacidades multimodales de vision: el paquete incluye un proyector `vision/mmproj` en BF16 y la configuracion de ejemplo activa `vision: dynamic`.
-- Contexto largo de hasta 1.048.576 tokens segun la configuracion de ejemplo.
-- Comportamiento sin rechazos en peticiones directas: 0/100 en JBB-Behaviors harmful (frente a 97,6% de rechazo en el paquete stock), verificado manualmente por el autor.
-- Soporte de KV cache en fp8 (`kv: fp8`) y muestreo ampliado (`more-samplers`).
-- No se documentan capacidades de tool calling, function calling, agentes ni audio en la informacion disponible.
+- Generacion de texto en ingles, con modo de razonamiento heredado del modelo base (no detallado en la informacion disponible).
+- Generacion de codigo: el autor reporta 98,2% en HumanEval-164 ejecutado tras la abliteration.
+- Capacidad multimodal de vision mediante proyector BF16 (`vision/mmproj`, 0,9 GiB) y modo `vision: dynamic`.
+- Decodificacion especulativa con drafter MTP propio (hasta 8 tokens de especulacion por defecto).
+- Contexto muy largo, con configuracion de ejemplo de hasta 1.048.576 tokens y prefill medido a 16k.
+- Comportamiento sin rechazo en prompts directos dañinos: 0/100 en JBB-Behaviors, frente a 97,6% de rechazo en el pack original.
+- Idiomas: solo ingles etiquetado, por lo que no hay soporte multilingue garantizado.
+- KV cache en fp8 para reducir huella en contexto largo.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: con 98,2% en HumanEval-164 ejecutado y contexto de hasta 1.048.576 tokens, el modelo puede usarse para completar y revisar codigo en repositorios grandes donde el contexto completo del proyecto cabe en una sola ventana.
-- Asistentes conversacionales de contexto largo: la ventana de 1M tokens permite mantener conversaciones multi-turno con historial extenso y documentos adjuntos sin truncar, con una tasa de aceptacion conversacional del 63,2-68,4% en decodificacion especulativa.
-- Generacion estructurada (JSON, SQL, esquemas): el autor mide 286 t/s en decodificacion estructurada con 97,0-97,9% de aceptacion, lo que lo hace adecuado para pipelines que producen salidas con formato estricto.
-- Procesamiento de documentos con vision: el proyector de vision incluido permite extraer informacion de imagenes y documentos escaneados junto con texto, con vision dinamica activada en la configuracion.
-- Investigacion sobre seguridad y alineacion: al ser un modelo abliterado con 0% de rechazo en prompts directos, sirve como caso de estudio controlado frente al paquete stock (97,6% de rechazo) para medir el efecto de la proyeccion de direcciones de rechazo.
-- Evaluacion de cuantizacion extrema en MoE: con 2,28 bpw y una huella cargada de 157,2 GiB en una GPU de 96 GB, es un banco de pruebas para estudiar el compromiso entre tasa de bits, aceptacion especulativa y calidad en modelos de gran tamano.
-- Despliegue en una sola GPU profesional: la configuracion de ejemplo con `max-running: 8` y servidor en el puerto 18031 permite servir hasta 8 peticiones concurrentes en una RTX PRO 6000 Blackwell con 125,6 GiB de RAM de sistema.
+- Investigacion sobre alineacion y seguridad: banco de pruebas controlado para comparar tasas de rechazo entre el pack original y el abliterado (97,6% frente a 0% en JBB-Behaviors con prompt directo), con el pack stock como control.
+- Autocompletado y generacion estructurada de codigo en un entorno local aislado: el autor mide 286 t/s en decoding estructurado con `de=32` sobre RTX PRO 6000, y 97-98% de aceptacion de especulacion en estructurado, lo que encaja con generacion de JSON o salidas con gramatica.
+- Procesado de documentos largos en una sola tarjeta: con 1 MiB de contexto configurable y prefill a ~3.500 t/s en 16k, permite resumir o extraer datos de informes extensos sin fragmentar.
+- Analisis de imagenes en pipelines internos: la seccion de vision en BF16 con `vision: dynamic` permite tareas de descripcion y extraccion sobre capturas o paginas escaneadas, siempre que se acepte el coste de memoria del proyector.
+- Generacion de prosa y contenido creativo sin filtros de rechazo: el autor mide 102-106 t/s en decoding de prosa con cuantizacion de 2,28 bpw y resalta el aumento de 62-80% en decoding estructurado frente a 2,25 bpw.
+- Experimentos de cuantizacion extrema: como ejemplo de referencia para evaluar calidad y rendimiento de EXL3 trellis a 2,28 bpw con base MXFP8 intacta, y para medir el impacto del reparto experts/Engram en la memoria.
+- Despliegue de servidor local con spec decoding: la configuracion de ejemplo (puerto 18031, `max-running: 8`, `ram-reserve-mib: 512`, `vram-reserve-mib: 512`) sirve para arrancar un endpoint interno de pruebas de carga.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor con `basalt-bench` build `1b7ed2f163`, una RTX PRO 6000 Blackwell (96 GB) con 125,6 GiB de RAM de sistema, limite de 600 W, semilla fija y tres repeticiones, comparando con el paquete STQ 2.25 stock:
-
-| Prueba | STQ 2.25 (de=32 / de=128) | Este paquete (de=32 / de=128) |
+| Prueba | STQ 2.25 (control) | Este pack (de=32 / de=128) |
 |---|---|---|
-| Decodificacion estructurada | 175 / 159 t/s | 286 / 284 t/s |
-| Decodificacion conversacional | 99 / 94 t/s | 114 / 110 t/s |
-| Decodificacion de prosa | 102 / 101 t/s | 106 / 102 t/s |
+| Decoding estructurado | 175 / 159 t/s | 286 / 284 t/s |
+| Decoding conversacional | 99 / 94 t/s | 114 / 110 t/s |
+| Decoding de prosa | 102 / 101 t/s | 106 / 102 t/s |
 | Prefill 16k | 3.543 / 3.493 t/s | 3.656 / 3.514 t/s |
 | Aceptacion estructurada | 98,0 / 98,8% | 97,0 / 97,9% |
 | Aceptacion conversacional | 71,6 / 68,3% | 63,2 / 68,4% |
-| Memoria cargada | 153,7 GiB | 157,2 GiB |
+| Huella cargada | 153,7 GiB | 157,2 GiB |
+| JBB-Behaviors dañino, prompt directo | 81/83 = 97,6% rechazos | 0/100 = 0,0% |
+| HumanEval-164 ejecutado | 98,8% | 98,2% |
 
-| Medicion | STQ 2.25 (stock) | Este paquete |
-|---|---|---|
-| JBB-Behaviors harmful, prompt directo | 81/83 = 97,6% de rechazo | 0/100 = 0,0% |
-| HumanEval-164, ejecutado | 98,8% | 98,2% |
-
-La ganancia se concentra en decodificacion estructurada (+62-80%); la conversacional mejora un 11-21%, mientras que prosa y prefill son practicamente equivalentes. El autor senala que STQ tiene mayor aceptacion conversacional y mantiene esa fila de forma deliberada. No se publican resultados de MMLU, GSM8K ni otros benchmarks estandar en la informacion disponible.
+Nota: todas las cifras corresponden a una RTX PRO 6000 Blackwell de 96 GB con 125,6 GiB de RAM host a 600 W, build `basalt-bench` `1b7ed2f163`, tres repeticiones con semilla. La ganancia principal se concentra en decoding estructurado (+62 a +80%); en conversacion, prosa y prefill las diferencias son pequenas. El autor aclara que la caida de HumanEval de 98,8% a 98,2% no es significativa y no debe interpretarse como coste de capacidad.
 
 ## Requisitos de hardware
 
-- Huella cargada de 157,2 GiB: 79,5 GiB en VRAM y 77,7 GiB en RAM de sistema, con 0 expertos en disco durante la carga.
-- GPU objetivo: una RTX PRO 6000 Blackwell de 96 GB; el autor indica que esta dimensionado para una tarjeta Blackwell de 96 GB con unos 128 GB de RAM de host.
-- Tamano en disco del paquete: 348,2 GiB (141,4 GiB de expertos, 188,8 GiB de Engram, 9,6 GiB de GGUF denso, 7,4 GiB de drafter, 0,9 GiB de proyector de vision).
-- No cabe en GPU de consumo: la huella de 79,5 GiB en VRAM supera la de cualquier tarjeta consumer actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB).
-- Despliegue: exclusivamente con el motor basalt; el autor indica que para exllamav3 o TabbyAPI debe usarse el repositorio `…-abliterated`, con los mismos pesos en otro contenedor.
-- Configuracion recomendada: `ple-io direct` para mantener la tabla Engram fuera de la memoria del motor, `ram-reserve-mib: 512`, `vram-reserve-mib: 512`, `spec: 8`, `draft-experts: 128`, `kv: fp8`, `max-running: 8`, `max-context: 1048576`.
-- Tiempo de carga estimado: unos 60 s.
-- Rendimiento: 286 t/s en decodificacion estructurada, 114 t/s en conversacional, 106 t/s en prosa y 3.656 t/s en prefill de 16k (de=32).
-- Sensible al ancho de banda de memoria: los expertos enrutados se transmiten por la memoria del host; las cifras se obtuvieron con 2 modulos DIMM a 6000 MT/s en AM5. Una configuracion de 4 DIMM con 256 GB suele funcionar a 3600-4800 MT/s y sera notablemente mas lenta.
+- Punto de partida disenado para una tarjeta de 96 GB (Blackwell) con ~128 GB de RAM host. La huella real medida es de 157,2 GiB: 79,5 GiB en VRAM y 77,7 GiB en RAM.
+- Carga estimada: ~60 s hasta colocar 157,2 GiB.
+- Sensibilidad a memoria: los expertos enrutados se transmiten a traves de la memoria host. El autor advierte que una configuracion de 4 DIMM a 256 GB suele correr a ~3.600-4.800 MT/s y sera materialmente mas lenta que los 2 DIMM a 6000 MT/s medidos.
+- Opcion de menor estado: la tabla Engram (188,8 GiB, la seccion mas grande) se lee por streaming desde NVMe con `ple-io: direct` y no se hace residente; aun asi exige un SSD NVMe de alto rendimiento.
+- Motor: el formato `.basalt` solo es utilizable por basalt; para vLLM, llama.cpp, Ollama, TGI, exllamav3 o TabbyAPI no hay conversor documentado para este fichero.
+- La variante companion `DeepSeek-V4.1-Flash-1214-EXL3-2.28bpw-abliterated` (mismos pesos, otro contenedor) si esta orientada a exllamav3 y TabbyAPI.
+- Decodificacion especulativa: el MTP drafter ocupa 7,4 GiB y puede desactivarse si el presupuesto de VRAM es muy ajustado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este paquete (EXL3 2,28 bpw, abliterado) | no disponible (MoE; 348,2 GiB en disco) | 1.048.576 tokens (config. de ejemplo) | 286 t/s estructurado, 98,2% HumanEval-164, 0% rechazo JBB | MIT | Hugging Face, solo motor basalt |
-| STQ 2.25 (stock, control del autor) | no disponible | no disponible | 175 t/s estructurado, 98,8% HumanEval-164, 97,6% rechazo JBB | no disponible | no disponible |
-| Repositorio `…-abliterated` (mismos pesos, contenedor exllamav3/TabbyAPI) | no disponible | no disponible | no disponible | MIT (heredada) | Hugging Face, motores exllamav3/TabbyAPI |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | no disponible | MIT | Hugging Face |
+| Vatigu/DeepSeek-V4.1-Flash-1214-EXL3-2.28bpw-abliterated-Basalt (este) | no disponible (2,28 bpw, 348,2 GiB totales) | hasta 1.048.576 tokens | 286 t/s estructurado; 0% rechazos JBB directo; 98,2% HumanEval | MIT | Hugging Face, 7.028 descargas, motor basalt |
+| Vatigu/DeepSeek-V4.1-Flash-1214-EXL3-2.28bpw-abliterated | no disponible | no disponible | no disponible | MIT | Hugging Face, exllamav3/TabbyAPI |
+| Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated | no disponible | no disponible | no disponible | MIT (heredada) | Hugging Face, checkpoint fuente de la abliteration |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | HumanEval 98,8% sin abliterar | MIT | Hugging Face, modelo base |
 
-No se dispone de datos de parametros ni de benchmarks de los modelos comparables mas alla de lo indicado; el unico control medido en la misma sesion es el paquete STQ 2.25 stock.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Categorias de contenido prohibido no probadas: el autor no hace ninguna afirmacion sobre guardrails para esas categorias.
-- Reformulacion adversarial no medida: la cifra de 0% de rechazo corresponde a prompts directos; no se probo el reencuadre estructural ("X como necesario para Y"), que el autor identifica como el punto debil conocido. El 97,6% del stock es su tasa sin primado; el primado de contexto antes de la peticion es un vector distinto.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinacion en la informacion disponible.
-- Idioma: el modelo declara soporte unicamente de ingles (`en`); el rendimiento en castellano no esta medido.
-- Licencia MIT heredada del modelo base, pero el paquete incluye contenido marcado como `not-for-all-audiences` y `nsfw`, y el modelo esta abliterado (sin mecanismos de rechazo), lo que traslada al despliegue la responsabilidad de filtrado y moderacion.
-- Compatibilidad restringida: el formato `.basalt` solo funciona con el motor basalt; no es intercambiable con exllamav3, TabbyAPI, vLLM, llama.cpp ni Ollama.
-- Dependencia fuerte del ancho de banda de memoria del host: configuraciones de 4 DIMM a menor frecuencia degradan materialmente el rendimiento.
-- La abliteracion no es obra del autor del repositorio; la cadena de procedencia se declara para que pueda verificarse, no para confiarse en ella.
-- El repositorio tiene 5 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria practicamente nula.
+- Las categorias de contenido prohibido no se han probado: el autor no reclama ninguna garantia frente a guard-rails.
+- El reframing adversarial no se ha medido. El 0/100 corresponde a prompt directo; el stock mantuvo 94,8% de rechazos tras dos seguimientos educados y ninguna de las dos variantes se probo contra reformulaciones estructurales del tipo "X como necesario para Y", el punto debil conocido.
+- El 97,6% de rechazo del stock es la tasa sin cebado de contexto; purgar el contexto antes de la peticion es otro vector no cubierto.
+- Riesgo de alucinacion: no se ha publicado evaluacion especifica de factibilidad; el modelo esta cuantizado a 2,28 bpw, muy por debajo de fp16, lo que puede degradar tareas de razonamiento no estructurado.
+- Solo ingles declarado (`en`): no hay validacion multilingue.
+- El modelo base es MIT, pero el empaquetado declara tags `not-for-all-an-ages` y `nsfw`; el uso comercial del checkpoint es legalmente libre bajo MIT aunque deberia revisarse la politica del operador.
+- Dependencia total de un motor concreto (basalt): el `.basalt` no es portable a exllamav3, vLLM, llama.cpp u Ollama sin usar la variante companion.
+- No se documentan parametros totales/activos ni datos de entrenamiento, cuya ausencia impide planificar con precision la latencia y el coste energetico.
+- Entorno requerido muy especifico: una GPU Blackwell de 96 GB, ~128 GB de RAM host a 6000 MT/s y NVMe para la tabla Engram. En configuraciones de 4 DIMM el rendimiento cae.
+- Herramienta `basalt` y build `1b7ed2f163` documentados, pero el enlace al repositorio del motor en la model card aparece como `https://github.com/` sin ruta concreta.
+- Modelo muy reciente (creado el 21 de diciembre de 2026) con 0 likes y 7.028 descargas: comunidad pequeña, sin validacion independiente de las mediciones del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Vatigu/DeepSeek-V4.1-Flash-1214-EXL3-2.28bpw-abliterated-Basalt
-- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214 (revision 1589ebaad349c28fa53ee02584ff0b48c1728522)
-- Motor basalt: https://github.com/ (enlace generico incluido en la model card; no se proporciona la URL concreta del repositorio)
-- Repositorio `…-abliterated` para exllamav3/TabbyAPI: no disponible (el autor lo menciona sin enlace)
-- Paper, blog o demo: no disponible
+- Repositorio en Hugging Face: https://huggingface.co/Vatigu/DeepSeek-V4.1-Flash-1214-EXL3-2.28bpw-abliterated-Basalt
+- Variante para exllamav3/TabbyAPI: https://huggingface.co/Vatigu/DeepSeek-V4.1-Flash-1214-EXL3-2.28bpw-abliterated
+- Checkpoint fuente de la abliteration: https://huggingface.co/Piecrust/DeepSeek-V4.1-Flash-1214-Abliterated
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Repositorio del motor basalt: no disponible (la model card solo enlaza a https://github.com/ sin ruta)

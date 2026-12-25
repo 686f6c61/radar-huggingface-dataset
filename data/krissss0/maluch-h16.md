@@ -2,105 +2,109 @@
 
 ## Resumen
 
-Maluch H16 es un checkpoint experimental de generacion de texto de 75,35 MiB desarrollado por Krzysztof Gwóźdź (usuario krissss0), derivado del modelo Qwen3-0.6B-Base mediante destilacion y entrenamiento continuado con pesos ternarios. El proyecto investiga si un modelo de lenguaje puede seguir aprendiendo en una placa NVIDIA Jetson Orin Nano de 8 GB de memoria compartida y si es posible ampliar selectivamente solo las partes que necesitan mas capacidad. La arquitectura sustituye las proyecciones estandar por una factorizacion estructurada 16 x 16 con coeficientes ternarios (-1, 0, +1) y escalas aprendidas en punto flotante, lo que reduce el peso del fichero a 79.014.248 bytes para 277.125.120 parametros almacenados.
+Maluch H16 es un checkpoint experimental de investigación publicado por krissss0 bajo el identificador `krissss0/Maluch-H16`. Se trata de un modelo de lenguaje de pesos ternarios de 75,35 MiB, derivado del modelo base Qwen/Qwen3-0.6B-Base, que explora la viabilidad de ejecutar un modelo de lenguaje en hardware restringido (un Jetson de 8 GB) mediante una factorización estructurada propia de 16 × 16 y dos motores de inferencia nativos en CPU y NVIDIA CUDA. El proyecto incluye también un núcleo Lean 4 y un intérprete de CPython 3.12.3 embebidos como secciones adicionales dentro del archivo de pesos.
 
-El modelo esta orientado a polaco (principalmente) e ingles, cuenta con un vocabulario compartido de 65.536 tokens y 28 bloques transformer de anchura oculta 1.024. La relevancia actual reside en su enfoque de compresion extrema para edge AI: pesos ternarios empaquetados en un formato propietario H16N, motores de inferencia nativos en C para CPU (ARM NEON) y CUDA, y un mecanismo de crecimiento selectivo de caminos por proyeccion. Se distribuye bajo licencia MITNC-1.0 y esta explicitamente marcado como checkpoint de investigacion inacabado, no apto para despliegue en produccion.
+El modelo no está pensado para uso en producción: el propio autor lo describe como un checkpoint de investigación sin terminar, útil para estudiar compresión, proyecciones estructuradas y crecimiento selectivo de capacidad. Su relevancia actual es doble: por un lado, demuestra que es posible comprimir un modelo de Lenguaje a 75 MiB con pesos ternarios; por otro, introduce un mecanismo de "thinking" en el que el modelo escribe líneas de Lean o bloques de Python que se verifican o ejecutan de forma exacta, lo que mejora sustancialmente la tasa de respuestas correctas en tareas de cálculo y lógica a costa de retener respuestas cuando la comprobación falla. El repositorio de 0,4 GB incluye el checkpoint, el tokenizador, el código de entrenamiento y las 470 respuestas de la evaluación publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con proyecciones factorizadas 16 x 16 y pesos ternarios |
-| Parametros totales | 277.125.120 almacenados (274.530.304 coeficientes ternarios + 2.594.816 escalas y normalizacion en punto flotante) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (presupuesto total por defecto en el wrapper C) |
-| Tipos de cuantizacion | Ternaria nativa (-1, 0, +1) con escalas aprendidas en punto flotante; no soporta GGUF ni cuantizaciones estandar |
-| Idiomas soportados | Polaco (principal) e ingles |
-| Licencia | MITNC-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | H16N propietario empaquetado (model/maluch.h16n); tokenizer nativo H16T (model/tokenizer.h16t) |
-
-Datos adicionales de arquitectura: 28 bloques transformer, anchura oculta 1.024, 16 cabezas de query, 8 cabezas KV, tamano de cabeza 128, vocabulario compartido de 65.536 tokens. De las 196 proyecciones, 138 tienen 16 caminos, 30 tienen 24 y 28 tienen 32.
+| Arquitectura | Transformer derivado de Qwen/Qwen3-0.6B-Base con proyecciones estructuradas H16 (factorización 16 × 16) y pesos ternarios |
+| Parametros totales | no disponible en la informacion proporcionada (el checkpoint pesa 75,35 MiB; el modelo base es Qwen3-0.6B) |
+| Parametros activos | no aplica (no es un MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | pesos ternarios nativos (no requiere cuantizacion adicional) |
+| Idiomas soportados | polaco (pl) e ingles (en) |
+| Licencia | mitnc-1.0 (licencia "other" definida por el autor) |
+| Formato de pesos | archivo de pesos propio `myslacy.h16w` con secciones adicionales embebidas (nucleo Lean 4 y CPython 3.12.3 wasm64) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte de Qwen3-0.6B-Base y reemplaza las siete proyecciones de atencion y feed-forward de cada bloque por una factorizacion estructurada 16 x 16. Cada proyeccion se representa como un indice de caracteristicas dentro de un tile escrito con dos digitos hexadecimales; un camino puede desplazarse por la fila, bajar por la columna y saltar entre tiles, procesandose todas las posiciones simultaneamente. Cada proyeccion suma caminos con escalas aprendidas, usando factores en {-1, 0, +1}. El entrenador puede anadir caminos con un factor final cero, de modo que su contribucion inicial es nula, lo que habilita el crecimiento selectivo de capacidad por proyeccion. El beneficio de este crecimiento selectivo aun requiere una comparacion controlada segun el autor.
+La arquitectura parte de Qwen/Qwen3-0.6B-Base y sustituye sus proyecciones por una factorizacion estructurada denominada H16, en la que las operaciones se realizan como matrices binarias de 16 × 16 aplicadas sobre vectores one-hot. El autor menciona 196 proyecciones en el modelo. Los pesos son ternarios y el checkpoint ocupa 75,35 MiB. El motor de inferencia solo mantiene el contador de programa y mueve datos; la aritmetica sobre los datos del programa se ejecuta con esas matrices 16 × 16. El proyecto incluye dos motores nativos, uno para CPU (extraible con `make`) y otro para NVIDIA CUDA (`make cuda`).
 
-El proceso de conversion desde el profesor Qwen3, la reconstruccion por bloques y la destilacion se realizaron en computo A100 alquilado. El vocabulario se redujo y se entreno con coeficientes ternarios. El entrenamiento continuado se ejecuto en una Jetson Orin Nano de 8 GB de memoria compartida, acumulando 100.999.168 tokens en esa ultima fase (el contador solo cubre esta etapa). La mezcla local incluye texto en polaco e ingles, dialogo, aritmetica generada, ejercicios de palabras e historias, logica y material Lean. El repositorio publica el codigo de entrenamiento y bancos de pruebas fijos, pero omite los corpus completos, los estados intermedios del profesor y el estado del optimizador; los pesos empaquetados no permiten reanudar la trayectoria original del optimizador.
+El entrenamiento de la parte de lenguaje original se realizo sobre 100.999.168 tokens segun el autor. Las capas de "thinking" se entrenaron a continuacion sobre 159.924.224 tokens adicionales. En la version v0.2.0 se anadieron dos cabezas de lectura entrenadas que reutilizan los embeddings y el primer bloque del modelo congelado para seleccionar una operacion o una secuencia de instrucciones; estas cabezas aportan 82.944 coeficientes aprendidos y se apoyan en seis circuitos empaquetados que cubren aritmetica, transferencias, relaciones transitivas y una memoria de trabajo de 16 filas. El mecanismo de pensamiento con verificacion combina la generacion del modelo con un kernel Lean 4 (nanoda) y un interprete CPython 3.12.3 compilado a wasm64 con biblioteca estandar, sqlite3 y zonas horarias; ambos se cargan como secciones extra del archivo de pesos. El kernel comprueba las lineas Lean y el interprete ejecuta los bloques Python; la respuesta final solo se emite si coincide con el resultado verificado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en polaco e ingles con decodificacion greedy por defecto.
-- Aritmetica basica entrenada por plantillas: sumas y multiplicaciones con resultados correctos en la mayoria de los casos del banco de desarrollo (49/50 en suma, 49/50 en multiplicacion).
-- Resolucion de puzzles emparejados y tareas de palabras dentro de los bancos de prueba del proyecto.
-- Razonamiento de un solo turno: cada pregunta abre un contexto nuevo en el wrapper incluido.
-- Inferencia nativa en CPU (Linux little-endian de 64 bits con ARM NEON) y en NVIDIA CUDA (objetivo por defecto sm_87, Jetson Orin Nano).
-- No dispone de tool calling, function calling, soporte de agentes, vision, audio ni modo de razonamiento extendido.
-- No es compatible con AutoModelForCausalLM.from_pretrained ni con runtimes GGUF estandar; requiere el driver C incluido.
+- Generacion de texto en polaco e ingles.
+- Razonamiento con "thinking" escrito en Lean 4 o en Python, verificado de forma exacta por el kernel o el interprete embebidos.
+- Ejecucion de circuitos empaquetados para aritmetica, transferencias de valores y relaciones transitivas, seleccionados por dos cabezas de lectura entrenadas.
+- Memoria de trabajo de 16 filas con pesos y controles separados de la memoria activa durante la pregunta.
+- Comprobacion de certificados Lean 4 cuando este instalado (`--lean`).
+- Uso de herramientas (tool use) mediante la integracion del kernel Lean y del interprete de Python.
+- Modos de ejecucion: `--auto` (solo las cabezas de lectura y los circuitos), `--lm-only`, `--raw` y `--cuda`.
+- Inferencia nativa en CPU (Linux little-endian de 64 bits, Bash, Make, GCC) y en NVIDIA CUDA.
+- Capacidad de "crecimiento selectivo" (selective growth) como linea de investigacion: el modelo base se mantiene congelado y se anaden cabezas de lectura cuando se necesita mas capacidad.
+- No incluye vision, audio ni capacidades multimodales.
 
 ## Casos de uso
 
-- Investigacion sobre compresion ternaria: el checkpoint permite estudiar el impacto de pesos en {-1, 0, +1} con escalas en punto flotante sobre un modelo de 0,6B, comparando la calidad frente al profesor Qwen3-0.6B-Base en tareas controladas.
-- Estudio de factorizacion estructurada 16 x 16: los 196 manifiestos de proyeccion con 16, 24 o 32 caminos permiten analizar como la asignacion de caminos afecta a la capacidad efectiva de cada capa.
-- Experimentos de crecimiento selectivo: el entrenador puede anadir caminos con factor final cero, lo que sirve para investigar tecnicas de expansion de capacidad sin reinicializar el modelo.
-- Edge AI en Jetson Orin Nano: el modelo cabe holgadamente en 8 GB de memoria compartida y se ejecuta con los motores nativos C y CUDA incluidos, util para validar pipelines de inferencia en dispositivos embebidos.
-- Banco de pruebas de aritmetica elemental en polaco: con 49/50 en suma y multiplicacion, es util como referencia de evaluacion de modelos pequenos en tareas aritmeticas con plantillas.
-- Analisis de tokenizer reducido: el tokenizer H16T de 1.321.050 bytes y el JSON incluido para analisis permiten estudiar el efecto de reducir el vocabulario a 65.536 tokens en modelos multilingues pequenos.
-- Docencia y prototipado de formatos empaquetados: el formato H16N y el codigo de verificacion en Python 3.10+ sirven como ejemplo practico de diseno de formatos de pesos personalizados.
+- Estudio de compresion de modelos: el checkpoint de 75,35 MiB permite analizar el impacto de pesos ternarios y proyecciones H16 sobre la calidad, comparando contra el modelo base Qwen3-0.6B-Base en las 470 respuestas de la evaluacion publicada.
+- Investigacion de aritmetica verificada: el pipeline con Lean y CPython embebidos convierte el modelo en un banco de pruebas para medir cuanto mejora la generacion cuando la respuesta se somete a comprobacion formal y se retiene si no coincide.
+- Prototipado en hardware de borde: el autor apunta a un Jetson de 8 GB, donde un modelo de 75 MiB deja margen para el sistema operativo, el interprete y otros procesos, lo que permite experimentar con inferencia local en dispositivos con ARM NEON.
+- Ensenanza de verificacion formal: los ejemplos `A < B. B > C. Czy A < C?` con `--auto --lean` muestran como un modelo puede emitir una conjetura y delegar su certificacion en un comprobador externo, util en talleres sobre Lean 4.
+- Evaluacion de gestion de memoria de trabajo: los circuitos con 16 registros permiten medir como se asignan saldos y se actualizan transferencias paso a paso en problemas de conteo, como el ejemplo de las monedas de Ola y Jan.
+- Comparacion de motores de inferencia: el repositorio permite ejecutar el mismo checkpoint en el motor CPU y en el motor CUDA y comparar tiempos con `tools/measure.py`.
+- Pruebas de degradacion y robustez: dado que el autor advierte de invenciones de hechos y repeticiones, el modelo es adecuado como caso negativo para desarrollar guardas en pipelines de generacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la suite de desarrollo del proyecto (pruebas pequenas y especificas del proyecto, no comparables con benchmarks estandar):
+El autor publica resultados sobre 600 preguntas de prueba held-out, comparando tres modos: generacion plana, pensamiento sin verificacion y pensamiento con kernel Lean e interprete.
 
-| Suite de desarrollo | Puntuacion | Interpretacion |
-|---|---:|---|
-| Suma | 49/50 | Aritmetica valida y respuesta final correcta |
-| Multiplicacion | 49/50 | 20/21 en el subconjunto sin coincidencia en el escaneo de solapamiento |
-| Puzzles emparejados | 38/60 | Ambas respuestas finales correctas; 95/120 individualmente |
-| Tareas de palabras | 103/150 | 100/150 con la regla estricta de palabra unica |
-| Examen general | 26/100 | Controles de aceptacion estrictos v3.2; 0/10 en conocimiento |
+| Prueba held-out | Generacion plana | Pensamiento sin verificacion | Pensamiento con kernel e interprete |
+|---|---:|---:|---:|
+| 300 preguntas computacionales | 34 correctas, 266 incorrectas | 53 correctas, 247 incorrectas | 214 correctas, 63 incorrectas, 23 retenidas |
+| 300 preguntas de logica e historias | 90 correctas, 210 incorrectas | 76 correctas, 224 incorrectas | 99 correctas, 88 incorrectas, 113 retenidas |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor advierte que el escaneo de solapamiento no puede descartar memorizacion. Como dato de rendimiento, existe un resultado historico de 151 tok/s procedente de una conversion H16 anterior de Qwen3-0.6B; el throughput CUDA de este checkpoint exacto aun no se ha medido. Los motores CPU y CUDA compilaron en la Jetson y las pruebas de humo en CPU pasaron.
+El autor indica que el interprete de Python coincide con CPython en el Jetson en 110 programas y 29.000 expresiones aleatorias, y que es unas 100 veces mas lento que la ejecucion nativa. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 75,35 MiB para los pesos en formato H16N, mas el overhead del tokenizer y del contexto (presupuesto por defecto de 1.024 tokens); el consumo total es muy bajo y cabe en cualquier GPU consumer.
-- GPU recomendadas: NVIDIA Jetson Orin Nano (objetivo por defecto, sm_87) para el motor CUDA; cualquier GPU NVIDIA con soporte CUDA puede compilarse cambiando el target. En CPU funciona en Linux little-endian de 64 bits con ARM NEON.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer NVIDIA; tambien en CPU sin GPU.
-- Opciones de despliegue: exclusivamente el driver C incluido (bash maluch, bash maluch --cuda) con los ficheros model/maluch.h16n y model/tokenizer.h16t. No es compatible con vLLM, llama.cpp, Ollama, TGI ni transformers.
-- Latencia y throughput estimados: 151 tok/s historico en una conversion H16 anterior de Qwen3-0.6B; no medido para este checkpoint exacto. El wrapper usa por defecto decodificacion greedy, dos hilos de CPU y 96 tokens generados con presupuesto total de contexto de 1.024.
+- VRAM estimada para inferencia: el checkpoint ocupa 75,35 MiB y el repositorio completo 0,4 GB; el espacio de trabajo adicional del kernel y del interprete no se detalla en la informacion disponible.
+- GPU recomendadas: el autor proporciona un motor CUDA nativo, pero no enumera GPU concretas (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- Encaje en hardware de consumo: el autor cita como objetivo un Jetson de 8 GB con ARM NEON; no confirma el encaje en otras GPU de consumo en la informacion proporcionada.
+- Opciones de despliegue: motores nativos del proyecto (CPU y CUDA) mediante `make` y `make cuda`; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque el formato de pesos es propio (`myslacy.h16w`).
+- Requisitos de entorno: Linux little-endian de 64 bits con Bash, Make y GCC; verificacion con Python 3.10 o superior; el lanzador CPU con Python 3.9 o superior prueba primero las dos cabezas de lectura.
+- Latencia y throughput: no se publican datos de latencia ni de throughput del modelo de lenguaje; solo se indica que el interprete de Python embebido es unas 100 veces mas lento que la ejecucion nativa en el Jetson.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maluch H16 | 277M almacenados (ternarios) | 1.024 tokens | H16N propietario | MITNC-1.0 | Hugging Face (repo de 0,1 GB) |
-| Qwen3-0.6B-Base | 0,6B | 32.768 tokens (segun Qwen3) | safetensors | Apache 2.0 | Hugging Face |
-| BitNet b1.58 (referencia) | Variable | No disponible | No disponible | No disponible | No disponible |
+| Maluch H16 | no disponible (checkpoint de 75,35 MiB) | no disponible | 214/300 en preguntas computacionales con kernel e interprete (held-out propio) | mitnc-1.0 | Hugging Face y GitHub del autor |
+| Qwen/Qwen3-0.6B-Base | 0,6 B | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | Hugging Face |
+| Alternativas de la misma categoria (pesos ternarios de borde) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente a Qwen3-0.6B-Base, su modelo profesor, Maluch H16 reduce el peso a 75,35 MiB mediante pesos ternarios y factorizacion estructurada, a costa de un contexto mucho menor (1.024 tokens), perdida de capacidades de conocimiento (0/10 en el examen general) y un formato propietario no integrable en ecosistemas estandar. La comparacion con BitNet b1.58 no puede detallarse porque no se dispone de datos en la informacion proporcionada.
+La unica alternativa comparable identificable en la informacion es el propio modelo base Qwen/Qwen3-0.6B-Base, del que deriva Maluch H16; no se proporcionan datos de otros modelos ternarios de borde ni sus resultados de evaluacion, por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigacion inacabado: el autor lo declara explicitamente inadecuado para consejos fiables, decisiones de alto riesgo o despliegue sin supervision.
-- Alucinacion frecuente: el modelo a menudo inventa hechos, repite texto o da respuestas inconsistentes; en el examen general obtiene 0/10 en conocimiento.
-- Errores aritmeticos y de razonamiento: preguntado en polaco por el numero de patas de un perro, respondio 10; los pasos intermedios escritos pueden ser incorrectos aunque la respuesta final sea correcta.
-- Sesgos de los datos: la mezcla local incluye plantillas recurrentes y datos de terceros que pueden portar sesgos.
-- Limitacion de contexto: 1.024 tokens en el wrapper por defecto, muy inferior al contexto de Qwen3-0.6B-Base; cada pregunta abre un contexto nuevo.
-- Restricciones de licencia: MITNC-1.0, etiquetada como "other" en Hugging Face; el texto completo esta en el fichero LICENSE del repositorio y debe revisarse antes de cualquier uso comercial.
-- Reproducibilidad limitada: los corpus completos, los estados intermedios del profesor y el estado del optimizador no se publican; los pesos empaquetados no permiten reanudar la trayectoria original del optimizador.
-- Incompatibilidad de formato: H16N no se carga con AutoModelForCausalLM.from_pretrained ni con runtimes GGUF; requiere el driver C incluido y Linux little-endian de 64 bits con Bash, Make y GCC.
-- Evaluacion limitada: los bancos de prueba son pequenos y especificos del proyecto, y el escaneo de solapamiento no puede descartar memorizacion.
-- Throughput CUDA de este checkpoint sin medir; solo existe el dato historico de 151 tok/s de una conversion anterior.
+- El autor describe explicitamente el modelo como un "checkpoint de investigacion sin terminar".
+- Riesgo alto de invencion de hechos, repeticiones de texto y respuestas inconsistentes; el autor lo considera inadecuado para consejos fiables, decisiones de alto impacto o despliegue sin supervisión.
+- Las comprobaciones Lean y Python son exactas, pero el modelo no: las respuestas incorrectas son calculos exactos del teorema o del programa equivocado. El kernel prueba el teorema escrito, no que corresponda a la pregunta.
+- Algunas respuestas correctas provienen de teoremas mal formalizados.
+- La retencion de respuestas cuando falla la verificacion provoca que 23 de 300 preguntas computacionales y 113 de 300 preguntas de logica e historia queden sin respuesta.
+- La comprension del significado pretendido por el usuario puede fallar, segun los propios ejemplos del autor.
+- La licencia es mitnc-1.0, una licencia "other" definida por el autor; no se detallan en la informacion disponible las restricciones de uso comercial, por lo que hay que revisar el archivo LICENSE antes de reutilizar el modelo.
+- El soporte se limita a polaco e ingles; no hay datos sobre otros idiomas.
+- El formato de pesos es propio (`myslacy.h16w`), incompatible con los runners habituales (vLLM, llama.cpp, Ollama), por lo que la inferencia exige compilar los motores del repositorio.
+- El proyecto está orientado a Linux little-endian de 64 bits con Bash, Make y GCC; no se menciona soporte para Windows.
+- Los resultados publicados provienen de evaluaciones held-out propias del autor (600 preguntas), no de benchmarks estandar.
+- El interprete de Python embebido es aproximadamente 100 veces mas lento que la ejecucion nativa en el Jetson.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/krissss0/Maluch-H16
 - Repositorio GitHub: https://github.com/krisss0mecom/Maluch-H16
-- Binarios para Jetson (v0.1.0): https://github.com/krisss0mecom/Maluch-H16/releases/tag/v0.1.0
-- Documentacion de arquitectura: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/architecture.md
-- Documentacion de evaluacion: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/evaluation.md
-- Documentacion de entrenamiento: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/training.md
-- Guia de inferencia: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/inference.md
-- Manifiesto de arquitectura: https://huggingface.co/krissss0/Maluch-H16/blob/main/model/architecture.json
+- Binarios para Jetson (v0.2.0): https://github.com/krisss0mecom/Maluch-H16/releases/tag/v0.2.0
+- Arquitectura: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/architecture.md
+- Evaluacion: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/evaluation.md
+- Entrenamiento: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/training.md
+- Modo de pensamiento: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/thinking.md
+- Construccion de CPython en los pesos: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/python-in-weights.md
+- Selector: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/selector.md
+- Pesos y controles: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/programs.md
+- Memoria de trabajo y retroalimentacion verificada: https://huggingface.co/krissss0/Maluch-H16/blob/main/docs/working-memory.md
 - Licencia: https://huggingface.co/krissss0/Maluch-H16/blob/main/LICENSE
-- Modelo base Qwen3-0.6B-Base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Biblioteca nanoda de Lean 4: https://github.com/ammkrn/nanoda_lib

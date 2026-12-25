@@ -2,86 +2,98 @@
 
 ## Resumen
 
-Dorna G2P 1 es un clasificador de homógrafos para persa (farsi) desarrollado por el usuario saostad, pensado como componente del proyecto Smart Voices (síntesis de voz). Su función concreta es desambiguar la lectura de 286 grafías ambiguas del persa eligiendo los fonemas correctos según el contexto de la frase. El resto de palabras las resuelve un motor grapheme-to-phoneme (G2P) base, de modo que Dorna actúa como capa de desambiguación y no como sistema TTS completo.
+Dorna G2P 3 es un clasificador contextual de homógrafos para persa (farsi) desarrollado por el usuario saostad, concebido como componente del motor de voz "Smart Voices". Su función es elegir la lectura fonética correcta de 286 grafías ambiguas en función del contexto de la frase, tarea en la que el persa presenta una dificultad notable porque la escritura omite las vocales cortas y una misma secuencia de letras puede pronunciarse de varias maneras.
 
-El modelo no es una red neuronal de gran tamaño: se describe como un clasificador naive Bayes por grafía que puntúa palabras cercanas, vecinos inmediatos y límites de frase, entrenado sobre el dataset HomoRich-G2P-Persian. Se distribuye como un fichero `context.json` con pesos aprendidos que se integra en el motor Rust de Smart Voices. Su relevancia radica en que ataca un problema clásico del persa escrito (la omisión de vocales cortas y los homógrafos con lecturas distintas) con una tasa de acierto del 93,34% sobre el conjunto de test elegible y del 98,85% en los casos de alta confianza.
+El modelo no es un motor de síntesis de voz ni un conversor grafema-fonema completo: resuelve únicamente la desambiguación de homógrafos y cede las palabras ordinarias y las lecturas de baja confianza al motor G2P base del proyecto. Se entrenó sobre el conjunto HomoRich-G2P-Persian con 357.377 frases fuente retenidas más 51 ejemplos ponderados de habla coloquial, cantantes y términos ambiguos, y alcanza un 95,96 % de acierto en selección de lectura sobre 93.570 casos de test elegibles, con un 99,42 % (72.081 de 72.498) en el margen de despliegue.
 
-## Especificaciones tecnicas
+Su relevancia actual es de nicho pero técnica: demuestra un enfoque ligero (regresión logística por grafía sobre características de contexto, entrenado en local y con correcciones personales que permanecen en el dispositivo) para un problema fonético difícil, integrado en una aplicación de escritorio, radio y Android con actualizaciones compartidas de diccionario.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Clasificador naive Bayes por grafia (no es una red neuronal transformer); puntua palabras cercanas, vecinos inmediatos y limites de frase |
-| Parametros totales | No disponible (pesos almacenados en `context.json`; no se reporta numero de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo evalua vecindad local de palabras, no una ventana de tokens definida) |
-| Tipos de cuantizacion | No aplica (modelo basado en reglas y pesos estadisticos, no cuantizable) |
-| Idiomas soportados | Persa (fa) |
+| Arquitectura | Clasificador de regresión logística por grafía sobre características de contexto (no es un modelo neuronal de secuencia ni un transformer) |
+| Parámetros totales | No disponible (pesos en `context.json`, sin recuento publicado) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como ventana de tokens; las características incluyen palabras cercanas, vecinos inmediatos, pares de palabras adyacentes y límites de frase |
+| Tipos de cuantización | No aplica / no disponible (artefacto JSON de pesos, sin variantes GGUF ni cuantizadas) |
+| Idiomas soportados | Persa (farsi), código `fa` |
 | Licencia | No disponible |
-| Formato de pesos | JSON (`context.json`) |
+| Formato de pesos | JSON (`assets/persian/context.json` en el repositorio Smart Voices); diccionarios auxiliares en TSV y `speech.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador estadistico naive Bayes por grafia ambigua. Para cada una de las 286 grafias objetivo, el clasificador puntua las palabras cercanas, los vecinos inmediatos y los limites de frase, y elige la lectura fonetica mas probable. No emplea atencion, embeddings ni capas transformer; el "modelo" es un conjunto de pesos aprendidos almacenados en `context.json` y evaluados por una implementacion en Rust (`src/persian.rs`) dentro de Smart Voices.
+El modelo es un clasificador estadístico, no una red neuronal profunda. Para cada una de las 286 grafías ambiguas se entrena una regresión logística que puntúa características de contexto: palabras cercanas, vecinos inmediatos, pares de palabras adyacentes y límites de frase. El entrenador aplica un descuento a las palabras de contexto individuales compartidas por varias características solapadas. La inferencia la realiza una implementación en Rust (`src/persian.rs`) que puntúa los pesos aprendidos y resuelve además correcciones del usuario, metadatos de artista, frases y vocales cortas explícitas.
 
-El entrenamiento usa el dataset HomoRich-G2P-Persian con su split recomendado de train y test. El pipeline del trainer retiene un objetivo solo cuando aparece una vez, elimina frases duplicadas de train y excluye del entrenamiento las frases tokenizadas del test. Se usaron 357.377 frases fuente retenidas mas 24 ejemplos ponderados que cubren habla coloquial, cantantes y terminos ambiguos. Sobre 93.595 casos de test elegibles y deduplicados, 93.570 tuvieron entrada en el modelo. Elegir la lectura mas frecuente en train acerto 53.510 casos; el clasificador contextual acerto 87.342 (93,34%). En el margen de despliegue, proceso 69.030 casos con 68.239 correctos (98,85%). Los casos restantes se delegan al motor G2P existente. La reproducibilidad se documenta con `python3 train.py --data /tmp/homorich --output /tmp/context.json`, y `config.json` fija la revision del dataset, digests SHA-256 e hiperparametros.
+El entrenamiento parte del conjunto HomoRich-G2P-Persian con su partición recomendada de entrenamiento y test, con revisión fijada y digests SHA-256 en `config.json`. El entrenador conserva un objetivo solo cuando aparece una vez, elimina frases duplicadas de entrenamiento y excluye del entrenamiento las frases tokenizadas de test. El conjunto final suma 357.377 frases fuente retenidas más 51 ejemplos ponderados que cubren habla coloquial, cantantes y términos ambiguos. Los pesos se seleccionaron sobre un subconjunto de validación del split de entrenamiento (primer byte SHA-256 de los tokens en UTF-8 unidos por espacios inferior a 26) y después se reentrenaron sobre todo el split de entrenamiento. Existe además la opción de reentrenar en privado añadiendo `--corrections /path/to/persian-pronunciations.toml`.
 
 ## Capacidades
 
-- Desambiguacion de homografos en persa: elige fonemas para 286 grafias ambiguas en funcion del contexto.
-- Puntuacion contextual basada en palabras cercanas, vecinos inmediatos y limites de frase.
-- Integracion con un motor G2P base que resuelve palabras ordinarias y lecturas de baja confianza.
-- Soporte de correcciones personales mediante ficheros TOML (`persian-pronunciations.toml`) con entradas `written`, `phones`, `profile`, `example`.
-- API de control local: `GET` y `PUT /v1/persian` con array de entradas y `GET /v1/persian/revision`.
-- Soporte de perfiles y metadatos de artista en las peticiones de sintesis (`persianProfile`, `persianArtist`).
-- No es un modelo generativo: no produce texto, codigo ni razonamiento; es un componente de pronunciacion.
+- Desambiguación de homógrafos en persa para 286 grafías ambiguas, seleccionando la lectura fonética correcta según el contexto.
+- Salida en notación de teléfonos Pocket v2; un `1` final opcional indica ezafe.
+- Integración con el motor G2P base de Smart Voices, que aporta las palabras ordinarias y las lecturas de baja confianza.
+- Resolución de correcciones personales por perfil (por ejemplo, `radio`), metadatos de artista, frases y vocales cortas explícitas.
+- API de control local con `GET` y `PUT /v1/persian` (lista de entradas) y `GET /v1/persian/revision`; `PUT` reemplaza toda la lista tras validación.
+- Soporte de perfiles y artista en las peticiones de síntesis (`persianProfile`, `persianArtist`).
+- Diccionario compartido versionado (`speech.json`) con actualizaciones para Smart Voices y Readly, con versiones numéricas con puntos.
+- Trazado silencioso mediante el ejemplo `persian_phones` con artista y frase separados por tabuladores en la entrada estándar.
+- No es un modelo de chat ni de generación de texto; no hay capacidades de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Sintesis de voz en persa (TTS): Dorna se usa como capa de desambiguacion antes del modelo acustico (Pocket v2 o Tiny Ava) para que palabras como homografos se pronuncien con la lectura correcta segun la frase.
-- Lectura de noticias y textos en voz alta: el clasificador contextual resuelve grafias ambiguas frecuentes en frases largas, reduciendo errores de pronunciacion en locuciones automaticas.
-- Asistentes de voz en persa: integrado en el pipeline de Smart Voices, permite que un asistente pronuncie nombres, terminos tecnicos y palabras coloquiales con la lectura esperada.
-- Personalizacion de pronunciacion por perfil: usuarios o emisoras pueden definir reglas por perfil (por ejemplo, `profile = "radio"`) para ajustar lecturas regionales o personales sin reentrenar.
-- Correccion de nombres propios y artistas: mediante diccionarios curados y metadatos de artista, el modelo aplica lecturas especificas en contenidos musicales o informativos.
-- Trazado y depuracion de pronunciacion: el ejemplo `persian_phones` permite ejecutar una traza silenciosa con artista y frase por entrada estandar, util para auditar decisiones del clasificador.
-- Reentrenamiento privado con correcciones locales: el trainer acepta `--corrections /path/to/persian-pronunciations.toml` para incorporar ejemplos opt-in y generar pesos adaptados, manteniendo los datos en local.
+- Síntesis de voz en persa en aplicaciones de escritorio: Smart Voices usa el clasificador para decidir la lectura de palabras ambiguas antes de enviar el texto al motor G2P y al modelo acústico (Pocket v2 o Tiny Ava), separando así la decisión fonética de la acústica.
+- Radio local automatizada: Dorna Radio regenera los fragmentos en persa cuando cambia la revisión de pronunciaciones, recalculando anuncios antes de cambiar el catálogo, gracias a la comprobación de revisión vía API.
+- Asistentes de lectura en Android: la biblioteca Readly de `persian-core` compila las mismas fuentes Pocket, Tiny Ava, G2P, entonación, reducción de ruido y mastering, y produce `dorna.json` y la variante `dorna-android-arm` para replicar la desambiguación en el dispositivo.
+- Corrección personalizada de pronunciaciones: el usuario puede añadir entradas TOML en Settings → Persian Pronunciations para palabras concretas (por ejemplo, nombres propios o de artistas) y aplicarlas solo a su perfil o globalmente.
+- Diccionarios compartidos entre aplicaciones: mediante `speech.json` se publican lecturas aprobadas y tomas de audio PCM de hasta un segundo a 24 kHz, que ambos clientes validan y cachean localmente.
+- Reentrenamiento privado con datos del usuario: añadiendo `--corrections` al entrenador se incorporan ejemplos propios opt-in como evidencia global; el entrenador solo genera entradas clasificadoras para palabras con suficientes ejemplos de lecturas en competencia.
+- Trazado de depuración fonética: el ejemplo `persian_phones` permite obtener una traza silenciosa de la decisión del modelo para un artista y una frase dados, útil para auditar errores de lectura.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Métrica | Resultado |
 |---|---|
 | Casos de test elegibles y deduplicados | 93.595 |
-| Casos con entrada en el modelo | 93.570 |
-| Lectura mas frecuente en train (baseline) | 53.510 correctos |
-| Clasificador contextual (global) | 87.342 correctos (93,34%) |
-| Clasificador contextual en margen de despliegue | 69.030 casos, 68.239 correctos (98,85%) |
+| Casos con entrada del modelo | 93.570 |
+| Línea base: lectura más frecuente en entrenamiento | 53.511 correctos |
+| Clasificador contextual (clasificador anterior) | 87.516 correctos |
+| Clasificador contextual (versión actual) | 89.789 correctos (95,96 %) |
+| Margen de despliegue | 72.498 casos, 72.081 correctos (99,42 %) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es un LLM generativo. La exactitud reportada describe unicamente la seleccion de lectura sobre los objetivos evaluados; no se midio calidad acustica ni similitud de hablante.
+La precisión se refiere únicamente a la selección de lectura sobre estos objetivos; el resto de casos se delega al motor G2P existente. No se ha medido calidad acústica ni similitud de hablante.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo es un fichero JSON de pesos estadisticos evaluado en CPU.
-- GPU recomendadas: no requiere GPU; se ejecuta en CPU dentro de la aplicacion Rust de Smart Voices.
-- Cabe en cualquier equipo: el coste computacional es el de puntuar un naive Bayes sobre vecindad local de palabras.
-- Opciones de despliegue: integracion en Smart Voices (Rust, `src/persian.rs`); API de control local (`/v1/persian`); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de pesos neuronales.
-- Latencia y throughput estimados: no disponible; el coste es despreciable frente a la sintesis acustica, pero no se publican cifras.
+- VRAM: no disponible. El artefacto es un JSON de pesos de regresión logística y se ejecuta en CPU; no requiere GPU.
+- GPU recomendadas: no aplica; el modelo de desambiguación no usa aceleración por GPU. La síntesis acústica se realiza con Pocket v2 o Tiny Ava, cuyos requisitos no se detallan en la información disponible.
+- GPU de consumo: no aplica para este componente.
+- Opciones de despliegue: integración nativa en Smart Voices y Readly (Rust vía `persian-core`, con ABI C para reproducción y cancelación en plataformas), compilación de la aplicación para incrustar el modelo como `assets/persian/context.json`, y API HTTP local (`/v1/persian`).
+- Latencia y throughput: no disponibles. El cálculo se describe como puntuación de pesos aprendidos en Rust, sin cifras de rendimiento publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de desambiguacion de homografos en persa con caracteristicas equivalentes. Como referencia funcional, el propio proyecto menciona el motor G2P base de Smart Voices, que resuelve palabras ordinarias y lecturas de baja confianza, pero no se ofrecen datos comparativos de parametros, contexto ni rendimiento.
+| Modelo | Tipo | Ámbito | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Dorna G2P 3 | Clasificador de homógrafos por grafía (regresión logística) | Persa, 286 grafías ambiguas | No disponible | Hugging Face e integrado en Smart Voices / Readly |
+| Motor G2P base de Smart Voices | Conversor grafema-fonema | Persa, vocabulario general | No disponible | Incluido en el proyecto |
+| Pocket v2 / Tiny Ava | Modelos acústicos de síntesis | Persa hablado | No disponible | Parte de Smart Voices / Readly |
+
+No se dispone de datos públicos de otros clasificadores de homógrafos en persa con los que comparar parámetros, contexto o precisión.
 
 ## Limitaciones y advertencias
 
-- Solo cubre 286 grafias ambiguas; el resto de palabras depende del motor G2P base y de las lecturas de baja confianza.
-- La exactitud reportada (93,34% global, 98,85% en margen de despliegue) se refiere unicamente a seleccion de lectura sobre los objetivos evaluados, no a calidad acustica ni a similitud de hablante.
+- La precisión publicada mide solo selección de lectura sobre los 93.570 casos con entrada del modelo; no cubre calidad acústica ni similitud de hablante.
+- El alcance se limita a 286 grafías ambiguas; cualquier otra palabra depende del motor G2P base.
 - Los diccionarios de artistas y frases son puntos de partida curados y pueden requerir ajustes regionales o personales.
-- Los pesos entrenados de forma privada contienen palabras individuales en las features de contexto, por lo que deben mantenerse en local.
-- La licencia no esta disponible en la informacion proporcionada; debe verificarse antes de cualquier uso comercial.
-- No es un modelo generativo: no debe usarse para generacion de texto, codigo, razonamiento ni tareas fuera de la desambiguacion fonetica en persa.
-- El modelo esta orientado exclusivamente al persa; no soporta otros idiomas.
-- Las ediciones invalidas en la configuracion de pronunciaciones deben corregirse antes de reanudar la sintesis en persa.
+- Los pesos entrenados en privado contienen características con palabras individuales, por lo que el autor recomienda mantenerlos en local.
+- Las correcciones personales permanecen locales; las ediciones inválidas deben corregirse antes de reanudar la síntesis en persa.
+- El archivo público `speech.json` debe contener solo lecturas y tomas aprobadas; las correcciones privadas, el texto de lectura y los ejemplos de entrenamiento no deben salir del dispositivo.
+- El dato URL en vivo sigue la rama `main`, por lo que conviene probar antes de hacer push.
+- La licencia no está disponible, de modo que no puede confirmarse el uso comercial sin consultar al autor.
+- No hay información sobre sesgos, riesgo de alucinación en el sentido habitual (el modelo no genera texto libre) ni sobre cobertura de variedades dialectales del persa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/saostad/dorna-g2p
+- Hugging Face: https://huggingface.co/saostad/dorna-g2p
 - Dataset HomoRich-G2P-Persian: https://huggingface.co/datasets/MahtaFetrat/HomoRich-G2P-Persian
-- Proyecto Smart Voices: https://github.com/saostad/smart-voices
+- Repositorio Smart Voices: https://github.com/saostad/smart-voices

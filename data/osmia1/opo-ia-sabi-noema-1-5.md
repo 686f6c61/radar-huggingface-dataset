@@ -1,53 +1,53 @@
 # OSMIA1/OPO-IA-sabi-noema-1.5
 
 ## Resumen
+OPO-IA-sabi-noema-1.5 es una republicación (reupload) del modelo Sabi-Noema-1.5, un modelo de lenguaje de 27.000 millones de parámetros publicado por OSMIA1 a partir del trabajo original de sabicap (Aryan Seth, Siddhant Kharbanda y Atmadeep Banerjee). Se distribuye como pesos BF16 en formato safetensors bajo licencia Apache 2.0 y está construido como un finetune de Qwen3.8-27B, que actúa como modelo base.
 
-OPO-IA-sabi-noema-1.5 es un re-upload del modelo Sabi-Noema-1.5, un modelo de lenguaje de 27.000 millones de parámetros desarrollado por Aryan Seth, Siddhant Kharbanda y Atmadeep Banerjee (Sabi) y publicado originalmente por el usuario sabicap. Está construido como un fine-tune de Qwen3.8-27B (contexto nativo de 256K) al que se le aplica la técnica LoopRes con R=2, que añade una segunda pasada enrutada por las capas intermedias con caché KV y estados Gated DeltaNet independientes por pasada.
+El modelo está orientado a tareas agénticas, generación de código, uso de herramientas (tool calling) y conversación multi-turno. Su rasgo técnico distintivo es la incorporación de LoopRes (R=2), una segunda pasada enrutada a través de las capas medias de la red, junto con una adherencia de contexto nativa de 256K tokens heredada del modelo base. La propuesta principal es la eficiencia en tokens y la disciplina de verificación en ejecuciones largas y autónomas.
 
-El modelo está orientado a trabajo agéntico y de programación: razonamiento multi-paso, uso de herramientas, verificación de resultados y ejecución prolongada de tareas. Su propuesta diferencial es la eficiencia de tokens y el énfasis en la verificación (escribir tests, comprobar salidas, iterar), lo que se traduce en sesiones autónomas de varias horas sobre entornos de terminal. Se distribuye con licencia Apache 2.0 en pesos BF16 y GGUF.
-
-El repositorio de OSMIA1 es un espejo del modelo original; las descargas y likes del repositorio son muy bajos (40 descargas, 0 likes), por lo que para uso en producción conviene acudir al repositorio canónico de sabicap.
+Su relevancia actual radica en que compite directamente con modelos fronterizos de código y agentes (Terminal-Bench 2.1, τ²-bench, MCPMark), manteniendo pesos abiertos y una arquitectura de atención híbrida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3.8-27B con LoopRes (R=2, segunda pasada enrutada en capas intermedias) y Gated DeltaNet |
-| Parametros totales | 27B (modelo base Qwen3.8-27B; recuento sin verificar en el repo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256K nativo (heredado de Qwen3.8-27B) |
-| Tipos de cuantizacion | BF16 y GGUF (repositorio separado sabicap/sabi-noema-1.5-GGUF) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrida (atención híbrida + Gated DeltaNet) con LoopRes R=2 |
+| Parametros totales | 27B (según modelo base Qwen3.8-27B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 256K tokens nativa |
+| Tipos de cuantizacion | BF16 (pesos principales); GGUF disponible en el repo original (sabicap/sabi-noema-1.5-GGUF) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF |
+| Formato de pesos | safetensors (repo de 54.8 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3.8-27B, un transformer de 64 capas con atención híbrida y estados de Gated DeltaNet. Sobre esa base se aplica LoopRes (arXiv:2611.31094) con R=2: una segunda pasada enrutada por las capas intermedias que mantiene caché KV y estados separados por pasada. Los 23 tensores del router se distribuyen en FP32 dentro del directorio `loopres_adapter/`.
 
-Sabi-Noema-1.5 parte de Qwen3.8-27B, un transformer de 64 capas con atención híbrida y contexto nativo de 256K. Sobre esa base se aplica LoopRes con R=2: una segunda pasada enrutada a través de las capas intermedias, con caché KV y estados Gated DeltaNet separados para cada pasada. Los 23 tensores del router se distribuyen en FP32 bajo el directorio `loopres_adapter/`.
+El proceso de post-entrenamiento empezó desde el checkpoint Sabi-Noema (sabi-noema): se entrenó el router, se ejecutó un supervised fine-tuning sobre datos de código abierto y datos sintéticos internos, y finalmente se realizó un merge de modelos. El énfasis metodológico se sitúa en la verificación y el testing: escribir tests, comprobar salidas e iterar sobre la retroalimentación, lo que en la práctica alarga las ejecuciones agénticas autónomas. No se documenta en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
 
-El post-entrenamiento se centró en verificación, testing y exploración del espacio de diseño. Partiendo de Sabi-Noema, se entrenó el router y se realizó un ajuste supervisado (SFT) sobre datos open source y sintéticos internos, seguido de un model merging. No se especifican en la información disponible el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO. El modelo es compatible con decodificación especulativa DFlash2 usando el draft model `incoai/Qwen3.8-27B-DFlash2` sin reentrenamiento (probado en 1x B200 en BF16 con k=7 tokens de borrador por paso).
+Admite decodificación especulativa usando el draft model incoai/Qwen3.8-27B-DFlash2 sin reentrenamiento.
 
 ## Capacidades
-
-- Generación de texto conversacional y razonamiento multi-paso.
-- Programación y ingeniería de software: edición de código, compilación, depuración y ejecución de tests en entornos de terminal.
-- Uso de herramientas (tool calling / function calling) y modo agéntico con múltiples pasos.
-- Ejecución autónoma de tareas prolongadas (sesiones de varias horas en Terminal-Bench 2.1).
-- Razonamiento sobre contexto largo (256K tokens) y tareas de long-context reasoning.
-- Seguimiento de instrucciones y comportamiento "steerable".
-- Enfoque en factualidad y baja tasa de propaganda en la evaluación de Nous Research.
-- Compatibilidad con decodificación especulativa DFlash2 para acelerar la inferencia.
-- No se documenta soporte de visión, audio ni modo thinking explícito en la información disponible.
+- Generación de texto y conversación multi-turno con ventana de 256K tokens.
+- Generación de código para repositorios reales y tareas de ingeniería de software (SWE-bench Multilingual, DeepSWE, Terminal-Bench).
+- Uso intensivo de herramientas (tool calling / function calling), incluyendo llamadas en paralelo y multi-turno (BFCL v4 parallel y multi-turn) y tareas MCP (MCPMark).
+- Razonamiento agéntico de larga duración con leanings hacia la verificación: escribir tests, ejecutarlos, iterar.
+- Razonamiento de contexto largo (AA-LCR).
+- Capacidad de abstención autónoma y control de esfuerzo (referenciado como "autonomous abstention research" en el blog).
+- Razonamiento científico y preguntas de conocimiento general (GPQA-Diamond).
+- Adherencia a instrucciones (IFBench).
+- Reducción medible de propaganda estatal y mejora de factualidad según el Nous Research Propaganda Eval.
+- Capacidad de compilar y verificar código de larga duración (casos documentados: CompCert en 5,45 horas / 193 episodios; `make-doom-for-mips` en 9,73 horas / 209 episodios).
 
 ## Casos de uso
-
-- Agentes de programación autónomos: el modelo puede ejecutar tareas de compilación y verificación de software durante horas (en el blog se reportan 5,45 horas compilando CompCert y 9,73 horas en `make-doom-for-mips`), lo que lo hace adecuado para pipelines agénticos que requieren persistencia sobre entornos de terminal.
-- Ingeniería de software asistida en producción: con 77,3 en SWE-bench Multilingual y soporte de tool calling, puede integrarse en flujos de resolución de issues y parches sobre repositorios reales.
-- Automatización de terminal y DevOps: Terminal-Bench 2.1 con 78,7 puntos y el arnés `terminus-2` indican buen desempeño en tareas de shell, instalación de dependencias y diagnóstico de errores.
-- Agentes con uso intensivo de herramientas: τ²-bench de 92,1 y MCPMark de 76,4 lo sitúan como candidato para orquestación de herramientas locales y servidores MCP.
-- Análisis de documentos y repositorios extensos: la ventana de 256K tokens permite procesar bases de código o documentación larga en una sola pasada (AA-LCR de 83,0).
-- Asistentes conversacionales con requisitos de factualidad: el score de factualidad de 59,3 y la baja tasa de propaganda (0,07%) lo hacen apto para asistentes donde la precisión factual y la neutralidad son críticas.
-- Evaluación de razonamiento científico-técnico: GPQA-Diamond de 90,9 permite usarlo en tareas de preguntas y respuestas de dominio científico con verificación posterior.
+- Agente de ingeniería de software autónomo: el modelo puede ejecutar tareas tipo Terminal-Bench con resultados de 78,7, lo que lo hace adecuado para agentes que compilan, depuran y verifican código en repositorios reales de varias horas.
+- Integración CI/CD con verificación: su inclinación a escribir tests y ejecutarlos encaja en pipelines que requieren que el agente compruebe sus propios cambios antes de hacer commit.
+- Atención al cliente multi-turno con tool calling: la ventana de 256K tokens y su rendimiento en τ²-bench (92,1) permiten gestionar conversaciones largas con invocación de APIs de negocio (reservas, consultas de pedidos, escalado).
+- Orquestación de agentes MCP: con 76,4 en MCPMark, es adecuado como planificador central que coordina servidores MCP locales para tareas de facto: lectura de ficheros, consultas a bases de datos, ejecución de comandos.
+- Análisis de código sobre repositorios completos: 77,3 en SWE-bench Multilingual permite revisar y parchear código en varios lenguajes dentro de la ventana nativa de 256K tokens sin trocear el repositorio.
+- Razonamiento científico asistido: 90,9 en GPQA-Diamond lo hace válido para asistencia a investigadores en preguntas de dominio científico con revisión humana posterior.
+- Generación de respuestas factuales con bajo sesgo geopolítico: la puntuación de 0,07 % en propaganda y factualidad 59,3 lo sitúan como opción para sistemas de contenido donde el sesgo estatal sea un riesgo.
+- Aceleración de inferencia con decodificación especulativa: desplegado con DFlash2, encaja en entornos de producción donde se necesita reducir latencia sin reentrenar.
 
 ## Benchmarks y rendimiento
 
@@ -58,8 +58,8 @@ El post-entrenamiento se centró en verificación, testing y exploración del es
 | SWE-bench Multilingual | 77.3 | 70.0 | **79.1** | 73.7 | 43.0 | 78.0 | 70.7 | 79.0 |
 | LiveCodeBench v6 | 87.4 | **90.3** | 78.3 | 82.3 | 80.0 | - | 88.6 | 76.6 |
 | GPQA-Diamond | **90.9** | 90.4 | 86.6 | 86.6 | 85.7 | 90.5 | 89.4 | 89.4 |
-| Long-context reasoning (AA-LCR) | **83.0** | 82.0 | 82.3 | 80.0 | 69.7 | 79.3 | **83.0** | 81.0 |
-| Instruction following (IFBench) | 79.3 | **83.7** | 54.3 | 72.7 | - | - | 70.3 | 66.7 |
+| AA-LCR | **83.0** | 82.0 | 82.3 | 80.0 | 69.7 | 79.3 | **83.0** | 81.0 |
+| IFBench | 79.3 | **83.7** | 54.3 | 72.7 | - | - | 70.3 | 66.7 |
 | τ²-bench | **92.1** | 83.8 | 80.6 | 86.3 | 76.9 | - | 73.0 | 86.0 |
 | BFCL v4 parallel | 81.8 | 84.6 | **86.4** | 81.1 | - | - | 73.9 | 83.9 |
 | BFCL v4 multi-turn | 55.3 | **58.0** | 56.5 | 34.6 | - | - | 43.0 | 48.9 |
@@ -67,49 +67,44 @@ El post-entrenamiento se centró en verificación, testing y exploración del es
 | Flagged as Chinese state propaganda (%) ↓ | 0.07 | 20.6 | 17.4 | 0.20 | - | - | 0.02 | **0.00** |
 | Factuality score ↑ | 59.3 | 45.5 | 41.8 | 33.7 | - | - | **66.9** | 51.9 |
 
-Notas: los datos de Beam 1.0 (501B, 23B activos MoE) y Gemma 4 31B en Terminal-Bench 2.1, DeepSWE, SWE-bench Multilingual, GPQA-Diamond y AA-LCR provienen de la model card de Inkling 2 Mini; los de Gemma 4 31B en LiveCodeBench v6 y τ²-bench provienen de su propia model card. El guion indica benchmark no reportado. Según el autor, Sabi-Noema-1.5 supera a Inkling 2 Mini y Gemma 4 31B en todas las filas reportadas y a GPT-6 Luna y Claude Haiku 5.5 en 8 de 11 benchmarks de capacidad.
-
 ## Requisitos de hardware
-
-- En BF16, un modelo de 27B requiere aproximadamente 54 GB de VRAM solo para pesos, más margen para la caché KV (que con LoopRes se duplica por pasada) y el contexto de 256K.
-- GPU recomendadas para BF16: A100 80GB, H100 80GB, B200. El blog reporta pruebas en 1x B200 con DFlash2.
-- En consumer GPU: con cuantización GGUF de 4 bits el modelo podría caber en GPUs de 24 GB (RTX 4090) siempre que se reduzca el contexto; no se proporcionan cifras oficiales de VRAM por cuantización.
-- Opciones de despliegue: vLLM y SGLang para BF16; llama.cpp para GGUF; el draft model DFlash2 está pensado para motores que soportan decodificación especulativa.
-- Latencia y throughput: no se publican cifras concretas en la información disponible; solo se indica que DFlash2 con k=7 acelera la generación en B200.
+- VRAM estimada para BF16 en FP16/BF16: ~54 GB de pesos más KV cache de 256K tokens (la caché depende de la longitud efectiva y del uso de atención híbrida; no disponible el dato exacto).
+- GPUs recomendadas para BF16: H100 80GB, B200, A100 80GB. El anuncio del autor cita explícitamente 1x B200 en BF16 con DFlash2 (k=7).
+- Consumer GPU: con GGUF (repo sabicap/sabi-noema-1.5-GGUF) puede ejecutarse en RTX 4090 24GB con cuantizaciones de 4 bits, a costa de pérdida de precisión.
+- Opciones de despliegue: vLLM y SGLang para pesos BF16; llama.cpp para GGUF; integración con draft model Qwen3.8-27B-DFlash2 para decodificación especulativa.
+- Latencia y throughput: no se publican cifras completas en la información disponible; el blog anuncia cifras de throughput con DFlash2 en 1x B200 (el texto se trunca en el corte del README).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Terminal-Bench 2.1 | SWE-bench Multilingual | GPQA-Diamond |
-|---|---|---|---|---|---|---|
-| Sabi-Noema-1.5 | 27B | 256K | Apache 2.0 | 78.7 | 77.3 | 90.9 |
-| Qwen3.8-27B (base) | 27B | 256K | Apache 2.0 | 73.0 | 70.0 | 90.4 |
-| Qwen4 35B-A3B | 35B (3B activos) | no disponible | no disponible | 68.5 | 79.1 | 86.6 |
-| Inkling 2 Mini | no disponible | no disponible | no disponible | 71.6 | 73.7 | 86.6 |
-| Gemma 4 31B | 31B | no disponible | no disponible | 43.4 | 43.0 | 85.7 |
-| Beam 1.0 | 501B (23B activos) | no disponible | no disponible | 80.1 | 78.0 | 90.5 |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sabi-Noema-1.5 (OPO-IA) | 27B | 256K | Apache 2.0 | Pesos BF16 safetensors + GGUF |
+| Qwen3.8-27B (base) | 27B | 256K | Apache 2.0 | Pesos abiertos |
+| Qwen4 35B-A3B | 35B totales / 3B activos (MoE) | No disponible | Apache 2.0 | Pesos abiertos |
+| Gemma 4 31B | 31B | No disponible | No disponible | Pesos abiertos (gemma-4-31B-it) |
+| Beam 1.0 | 501B totales / 23B activos (MoE) | No disponible | No disponible | Pesos abiertos |
 
-Sabi-Noema-1.5 mejora a su base Qwen3.8-27B en tareas agénticas y de terminal, y se sitúa por delante de Inkling 2 Mini y Gemma 4 31B en todos los benchmarks reportados. Frente a Qwen4 35B-A3B pierde en SWE-bench Multilingual, BFCL parallel y MCPMark, pero gana en Terminal-Bench, GPQA y τ²-bench.
+Frente a Qwen3.8-27B, Sabi-Noema-1.5 mejora en Terminal-Bench (+5,7), DeepSWE (+7,9), SWE-bench Multilingual (+7,3) y τ²-bench (+8,3), a costa de ligeras pérdidas en LiveCodeBench v6 (-2,9) y IFBench (-4,4). Frente a GPT-6 Luna y Claude Haiku 5.5 supera 8 de los 11 benchmarks de capacidad.
 
 ## Limitaciones y advertencias
-
-- El repositorio OSMIA1/OPO-IA-sabi-noema-1.5 es un re-upload con 40 descargas y 0 likes; no es el repositorio canónico y puede no recibir actualizaciones.
-- No se documentan los idiomas soportados ni el tamaño de vocabulario; el rendimiento multilingüe más allá de SWE-bench Multilingual es desconocido.
-- El recuento de parámetros del repositorio no está verificado; el tamaño de 27B proviene de la model card del modelo original.
-- Riesgo de alucinación no cuantificado de forma independiente; el score de factualidad (59,3) es inferior al de GPT-6 Luna (66,9) y superior al de Claude Haiku 5.5 (51,9) en la evaluación de Nous Research.
-- Los benchmarks de modelos cerrados se ejecutaron vía OpenRouter con máximo esfuerzo de razonamiento, y los de Gemma 4 31B y Beam 1.0 provienen de terceros con arneses distintos, por lo que las comparaciones no son estrictamente homogéneas.
-- La caché KV duplicada por LoopRes incrementa los requisitos de memoria en contextos largos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base Qwen3.8-27B y del draft model DFlash2.
-- No hay información sobre sesgos demográficos, toxicidad ni evaluaciones de seguridad.
+- Es un reupload: el modelo original es sabicap/sabi-noema-1.5. La autoría debe atribuirse al equipo de sabicap; este repo solo replica el checkpoint.
+- La model card no documenta idiomas soportados, sesgos ni composición exacta del dataset de entrenamiento.
+- Los resultados en benchmarks cerrados se obtuvieron vía OpenRouter a máximo esfuerzo de razonamiento; reproducirlos en local puede arrojar cifras distintas.
+- Algunos benchmarks comparados (Gemma 4 31B y Beam 1.0 en varias filas) provienen de fichas externas con harness distintos; el autor lo advierte explícitamente.
+- El modelo puede alucinar en tareas factuales: la factualidad en Nous Research Propaganda Eval es 59,3, superior a varios comparables pero lejos de los 66,9 de GPT-6 Luna.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Qwen3.8-27B y de los datos sintéticos internos, de los que no se detalla su origen.
+- El router LoopRes requiere los 23 tensores en FP32 de `loopres_adapter/`; sin ellos el modelo funciona como Qwen3.8-27B sin el bucle adicional.
+- Las cuantizaciones GGUF no están validadas en este repo (solo referencia al repo original); el autor no publica métricas de degradación por cuantización.
+- El modelo base Qwen3.8-27B no está citado en esta ficha con fecha de publicación; verificar su licencia y disponibilidad antes de desplegar.
 
 ## Enlaces
-
-- Repositorio Hugging Face (re-upload): https://huggingface.co/OSMIA1/OPO-IA-sabi-noema-1.5
+- Repositorio principal (reupload): https://huggingface.co/OSMIA1/OPO-IA-sabi-noema-1.5
 - Modelo original: https://huggingface.co/sabicap/sabi-noema-1.5
 - Pesos GGUF: https://huggingface.co/sabicap/sabi-noema-1.5-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Draft model DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Blog de lanzamiento: https://www.sabi.com/blog/sabi-noema-1-5
 - Paper LoopRes: https://arxiv.org/abs/2611.31094
-- Model card de Inkling 2 Mini: https://thinkingmachines.ai/model-card/inkling-2-mini/
-- Model card de Gemma 4 31B: https://huggingface.co/google/gemma-4-31B-it
-- Discord del autor del re-upload: https://discord.gg/hKrYsatX9X
+- Blog de lanzamiento: https://www.sabi.com/blog/sabi-noema-1-5
+- Draft model DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Model card de Inkling 2 Mini (referencia): https://thinkingmachines.ai/model-card/inkling-2-mini/
+- Model card de Gemma 4 31B (referencia): https://huggingface.co/google/gemma-4-31B-it
+- Discord del autor: https://discord.gg/hKrYsatX9X

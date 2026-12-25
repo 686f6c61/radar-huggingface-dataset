@@ -54,31 +54,31 @@
       "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "End-to-end throughput (tok/s)",
-      "value": 492.27
+      "value": 508.08
     },
     {
       "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "End-to-end speedup vs plain decoding",
-      "value": 1.4628
+      "value": 1.5123
     },
     {
       "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "Decode throughput (tok/s)",
-      "value": 546.65
+      "value": 566.59
     },
     {
       "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "Decode speedup vs plain decoding",
-      "value": 1.5225
+      "value": 1.5808
     },
     {
       "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "Mean accepted tokens per round",
-      "value": 1.7811
+      "value": 1.7903
     }
   ],
   "sources": []

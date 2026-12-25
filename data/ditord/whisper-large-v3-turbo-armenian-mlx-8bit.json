@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ditord/whisper-large-v3-turbo-armenian-mlx-8bit",
+  "slug": "ditord-whisper-large-v3-turbo-armenian-mlx-8bit",
+  "author": "ditord",
+  "url": "https://huggingface.co/ditord/whisper-large-v3-turbo-armenian-mlx-8bit",
+  "created_at": "2026-12-25T18:08:02.000Z",
+  "updated_at": "2026-12-25T18:31:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "mlx",
+  "languages": [
+    "hy"
+  ],
+  "tags": [
+    "mlx",
+    "whisper",
+    "armenian",
+    "speech-recognition",
+    "8-bit",
+    "automatic-speech-recognition",
+    "hy",
+    "dataset:Chillarmo/common_voice_20_armenian",
+    "base_model:ditord/whisper-large-v3-turbo-armenian",
+    "base_model:finetune:ditord/whisper-large-v3-turbo-armenian",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 863659248,
+  "storage_human": "864 MB",
+  "context_length": null,
+  "base_model": "ditord/whisper-large-v3-turbo-armenian",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

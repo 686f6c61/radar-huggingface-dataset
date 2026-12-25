@@ -2,111 +2,114 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Vision-capy-flash es un artefacto listo para servir del modelo Mistral 5 Nano - NemoChonk 95B (Preview) de Mistral, empaquetado por el usuario Feyd89 para el motor de inferencia capy-flash v0.19.1 o superior. Se trata de un modelo de arquitectura MoE (mixture of experts) de 95.000 millones de parametros totales con unos 7.000 millones activos, capacitado para entrada de texto e imagen y salida de texto, orientado a despliegue en una o dos GPU consumer de 16 GB de VRAM.
+NemoChonk-Nano-95B-A7B-Preview-Vision-capy-flash es un artefacto listo para servir de Mistral 5 Nano - NemoChonk 95B (Preview), un modelo de mezcla de expertos (MoE) de Mistral, adaptado por Feyd89 para el runtime capy-flash v0.19.1 o superior. Añade a la variante solo-texto la torre de visión Pixtral del release original, con lo que el modelo pasa a aceptar texto e imágenes como entrada y devolver texto (pipeline image-text-to-text). El artefacto pesa 62,0 GB y está diseñado para ejecutarse en una o dos GPU de 16 GB de VRAM (probado en RTX 5070 Ti con arquitectura sm_120).
 
-La pieza clave de este artefacto es la integracion de la torre de vision Pixtral del release original, cuantizada en BF16 (3,3 GB) y no cuantizada, junto con los pesos de texto en MXFP4 (expertos) y MXFP8 (proyecciones densas), mas capas en BF16 o FP32. El formato propietario `.ninfer` esta disenado para el servidor capy-flash, que hace streaming de la torre de vision desde RAM paginada a la GPU por etapas, dejando la VRAM libre para los expertos.
-
-Su relevancia radica en que permite ejecutar un modelo multimodal de 95B parametros con ventana de contexto larga en hardware de consumo (probado en RTX 5070 Ti), algo poco comun en modelos MoE de este tamano. Es una release preview, con las limitaciones propias de una version temprana.
+La relevancia del artefacto reside en la combinación de un modelo MoE de 95B parámetros totales con 7B activos y capacidades de visión, mediante una cuantización mixta MXFP4 (expertos) y MXFP8 (proyecciones densas) que reduce el peso lo suficiente para caber en hardware de consumo de gama alta. La torre de visión se mantiene en BF16 sin cuantizar (3,3 GB) y se transmite por etapas a la GPU solo durante la codificación de imagen, de modo que la VRAM queda reservada a los expertos. El modelo es una versión preview, por lo que no se han publicado métricas de precisión multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con torre de vision Pixtral y capa MTP |
-| Parametros totales | 95.000 millones (95B) |
-| Parametros activos | aproximadamente 7.000 millones (A7B) |
-| Longitud de contexto | no disponible en la informacion proporcionada (se mencionan conversaciones de ~9.800 tokens con seis capturas) |
-| Tipos de cuantizacion | MXFP4 (expertos), MXFP8 (proyecciones densas), BF16/FP32 (resto), BF16 (torre de vision) |
-| Idiomas soportados | no disponibles |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (MIT modificada) |
-| Formato de pesos | `.ninfer` (formato propietario de capy-flash, dos ficheros: principal y `.part-0001`) |
+| Arquitectura | Mezcla de expertos (MoE) transformer con torre de vision Pixtral y capa MTP |
+| Parametros totales | 95B (nombre del modelo: 95B) |
+| Parametros activos | 7B (nombre del modelo: A7B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 (expertos), MXFP8 (proyecciones densas), BF16/FP32 (resto); torre de vision en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (MIT modificada) |
+| Formato de pesos | ninfer (artefacto en dos ficheros .ninfer; no GGUF ni safetensors en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Mistral 5 Nano - NemoChonk 95B (Preview), un transformer de tipo mixture of experts con 95B parametros totales y aproximadamente 7B activos por token. Incluye una capa MTP (multi-token prediction) que propone tokens candidatos para decodificacion especulativa; el artefacto incluye un fichero `draft_shortlist.txt` con los tokens desde los que la capa MTP genera propuestas. La torre de vision es Pixtral, con su proyector, en BF16.
+El modelo base es Mistral 5 Nano - NemoChonk 95B (Preview), una arquitectura de mezcla de expertos con 95B parametros totales y 7B activos. El artefacto conserva byte a byte los pesos de texto de la variante capy-flash: expertos en MXFP4, proyecciones densas en MXFP8 y el resto en BF16 o FP32, junto con la capa MTP (multi-token prediction) y el tokenizador. Sobre esa base se añade la torre de vision Pixtral del release original con su proyector, en BF16 sin cuantizar (3,3 GB).
 
-Los pesos de texto se mantienen byte a byte iguales al artefacto de texto original: expertos en MXFP4, proyecciones densas en MXFP8, y el resto de capas en BF16 o FP32. La torre de vision y su proyector se anaden sin cuantizar (3,3 GB). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. El artefacto se genera con la herramienta `add_vision.py` del repositorio capy-flash, que verifica cada objeto por SHA-256 contra la fuente.
+La integración de visión en capy-flash v0.19.1, obra de @Mici81 (PR #162), mantiene la torre en RAM paginada y la transmite a la GPU por etapas únicamente durante la codificación de la imagen, dejando la VRAM para los expertos. La capa MTP utiliza un fichero de lista corta (`draft_shortlist.txt`) con los tokens que propone. No se dispone en la información proporcionada de detalles sobre el conjunto de datos de entrenamiento, número de tokens, composición del dataset, ni técnicas de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con control de esfuerzo ("reasoning effort", configurable como `low` en las pruebas).
-- Comprension de imagenes: entrada de imagen y texto, salida de texto (pipeline `image-text-to-text`).
-- Procesamiento de multiples imagenes en un mismo mensaje (probado con tres imagenes y con seis capturas en una conversacion).
-- Lectura de texto en imagenes, graficos de barras y rejillas de numeros de alta resolucion (hasta 2400x1300).
-- Conversaciones multi-turno con contexto largo (probado con ~9.800 tokens y seis capturas).
-- Decodificacion especulativa mediante capa MTP con lista de candidatos.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento con control de esfuerzo (`effort` configurable, por ejemplo `low`).
+- Comprensión de imágenes: entrada image-text-to-text con soporte de múltiples imágenes en un mismo mensaje.
+- Lectura de texto en imágenes (OCR de una línea de texto en imagen, comprobado).
+- Interpretación de gráficos (lectura de valores de un gráfico de barras).
+- Procesamiento de imágenes de alta resolución y rejillas densas de números (hasta 1.540 píxeles por lado).
+- Conversaciones largas con imágenes intercaladas (probado con aproximadamente 9.800 tokens y seis capturas de pantalla).
+- Decodificación especulativa mediante capa MTP con lista corta de tokens propuestos.
+- Capacidad de servir solo texto si se omite el flag `--vision`.
+- Soporte de structured output a partir de capy-flash v0.20.0.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponibles explícitamente; el control de esfuerzo de razonamiento sugiere modos de pensamiento, pero no se detalla.
 
 ## Casos de uso
 
-- Atencion al cliente con soporte visual: el modelo puede gestionar conversaciones multi-turno donde el usuario envia capturas de pantalla o fotos de productos, manteniendo contexto de miles de tokens gracias a su ventana larga y a la capacidad de procesar varias imagenes por mensaje.
-- Extraccion de datos de documentos y graficos: lectura de valores en graficos de barras, rejillas numericas y texto en imagenes de hasta 1.540 px por lado, util para digitalizar informes o tablas escaneadas.
-- Analisis de interfaces de usuario: interpretacion de capturas de pantalla en flujos de QA o soporte tecnico, donde el modelo lee codigos, mensajes de error o elementos de UI dentro de una conversacion larga con varias capturas.
-- Asistente multimodal en estacion de trabajo local: despliegue en una o dos GPU de 16 GB para prototipado de aplicaciones vision-lenguaje sin depender de APIs en la nube, con latencias de 0,8 a 3,8 segundos por peticion segun el caso.
-- Procesamiento por lotes de imagenes con texto asociado: catalogacion o descripcion de imagenes combinando la torre Pixtral con el modelo de texto en el mismo servidor capy-flash, expuesto mediante API compatible con OpenAI.
-- Investigacion sobre cuantizacion MXFP4/MXFP8 en modelos MoE: el artefacto sirve como referencia reproducible (con verificacion SHA-256) para estudiar el impacto de la cuantizacion en un MoE de 95B con vision.
-- Evaluacion de decodificacion especulativa: la capa MTP y el fichero de candidatos permiten medir el rendimiento de la propuesta especulativa en hardware consumer.
+- Extracción de texto de capturas y documentos escaneados: el modelo lee líneas de texto en imágenes y puede procesar rejillas densas de números de hasta 2.400x1.300 píxeles, adecuado para digitalizar tickets, facturas o paneles de datos.
+- Análisis de gráficos en informes: interpreta valores de gráficos de barras en imágenes, útil para pipelines de extracción de métricas de informes visuales sin exportar los datos originales.
+- Asistente multimodal en conversaciones largas: con aproximadamente 9.800 tokens de contexto y seis capturas en una misma conversación, puede responder sobre múltiples pantallas de una aplicación o un proceso, lo que encaja en soporte técnico con capturas de usuario.
+- Auditoría visual de interfaz o QA de aplicaciones: envío de varias capturas de pantalla en un mismo mensaje para verificar estados de UI, códigos de error o flujos de navegación, gracias al soporte de tres o más imágenes por mensaje.
+- Despliegue en hardware de consumo: al caber en una o dos GPU de 16 GB con 62 GB de disco, es viable para prototipos y despliegues locales de visión en estaciones de trabajo con RTX 5070 Ti, sin necesidad de clúster ni GPU de datacenter.
+- Extracción estructurada de información de imágenes en pipelines: con structured output desde capy-flash v0.20.0 y la API compatible con OpenAI (`/v1/chat/completions`), se puede integrar en flujos automatizados que devuelven JSON a partir de imágenes enviadas en base64.
+- Razonamiento de bajo coste con control de esfuerzo: el parámetro `effort` permite ajustar el presupuesto de razonamiento (el ejemplo medido usa `low`), útil para tareas de clasificación o descripción de imágenes con latencia baja (0,8-1,1 s para una imagen pequeña en dos GPU).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision en la informacion disponible. El autor indica explicitamente que las mediciones son comprobaciones funcionales, no un benchmark, y que no ha medido la precision del modelo en imagenes.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que las mediciones son comprobaciones funcionales, no un benchmark, y que no se ha medido la precisión del modelo sobre imágenes.
 
-Si se publican tiempos de extremo a extremo medidos con capy-flash v0.19.1 en RTX 5070 Ti 16 GB, Ryzen 9 9900X y 96 GB DDR5-5600, con temperatura 0 y esfuerzo `low`:
+Mediciones funcionales del autor (capy-flash v0.19.1, RTX 5070 Ti 16 GB, Ryzen 9 9900X, 96 GB DDR5-5600, temperatura 0, effort `low`; todas las respuestas correctas en 8 pruebas):
 
 | Peticion | Dos GPU | Una GPU |
 |---|---|---|
-| Imagen 900x300 con una linea de texto | 0,8-1,1 s | 1,5-1,7 s |
-| Grafico de 1000x800 | 1,4 s | 2,2 s |
-| Imagen de 2400x1300 | 1,7 s | 2,8 s |
+| Una imagen 900x300 con una linea de texto | 0,8-1,1 s | 1,5-1,7 s |
+| Un grafico 1000x800 | 1,4 s | 2,2 s |
+| Una imagen 2400x1300 | 1,7 s | 2,8 s |
 | Tres imagenes en un mensaje | 2,0 s | 3,8 s |
-| Seis capturas y 9.800 tokens desde cero | 3,8 s | 6,1 s |
+| Seis capturas y 9.800 tokens, desde cero | 3,8 s | 6,1 s |
 
-Las ocho respuestas de la prueba fueron correctas en ambos configuraciones. La decodificacion de texto es aproximadamente un 1 % mas lenta con `--vision` que sin ella.
+La decodificación de texto es aproximadamente un 1 % más lenta con `--vision` activado.
 
 ## Requisitos de hardware
 
-- VRAM: una o dos GPU `sm_120` con 16 GB de VRAM cada una (probado en RTX 5070 Ti; no se requiere peer-to-peer).
-- GPU recomendadas: RTX 5070 Ti (probada); cualquier GPU `sm_120` de 16 GB o superior deberia ser compatible segun el autor.
-- Cabe en GPU consumer: si, en una o dos GPU de 16 GB de la generacion `sm_120`.
-- CPU: AVX-512 (F/BW/VL, BF16) o AVX2 + FMA.
-- RAM: el servidor consumio 61 GiB con dos GPU y 57 GiB con una, en una maquina de 96 GB; 64 GB es muy justo y no se ha probado con imagenes.
-- Disco: 62 GB.
-- Driver: NVIDIA con soporte CUDA 13.1 (R580 o superior), Linux x86_64.
-- Despliegue: exclusivamente mediante capy-flash v0.19.1 o superior (servidor con API compatible con OpenAI); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de tiempos medidos en la seccion de benchmarks; la torre de vision se codifica en streaming desde RAM paginada, por etapas, solo mientras se procesa una imagen.
+- VRAM: una o dos GPU de 16 GB (`sm_120`, probado en RTX 5070 Ti); no se requiere peer-to-peer entre GPU.
+- GPU recomendadas: RTX 5070 Ti (probada); otras GPU `sm_120` de 16 GB son compatibles según el autor; GPU de datacenter (A100, H100, RTX 4090) no están documentadas para este artefacto.
+- Cabe en GPU de consumo de gama alta: sí, en RTX 5070 Ti de 16 GB; no se indica compatibilidad con GPU anteriores a `sm_120`.
+- CPU: requiere AVX-512 (F/BW/VL, BF16) o AVX2 + FMA.
+- Controlador: NVIDIA con soporte CUDA 13.1 (R580 o superior).
+- Disco: 62 GB para el artefacto.
+- RAM: 61 GiB medidos con dos GPU y 57 GiB con una, en una máquina de 96 GB; 64 GB es muy ajustado y no se ha probado con imágenes.
+- Sistema: Linux x86_64.
+- Software: capy-flash v0.19.1 o superior; servidor compatible con OpenAI en `localhost:8080`.
+- Opciones de despliegue: capy-flash (instalación con `install.sh`); vLLM, llama.cpp, Ollama y TGI no están soportados por el formato `.ninfer`.
+- Latencia: véase la tabla de mediciones (0,8-1,1 s a 6,1 s según el caso); throughput no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Vision-capy-flash | 95B totales / ~7B activos | no disponible | si (Pixtral) | Mistral 5 Ecosystem Open-Weight (MIT modificada) | Hugging Face, formato `.ninfer` |
-| Feyd89/NemoChonk-Nano-95B-A7B-Preview-capy-flash (version solo texto) | 95B totales / ~7B activos | no disponible | no | misma | Hugging Face, 3,3 GB menos |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / ~7B activos | no disponible | si (Pixtral) | misma | Hugging Face, pesos originales |
+| Feyd89/NemoChonk-Nano-95B-A7B-Preview-Vision-capy-flash | 95B totales / 7B activos | no disponible | si (torre Pixtral) | mistral-5-ecosystem-open-weight-license | 62 GB, formato ninfer |
+| Feyd89/NemoChonk-Nano-95B-A7B-Preview-capy-flash | 95B totales / 7B activos | no disponible | no | mistral-5-ecosystem-open-weight-license | 3,3 GB menos que la versión con visión |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos (nombre) | no disponible | no disponible | no disponible en la información proporcionada | modelo base original |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento con modelos de otras familias.
+La alternativa natural es la variante solo-texto del mismo autor, 3,3 GB más pequeña; el modelo base original de Mistral es la referencia sin cuantizar, de la que este artefacto es derivado y cuantizado.
 
 ## Limitaciones y advertencias
 
-- Es una release preview: el autor advierte de que la salida no es reproducible bit a bit entre ejecuciones.
-- No soporta salida estructurada (structured output).
-- Las imagenes solo se aceptan en mensajes de usuario y se redimensionan a un maximo de 1.540 pixeles por lado.
-- La precision en imagenes no ha sido medida por el autor; las pruebas son funcionales.
-- El formato `.ninfer` es propietario de capy-flash; no hay conversion documentada a GGUF, safetensors ni otros formatos.
-- Requiere hardware especifico: GPU `sm_120`, CUDA 13.1, driver R580+, CPU con AVX-512 o AVX2+FMA, y 62 GB de disco.
-- Con 64 GB de RAM el despliegue es muy justo y no se ha probado con imagenes.
-- La licencia es la Mistral 5 Ecosystem Open-Weight License, una MIT modificada con obligaciones de atribucion ("Attribution notice: 2026 - Mistral"); debe revisarse `LICENSE.md` antes de uso comercial.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion proporcionada.
-- Idiomas soportados: no disponibles.
-- El fichero `draft_shortlist.txt` debe mantenerse junto al artefacto para el funcionamiento de la capa MTP.
+- Versión preview: el modelo base está en fase de vista previa y puede contener fallos o cambios.
+- Salidas no reproducibles bit a bit entre ejecuciones.
+- Las imágenes solo se admiten en mensajes de usuario y se redimensionan a un máximo de 1.540 píxeles por lado.
+- No se ha medido la precisión de las respuestas sobre imágenes; las pruebas son solo funcionales.
+- Sin resultados de benchmarks publicados para este artefacto.
+- Sin datos de sesgos conocidos ni de riesgo de alucinación en la información disponible.
+- Idiomas soportados no disponibles.
+- Limitaciones de contexto no documentadas.
+- Requiere hardware `sm_120` y CUDA 13.1, lo que excluye gran parte del parque de GPU actual.
+- RAM muy ajustada en máquinas de 64 GB (61 GiB medidos con dos GPU); no se ha probado con imágenes en ese límite.
+- Formato propietario `.ninfer`: no existe soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Structured output solo desde capy-flash v0.20.0.
+- Licencia: Mistral 5 Ecosystem Open-Weight License (MIT modificada), con aviso de atribución (2026 - Mistral); las condiciones exactas de uso comercial deben revisarse en el fichero LICENSE.md del repositorio, no en esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Feyd89/NemoChonk-Nano-95B-A7B-Preview-Vision-capy-flash
-- Version solo texto: https://huggingface.co/Feyd89/NemoChonk-Nano-95B-A7B-Preview-capy-flash
+- Variante solo texto: https://huggingface.co/Feyd89/NemoChonk-Nano-95B-A7B-Preview-capy-flash
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Repositorio capy-flash: https://github.com/ValerioDolci/capy-flash
-- Pull request de soporte de vision: https://github.com/ValerioDolci/capy-flash/pull/162
-- Licencia: `LICENSE.md` en el repositorio de Hugging Face
+- Pull request de vision: https://github.com/ValerioDolci/capy-flash/pull/162
+- Script de instalación: https://raw.githubusercontent.com/ValerioDolci/capy-flash/main/install.sh

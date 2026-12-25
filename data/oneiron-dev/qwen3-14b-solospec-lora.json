@@ -51,34 +51,34 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
+      "task": "Speculative decoding, single user, greedy (rented Salad RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "End-to-end throughput (tok/s)",
-      "value": 145.63
+      "value": 170.34
     },
     {
-      "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
+      "task": "Speculative decoding, single user, greedy (rented Salad RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "End-to-end speedup vs plain decoding",
-      "value": 1.3362
+      "value": 1.587
     },
     {
-      "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
+      "task": "Speculative decoding, single user, greedy (rented Salad RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "Decode throughput (tok/s)",
-      "value": 166.94
+      "value": 201.62
     },
     {
-      "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
+      "task": "Speculative decoding, single user, greedy (rented Salad RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "Decode speedup vs plain decoding",
-      "value": 1.3935
+      "value": 1.7064
     },
     {
-      "task": "Speculative decoding, single user, greedy (RTX 4090, CUDA)",
+      "task": "Speculative decoding, single user, greedy (rented Salad RTX 4090, CUDA)",
       "dataset": "Held-out 581-prompt panel (541 IFEval, 20 HumanEval, 20 GSM8K)",
       "metric": "Mean accepted tokens per round",
-      "value": 1.5336
+      "value": 1.8557
     }
   ],
   "sources": []

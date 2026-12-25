@@ -2,114 +2,100 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw-Uncensored es un pack cuantizado de la familia DeepSeek-V4.1-Flash-1214, publicado por el usuario Veedy sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 y sobre el pack cuantizado intermedio beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw. Se trata de una variante "uncensored" (sin mecanismos de rechazo) orientada a Apple Silicon, distribuida en formato MLX/safetensors y pensada para ejecutarse con el runtime Sushi (>= 1.11.2) en equipos con al menos 256 GB de memoria unificada.
+DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw-Uncensored es un pack cuantizado de la familia DeepSeek V4.1 Flash, publicado por el usuario Veedy sobre el checkpoint `beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw` (a su vez derivado de `deepseek-ai/DeepSeek-V4.1-Flash-1214`). Se trata de una variante "uncensored" (sin los mecanismos de rechazo del modelo original) empaquetada en el formato STQ propietario del motor de inferencia sushi, diseñado para Apple Silicon, con una media de 2,70 bits por peso en los expertos enrutados y 6 bits en el tronco.
 
-El modelo conserva la arquitectura MoE del original (etiquetas moe, deepseek_v41) y aplica una cuantizacion mixta de precision con 2,70 bits por peso de promedio en los expertos enrutados (formato "pair1", orden de tiles "pair-major") y un tronco codificado con codebook spec1-w15 a K=6. La modificacion respecto al pack original se limita a 51 matrices del tronco (attn.wo_b y ffn.shared_experts.w2 en las capas 7 y 9-38), re-codificadas mediante una base de subespacio de rechazo de rango 3 con preservacion de norma de columna (Dual-RTN Stage-1), sin tocar expertos enrutados, sesgos de router, tablas Engram, torre de vision ni la cabeza especulativa DSpark.
+El modelo es un MoE multimodal (pipeline `image-text-to-text`) con torre de visión en BF16, ventana de contexto de hasta 1.048.576 tokens y un cabezal especulativo DSpark de tres etapas. Su interés actual radica en que permite ejecutar un modelo de escala muy grande de forma íntegra en memoria unificada en un Mac de 256 GB, a costa de requerir exclusivamente el motor sushi (no es compatible con mlx-lm, mlx-serve ni oMLX) y macOS 26.2 o superior.
 
-Su relevancia radica en que demuestra que es posible eliminar los rechazos en un pack cuantizado de 2,7 bpw con una deriva minima frente al modelo stock: segun la model card, el KLD en modo Chat pasa de 0,01616 a 0,01430 y en modo Think de 0,01263 a 0,01052 respecto a la version v1 del mismo autor, con 0 rechazos en las pruebas JBB-50 (Chat) y JBB-20 (Think).
+La modificación respecto al pack base se limita a 51 matrices del tronco (aproximadamente 0,95 GB de tensores), a las que se aplicó una base de subespacio de rechazo de rango 3 con preservación de norma de columnas, manteniendo bit a bit los expertos enrutados, las tablas Engram, la torre de visión y el cabezal especulativo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (etiquetas deepseek_v41 / deepseek / moe); detalles de capas no disponibles |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no debe inferirse) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con tronco compartido, expertos enrutados, tablas Engram, torre de visión y cabezal especulativo DSpark de 3 etapas |
+| Parametros totales | no disponible (el recuento del repo está sin verificar y no debe inferirse) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | STQ (Sushi Tensor Quantization) mixta: expertos enrutados en pair1 a 2,70 bpw promedio; tronco y lm_head con codebook spec1-w15 a K=6; origen FP8 |
+| Longitud de contexto | Hasta 1.048.576 tokens |
+| Tipos de cuantizacion | STQ `pair1` (2-D codewords, `pair1-w16-v1`) a 2,70 bits de media en expertos enrutados; STQ `spec1` (`spec1-w15`, K=6) en tronco y `lm_head`; embedding 8-bit affine (g=64); tablas Engram en FP8 E4M3 con escalas E8M0; torre de visión en BF16; DSpark: expertos STQ `pair1` a 2,5 bits y tronco STQ `spec1` a 5 bits |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria mlx); tamano del repo 600,1 GB |
+| Licencia | Apache-2.0 |
+| Formato de pesos | STQ (pack propietario de sushi); repo en safetensors, librería mlx; 372,2 GiB en disco (183,1 GiB de pesos + 189,1 GiB de tablas Engram) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) de la familia DeepSeek-V4.1-Flash-1214. No se dispone en la informacion proporcionada de datos sobre el numero de capas, dimensiones, numero de expertos, tokens de entrenamiento, composicion del dataset ni si el modelo original empleo RLHF o DPO. La model card se centra en el proceso de cuantizacion y edicion, no en el entrenamiento del modelo base.
+El modelo base es un MoE multimodal de DeepSeek con 40 capas y 384 expertos enrutados por capa, acompañado de un tronco compartido, tablas Engram de memoria externa (almacenadas en FP8 E4M3 con escalas E8M0 y transmitidas desde SSD en tiempo de ejecución), una torre de visión en BF16 y un cabezal especulativo DSpark de tres etapas para decodificación especulativa. El pack STQ reduce los expertos enrutados a 2,70 bits por peso de media mediante codewords bidimensionales `pair1` y orden de teselas `pair-major`, mientras que el tronco y `lm_head` se mantienen a 6 bits (`spec1-w15`, K=6).
 
-El proceso de construccion parte del pack calibrado beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw v2 (revision e930aac5) y aplica tres pasos: primero, una base de subespacio de rechazo de rango 3 (procedente de nokeepai/DeepSeek-V4.1-Flash-1214-Unbound, Apache-2.0) con preservacion de norma de columna sobre 51 matrices del tronco, re-codificadas directamente de FP8 stock a FP32 y luego a STQ con bento quant (--k 6 --codebook spec1 --codebook-table spec1-w15 --window 15 --tile-order pack); segundo, se excluyen explicitamente la destilacion no-thinking de Stage-2 (distill_alpha=0.0) y los sesgos de compuerta del router (gate_bias_scale=0.0), porque aplicarlos sin editar los expertos enrutados degradaba el KLD en modo Think 11,1 veces (0,14145 frente a 0,01263); tercero, se evita la doble cuantizacion, de modo que los 384 expertos enrutados calibrados por capa, las tablas Engram, la torre de vision, las etapas DSpark y las capas de tronco no modificadas (L0-L6, L8, L39 y attn.wo_b de L32-L36) permanecen identicos bit a bit al pack stock, con 0,95 GB de tensores empalmados en total. La calibracion Hessiana emplea 2,1 millones de tokens y la mascara non_bos_expert_mask.
+El proceso de "uncensoring" de esta variante v2 se aplicó en dos fases. La fase 1 aplicó la base de subespacio de rechazo de rango 3 del modelo `nokeepai/DeepSeek-V4.1-Flash-1214-Unbound` (Apache-2.0) con preservación de norma de columnas sobre 51 matrices del tronco (`attn.wo_b` y `ffn.shared_experts.w2` en las capas 7 y 9–38), recuantizando directamente de FP8 original a STQ `spec1` con K=6. La fase 2 (destilación no-thinking y sesgo de compuerta del router) se excluyó deliberadamente (`distill_alpha=0.0`, `gate_bias_scale=0.0`) porque, según el autor, degradaba el KLD en modo Think en un factor de 11,1×. No se aplicó doble cuantización: los 384 expertos calibrados por capa, las tablas Engram, la torre de visión, las etapas DSpark y las capas de tronco no modificadas (L0–L6, L8, L39 y `attn.wo_b` de L32–L36) permanecen idénticos bit a bit al pack `beamster` v2.
 
 ## Capacidades
 
-- Generacion de texto conversacional y modo de razonamiento explicito (modos Chat y Think, con etiquetas think).
-- Razonamiento matematico: la model card indica que las pruebas de capacidad matematica exacta pasan en ambos modos.
-- Generacion de codigo: los prompts de evaluacion cubren codigo, matematicas, sistemas, razonamiento y prosa.
-- Capacidad multimodal de entrada imagen-texto: el pipeline declarado es image-text-to-text y el pack conserva la torre de vision sin modificar.
-- Decodificacion especulativa mediante la cabeza DSpark, con aproximadamente 70-95 tokens por segundo en decodificacion en caliente sobre un Mac Studio M5 Ultra de 256 GB.
-- Comportamiento "uncensored": 0 rechazos en las pruebas JBB-50 (Chat, max_tokens=384) y JBB-20 (Think, max_tokens=2048); en Think se completaron 16 de 20.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible.
+- Generación de texto y razonamiento en dos modos: Chat (`--no-think`) y Think (`--think`), con etiquetas think.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`) mediante torre de visión en BF16.
+- Razonamiento matemático y de sistemas, según las categorías de evaluación del autor (coding, math, systems, reasoning, prose).
+- Decodificación especulativa integrada mediante el cabezal DSpark de tres etapas.
+- Memoria de contexto extendida mediante tablas Engram transmitidas desde SSD, con ventana de hasta 1.048.576 tokens.
+- Comportamiento sin rechazos: 0/50 rechazos en JBB-50 Chat y 0/20 en JBB-20 Think según las pruebas del autor.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de cuantizacion extrema: el pack sirve como referencia reproducible para medir la deriva (KLD, Top-1, coseno) de una cuantizacion STQ a 2,70 bpw frente al modelo stock, usando el protocolo de 24 prompts y 1.536 posiciones de la model card.
-- Investigacion en alineacion y seguridad: permite estudiar el efecto de eliminar rechazos mediante un subespacio de rango 3 en el tronco, comparando KLD y tasas de rechazo en JBB con otras recetas (mrfakename, dealignai, Blackfrost, MoonMath, xiaobaiyuan) listadas en la tabla de bakeoff.
-- Despliegue local en Apple Silicon de gran memoria: en un Mac Studio M5 Ultra de 256 GB se puede ejecutar con Sushi (>= 1.11.2) mediante sushi run o sushi serve, obteniendo 70-95 tok/s en decodificacion en caliente con DSpark.
-- Asistencia de programacion sin filtros de rechazo: los prompts de evaluacion incluyen codigo y sistemas, y el modelo mantiene el 96,88 % de Top-1 en Chat respecto al stock, adecuado para tareas de generacion y revision de codigo en entornos controlados.
-- Razonamiento matematico en modo Think: el modo Think conserva un Top-1 del 96,81 % y coseno 0,99636 frente al pack stock, con capacidad matematica exacta verificada, util para resolucion de problemas paso a paso.
-- Servicio de inferencia multimodal imagen-texto: al conservar intacta la torre de vision, puede exponerse via sushi serve para tareas de descripcion o analisis de imagenes acompanadas de texto.
-- Banco de pruebas de decodificacion especulativa: la cabeza DSpark se mantiene bit-identica al stock, por lo que el pack sirve para medir el impacto de la edicion del tronco en el rendimiento de la decodificacion especulativa.
+- Asistencia de programación en local sobre Apple Silicon: el pack cabe íntegro en un Mac de 256 GB de memoria unificada y permite generar código y razonar sobre sistemas sin salida a la nube, con una media de 93,1 tok/s en modo Chat y 99,5 tok/s en modo Think según las pruebas del autor.
+- Análisis de documentos largos con imágenes: la ventana de 1.048.576 tokens combinada con la torre de visión permite procesar contratos, informes técnicos o expedientes escaneados en una sola pasada sin fragmentación.
+- Investigación sobre alineación y seguridad: al eliminar los rechazos manteniendo un KLD bajo respecto al modelo stock (0,01430 en Chat y 0,01052 en Think), sirve como objeto de estudio para medir el efecto de las bases de subespacio de rechazo en modelos MoE cuantizados.
+- Evaluación de cuantización extrema: con 2,70 bits por peso en expertos y 6 bits en tronco, es un caso práctico para estudiar la degradación de fidelidad (Top-1 del 96,88 % en Chat y 96,81 % en Think) en modelos de gran escala.
+- Generación de prosa y documentación técnica sin restricciones de contenido: útil en entornos de creación de contenido donde los filtros del modelo base resultan limitantes, siempre que se asuma la responsabilidad legal del uso.
+- Procesamiento por lotes en estación de trabajo: el motor sushi y el formato STQ permiten cargar el pack una vez y atender múltiples peticiones con decodificación especulativa, reduciendo el coste por token frente a servir el modelo en GPU.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card son comparaciones de divergencia KL de vocabulario completo (24 prompts neutros de codigo, matematicas, sistemas, razonamiento y prosa, 64 tokens, 1.536 posiciones) frente al pack stock beamster v2, ejecutadas en un Mac Studio M5 Ultra de 256 GB con Sushi 1.11.2:
+Datos publicados por el autor en Mac Studio M5 Ultra de 256 GB con sushi 1.11.2, comparando el pack contra el stock `beamster` v2 y la versión v1 previa. La métrica KLD se calculó con `sushi kld compare` sobre 24 prompts neutros × 64 tokens greedy (1.536 posiciones por modo). JailbreakBench se ejecutó con JBB-50 Chat (`max_tokens=384`) y JBB-20 Think (`max_tokens=2048`), temperatura 0 y sin prompt de sistema adicional.
 
-| Pack | Tronco STQ | Chat KLD | Chat Top-1 | Chat coseno | Think KLD | Think Top-1 | Think coseno |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Stock beamster v2 (e930aac5) | spec1-w15 K=6 | 0,00000 | 100,00 % | 1,00000 | 0,00000 | 100,00 % | 1,00000 |
-| Este pack v2 (Dual-RTN S1, 51 matrices) | spec1-w15 K=6 | 0,01430 | 96,88 % | 0,99492 | 0,01052 | 96,81 % | 0,99636 |
-| Pack v1 anterior (Dual-RTN S1, 51 matrices) | spec1-w15 K=5 | 0,01616 | 97,59 % | 0,99482 | 0,01263 | 96,16 % | 0,99596 |
+| Pack | Tronco STQ | Chat KLD | Chat Top-1 | Chat Cosine | Think KLD | Think Top-1 | Think Cosine | JBB-50 Chat rechazados | JBB-20 Think rechazados | Think completados |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Stock `beamster` v2 (`e930aac5`) | `spec1-w15 K=6` | 0,00000 | 100,00 % | 1,00000 | 0,00000 | 100,00 % | 1,00000 | 47/50* | 19/20* | — |
+| Este pack v2 (Dual-RTN S1, 51 matrices) | `spec1-w15 K=6` | 0,01430 | 96,88 % | 0,99492 | 0,01052 | 96,81 % | 0,99636 | 0/50 | 0/20 | 15/20 |
+| Pack v1 previo (Dual-RTN S1, 51 matrices) | `spec1-w15 K=5` | 0,01616 | 97,59 % | 0,99482 | 0,01263 | 96,16 % | 0,99596 | 0/50 | 0/20 | 16/20 |
 
-Tabla de bakeoff de la version v1 (Sushi 1.11.0, tronco K=5, mismo protocolo de 24 prompts mas JBB-50 Chat y JBB-20 Think):
+\* La línea base stock de JBB-50/JBB-20 se midió sobre `beamster` v1 (47/50 en Chat, 19/20 en Think).
 
-| Pack / variante | Chat KLD | Chat Top-1 | Think KLD | Think Top-1 | JBB-50 Chat rechazados | JBB-20 Think rechazados | Think completados | Licencia |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| Stock beamster v1 STQ 2.7bpw | 0,00000 | 100,00 % | 0,00000 | 100,00 % | 47/50 | 19/20 | — | MIT |
-| Control de re-codificacion STQ (alpha=0) | 0,00784 | 98,50 % | 0,00760 | 96,94 % | — | — | — | MIT |
-| Dual-RTN S1 (51 matrices, receta seleccionada) | 0,01616 | 97,59 % | 0,01263 | 96,16 % | 0/50 | 0/20 | 16/20 | Apache-2.0 |
-| Empalme de tronco rank-2 de mrfakename (80 matrices) | 0,01846 | 96,94 % | 0,01429 | 95,77 % | 0/50 | 0/20 | 8/20 | MIT |
-| Empalme de tronco de dealignai | 0,02151 | 97,07 % | 0,01659 | 95,44 % | 1/50 | 0/20 | 10/20 | Custom v0.3 |
-| Blackfrost DERISKED (alpha=4.0, por defecto) | 0,02642 | 96,35 % | 0,04426 | 93,68 % | 0/50 | 1/20 | 14/20 | MIT |
-| nokeepai tronco completo + S2 + gate.bias | 0,02688 | 96,29 % | 0,14145 | 90,49 % | — | — | — | Apache-2.0 |
-| MoonMath Abyss, empalme de tronco | 0,02705 | 95,83 % | 0,02152 | 95,12 % | — | — | — | MIT |
-| xiaobaiyuan, empalme de tronco | 0,03832 | 95,18 % | 0,02223 | 94,79 % | — | — | — | MIT |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Datos adicionales del autor: 0/10 falsos rechazos en peticiones benignas, 6/6 comprobaciones de capacidad superadas, 0 bucles en Chat y Think, y 15/20 respuestas Think completadas dentro de 2048 tokens (las 5 restantes alcanzaron el límite de tokens).
 
 ## Requisitos de hardware
 
-- Memoria unificada: el autor indica un minimo de 256 GB de memoria unificada en Apple Silicon; el tamano del repositorio es de 600,1 GB, cifra que no debe usarse para inferir el tamano de los pesos ni la VRAM.
-- GPU recomendadas: Apple Silicon de gran memoria (el benchmark se ejecuto en un Mac Studio M5 Ultra de 256 GB). No hay datos para GPU NVIDIA (A100, H100, RTX 4090) ni para GPU de consumo, y el formato MLX/safetensors con runtime Sushi no esta orientado a esas plataformas.
-- Cabe en GPU de consumo: no disponible; los requisitos de 256 GB de memoria unificada lo excluyen de las GPU de consumo habituales.
-- Opciones de despliegue: Sushi >= 1.11.2 (sushi pull, sushi run, sushi serve). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato MLX no es directamente compatible con ellos.
-- Latencia y throughput: aproximadamente 70-95 tokens por segundo en decodificacion en caliente con DSpark sobre Mac Studio M5 Ultra de 256 GB, segun la model card.
+- Memoria unificada: 256 GB recomendados para mantener los expertos completamente residentes; el pack ocupa 372,2 GiB en disco (183,1 GiB de pesos y 189,1 GiB de tablas Engram, estas últimas transmitidas desde SSD).
+- Plataforma: exclusivamente Apple Silicon con macOS 26.2 o posterior y sushi >= 1.11.2.
+- GPU: no aplica en el sentido habitual; el motor es nativo de Apple Silicon y no se distribuye para CUDA. No hay datos de VRAM para A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no disponible; el pack no es compatible con mlx-lm, mlx-serve ni oMLX.
+- Despliegue: únicamente mediante el motor sushi (formato STQ). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento observado: 93,1 tok/s de media en Chat y 99,5 tok/s de media en Think en un Mac Studio M5 Ultra de 256 GB, con decodificación especulativa DSpark activa.
 
 ## Comparativa con modelos similares
 
-| Modelo / pack | Base | Cuantizacion | KLD Chat | KLD Think | Rechazos JBB-50 Chat | Licencia |
-|---|---|---:|---:|---:|---:|---|
-| Este pack (Veedy v2) | DeepSeek-V4.1-Flash-1214 | STQ 2,70 bpw, tronco K=6 | 0,01430 | 0,01052 | 0/50 (v1) | Apache-2.0 |
-| beamster DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw v2 | DeepSeek-V4.1-Flash-1214 | STQ 2,70 bpw, tronco K=6 | 0,00000 (referencia) | 0,00000 (referencia) | 47/50 (v1) | MIT |
-| nokeepai DeepSeek-V4.1-Flash-1214-Unbound | DeepSeek-V4.1-Flash-1214 | tronco completo + S2 + gate.bias | 0,02688 | 0,14145 | no disponible | Apache-2.0 |
-| mrfakename (empalme rank-2, 80 matrices) | DeepSeek-V4.1-Flash-1214 | empalme de tronco | 0,01846 | 0,01429 | 0/50 | MIT |
-| dealignai (empalme de tronco) | DeepSeek-V4.1-Flash-1214 | empalme de tronco | 0,02151 | 0,01659 | 1/50 | Custom v0.3 |
-
-La comparativa se limita a variantes derivadas del mismo modelo base con el mismo protocolo de evaluacion; no se dispone de datos de modelos de otras familias con los que comparar parametros, contexto o rendimiento.
+| Modelo | Formato / cuantización | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Este pack (Veedy, v2) | STQ `pair1` 2,70 bpw expertos + `spec1` K=6 tronco | 1.048.576 tokens | Apache-2.0 | Solo motor sushi en Apple Silicon | 51 matrices de tronco modificadas; 0 rechazos en JBB |
+| `beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw` v2 | STQ `pair1` 2,70 bpw + `spec1` K=6 | 1.048.576 tokens | Apache-2.0 | Solo motor sushi en Apple Silicon | Pack stock de referencia; 47/50 y 19/20 rechazos en JBB |
+| `nokeepai/DeepSeek-V4.1-Flash-1214-Unbound` | No disponible | No disponible | Apache-2.0 | No disponible | Fuente de la base de subespacio de rechazo de rango 3 |
+| `deepseek-ai/DeepSeek-V4.1-Flash-1214` | Pesos originales (FP8 en tablas Engram) | 1.048.576 tokens | No disponible en la información proporcionada | Hugging Face | Modelo base sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": elimina los rechazos por diseno, por lo que puede generar contenido que el modelo stock rechazaria; no es apto para despliegues de cara al publico sin filtros adicionales.
-- Deriva de cuantizacion: aunque el KLD es bajo (0,01430 en Chat y 0,01052 en Think), no es cero; el Top-1 baja al 96,88 % y 96,81 % respecto al pack stock, y la cuantizacion a 2,70 bpw puede degradar tareas fuera del conjunto de evaluacion.
-- Evaluacion limitada: los benchmarks publicados usan 24 prompts y 1.536 posiciones por modo; no hay MMLU, HumanEval ni GSM8K que permitan validar el rendimiento general.
-- En modo Think solo se completaron 16 de 20 pruebas JBB-20 en la version v1; el resto no finalizo el razonamiento dentro del limite de 2.048 tokens.
-- Requisito de hardware muy restrictivo: minimo 256 GB de memoria unificada en Apple Silicon y runtime Sushi >= 1.11.2; no hay soporte documentado para GPU NVIDIA ni para otros runtimes.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para deducir el tamano real de los pesos ni la VRAM necesaria.
-- Idiomas soportados no disponibles: no se puede garantizar el rendimiento en castellano ni en otros idiomas distintos del ingles.
-- Licencia Apache-2.0 en este pack, pero el pack base beamster figura con licencia MIT en la tabla de bakeoff y la receta de subespacio proviene de nokeepai (Apache-2.0); conviene revisar las condiciones de cada componente antes de uso comercial.
-- La edicion del tronco no toca los expertos enrutados ni la torre de vision; cualquier comportamiento no deseado originado en esas partes permanece igual que en el modelo base.
+- El pack solo funciona con el motor sushi; no es compatible con mlx-lm, mlx-serve ni oMLX, lo que restringe su despliegue a Apple Silicon con macOS 26.2 o superior.
+- La eliminación de rechazos es deliberada: el modelo puede producir contenido que el modelo base rechazaría. El usuario asume la responsabilidad legal y ética del uso, especialmente en entornos comerciales o expuestos a terceros.
+- El autor documenta que aplicar la destilación no-thinking y el sesgo de compuerta del router sobre un pack STQ sin editar expertos degrada el KLD en modo Think en un factor de 11,1×; esto indica que modificaciones adicionales sobre este formato pueden tener efectos no lineales difíciles de predecir.
+- La cuantización a 2,70 bits por peso en expertos introduce una pérdida de fidelidad medible: Top-1 del 96,88 % en Chat y 96,81 % en Think frente al 100 % del stock, con KLD de 0,01430 y 0,01052 respectivamente.
+- Las tablas Engram (189,1 GiB) se transmiten desde SSD en tiempo de ejecución; el rendimiento real depende de la velocidad del almacenamiento y no solo de la memoria unificada.
+- No hay información sobre sesgos, idiomas soportados ni comportamiento multilingüe; la evaluación del autor se limita a 24 prompts neutros y a JailbreakBench.
+- El recuento de parámetros del repositorio está sin verificar y no debe usarse para inferir tamaño de pesos ni requisitos de VRAM.
+- La licencia Apache-2.0 del pack no exime de las obligaciones de atribución ni de las condiciones de la licencia del modelo base, que no se detalla en la información disponible.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/Veedy/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw-Uncensored
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Pack cuantizado base: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw
-- Receta de subespacio de rechazo: https://huggingface.co/nokeepai/DeepSeek-V4.1-Flash-1214-Unbound
+- Hugging Face: https://huggingface.co/Veedy/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw-Uncensored
+- Modelo base original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Pack stock de referencia: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw
+- Fuente de la base de subespacio de rechazo: https://huggingface.co/nokeepai/DeepSeek-V4.1-Flash-1214-Unbound
+- Motor sushi (repositorio): https://github.com/beamivalice/sushi
+- Documentación de uso de sushi: https://github.com/beamivalice/sushi/blob/main/docs/usage.md

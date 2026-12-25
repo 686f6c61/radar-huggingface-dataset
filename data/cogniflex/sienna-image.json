@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "cogniflex/sienna-image",
+  "slug": "cogniflex-sienna-image",
+  "author": "cogniflex",
+  "url": "https://huggingface.co/cogniflex/sienna-image",
+  "created_at": "2026-12-22T12:36:21.000Z",
+  "updated_at": "2026-12-25T13:34:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "timm",
+  "languages": [],
+  "tags": [
+    "timm",
+    "safetensors",
+    "ai-image-detection",
+    "ai-generated-image-detection",
+    "deepfake-detection",
+    "sienna",
+    "cogniflex",
+    "image-classification",
+    "dataset:cogniflex/sepia-image-train",
+    "dataset:OwensLab/CommunityForensics",
+    "dataset:Thermostatic/frontier-synthetic-images-2026",
+    "dataset:LucasFang/FLUX-Reason-6M",
+    "dataset:common-canvas/commoncatalog-cc-by",
+    "dataset:Spawning/PD12M",
+    "dataset:Spawning/megalith-cc0",
+    "dataset:KoalaAI/StockImages-CC0",
+    "base_model:timm/resnet18.a1_in1k",
+    "base_model:finetune:timm/resnet18.a1_in1k",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 11186625,
+  "parameters_human": "11.2M",
+  "storage_bytes": 111964680,
+  "storage_human": "112 MB",
+  "context_length": null,
+  "base_model": "timm/resnet18.a1_in1k",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "AI-generated image detection",
+      "dataset": "Sepia Image benchmark",
+      "metric": "AUROC",
+      "value": 0.888
+    },
+    {
+      "task": "AI-generated image detection",
+      "dataset": "Sepia Image benchmark",
+      "metric": "TPR@1%FPR",
+      "value": 0.332
+    },
+    {
+      "task": "AI-generated image detection",
+      "dataset": "Sepia Image benchmark",
+      "metric": "TPR@5%FPR",
+      "value": 0.583
+    }
+  ],
+  "sources": []
+}

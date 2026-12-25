@@ -65,6 +65,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus HumanEval (4-bit NF4)",
+      "metric": "pass@1",
+      "value": 87.8
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus HumanEval+ (4-bit NF4)",
+      "metric": "pass@1",
+      "value": 83.5
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus MBPP (4-bit NF4)",
+      "metric": "pass@1",
+      "value": 81
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus MBPP+ (4-bit NF4)",
+      "metric": "pass@1",
+      "value": 70.4
+    }
+  ],
   "sources": []
 }

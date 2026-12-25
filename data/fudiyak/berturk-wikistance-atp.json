@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "fudiyak/berturk-wikistance-atp",
+  "slug": "fudiyak-berturk-wikistance-atp",
+  "author": "fudiyak",
+  "url": "https://huggingface.co/fudiyak/berturk-wikistance-atp",
+  "created_at": "2026-12-25T14:20:53.000Z",
+  "updated_at": "2026-12-25T14:28:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "fill-mask",
+    "turkish",
+    "stance-detection",
+    "berturk",
+    "answer-token-prediction",
+    "masked-language-modeling",
+    "diyak",
+    "tr",
+    "arxiv:2502.03793",
+    "base_model:dbmdz/bert-base-turkish-cased",
+    "base_model:finetune:dbmdz/bert-base-turkish-cased",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110650880,
+  "parameters_human": "110.7M",
+  "storage_bytes": 442627224,
+  "storage_human": "443 MB",
+  "context_length": null,
+  "base_model": "dbmdz/bert-base-turkish-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Turkish Stance Detection (Cross-Topic)",
+      "dataset": "Wiki-Stance-TR",
+      "metric": "Test Macro-F1 (this checkpoint, seed=42)",
+      "value": 0.7424
+    },
+    {
+      "task": "Turkish Stance Detection (Cross-Topic)",
+      "dataset": "Wiki-Stance-TR",
+      "metric": "Test Accuracy (this checkpoint, seed=42)",
+      "value": 0.7579
+    },
+    {
+      "task": "Turkish Stance Detection (Cross-Topic)",
+      "dataset": "Wiki-Stance-TR",
+      "metric": "Test Macro-F1 (3-seed mean)",
+      "value": 0.7303
+    }
+  ],
+  "sources": []
+}

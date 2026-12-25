@@ -2,87 +2,99 @@
 
 ## Resumen
 
-FireRedAudio-MLX-8bit es un checkpoint cuantizado a 8 bits del modelo FireRedAudio, un modelo de lenguaje de audio multimodal de 9B parámetros desarrollado por el equipo FireRedTeam y adaptado a Apple Silicon mediante el framework MLX por vanch007. El modelo original resuelve tareas de comprensión y generación de audio de forma unificada, incluyendo reconocimiento de voz (ASR), texto a voz con clonación de voz, edición de voz y diseño de voz. Esta versión MLX está optimizada para ejecutarse de forma nativa en la GPU Metal de los Mac con chips de la serie M, lo que permite inferencia en tiempo real en equipos de consumo.
+FireRedAudio-MLX-8bit es un checkpoint cuantizado a 8 bits en formato MLX del modelo FireRedAudio, un modelo de lenguaje multimodal de audio de 9.000 millones de parámetros desarrollado por FireRedTeam. La versión aquí descrita la publica vanch007 en Hugging Face y está específicamente optimizada para ejecutarse en Apple Silicon mediante el framework MLX de Apple, aprovechando la memoria unificada y los kernels de Metal (atención SDPA fusionada y kernel Gated Delta).
 
-El checkpoint publicado en Hugging Face contiene 5.287.302.914 parámetros en formato safetensors, con un tamaño de repositorio de 14,6 GB. La arquitectura combina un LLM base Qwen3.5 de 9B con cuantización selectiva de 8 bits (group_size=64), un autoencoder de audio continuo RedAE, un vocoder ISTFT en precisión completa y una cabeza de generación basada en Flow Matching DiT de 11 capas. El modelo soporta chino e inglés, y se distribuye bajo licencia Apache 2.0.
+El modelo cubre varias tareas de audio en un único backbone: reconocimiento automático de voz (ASR), síntesis de voz (TTS) con clonación zero-shot, diseño de voz y edición de habla. Combina un LLM Qwen3.5 de 9.000 millones de parámetros (cuantizado selectivamente a 8 bits con group_size=64) con un encoder acústico tipo Whisper/Conv1D, un autoencoder/vocoder de audio continuo (RedAE VAE e ISTFT nativo, preservados en FP32/BF16) y una cabeza generativa de 11 capas con Flow Matching DiT.
 
-La relevancia de este checkpoint reside en su rendimiento medido en Apple Silicon: alcanza un factor de tiempo real (RTF) de 0,1396 para ASR (unas 7,2 veces más rápido que el tiempo real) y de 0,7529 para TTS con clonación de voz, usando solo 13,54 GB de memoria Metal activa. Esto lo hace viable en Mac de 16 GB o 24 GB de RAM unificada.
+Su relevancia ahora radica en que demuestra inferencia de audio multimodal de calidad en Macs de consumo: el autor reporta 13,54 GB de memoria activa en Metal, lo que permite ejecutarlo en equipos con 16 GB o más de memoria unificada, con un RTF de 0,1396 en ASR (unas 7,2 veces más rápido que tiempo real) y 0,7529 en TTS con clonación de voz sobre un Apple M3 Max.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LLM multimodal (Qwen3.5 9B) + encoder acustico Whisper/Conv1D + autoencoder RedAE VAE + vocoder ISTFT + head de generacion Flow Matching DiT (11 capas) |
-| Parametros totales | 5.287.302.914 (modelo original 9B, cuantizado selectivamente a 8 bits) |
+| Arquitectura | LLM Qwen3.5 de 9B + encoder acústico Whisper/Conv1D + autoencoder/vocoder de audio continuo (RedAE VAE e ISTFT nativo) + cabeza generativa de 11 capas con Flow Matching DiT |
+| Parametros totales | 9B (backbone LLM, según model card; recuento de parámetros sin verificar) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine selectiva (group_size=64) en el LLM; FP32/BF16 para autoencoder, vocoder y encoder |
-| Idiomas soportados | chino (zh), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Tipos de cuantizacion | 8 bits afín selectiva (group_size=64) en el backbone; encoder acústico y vocoder en FP32/BF16 |
+| Idiomas soportados | chino (zh) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | MLX con safetensors (repo de 14,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-FireRedAudio-MLX-8bit es un modelo multimodal de audio que combina varios componentes. El backbone es un LLM Qwen3.5 de 9B parámetros, cuantizado selectivamente a 8 bits con group size de 64 para reducir el uso de memoria sin degradar excesivamente la calidad. El modelo integra un encoder acústico basado en Whisper/Conv1D para comprensión de audio y un autoencoder continuo RedAE VAE junto con un vocoder ISTFT para la reconstrucción de audio con fidelidad de fase. La generación de audio se realiza mediante un head de 11 capas basado en Flow Matching DiT.
+El modelo es un sistema multimodal de audio construido sobre un backbone LLM Qwen3.5 de 9.000 millones de parámetros, al que se añaden tres componentes específicos de audio: un encoder de comprensión acústica basado en Whisper/Conv1D que convierte la entrada de voz en representaciones que el LLM puede procesar; un autoencoder de audio continuo (RedAE VAE) junto con un vocoder ISTFT nativo que reconstruye la forma de onda; y una cabeza de generación de audio de 11 capas basada en Flow Matching DiT.
 
-La versión MLX conserva en alta precisión (FP32/BF16) los componentes críticos para la fidelidad de audio —autoencoder, vocoder y encoder— mientras que solo el LLM se cuantiza a 8 bits. El entrenamiento original del modelo FireRedAudio no está documentado en la información proporcionada; no se especifican los datos de entrenamiento ni el uso de RLHF/DPO. La adaptación MLX incluye kernels optimizados para Metal, atención SDPA fusionada y un kernel Gated Delta Metal para acelerar la inferencia en hardware de Apple.
+La cuantización aplicada en este checkpoint es selectiva: el backbone LLM se cuantiza a 8 bits con cuantización afín por grupos (group_size=64), mientras que el encoder acústico y el vocoder se mantienen en FP32/BF16 para preservar la fidelidad de fase del audio. La integración con MLX emplea kernels personalizados para Metal, incluida una atención SDPA fusionada y un kernel Gated Delta Metal. No se han publicado en la información disponible detalles sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se especifica el mecanismo de entrenamiento conjunto entre ASR y TTS.
 
 ## Capacidades
 
-- Reconocimiento de voz (ASR): transcripción de audio en chino e inglés con RTF de 0,1396, aproximadamente 7,2 veces más rápido que el tiempo real.
-- Texto a voz (TTS) con clonación de voz zero-shot: genera voz a partir de texto y un audio de referencia de pocos segundos, sin necesidad de entrenamiento adicional.
-- Edición de voz: permite modificar o sustituir segmentos de audio manteniendo la identidad de la voz original.
-- Diseño de voz: capacidad de crear voces sintéticas personalizadas a partir de descripciones o referencias.
-- Comprensión multimodal de audio: el modelo integra reconocimiento y generación en un solo marco, permitiendo tareas como transcribir y responder en texto o audio.
-- Soporte bilingüe: chino e inglés, tanto en entrada como en salida.
-- Inferencia en tiempo real en Apple Silicon: gracias a la cuantización 8-bit y a las optimizaciones Metal, el modelo puede ejecutarse en Mac de 16 GB o más.
+- Reconocimiento automático de voz (ASR) con transcripción de audio multilingüe (chino e inglés).
+- Síntesis de texto a voz (TTS) con clonación de voz zero-shot a partir de audio y texto de referencia.
+- Diseño de voz (voice design).
+- Edición de habla (speech editing).
+- Procesamiento multimodal de audio dentro de un mismo pipeline (comprensión y generación).
+- Ejecución nativa en Apple Silicon mediante MLX, con memoria unificada en Metal.
+- Aceleración con kernels Metal: atención SDPA fusionada y Gated Delta Metal.
+- Incluye WebUI Studio (Gradio) para inferencia interactiva en local.
+- No consta soporte de tool calling, function calling ni capacidades de agente en la información disponible.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas: con un RTF de 0,14, el modelo puede transcribir en tiempo real conversaciones en chino o inglés, integrándose en aplicaciones de productividad o subtitulado automático.
-- Asistentes de voz locales en Mac: permite construir asistentes de voz que ejecutan ASR y TTS en el dispositivo, sin enviar datos a la nube, ideal para entornos con requisitos de privacidad.
-- Clonación de voz para producción de contenidos: un creador puede generar narraciones con su propia voz o con voces de referencia a partir de un audio de pocos segundos, acelerando la producción de audiolibros, podcasts o vídeos.
-- Edición de voz para postproducción: corregir errores de dicción o sustituir palabras en una grabación manteniendo la coherencia de la voz, sin regrabar.
-- Diseño de voces para videojuegos o animación: generar voces personalizadas para personajes a partir de descripciones, reduciendo el coste de casting de actores.
-- Accesibilidad: convertir texto en voz natural para usuarios con dificultades de lectura o generar transcripciones para personas con discapacidad auditiva.
-- Despliegue en entornos Apple Silicon: integración en apps de macOS o iPadOS mediante el repositorio MLX, con interfaz WebUI para prototipado.
+- Transcripción de reuniones y notas de voz en local: el modelo procesa audio mediante el módulo ASR con un RTF de 0,1396 (unas 7,2 veces más rápido que tiempo real en M3 Max), lo que permite transcribir grabaciones largas en un Mac sin enviar audio a servicios externos.
+- Clonación de voz para locuciones personalizadas: el pipeline TTS zero-shot acepta un clip de referencia y un texto objetivo, generando voz con la identidad del locutor en tiempo real (RTF 0,7529), adecuado para producción de audiolibros, doblaje o asistentes personales.
+- Sistemas de atención al cliente con entrada y salida de voz: la combinación de ASR y TTS en un único modelo simplifica el despliegue de agentes conversacionales por voz completamente en local, sin depender de APIs de terceros.
+- Accesibilidad y lectura de contenidos: convertir documentos o textos en audio natural con una voz clonada o diseñada para personas con discapacidad visual, usando el modelo en un equipo de escritorio con Apple Silicon.
+- Edición de habla para producción de audio: el modelo soporta edición de habla, lo que permite corregir o sustituir fragmentos de una grabación manteniendo la coherencia de la voz sin rehacer la grabación completa.
+- Prototipado rápido de aplicaciones de audio en macOS: el repositorio incluye una WebUI Studio (Gradio) que permite probar ASR y TTS con un único comando, útil para validar ideas de producto antes de industrializar el pipeline.
+- Investigación en modelos de audio multimodal: la combinación de backbone LLM, encoder Whisper, vocoder y Flow Matching DiT en un solo checkpoint sirve como plataforma para experimentar con sistemas de voz de extremo a extremo sobre MLX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento publicados son los factores de tiempo real (RTF) en Apple M3 Max:
+No se han publicado resultados de benchmarks en la información disponible (tipo MMLU, HumanEval, GSM8K, WER o MOS). Los únicos datos cuantitativos reportados por el autor son de rendimiento en inferencia:
 
-| Tarea | RTF | Velocidad relativa |
+| Metrica | Valor | Condiciones |
 |---|---|---|
-| ASR (transcripción) | 0,1396 | ~7,2x tiempo real |
-| TTS (clonación de voz) | 0,7529 | ~1,33x tiempo real |
-
-No se dispone de comparativas con otros modelos en los mismos benchmarks.
+| RTF ASR | 0,1396 (≈7,2× tiempo real) | Apple Silicon (reportado; el hardware exacto no se especifica para ASR) |
+| RTF TTS con clonación | 0,7529 | Apple M3 Max |
+| Memoria activa en Metal | 13,54 GB | Inferencia en Apple Silicon |
+| Tamano del repo | 14,6 GB | Checkpoint MLX 8 bits |
 
 ## Requisitos de hardware
 
-- Memoria activa: 13,54 GB de memoria Metal activa durante la inferencia; compatible con Mac de 16 GB o 24 GB de RAM unificada.
-- GPU: requiere Apple Silicon con Metal GPU nativa. El rendimiento de referencia se obtuvo en Apple M3 Max.
-- No compatible con GPU NVIDIA/AMD ni con sistemas x86; es un checkpoint MLX exclusivo para Apple Silicon.
-- Opciones de despliegue: MLX framework, con CLI y WebUI Studio (Gradio) incluidos en el repositorio `vanch007/mlx-FireRedAudio`.
-- Latencia estimada: en M3 Max, la transcripción de un audio de 1 segundo tarda aproximadamente 0,14 segundos; la generación de 1 segundo de voz tarda unos 0,75 segundos.
+- Memoria activa en Metal reportada: 13,54 GB, lo que implica que el modelo cabe en un Mac con 16 GB de memoria unificada (con margen limitado) y funciona con holgura en equipos de 24 GB o más.
+- Hardware objetivo: exclusivamente Apple Silicon (M-series) con soporte MLX y Metal. No se proporciona información sobre ejecución en GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon de 16 GB en adelante; no hay datos de ejecución en GPUs consumer x86 (RTX 4090, etc.).
+- Opciones de despliegue: librería MLX y el paquete `fireredaudio_mlx` (inferencia por CLI y Python), además de una WebUI Studio en Gradio (`python run_webui.py`). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento estimado: RTF 0,1396 en ASR y RTF 0,7529 en TTS (Apple M3 Max). El throughput no se reporta de forma explícita.
+- No se dispone de estimaciones de VRAM para cuantizaciones alternativas a la 8-bit publicada.
 
 ## Comparativa con modelos similares
 
-No se dispone de una comparativa directa con otros modelos en la información proporcionada. Como referencia cualitativa, el modelo original FireRedAudio compite con otros modelos de audio multimodales como Qwen2-Audio y Mini-Omni, pero no se han publicado datos de benchmarks comparativos. La versión MLX se diferencia por su optimización específica para Apple Silicon, mientras que las alternativas suelen requerir GPUs NVIDIA con CUDA.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad hardware |
+|---|---|---|---|---|---|
+| FireRedAudio-MLX-8bit | 9B (sin verificar) | no disponible | Multimodal de audio (ASR + TTS + edición + diseño de voz) en MLX 8 bits | Apache-2.0 | Apple Silicon (MLX) |
+| FireRedAudio oficial (FireRedTeam) | 9B según la model card de este checkpoint | no disponible | Multimodal de audio completo | Apache-2.0 (según referencia) | Depende del repositorio oficial; no especificado en la información disponible |
+| Otros modelos TTS de código abierto | no disponible | no disponible | TTS y clonación de voz | no disponible | no disponible |
+
+No se dispone de datos suficientes para establecer comparativas con modelos concretos alternativos (como Whisper para ASR o sistemas TTS como XTTS, CosyVoice o VoiceCraft), ya que la información proporcionada no incluye sus especificaciones ni resultados comparativos.
 
 ## Limitaciones y advertencias
 
-- Solo soporta chino e inglés; no hay soporte para otros idiomas.
-- La cuantización selectiva de 8 bits puede degradar ligeramente la calidad del audio generado en comparación con la versión en full precisión.
-- Requiere Apple Silicon con Metal; no se puede ejecutar en GPU NVIDIA o AMD.
-- No se ha documentado el proceso de entrenamiento (datos, tokens, RLHF), lo que limita la evaluación de sesgos.
-- Riesgo de alucinación en transcripciones o generaciones: como cualquier modelo de lenguaje, puede producir contenido no fiel al audio de entrada.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las restricciones de los componentes subyacentes (Qwen3.5, Whisper) si se utiliza en producción.
-- El modelo tiene 0 descargas y 0 likes en el momento de la publicación; se trata de un port reciente y poco validado por la comunidad.
+- Cobertura lingüística limitada: solo chino e inglés según la metadata; no se garantiza calidad en castellano ni en otros idiomas.
+- Exclusividad de plataforma: el checkpoint MLX está pensado para Apple Silicon; no es directamente portable a CUDA ni a entornos Linux/Windows con GPU discreta sin conversión o reexportación.
+- La cuantización a 8 bits de solo el backbone introduce pérdida frente a la versión en precisión completa; no se han publicado evaluaciones objetivas (WER, MOS) que cuantifiquen esa degradación.
+- Riesgo de alucinación en transcripción y síntesis: como todo modelo generativo de audio-lenguaje, puede producir transcripciones incorrectas o voces sintéticas que suenen convincentes pero inexactas; no se recomienda su uso en contextos legales, médicos o periciales sin verificación humana.
+- Consideraciones éticas de clonación de voz: la capacidad zero-shot facilita la suplantación de identidad; aunque la licencia es Apache-2.0, el uso de voces de terceros requiere consentimiento explícito y cumplimiento de normativas locales.
+- El alcance del recuento de parámetros está sin verificar y el tamaño exacto del contexto no se especifica, lo que dificulta dimensionar aplicaciones con audio largo.
+- Los datos de rendimiento (RTF, memoria) provienen del autor y no han sido auditados de forma independiente; la memoria de 13,54 GB deja poco margen en Macs de 16 GB.
+- No se documentan sesgos de entrenamiento ni composición del dataset, por lo que no es posible evaluar su comportamiento en acentos, dialectos o voces con características poco representadas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/vanch007/FireRedAudio-MLX-8bit
-- Repositorio GitHub del port MLX y WebUI Studio: https://github.com/vanch007/mlx-FireRedAudio
+- Hugging Face: https://huggingface.co/vanch007/FireRedAudio-MLX-8bit
+- Repositorio MLX y WebUI Studio: https://github.com/vanch007/mlx-FireRedAudio
 - Repositorio oficial de FireRedAudio: https://github.com/FireRedTeam/FireRedAudio
-- Framework MLX de Apple: https://github.com/ml-explore/mlx
+- Apple MLX Framework: https://github.com/ml-explore/mlx
+- Perfil del autor en Hugging Face: https://huggingface.co/vanch007
+- Perfil del autor en X (Twitter): https://x.com/vanchYe

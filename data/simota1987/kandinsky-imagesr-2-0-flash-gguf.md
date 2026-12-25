@@ -2,85 +2,108 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-Flash-GGUF es una cuantización en formato GGUF (Q4_0) del transformer del modelo de superresolución y restauración de imagen Kandinsky-ImageSR-2.0-Flash, desarrollado originalmente por el equipo Kandinsky (kandinskylab). El repositorio, mantenido por el usuario simota1987, reempaqueta los pesos originales en un único fichero de 1,16 GB pensado para su uso en un port de stable-diffusion.cpp orientado a restauración y superresolución en un solo paso sobre NPUs móviles.
+Kandinsky-ImageSR-2.0-Flash-GGUF es un repositorio de cuantizaciones del transformer de **Kandinsky-ImageSR-2.0-Flash** (kandinskylab), un modelo de superresolucion y restauracion de imagenes en un solo paso. Lo publica el usuario simota1987 el 22 de diciembre de 2026 y no entrena pesos nuevos: empaqueta el modelo base en formatos optimizados para inferencia en dispositivo (moviles con NPU Hexagon y port de stable-diffusion.cpp).
 
-El modelo resuelve tareas de image-to-image: restauración de imágenes degradadas y ampliación de resolución (2x y 4x) en un único paso de difusión. Su relevancia radica en que permite ejecutar un modelo de difusión de 2.030 millones de parámetros en hardware de consumo o móvil gracias a la cuantización Q4_0, manteniendo una calidad declarada de 43,7 dB PSNR a 2x y 38,9 dB PSNR a 4x frente al pipeline BF16 original en Python.
+El transformer tiene 2.030.654.528 parametros en el archivo original (BF16) y la cuantizacion Q4_0 reduce el archivo a 1,16 GB, lo que permite ejecutar restauracion 2x y 4x en telefonos de gama alta. La relevancia practica esta en que mantiene una fidelidad PSNR muy alta (43,7 dB a 2x y 38,9 dB a 4x frente al pipeline BF16 original) con un 43 % menos de peso que el transformer BF16.
 
-La arquitectura subyacente es un transformer de difusión (no se especifica si es DiT puro o híbrido) que utiliza el VAE de FLUX.1, no incluido en este repositorio. La licencia es MIT, lo que facilita su uso comercial, aunque el modelo base y este reempaquetado comparten la misma licencia permisiva.
+El uso previsto es image-to-image: restaurar imagenes degradadas, ampliarlas con reconstruccion de detalles o integrarse en pipelines de ComfyUI. El modelo base declara licencia MIT y este repositorio la mantiene.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (image-to-image, restauración en un paso) |
-| Parametros totales | 2.030.654.528 (~2,03 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | Q4_0 (GGUF); tablas de timestep, normas y bridge_bias en F32; proyección de salida en F16 |
-| Idiomas soportados | No disponible (modelo de imagen, sin componente textual) |
+| Arquitectura | Transformer de difusion (restauracion/superresolucion en un paso); VAE FLUX.1 separado (no incluido) |
+| Parametros totales | 2.030.654.528 (transformer, metadatos Hub); VAE aparte |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | Q4_0 (GGUF, 1,16 GB) y W4A8 ConvRot (int4 pesos x uint8 activaciones, 1,08 GB) |
+| Idiomas soportados | no disponible (no aplica) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (fichero `ksr_flash_q4_0.gguf`, 1,16 GB); VAE externo en safetensors (FLUX.1 VAE) |
+| Formato de pesos | GGUF (`ksr_flash_q4_0.gguf`) y safetensors (`ksr_flash_w4a8_convrot.safetensors`) |
+
+Detalle de cuantizacion (datos de la model card):
+
+| Variante | Tamano | Precisicion | Notas |
+|---|---|---|---|
+| `ksr_flash_q4_0.gguf` | 1,16 GB | Q4_0 | Tablas de timestep, `bridge_bias` y normas en F32; proyeccion de salida final en F16; resto Q4_0 |
+| `ksr_flash_w4a8_convrot.safetensors` | 1,08 GB | W4A8 ConvRot | 188 proyecciones de bloques visuales rotadas en grupos de 256 entradas por R4^4/16, int4 por fila con escala F32; resto en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusión para tareas de restauración y superresolución de imagen en un solo paso. El repositorio solo incluye el transformer cuantizado; el VAE debe obtenerse del repositorio upstream (`vae/diffusion_pytorch_model.safetensors`, correspondiente al VAE de FLUX.1). La cuantización se realizó con stable-diffusion.cpp mediante la regla de tipos `_table$=f32,bridge_bias$=f32,_norm\.weight$=f32,out_layer\.out_layer\.=f16`, lo que preserva en precisión completa las tablas de timestep, las normas y el sesgo de puente, y deja la proyección de salida en F16.
+El repositorio solo redistribuye pesos; no aporta informacion sobre la arquitectura interna ni el entrenamiento del modelo base. Los datos disponibles indican que es un transformer de difusion que ejecuta restauracion o superresolucion **en un solo paso** (one-step), con VAE de FLUX.1 (usar `vae/diffusion_pytorch_model.safetensors` del repositorio upstream) y un parametro de control llamado `creativity` (los resultados PSNR se miden con `creativity 4`).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco habituales en modelos de difusión). Tampoco se detalla si el transformer emplea atención lineal, decodificación especulativa u otras innovaciones técnicas. La única innovación destacable documentada es la conversión a GGUF Q4_0 para ejecución en NPUs móviles mediante stable-diffusion.cpp, con métricas de fidelidad frente al pipeline BF16 original.
+En cuanto a las innovaciones del autor del repositorio, la variante W4A8 ConvRot aplica una rotacion hadamard-like R4 cuatro veces seguidas por grupo de 256 entradas (`R4 = [[1,1,1,-1],[1,1,-1,1],[1,-1,1,1],[-1,1,1,1]]`) antes de cuantizar a int4, alineandose con la rotacion que aplica el kernel ConvRot de stable-diffusion.cpp sobre las activaciones en la unidad HMX de los NPU Hexagon. El layout sigue el formato `convrot_w4a4` de ComfyUI con metadatos de cuantizacion en la cabecera del safetensors.
+
+La conversion Q4_0 se realizo con `sd-cli -M convert` usando reglas de tipo por tensor (`_table$=f32, bridge_bias$=f32, _norm.weight$=f32, out_layer.out_layer.=f16`), preservando en F32 las tablas y sesgos sensibles a precision.
 
 ## Capacidades
 
-- Superresolución de imagen 2x (512 a 1024) y 4x (512 a 2048) en un solo paso.
-- Restauración de imágenes degradadas (image restoration) en un solo paso de difusión.
-- Pipeline image-to-image: requiere una imagen de entrada y produce una versión restaurada o ampliada.
-- Ejecución en dispositivos con recursos limitados gracias a la cuantización Q4_0 (1,16 GB para el transformer).
-- Integración con stable-diffusion.cpp para despliegue en local y en NPUs móviles.
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües (es un modelo exclusivamente de imagen).
-- No se documenta modo de razonamiento (thinking mode), visión, audio ni otras capacidades especiales.
+- Superresolucion de imagenes 2x (512 -> 1024) y 4x (512 -> 2048) en un solo paso de difusion.
+- Restauracion de imagenes degradadas (image-to-image) con reconstruccion de detalle.
+- Inferencia en dispositivo, orientada a NPU de moviles (Snapdragon 8 Gen 3 / SM8650) y a stable-diffusion.cpp.
+- Cuantizacion W4A8 ConvRot compatible con el layout `convrot_w4a4` de ComfyUI.
+- Integracion con ComfyUI mediante stable-diffusion.cpp.
+- No es un modelo multimodal ni de texto: no genera texto, codigo, vision general ni tool calling.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o dañadas: el modelo puede tomar una imagen con ruido, compresión o baja resolución y devolver una versión limpia en un solo paso, lo que reduce la latencia frente a pipelines multi-paso y es adecuado para aplicaciones de archivo y digitalización.
-- Ampliación de miniaturas y assets web: para generar versiones 2x o 4x de imágenes de 512 px en entornos con presupuesto de cómputo reducido, usando el fichero Q4_0 de 1,16 GB en una NPU móvil o GPU de consumo.
-- Mejora de imágenes en aplicaciones móviles offline: al ejecutarse con stable-diffusion.cpp sobre NPUs, permite integrar superresolución en apps de edición fotográfica sin depender de la nube.
-- Preprocesado para pipelines de visión por computador: restaurar imágenes de baja calidad antes de pasarlas a un detector o clasificador, mejorando la precisión aguas abajo con un coste de inferencia bajo.
-- Restauración de capturas de pantalla y documentos escaneados: el modelo puede aumentar la resolución de texto e imágenes comprimidas en un solo paso, útil en flujos de digitalización documental.
-- Prototipado e investigación en difusión de un paso: al ser un GGUF ligero y con licencia MIT, sirve para experimentar con restauración en un solo paso en hardware modesto sin necesidad de GPUs de datacenter.
-- Generación de assets para videojuegos o diseño: ampliación de texturas y sprites de 512 px a 1024 o 2048 px en estaciones de trabajo con GPU de consumo.
+- **Restauracion de fotos antiguas o danadas en movil**: el modelo opera en un solo paso de difusion y la cuantizacion Q4_0 cabe en 1,16 GB, lo que permite ejecutar la restauracion 2x localmente en un Snapdragon 8 Gen 3 en tiempo de decenas de segundos.
+- **Mejora de miniaturas y assets en aplicaciones moviles**: ampliacion 2x de imagenes de 512 px a 1024 px con 43,7 dB de PSNR frente al pipeline BF16, util para vistas previas generadas o descargadas en baja resolucion.
+- **Pipelines de ingesta de imagenes en servidores con GPU consumidora**: rodar el GGUF Q4_0 en `llama.cpp`/`stable-diffusion.cpp` o ComfyUI reduce el uso de VRAM frente al BF16 (2,03 mil millones de parametros) en un 43 % de peso.
+- **Superresolucion 4x para impresion o visualizacion en pantallas de alta densidad**: escala 512 -> 2048 con 38,9 dB de PSNR; util para preparar imagenes para paneles 4K en un proceso por lotes.
+- **Optimizacion para NPU Hexagon en ComfyUI**: la variante W4A8 ConvRot reduce el tiempo de 44 s a 35 s en la superresolucion 4x sobre SM8650, un 17-20 % mas rapido que Q4_0, haciendo viable la restauracion interactiva en dispositivo.
+- **Generacion condicionada en pipelines ComfyUI de edicion de imagen**: el modelo puede integrarse como nodo image-to-image en cadenas de generacion (el VAE FLUX.1 se reutiliza del pipeline estándar), por ejemplo como paso de limpieza antes de un upscaler o de un modelo de edicion.
+- **Demos y prototipos con presupuesto de VRAM reducido**: investigacion con modelos de difusion en un unico archivo Q4_0 frente al safetensors BF16, manteniendo fidelidad medida (40,8 dB a 1024x1024 con W4A8 y 41,4 dB con Q4_0).
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento disponibles provienen de la model card y comparan el port GGUF Q4_0 frente al pipeline BF16 original en Python (creatividad 4):
+Metricas publicadas por el autor del repositorio (PSNR frente al pipeline BF16 de Python con `creativity 4`):
 
-| Metrica | Valor |
-|---|---|
-| PSNR a 2x (512 -> 1024) | 43,7 dB |
-| PSNR a 4x (512 -> 2048) | 38,9 dB |
+| Prueba | Con Q4_0 | Con W4A8 ConvRot | Notas |
+|---|---|---|---|
+| Superresolucion 2x (512 -> 1024) | 43,7 dB | no disponible | medida con el archivo Q4_0 |
+| Superresolucion 4x (512 -> 2048) | 38,9 dB | no disponible | medida con el archivo Q4_0 |
+| 1024x1024 (x1) en Snapdragon 8 Gen 3 | 41,4 dB | 40,8 dB | frente a BF16 upstream |
+| 2048x2048 desde 1024x1024 (tiempo en SM8650) | 44 s | 35 s | W4A8 un 17-20 % mas rapido |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es de imagen y no de texto.
+No se han publicado resultados de benchmarks de MMLU, HumanEval ni GSM8K; no aplica a un modelo de imagen. No consta comparativa contra modelos de superresolucion de la misma categoria en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el transformer Q4_0 ocupa 1,16 GB en disco; sumando el VAE de FLUX.1 y buffers de activación, se estima un consumo de VRAM en torno a 2-4 GB, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: no se especifican; por el tamaño del fichero, cabe en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090, así como en NPUs móviles (objetivo declarado del port).
-- Cabe en consumer GPU: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM, aunque no hay datos oficiales.
-- Opciones de despliegue: stable-diffusion.cpp (herramienta con la que se convirtió el modelo); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de difusión de imagen.
-- Latencia y throughput estimados: no disponibles. La model card solo indica que el objetivo es ejecución en NPUs móviles en un solo paso, sin cifras de latencia.
+- **VRAM estimada**: Q4_0 1,16 GB (transformer) + VAE FLUX.1 en BF16 (unos 0,33 GB) + activaciones; para 1024-2048 de resolucion se recomienda tener al menos 4-6 GB de VRAM libre. No disponible una cifra exacta de pico de memoria.
+- **GPU recomendadas**: no disponibles en la informacion. Por tamano, el modelo cabe en GPUs consumidoras como RTX 3060 (12 GB), RTX 4070/4090, y en entornos de servidor como A100/H100 con lazada muy holgada.
+- **GPU consumidora**: si, cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090. En RTX 3050/3060 de 8 GB deberia caber el GGUF con margen, pero no hay confirmacion en la informacion disponible.
+- **Despliegue**: stable-diffusion.cpp (`sd-cli`) y ComfyUI (variante `convrot_w4a4`); el GGUF tambien es utilizable por cargadores compatibles de GGUF para modelos de difusion. No hay instrucciones para vLLM, TGI ni Ollama (no aplican a difusion).
+- **Latencia y throughput**: en Snapdragon 8 Gen 3 (SM8650), 2048x2048 desde 1024x1024 en 44 s con Q4_0 y 35 s con W4A8 (17-20 % mas rapido). El throughput y la latencia en GPU de escritorio no estan disponibles.
+- **Formato de VAE**: el VAE no esta incluido en el repositorio; hay que descargar `vae/diffusion_pytorch_model.safetensors` del modelo base.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo base kandinskylab/Kandinsky-ImageSR-2.0-Flash (BF16, licencia MIT) sería la alternativa directa, pero no se han incluido datos comparativos de parámetros, contexto ni rendimiento de otros modelos de superresolución en la información disponible.
+No hay comparativas publicadas en la informacion disponible. A modo de contextualizacion:
+
+| Modelo | Parametros | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| kandinskylab/Kandinsky-ImageSR-2.0-Flash (BF16) | 2.030.654.528 | safetensors (BF16) | MIT | Hugging Face, upstream |
+| simota1987/Kandinsky-ImageSR-2.0-Flash-GGUF (Q4_0) | 2.030.654.528 | GGUF Q4_0 (1,16 GB) | MIT | Hugging Face, este repo |
+| simota1987/Kandinsky-ImageSR-2.0-Flash-GGUF (W4A8 ConvRot) | 2.030.654.528 | safetensors W4A8 (1,08 GB) | MIT | Hugging Face, este repo |
+
+Otros modelos de superresolucion comparables (Real-ESRGAN, SwinIR, etc.) no se mencionan en la informacion disponible, de modo que no se pueden dar números comparativos.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo contiene el transformer cuantizado; es imprescindible descargar el VAE de FLUX.1 del repositorio upstream para poder ejecutar el modelo.
-- La cuantización Q4_0 introduce pérdida de precisión frente al BF16 original; la model card reporta 43,7 dB y 38,9 dB PSNR, pero no se detallan degradaciones en casos concretos (texto, rostros, texturas finas).
-- No hay información sobre sesgos, riesgo de alucinación visual (artefactos generados) ni limitaciones de idioma, ya que el modelo no procesa texto.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base y del VAE de FLUX.1, que puede tener su propia licencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria ni informes de uso en producción.
-- No se documentan requisitos de versión de stable-diffusion.cpp ni compatibilidad con otras herramientas de inferencia GGUF.
-- Al ser un modelo de un solo paso, la calidad puede ser inferior a pipelines multi-paso en escenarios de degradación severa, aunque no se aportan datos al respecto.
+- No es un modelo de lenguaje: no tiene contexto, idiomas ni tool calling, y no debe evaluarse con benchmarks de texto.
+- El repositorio solo empaqueta pesos; cualquier mejora de calidad, sesgos o alucinacion de detalles depende del modelo base upstream.
+- La variante W4A8 ConvRot no es el release oficial W4A8 de upstream; es una conversion independiente orientada al kernel ConvRot de stable-diffusion.cpp en Hexagon HMX. Su layout no necesariamente coincide con el runtime PyTorch de kandinskylab.
+- La Q4_0 mantiene tablas, `bridge_bias` y normas en F32 y la proyeccion final en F16; la cuantizacion del resto puede introducir perdida de detalle fino en imagenes ruidosas o de alto contraste, no medida en la informacion disponible.
+- El VAE FLUX.1 no esta incluido en este repositorio; hay que descargarlo del modelo base.
+- Licencia MIT: permite uso comercial, redistribucion y modificacion con atribucion a Kandinsky team (el autor declara que todo el credito va al equipo Kandinsky). Se recomienda conservar el archivo `LICENSE` del repositorio.
+- Solo 452 descargas y 0 likes en el momento de la ficha; el repositorio es muy reciente (creado el 22 de diciembre de 2026) y tiene poca validacion de tercera parte.
+- Credito y trazabilidad: la cuantizacion Q4_0 se genero con `sd-cli` (`--type q4_0`); la W4A8 con `convert_ksr.py` incluido en el repo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/simota1987/Kandinsky-ImageSR-2.0-Flash-GGUF
+- Hugging Face del repositorio cuantizado: https://huggingface.co/simota1987/Kandinsky-ImageSR-2.0-Flash-GGUF
 - Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash
+- Repositorio upstream para VAE: `vae/diffusion_pytorch_model.safetensors` (en el repo base)
+- Herramienta de conversion: stable-diffusion.cpp (`sd-cli -M convert`) y `convert_ksr.py` incluido en el repositorio
+- No hay papers, blogs, demos ni repositorios adicionales en la informacion disponible

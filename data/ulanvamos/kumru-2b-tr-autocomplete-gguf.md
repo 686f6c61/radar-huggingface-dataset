@@ -2,91 +2,97 @@
 
 ## Resumen
 
-Kumru-2B Turkish Autocomplete (GGUF) es una coleccion de cuantizaciones GGUF derivadas del modelo base `vngrs/Kumru-2B-Base`, publicada por el usuario `ulanvamos` para su uso en la aplicacion de escritorio TR Flow (`tr-autocomplete`). El modelo esta especializado en autocompletado de texto en turco (prediccion de siguiente palabra), un caso de uso de baja latencia y contexto corto donde un modelo de 2.38B parametros resulta adecuado para ejecucion local.
+TRFlow-Kumru-2B-WSP (GGUF) es una coleccion de cuantizaciones en formato GGUF del modelo turco `vngrs/Kumru-2B-Base`, orientada a la prediccion de siguiente palabra y autocompletado en turco dentro de la aplicacion de escritorio TRFlow (`tr-autocomplete`). Lo publica el usuario `ulanvamos` y combina dos ramas de ajuste: Weight-Space Programming (WSP) y LoRA sobre 116 000 muestras en turco, con variantes adicionales podadas y destiladas.
 
-La coleccion incluye variantes obtenidas mediante Weight-Space Programming (WSP), ajuste fino con LoRA sobre 116K ejemplos en turco y una version podada y destilada de 15 capas (`Kumru-Mini-15L`). Se distribuyen en cuantizaciones desde `Q8_0` (2.35 GB) hasta `IQ4_XS` con imatrix (1.05-1.22 GB), lo que permite desplegar el modelo en GPUs de consumo con menos de 2 GB de VRAM. La licencia es Apache-2.0 y los idiomas declarados son turco e ingles.
+El modelo base es un transformer de 18 capas y 2,38B de parametros, y esta coleccion ofrece desde `Q8_0` (2,35 GB) hasta versiones 4-bit con matriz de importancia (imatrix) especifica para turco (`Q4_K_M`, `IQ4_XS`), ademas de una variante Mini de 15 capas y 2,03B de parametros. La relevancia practica esta en que permite ejecutar autocompletado turco de forma local con `llama.cpp`, con picos de VRAM desde unos 1 189 MiB.
+
+La publicacion declara una mejora medible frente al modelo base en un conjunto de 100 prompts turcos no vistos: Top-1 del 50,0% frente al 44,0%, MRR de 0,597 frente a 0,524, con una ligera perdida en perplejidad de guarda (25,29 frente a 24,00). La licencia es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (inferida del modelo base; no se detalla en la informacion disponible) |
-| Parametros totales | 2.38B (variante 18L); 2.03B (variante podada Kumru-Mini-15L) |
-| Parametros activos | No disponible (no es MoE segun la informacion proporcionada) |
-| Longitud de contexto | No disponible (el ejemplo de despliegue usa `-c 512`) |
-| Tipos de cuantizacion | Q8_0, Q5_K_M, Q4_K_M (imatrix), IQ4_XS (imatrix) |
+| Arquitectura | Transformer (derivado de `vngrs/Kumru-2B-Base`), 18 capas en la variante WSP; 15 capas en la variante Mini podada |
+| Parametros totales | 2,38B (18L); 2,03B en la variante Mini-15L (segun la model card) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el ejemplo de uso con `llama-server` configura `-c 512`) |
+| Tipos de cuantizacion | `Q8_0`, `Q5_K_M`, `Q4_K_M` (imatrix), `IQ4_XS` (imatrix) |
 | Idiomas soportados | Turco (tr), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en esta coleccion) |
+| Formato de pesos | GGUF (`llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `vngrs/Kumru-2B-Base`, un transformer de 18 capas y 2.38B parametros. Sobre esa base, el autor aplica dos tecnicas principales: Weight-Space Programming (WSP), que produce la variante `Kumru-2B WSP`, y un ajuste fino con LoRA sobre 116K ejemplos en turco, que da lugar a las variantes LoRA. Ademas, se ofrece una variante `Kumru-Mini-15L WSP` obtenida mediante poda (pruning) de capas y destilacion, que reduce la profundidad a 15 capas y los parametros a 2.03B.
+El modelo parte de `vngrs/Kumru-2B-Base`, un transformer de 18 capas y 2,38B de parametros. Sobre esa base se publican dos ramas: una de Weight-Space Programming (WSP), que modifica los pesos directamente en el espacio de pesos, y una rama LoRA entrenada con un conjunto de 116 000 muestras en turco. La coleccion GGUF incluye la variante WSP de 18 capas completa y una variante Mini-15L obtenida mediante poda a 15 capas y destilacion.
 
-Las cuantizaciones Q4_K_M e IQ4_XS emplean matrices de importancia (imatrix) calculadas especificamente para turco, lo que segun la model card mejora la retencion de calidad en precisiones bajas. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Las cuantizaciones de 4 bits se generan con imatrix calibrada para turco, lo que segun el autor mejora la retencion de calidad en comparacion con cuantizaciones genericas. No se detallan en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y prediccion de siguiente palabra (next-word prediction) en turco.
-- Autocompletado de texto orientado a escritura asistida en tiempo real.
-- Capacidades conversacionales basicas (el tag `conversational` aparece en los metadatos).
-- Soporte bilingue turco-ingles, con enfasis en turco.
-- Ejecucion local mediante `llama.cpp` y `llama-server`.
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
+- Prediccion de siguiente palabra y autocompletado en turco, tarea principal del modelo.
+- Generacion de texto condicional a un prefijo o prompt (pipeline `text-generation`).
+- Ramas diferenciadas de ajuste: WSP (pesos reprogramados) y LoRA (ajuste supervisado con 116 000 muestras turcas).
+- Ejecucion local mediante `llama.cpp` y compatibilidad con el servidor `llama-server`.
+- Integracion con la aplicacion de escritorio TRFlow para descarga y cambio de cuantizacion en un clic.
+- Soporte bilingue tr/en declarado en metadatos, con entrenamiento principalmente orientado al turco.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio.
 
 ## Casos de uso
 
-- Autocompletado en editor de texto de escritorio: integrado en TR Flow (`TRFlow.exe`), el modelo sugiere la siguiente palabra mientras el usuario escribe en turco, con latencia baja gracias a su tamano reducido y a la opcion de cuantizacion 4-bit.
-- Asistente de escritura para redaccion de correos y documentos en turco: el modelo completa frases a partir de un contexto corto (por ejemplo, 512 tokens), adecuado para sugerencias en linea.
-- Correccion y aceleracion de tecleo en aplicaciones de productividad: al predecir palabras frecuentes, reduce pulsaciones en flujos de escritura repetitivos.
-- Prototipado de funciones de autocompletado en aplicaciones web o moviles: el GGUF `IQ4_XS` (1.05-1.22 GB) se puede servir con `llama-server` en equipos modestos para validar experiencias de usuario antes de invertir en modelos mayores.
-- Investigacion sobre tecnicas de compresion (WSP, poda, destilacion, imatrix): la coleccion ofrece variantes comparables del mismo modelo base, lo que permite medir el impacto de cada tecnica en metricas de autocompletado.
-- Despliegue en entornos con GPU de consumo para demos locales: la variante `Q4_K_M` con imatrix (1.36 GB, ~1.501 MiB de VRAM) es la recomendada por el autor para un equilibrio entre precision y recursos.
-- Generacion de sugerencias en herramientas de accesibilidad: ayuda a usuarios con dificultades motoras a completar palabras en turco con menos pulsaciones.
+- Autocompletado en escritorio: integrado en TRFlow, el modelo sugiere la siguiente palabra o continuacion mientras el usuario escribe en turco, usando la variante `Q4_K_M-imatrix` de 1,36 GB por su equilibrio entre precision y VRAM.
+- Sugerencias de texto en teclados o editores: la variante Mini-15L con `IQ4_XS` (1,05 GB, 1 189 MiB de VRAM) permite ejecutar el modelo en equipos de gama baja o portatiles sin GPU dedicada potente.
+- Servicio local de completado via API: con `llama-server -m trflow-kumru-2b-wsp-Q4_K_M-imatrix.gguf -ngl 99 -c 512 --port 8080` se expone un endpoint HTTP para que otras aplicaciones de un mismo equipo consulten sugerencias.
+- Prototipado de features de escritura asistida: el modelo permite evaluar ideas de producto (autocomplete, correccion de continuacion) en turco sin coste de nube y con datos que no salen del equipo.
+- Investigacion sobre compresion y poda: la comparativa entre 18L/2,38B y Mini-15L/2,03B sirve para estudiar el intercambio entre tamano, latencia y calidad de autocompletado.
+- Evaluacion de cuantizaciones con imatrix en idiomas morfologicamente ricos: la coleccion ofrece `Q8_0`, `Q5_K_M`, `Q4_K_M` e `IQ4_XS` para medir el impacto de cada precision en una tarea concreta de turco.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 100 prompts no vistos en turco:
+Datos declarados por el autor sobre 100 prompts turcos no vistos:
 
 | Modelo | Capas / Parametros | Top-1 | Top-3 | Top-5 | MRR | Guard PPL |
-|---|---:|---:|---:|---:|---:|---:|
-| `Kumru-2B-Base` (baseline) | 18L / 2.38B | 44.0% | 62.0% | 67.0% | 0.524 | 24.00 |
-| `Kumru-2B WSP` | 18L / 2.38B | 50.0% | 69.0% | 75.0% | 0.597 | 25.29 |
-| `Kumru-Mini-15L WSP` (podado + destilado) | 15L / 2.03B | 47.0% | 64.0% | 73.0% | 0.570 | 26.32 |
+|---|---|---|---|---|---|---|
+| `Kumru-2B-Base` (baseline) | 18L / 2,38B | 44,0% | 62,0% | 67,0% | 0,524 | 24,00 |
+| TRFlow-Kumru-2B WSP | 18L / 2,38B | 50,0% | 69,0% | 75,0% | 0,597 | 25,29 |
+| TRFlow-Kumru-Mini-15L WSP (podado + destilado) | 15L / 2,03B | 47,0% | 64,0% | 73,0% | 0,570 | 26,32 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun la model card: ~1.501 MiB para `Q4_K_M` (imatrix); ~1.189 MiB para `Kumru-Mini-15L IQ4_XS`; el resto de variantes escala hasta ~2.35 GB de pesos en `Q8_0`.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por el tamano de pesos, cabe en GPUs de consumo con 4 GB o mas de VRAM.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 4 GB de VRAM para las variantes 4-bit; 6-8 GB para `Q8_0` con margen para el contexto.
-- Opciones de despliegue: `llama.cpp` y `llama-server` (ejemplo en la model card: `llama-server -m kumru-2b-tr-autocomplete-wsp-Q4_K_M-imatrix.gguf -ngl 99 -c 512 --port 8080`); integracion en la app de escritorio TR Flow.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada segun la model card: 1 501 MiB para `Q4_K_M-imatrix` y 1 189 MiB para `Mini-15L IQ4_XS`.
+- Tamano en disco de los ficheros: 1,36 GB (`Q4_K_M`), 1,22 GB (`IQ4_XS`), 1,05 GB (`Mini-15L IQ4_XS`), 1,58 GB (`Q5_K_M`), 2,35 GB (`Q8_0`).
+- Cabe en GPU de consumo: si, las variantes 4-bit caben en tarjetas de 4 GB o superiores; las de 8 bits requieren en torno a 2,5-3 GB. No se especifican modelos concretos de GPU en la informacion disponible.
+- Opciones de despliegue: `llama.cpp` (`llama-server` con `-ngl 99` para descargar todas las capas en GPU) y la aplicacion de escritorio TRFlow.
+- Latencia y throughput estimados: no disponible.
+- Al no tratarse de un MoE, la memoria de inferencia escala con los parametros totales del modelo (2,38B o 2,03B) mas la cache KV segun el contexto configurado (el ejemplo usa 512 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ulanvamos/kumru-2b-tr-autocomplete-gguf` | 2.38B (18L) / 2.03B (15L) | No disponible | Autocompletado turco, GGUF | Apache-2.0 | Hugging Face |
-| `vngrs/Kumru-2B-Base` | 2.38B | No disponible | Modelo base turco | No disponible en la informacion | Hugging Face |
-| `ulanvamos/ulanvamos-bilge-5b-tr-autocomplete-wsp-gguf` | ~5B (segun el nombre) | No disponible | Autocompletado turco, GGUF | No disponible en la informacion | Hugging Face |
-| `ulanvamos/ulanvamos-bilge-mini-13l-rag-gguf` | No disponible | No disponible | Embedding para Auto-RAG | No disponible en la informacion | Hugging Face |
+| TRFlow-Kumru-2B WSP (este) | 2,38B (18L) | No disponible | Top-1 50,0%, MRR 0,597 (100 prompts tr) | Apache-2.0 | GGUF en HF, 1 857 descargas |
+| TRFlow-Kumru-Mini-15L WSP | 2,03B (15L) | No disponible | Top-1 47,0%, MRR 0,570 (100 prompts tr) | Apache-2.0 | GGUF en HF |
+| `vngrs/Kumru-2B-Base` | 2,38B (18L) | No disponible | Top-1 44,0%, MRR 0,524 (100 prompts tr) | No disponible en la informacion recogida | Base de este modelo |
+| TRFlow-Bilge-5B-WSP-GGUF | 5B (segun nombre) | No disponible | No disponible | No disponible en la informacion recogida | GGUF en HF, mismo ecosistema |
+
+No se dispone de datos sobre otros modelos comparables fuera del ecosistema TRFlow; los modelos comparativos listados son los referenciados en la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en autocompletado en turco; su rendimiento en otras tareas generativas (razonamiento, codigo, matematicas) no esta documentado y previsiblemente sera limitado.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al derivar de un modelo base turco, hereda los sesgos de su corpus de entrenamiento.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; en autocompletado se manifiesta como sugerencias gramaticalmente plausibles pero semanticamente incorrectas.
-- Limitaciones de contexto e idioma: la ventana de contexto no esta documentada; el ejemplo de despliegue usa 512 tokens. El soporte se centra en turco, con ingles como idioma secundario.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y sin garantias; el modelo base `vngrs/Kumru-2B-Base` debe verificarse por separado.
-- Caveat de produccion: las metricas de benchmark provienen de 100 prompts propios del autor; no hay evaluacion independiente. La variante `Kumru-Mini-15L` presenta un Guard PPL ligeramente superior (26.32 frente a 25.29), lo que indica mayor perplejidad en el conjunto de guarda.
-- El recuento de parametros del repositorio no esta verificado; no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Modelo especializado en autocompletado y siguiente palabra en turco; su calidad fuera de esa tarea no esta documentada.
+- El ajuste con 116 000 muestras turcas puede reducir el rendimiento en otras tareas o idiomas; aunque declara ingles, no hay evaluacion en ingles.
+- Riesgo de alucinacion en generaciones libres: la model card solo reporta metricas de autocompletado, no de generacion abierta.
+- La cuantizacion a 4 bits reduce la calidad frente a `Q8_0`; la model card no cuantifica la perdida por nivel mas alla de la variante Mini-15L.
+- El contexto recomendado en el ejemplo (512 tokens) es pequeno para aplicaciones que requieran continuaciones largas; la longitud maxima soportada no se indica.
+- La rama LoRA dispone solo de cuantizaciones `Q8_0` y `Q5_K_M`; no hay versiones 4-bit de esa rama en la coleccion.
+- Licencia Apache-2.0 para este repositorio; conviene verificar la licencia del modelo base `vngrs/Kumru-2B-Base` antes de uso comercial, ya que no aparece en la informacion disponible.
+- El recuento de parametros proviene de la model card y no esta verificado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ulanvamos/kumru-2b-tr-autocomplete-gguf
+- Modelo en Hugging Face: https://huggingface.co/ulanvamos/kumru-2b-tr-autocomplete-gguf
 - Modelo base: https://huggingface.co/vngrs/Kumru-2B-Base
-- Repositorio TR Flow: https://github.com/ulanvamos/tr-autocomplete
-- Modelo hermano 5B: https://huggingface.co/ulanvamos/ulanvamos-bilge-5b-tr-autocomplete-wsp-gguf
-- Modelo de embedding Auto-RAG: https://huggingface.co/ulanvamos/ulanvamos-bilge-mini-13l-rag-gguf
+- Aplicacion TRFlow (`tr-autocomplete`): https://github.com/ulanvamos/tr-autocomplete
+- Modelo 5B del ecosistema TRFlow: https://huggingface.co/ulanvamos/TRFlow-Bilge-5B-WSP-GGUF
+- Modelo de embeddings RAG del ecosistema TRFlow: https://huggingface.co/ulanvamos/TRFlow-Bilge-Mini-13L-RAG-GGUF

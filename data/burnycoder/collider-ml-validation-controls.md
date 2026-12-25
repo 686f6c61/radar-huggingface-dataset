@@ -2,92 +2,101 @@
 
 ## Resumen
 
-`BurnyCoder/collider-ml-validation-controls` es un repositorio de estados de pesos (checkpoints) en PyTorch publicados por Libor "Burny" Burian (Hypercurious Lab) como controles negativos para un estudio de metodologia de evaluacion en machine learning aplicado a fisica de colisionadores. No es un modelo de lenguaje ni un modelo generativo: es un conjunto de clasificadores de jet-tagging entrenados deliberadamente con asignaciones de etiquetas permutadas (shuffled labels) para medir sesgos de evaluacion, no para producir predicciones utiles.
+'collider-ml-validation-controls' es un repositorio de Hugging Face publicado por BurnyCoder (Libor "Burny" Burian, Hypercurious Lab) que contiene estados de pesos de un clasificador L-GATr-slim acoplado, entrenado sobre jets simulados de quarks top (Top jets) procedentes del conjunto de datos de Zenodo. No es un modelo de lenguaje: es un artefacto experimental de metodología de evaluación en física de colisionadores. El repositorio agrupa 9 celdas de validación con asignaciones de etiquetas deliberadamente permutadas (controles negativos) y estados congelados en los pasos 0, 1000 y 2000.
 
-El modelo subyacente es un clasificador acoplado L-GATr-slim (arquitectura de graph attention sobre jets simulados de Top, sin identificadores extra de particulas), entrenado sobre datos publicados en Zenodo. El repositorio contiene estados tensoriales, configuraciones, registros de medicion y predicciones de ejemplo por cada celda experimental, con dos paneles de validacion (A y B) de 32.000 jets cada uno.
+El propósito declarado es estudiar cómo se comporta la selección de modelos y la evaluación cuando las etiquetas de entrenamiento están corruptas. Los resultados documentados muestran que, con semilla de entrenamiento 42, 5 de 5 AUC finales en el panel B quedaron fuera del intervalo [0,49, 0,51], con un rango de 0,4212 a 0,6489; con semilla de permutación 1337, el rango fue de 0,3166 a 0,5810. En 6 de 9 ajustes, la selección eligió un estado anterior, y en esos casos la AUC en B subió en 6, bajó en 0 y no cambió en 0.
 
-Su relevancia es metodologica: sirve para auditar como se disenan y reportan evaluaciones en ML cientifico, y advierte explicitamente de que los pesos son inadecuados para tagging cientifico o despliegue en produccion. El repositorio ocupa 0,0 GB, no tiene descargas ni likes, y la licencia no esta declarada.
+Su relevancia es metodológica, no aplicada: el propio autor advierte que estos modelos son inadecuados para etiquetado científico o despliegue. El repositorio ocupa 0,2 GB e incluye configuración, registros de medición, predicciones de ejemplo y estados de solo tensores por celda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | L-GATr-slim acoplado (graph attention transformer sobre jets) |
+| Arquitectura | L-GATr-slim acoplado (clasificador sobre jets; sin identificadores extra de partículas) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de clasificacion, no de secuencia de texto) |
-| Tipos de cuantizacion | no disponible (pesos en precision de entrenamiento, `.pt`) |
+| Longitud de contexto | no disponible (entrada: jets de colisionador, no texto) |
+| Tipos de cuantizacion | no disponible (estados de solo tensores en PyTorch, sin cuantizacion documentada) |
 | Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch `.pt` (state dict tensorial) |
+| Formato de pesos | PyTorch (ficheros .pt de solo tensores: step-0.pt, step-1000.pt, step-2000.pt) |
 
 ## Arquitectura y entrenamiento
 
-El clasificador es un L-GATr-slim acoplado que opera sobre jets de Top simulados, sin identificadores adicionales de particulas. El entrenamiento se realiza con asignaciones de etiquetas permutadas de forma deliberada, de modo que el modelo aprende a ajustarse a ruido etiquetado y permite estudiar como se comportan las metricas de evaluacion ante controles negativos. Cada celda experimental se define por una semilla de entrenamiento y una semilla de permutacion (por ejemplo, `s42_p1337`), y el repositorio guarda estados en los pasos 0, 1000 y 2000, junto con la configuracion, el registro completo de medicion y predicciones de ejemplo.
+El modelo base es un clasificador L-GATr-slim acoplado, una arquitectura de red neuronal equivariante de Lorentz con atención de grafos sobre constituyentes de jets, aplicada a Top jets simulados. No se emplean identificadores adicionales de partículas. Cada subdirectorio del repositorio contiene configuración, registro completo de mediciones, predicciones de ejemplo y estados de tensores para los pasos 0, 1000 y 2000. El repositorio agrupa 9 ajustes etiquetados como 'validation_c1a_s{semilla}_p{permutación}', con semillas de entrenamiento 0, 1, 2, 3 y 42, y semillas de permutación 1337 a 1341.
 
-El diseno experimental separa dos paneles de validacion: el panel A usa los primeros 32.000 jets originales de validacion (31.615 tras filtrado de sensibilidad) y el panel B usa los siguientes 32.000 jets elegibles hasta el indice original 64.418, con descarte de jets cuyo cuadrimomento coincida de forma redondeada con filas de entrenamiento o de validacion previa. El autor advierte de que los eventos subyacentes podrian seguir compartiendose. No se aplica calibracion ni fine-tuning sobre test; las puntuaciones guardadas usan un batching fijo en GPU y un forward en CPU puede diferir por redondeo. Para obtener la probabilidad de clase uno se aplica softmax sobre los dos logits y se toma la columna uno.
+El entrenamiento utiliza asignaciones de etiquetas permutadas deliberadamente como control negativo. Los paneles de evaluación son: panel A, con los primeros 32.000 jets de validación originales (la sensibilidad filtrada conserva 31.615); y panel B, con los siguientes 32.000 jets elegibles hasta el índice original 64.418, excluyendo jets que coincidan en cuatro momentos redondeados con filas de entrenamiento o de validación previa. En el primer lote del optimizador, solo las etiquetas permutadas coincidieron con la pérdida y la norma de gradiente registradas dentro de tolerancia en 9 de 9 ajustes. La reproducción de los estados publicados sobre A y B reprodujo ambos logits exactamente en 1.728.000 de 1.728.000 predicciones, con 0 cambios de clase.
 
 ## Capacidades
 
-- Clasificacion binaria de jets (Top frente a QCD) sobre datos simulados de colisionadores.
-- Generacion de probabilidades crudas por jet en los pasos 0, 1000 y 2000 de cada celda.
-- Evaluacion controlada con etiquetas permutadas para estudiar metodologia de validacion.
-- Reproduccion de estados tensoriales con verificacion de digest SHA-256.
-- Carga en CPU con `torch.load(..., weights_only=True)` y `strict=True`.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues.
-- No dispone de modo thinking ni de etiquetas think.
+- Clasificación binaria de jets de colisionador (top frente a no top) en los paneles A y B.
+- Generación de probabilidades de clase y logits por jet para auditoría metodológica.
+- Carga y reproducción determinista de estados de pesos por paso (0, 1000, 2000) con verificación de digest SHA-256.
+- Trazabilidad experimental: cada celda incluye configuración, registro de mediciones y predicciones de ejemplo.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, tool calling, soporte de agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Auditoria de metodologia de evaluacion: usar los controles negativos para comprobar si un pipeline de evaluacion produce AUC infladas cuando las etiquetas son ruido, comparando el AUC del panel B frente al comportamiento esperado bajo permutacion.
-- Docencia en ML cientifico: ilustrar con un caso real de fisica de colisionadores por que un modelo con etiquetas permutadas no debe interpretarse como senal fisica, usando los registros de medicion y las predicciones de ejemplo.
-- Validacion de pipelines de reproducibilidad: verificar que el entorno bloqueado y la comprobacion de digest SHA-256 reproducen los estados tensoriales publicados en cada celda.
-- Estudios de sensibilidad al filtrado de datos: comparar el panel A completo (32.000 jets) con su version filtrada (31.615) para medir el impacto del filtrado en las metricas.
-- Analisis de fuga de datos entre splits: emplear el criterio de coincidencia de cuadrimomento del panel B para detectar solapamientos entre validacion y entrenamiento en conjuntos propios.
-- Referencia negativa en benchmarks internos: incluir estos checkpoints como linea base corrupta al comparar clasificadores de jet-tagging reales, de modo que cualquier modelo que no supere claramente el control permutado quede marcado como sospechoso.
-- Revision de articulos y tesis: aportar evidencia reproducible de que una decision de test original no puede modificarse por un analisis de seguimiento, tal como documenta el protocolo enlazado.
+- Auditoría de selección de modelos: comparar las AUC del panel B entre los pasos 0, 1000 y 2000 para comprobar si la selección por validación elige estados superiores al azar cuando las etiquetas están permutadas.
+- Análisis de controles negativos en pipelines de física de partículas: usar las 9 celdas para verificar que el código de evaluación detecta AUC fuera del intervalo [0,49, 0,51] esperado bajo etiquetas aleatorias.
+- Verificación de reproducibilidad numérica: cargar los estados de solo tensores en el entorno bloqueado y reproducir exactamente los logits publicados (1.728.000 de 1.728.000 predicciones) como prueba de regresión.
+- Estudio de sensibilidad al orden de inicialización e entrada: la recurrencia del rango fuera de banda con otra asignación de etiquetas permutadas, la misma inicialización y el mismo orden de entrada permite aislar efectos del orden de datos.
+- Docencia y formación en metodología de evaluación de machine learning: ilustrar cómo la selección guiada por validación puede inflar métricas incluso con objetivos corruptos.
+- Diseño de protocolos de validación en ciencias experimentales: reutilizar el protocolo, los intervalos de resultados y la guía de datos como plantilla para controles negativos en nuevos estudios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de probabilidades crudas de ejemplo para la celda `validation_c1a_s42_p1337` (fila 0 del panel A, verdad QCD): P(top) = 0,32563 en el paso 0, 0,51200 en el paso 1000 y 0,50163 en el paso 2000, con AUC del panel B marcada como pendiente. No hay cifras de MMLU, HumanEval, GSM8K ni equivalentes, porque el modelo no es un LLM.
+| Celda | Semilla entrenamiento | Semilla permutación | AUC B (paso final) | P(top) paso 0 | P(top) paso 1000 | P(top) paso 2000 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| s42_p1337 | 42 | 1337 | 0,432102 | 0,31981 | 0,51132 | 0,50152 |
+| s42_p1338 | 42 | 1338 | 0,648589 | 0,31981 | 0,49574 | 0,49990 |
+| s42_p1339 | 42 | 1339 | 0,648858 | 0,31981 | 0,49048 | 0,50205 |
+| s42_p1340 | 42 | 1340 | 0,612589 | 0,31981 | 0,50095 | 0,50514 |
+| s42_p1341 | 42 | 1341 | 0,421187 | 0,31981 | 0,49104 | 0,50175 |
+| s0_p1337 | 0 | 1337 | 0,353346 | 0,52184 | 0,49148 | 0,50013 |
+| s1_p1337 | 1 | 1337 | 0,581017 | 0,57113 | 0,50473 | 0,49997 |
+| s2_p1337 | 2 | 1337 | 0,316607 | 0,47616 | 0,50477 | 0,49542 |
+| s3_p1337 | 3 | 1337 | 0,407009 | 0,42113 | 0,49313 | 0,50054 |
+
+Resumen agregado documentado: 9 de 9 ajustes congelados y 9 evaluaciones completas; con semilla 42, 5 de 5 AUC finales en B fuera de [0,49, 0,51] (rango 0,4212 a 0,6489); con semilla de permutación 1337, 5 de 5 fuera de [0,49, 0,51] (rango 0,3166 a 0,5810); A seleccionó el estado anterior en 6 de 9 ajustes. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el ejemplo de carga se ejecuta en CPU con `map_location="cpu"`.
-- GPU recomendadas: no disponible; la model card menciona un batching fijo en GPU para las puntuaciones guardadas, sin especificar modelo de GPU.
-- Cabe en GPU de consumo: no disponible; el tamano del repo es 0,0 GB y el ejemplo oficial corre en CPU.
-- Opciones de despliegue: carga directa con PyTorch (`torch.load`), `huggingface_hub.hf_hub_download` y el paquete `collider_ml` del autor (`build_model_phase`, `release_inputs`, `digest`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0,2 GB, lo que sugiere estados pequeños, pero el número de parámetros no está documentado.
+- GPU recomendadas: no disponible; el ejemplo de carga documentado se ejecuta en CPU.
+- Cabe en GPU de consumo: no disponible con datos concretos; el ejemplo de carga en CPU indica que la inferencia del estado no requiere GPU dedicada.
+- Opciones de despliegue: PyTorch dentro del entorno bloqueado documentado, con carga vía `huggingface_hub` y verificación de digest SHA-256 de los pesos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BurnyCoder/collider-ml-validation-controls | no disponible | no disponible | probabilidades de ejemplo; AUC panel B pendiente | no disponible | Hugging Face (0 descargas, 0 likes) |
-| Modelos L-GATr de jet-tagging (estudio original) | no disponible | no disponible | no disponible | no disponible | coleccion Hugging Face enlazada por el autor |
-| Clasificadores de jet-tagging en Zenodo Top jets | no disponible | no disponible | no disponible | no disponible | Zenodo (dataset) |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| collider-ml-validation-controls | Clasificador L-GATr-slim de jets (control negativo) | no disponible | no aplica | no disponible | Hugging Face, 0 descargas |
+| Original study (colección BurnyCoder collider-physics-ml-hillclimbing) | Estudio de referencia en física de colisionadores | no disponible | no aplica | no disponible | Hugging Face |
+| Modelos de jet tagging de producción (p. ej. ParticleNet, ParT) | Redes de grafos/transformer para etiquetado de jets | no disponible | no aplica | no disponible | no disponible en la información proporcionada |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa con modelos similares.
 
 ## Limitaciones y advertencias
 
-- Los pesos estan entrenados con etiquetas permutadas de forma deliberada y son inadecuados para tagging cientifico o despliegue en produccion, segun el propio autor.
-- El estudio es de validacion: 1 de 9 ajustes esta congelado y 0 evaluaciones completas; el endpoint fijo esta pendiente y este seguimiento no puede cambiar la decision de test original.
-- El panel B puede compartir eventos subyacentes con entrenamiento o validacion previa pese al descarte por coincidencia de cuadrimomento.
-- No se aplica calibracion ni fine-tuning sobre test; un forward en CPU puede diferir de las puntuaciones guardadas por redondeo.
-- La licencia no esta declarada, por lo que el uso comercial queda sin marco explicito.
-- No hay datos de sesgos, alucinacion ni cobertura idiomatica porque el modelo no es de lenguaje.
-- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado, lo que limita el soporte de la comunidad.
-- Para trabajo de archivo se recomienda fijar una revision inmutable del Hub.
+- El propio autor declara que estos modelos son inadecuados para etiquetado científico o despliegue; las etiquetas de entrenamiento están corruptas por diseño.
+- Riesgo de lectura errónea: las AUC fuera de banda (hasta 0,648858) podrían interpretarse como rendimiento real, cuando son artefactos de la selección sobre etiquetas permutadas.
+- Sesgo de selección: A seleccionó un estado anterior en 6 de 9 ajustes y, en esos casos, la AUC en B subió en 6; usar los estados finales sin esta consideración tergiversa la evaluación.
+- Los jets pueden repetirse entre estados y los eventos subyacentes pueden compartirse; el filtrado de coincidencias de cuatro momentos redondeados no garantiza independencia total entre paneles.
+- La comprobación de reproducción solo valida logits sobre A y B; no certifica los objetivos de cada actualización ni el ajuste histórico completo.
+- No hay licencia declarada en la información disponible: el uso comercial queda sin autorización explícita.
+- La carga de los estados exige el entorno bloqueado y los ficheros fuente descritos en la guía enlazada; fuera de ese entorno, la reproducción de los entrenamientos no está garantizada.
+- No es apto para tareas de texto, visión, audio, diálogo, agentes ni cualquier aplicación de propósito general.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BurnyCoder/collider-ml-validation-controls
-- Protocolo: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/validation-control-protocol.md
+- Repositorio en Hugging Face: https://huggingface.co/BurnyCoder/collider-ml-validation-controls
+- Colección del estudio original: https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb
+- Protocolo de control: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/validation-control-protocol.md
 - Resultados e intervalos: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/validation-controls.md
-- Guia de datos y evidencia: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/controls/README.md
-- Codigo de entrenamiento: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/src/collider_ml/training/control_fit.py
-- Arquitectura y caveats de precision: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md
-- Reproducibilidad: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/reproducibility.md
-- Estudio original (coleccion): https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb
-- Dataset Top jets: https://zenodo.org/records/2603256
+- Guía de datos y evidencia: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/controls/README.md
+- Código de entrenamiento del control: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/src/collider_ml/training/control_fit.py
+- Avisos de arquitectura y precisión: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md
+- Documentación de reproducibilidad: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/reproducibility.md
+- Conjunto de datos Top jets: https://zenodo.org/records/2603256

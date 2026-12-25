@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "suatkocar/BuzzASR-afrikaans-GGUF",
+  "slug": "suatkocar-buzzasr-afrikaans-gguf",
+  "author": "suatkocar",
+  "url": "https://huggingface.co/suatkocar/BuzzASR-afrikaans-GGUF",
+  "created_at": "2026-12-25T15:19:10.000Z",
+  "updated_at": "2026-12-25T15:32:03.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transcribe.cpp",
+  "languages": [
+    "af"
+  ],
+  "tags": [
+    "transcribe.cpp",
+    "gguf",
+    "automatic-speech-recognition",
+    "af",
+    "base_model:BuzzASR/afrikaans",
+    "base_model:quantized:BuzzASR/afrikaans",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543516688,
+  "parameters_human": "1.54B",
+  "storage_bytes": 1093342368,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "BuzzASR/afrikaans",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,102 +2,90 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Chiseled-LiteRT-LM es una conversión a formato LiteRT-LM (`.litertlm`) del modelo WarCollarIndustries/Nanbeige4.3-3B-Chiseled, un fine-tune de Nanbeige/Nanbeige4.3-3B. La conversión la firma el usuario mlboydaisuke y está orientada a inferencia on-device: ejecutar un LLM de 3.000 millones de parámetros en CPU de móviles y ordenadores sin GPU, mediante la librería litert-lm de Google.
+Nanbeige4.3-3B-Chiseled-LiteRT-LM es una conversion a formato LiteRT-LM (`.litertlm`) del modelo WarCollarIndustries/Nanbeige4.3-3B-Chiseled, un fine-tune de Nanbeige/Nanbeige4.3-3B orientado a reducir el numero de tokens de finalizacion y mejorar la precision media respecto al modelo base segun la evaluacion propia del autor del fine-tune. La conversion la firma el usuario de Hugging Face mlboydaisuke y esta pensada para inferencia on-device en CPUs, con soporte verificado en Linux y en el SoC de un Pixel 11 Pro.
 
-El modelo base es un transformer con una innovación arquitectónica destacable: es un "looped transformer", en el que cada token atraviesa sus 22 capas dos veces. La conversión ofrece dos cuantizaciones (int4 e int8) empaquetadas como ficheros `.litertlm` con grafos separados de prefill (128 tokens) y decode, activaciones en coma flotante y una ventana de contexto fijada en 4.096 tokens.
+El modelo base es un transformer "looped": cada token atraviesa sus 22 capas dos veces, lo que da lugar a un modelo de 3B parametros con un coste de computo equivalente a mayor profundidad efectiva. La conversion elimina las dependencias de un runtime de GPU y empaqueta los pesos en grafos LiteRT con activaciones en coma flotante, ofreciendo variantes int4 (2,58 GB) e int8 (4,2 GB).
 
-Su relevancia radica en que demuestra que modelos de 3B con razonamiento explícito (thinking mode activado por defecto) pueden ejecutarse en hardware móvil de consumo, con un fichero int4 de 2,6 GB que cabe en la memoria de un smartphone moderno, a costa de latencias altas en CPU.
+Su relevancia actual radica en que demuestra que un modelo de 3B con razonamiento activado por defecto puede ejecutarse en CPU de movil o portatil sin GPU dedicada, con un pico de memoria residente de 4,2 GB en la variante int4. La fecha de creacion del repositorio (diciembre de 2026) y su escasa difusion (71 descargas) lo sitúan como una conversion experimental mas que como un artefacto de produccion consolidado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas repetidas ("looped transformer": 22 capas recorridas dos veces por token) |
-| Parametros totales | ~3B (nombre del modelo; cifra exacta no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens (en la conversion LiteRT-LM; el modelo original acepta entradas mucho mas largas) |
-| Tipos de cuantizacion | int4 (bloques de 32, embeddings en 8 bits) e int8 |
+| Arquitectura | Transformer "looped" (22 capas recorridas dos veces por token) |
+| Parametros totales | 3B (familia Nanbeige4.3-3B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4.096 tokens (contexto efectivo del archivo convertido; el modelo original admite entradas mucho mas largas) |
+| Tipos de cuantizacion | int4 (bloques de 32, tabla de embeddings en 8 bits) e int8 |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM) |
-| Tamano de ficheros | int4: 2.578.020.368 bytes (~2,6 GB); int8: 4.199.841.104 bytes (~4,2 GB) |
-| Grafo de inferencia | Prefill de 128 tokens + grafo de decode, activaciones float |
-| Libreria | litert-lm (litert-lm-api==0.20.1) |
-| Modelo base | WarCollarIndustries/Nanbeige4.3-3B-Chiseled (rev. 3dac7ece33bef560674f55c87060eb9a02af9a08) |
-| Herramienta de conversion | hf-to-litertlm (commit ae1cf2e) con parche local para salida int4 |
+| Formato de pesos | .litertlm (LiteRT-LM), grafos de prefill de 128 tokens y decode, con activaciones float |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Nanbeige4.3-3B, es un transformer con una modificación poco común: cada token pasa por sus 22 capas dos veces (looped transformer), lo que incrementa la profundidad efectiva sin aumentar el número de parámetros. Sobre esa base, WarCollarIndustries publicó el fine-tune Chiseled, cuya model card afirma menor uso medio de tokens de finalización y mayor precisión global que el modelo original en su propia evaluación de cinco suites; la conversión LiteRT-LM no verifica esa afirmación, ya que sus comprobaciones se hacen contra el propio Chiseled.
+El modelo base Nanbeige4.3-3B emplea una arquitectura de transformer recurrente ("looped"): cada token pasa dos veces por las mismas 22 capas antes de producir la salida. Este diseno incrementa la profundidad efectiva sin aumentar el numero de pesos, algo habitual en modelos pequenos que buscan mejorar el razonamiento con un presupuesto de parametros limitado. Sobre ese base, WarCollarIndustries aplico un fine-tune denominado "Chiseled", cuyo proposito declarado es reducir el consumo medio de tokens de finalizacion y elevar la precision global en una evaluacion propia de cinco conjuntos de pruebas.
 
-La conversión a LiteRT-LM genera dos ficheros independientes (int4 e int8) con grafos de prefill y decode separados y activaciones en coma flotante. Se realizó con la herramienta hf-to-litertlm más un cambio local para añadir la salida int4. No se dispone de información sobre el dataset de entrenamiento, número de tokens, proceso de alineación (RLHF/DPO) ni innovaciones de decodificación del modelo base en la información proporcionada.
+La conversion a LiteRT-LM se realizo con la herramienta hf-to-litertlm (commit ae1cf2e) a partir de la revision 3dac7ece del modelo Chiseled. Cada archivo `.litertlm` contiene un grafo de prefill de 128 tokens y un grafo de decode con activaciones en coma flotante; los pesos se cuantizan a int4 en bloques de 32 (con la tabla de embeddings en 8 bits) o a int8. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino.
-- Modo razonamiento ("thinking") activado por defecto: el modelo emite una traza de razonamiento separada en `reply["reasoning_content"]`, desactivable con `ThinkingConfig(enable_thinking=False)` (no probado con estos ficheros).
-- Razonamiento aritmético y de sentido común: el ejemplo de la model card resuelve un problema de velocidad media (60 km en 45 minutos → 80 km/h).
-- Conversaciones multi-turno mediante `create_conversation` de LiteRT-LM (no probado con estos ficheros).
-- Generación en streaming mediante `send_message_async`.
-- Ejecución en CPU de Linux (Python 3.10+) y en Android (binario CLI de LiteRT-LM probado en Pixel 11 Pro).
-- No hay evidencia de soporte de tool calling, function calling, agentes, visión, audio ni otras modalidades en la información disponible.
+- Generacion de texto en ingles y chino, con trazas de razonamiento activadas por defecto (el runtime devuelve la traza por separado en el campo `reasoning_content` de la respuesta).
+- Razonamiento aritmetico basico: la model card muestra un ejemplo resuelto correctamente (calculo de velocidad media a partir de distancia y tiempo).
+- Conversaciones multi-turno mediante el objeto de conversacion de LiteRT-LM, aunque el uso multi-turno no fue probado explicitamente en estos archivos.
+- Razonamiento desactivable mediante `thinking_config` (la opcion no se probo con estos archivos).
+- Ejecucion on-device sin GPU en CPUs x86 con Linux (Python 3.10+) y en el SoC de un Pixel 11 Pro mediante el binario de linea de comandos de LiteRT-LM para Android.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Asistentes on-device en Android: el fichero int4 (2,6 GB) se ejecuta en la CPU de un Pixel 11 Pro con LiteRT-LM, lo que permite integrar un asistente de texto sin conexión a red ni GPU en aplicaciones móviles.
-- Aplicaciones de privacidad estricta: al ejecutarse localmente en CPU, los datos del usuario no salen del dispositivo, lo que encaja en escenarios sanitarios, legales o corporativos con requisitos de confidencialidad.
-- Resolución de problemas matemáticos y de razonamiento breve: el modelo produce trazas de razonamiento y respuestas finales (como el cálculo de velocidad media del ejemplo), útil en apps educativas o de cálculo asistido.
-- Procesamiento de texto bilingüe inglés-chino en dispositivos de borde: traducción, resumen o reescritura de mensajes cortos en entornos sin GPU.
-- Prototipado rápido en Linux sin GPU: con `pip install litert-lm-api==0.20.1` y un fichero de 2,6 GB se puede probar el modelo en CPU, aunque con latencias de varios minutos por pregunta.
-- Evaluación de cuantización y despliegue móvil: útil para ingenieros que quieran comparar int4 frente a int8 en calidad y consumo de memoria (4,2 GB frente a 5,6 GB de RSS pico medidos en CPU Linux).
-- Chat de turno corto con contexto acotado: para preguntas de menos de 4.096 tokens totales (plantilla, historial y respuesta), el modelo funciona como generador de texto generalista en inglés y chino.
+- Asistente de calculo y preguntas cortas en dispositivos moviles: el modelo resuelve operaciones aritmeticas y preguntas de una sola vuelta con respuestas verificadas en un Pixel 11 Pro, lo que encaja en apps Android que necesitan inferencia local sin conexion.
+- Resumen o transformacion de texto breve en aplicaciones de escritorio Linux: con un contexto efectivo de 4.096 tokens, sirve para tareas de entrada unica (clasificacion, extraccion, reescritura de parrafos) donde no se requiere memoria conversacional larga.
+- Prototipado de inferencia on-device en CPU: util para equipos que quieren validar el flujo `.litertlm` y la API `litert-lm-api` antes de comprometerse con un despliegue movil, dado que la conversion ocupa poco y no exige GPU.
+- Educacion y demostraciones de razonamiento local: la traza de razonamiento separada permite mostrar el proceso de resolucion de problemas sin exponerla al usuario final si el cliente la filtra.
+- Procesamiento de documentos breves en chino o ingles en entornos con restricciones de memoria: la variante int4 (pico de 4,2 GB de memoria residente) permite ejecutar el modelo en portatiles sin GPU dedicada.
+- Visionado y revision de calidad de conversiones LiteRT-LM: al ser una conversion reciente con checks de equivalencia semantica frente al modelo original, sirve como referencia para comparar comportamiento entre variantes int4 e int8 en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica únicamente que, en 8 preguntas cortas con decodificación greedy, ambos ficheros (int4 e int8) dieron la misma respuesta visible en significado que el modelo original en CPU Linux, y que el int4 hizo lo mismo en la CPU de un Pixel 11 Pro; los tokens generados y el razonamiento difieren. No hay cifras de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el fine-tune Chiseled reporta, en su propia evaluacion de cinco conjuntos de pruebas, un menor uso medio de tokens de finalizacion y una mayor precision global que Nanbeige4.3-3B, pero la conversion solo verifica equivalencia semantica con Chiseled en ocho preguntas cortas y no reproduce esas cifras.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: int4 con pico de ~4,2 GB de memoria residente en CPU Linux; int8 con pico de ~5,6 GB (medido con el ejemplo de la model card).
-- GPU recomendadas: no disponible; la conversión no se ha probado en GPU, NPU, Mac ni iPhone.
-- Cabe en consumer GPU: no hay datos; el formato `.litertlm` está orientado a CPU y aceleradores LiteRT, no a CUDA.
-- Despliegue: librería litert-lm (litert-lm-api==0.20.1) en Python 3.10+ sobre Linux; binario CLI de LiteRT-LM en Android (probado en Pixel 11 Pro). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en CPU de la máquina de prueba, cada fichero tardó varios minutos por pregunta, incluyendo la carga del modelo. No hay cifras de tokens/s.
-- Limitación de tiempo: `send_message` bloqueante falla con `DEADLINE_EXCEEDED` a los 10 minutos en LiteRT-LM 0.18.1, 0.19.0 y 0.20.0; `send_message_async` en streaming no se detuvo a los 10 minutos en 0.20.0.
-- Memoria de contexto: los ficheros se construyeron con 4.096 tokens; si un mensaje no cabe, LiteRT-LM devuelve `RESOURCE_EXHAUSTED` (0.19.1) o `INVALID_ARGUMENT` (0.19.2) y los mensajes posteriores de la misma conversación siguen fallando.
-- Advertencia sobre Galaxy S26 GPU: no se probó; con una conversión int8 anterior del Nanbeige4.3-3B base, el servidor de sistema Android se reinició durante la primera ejecución en esa GPU.
+- VRAM estimada para inferencia: no se ejecuto en GPU, por lo que no hay mediciones de VRAM. En CPU, el pico de memoria residente reportado es de aproximadamente 4,2 GB para el archivo int4 y 5,6 GB para el int8.
+- GPU recomendadas: no disponibles. El unico backend verificado es CPU (Linux x86 y SoC de Pixel 11 Pro).
+- Cabe en GPU consumer: no hay datos. En equipos sin GPU, el archivo int4 cabe en un sistema con al menos 4,5 GB de RAM libre; el int8 requiere al menos 6 GB.
+- Opciones de despliegue: LiteRT-LM (`litert-lm-api==0.20.1` en Python, o el binario de linea de comandos para Android). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. En las pruebas en CPU, cada archivo tardo varios minutos en completar la respuesta, incluyendo la carga del modelo; la model card indica que la velocidad "se sigue optimizando".
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-Chiseled-LiteRT-LM (este) | ~3B | 4.096 (en conversion) | `.litertlm` int4/int8 | Apache 2.0 | On-device CPU, thinking por defecto |
-| WarCollarIndustries/Nanbeige4.3-3B-Chiseled | ~3B | no disponible (mayor que 4.096) | safetensors (presumible) | no disponible | Modelo base de esta conversion; fine-tune de Nanbeige4.3-3B |
-| Nanbeige/Nanbeige4.3-3B | ~3B | no disponible (mayor que 4.096) | no disponible | no disponible | Modelo original; el Chiseled reporta menor uso de tokens y mayor precision en su evaluacion propia |
+| Nanbeige4.3-3B-Chiseled-LiteRT-LM | 3B | 4.096 (en el archivo convertido) | Apache 2.0 | .litertlm, LiteRT-LM en CPU | Conversion on-device verificada en Pixel 11 Pro y Linux |
+| WarCollarIndustries/Nanbeige4.3-3B-Chiseled | 3B | Contexto original, "mucho mas largo" segun la card | no disponible | Safetensors (presumible por el base) | Modelo de origen del fine-tune |
+| Nanbeige/Nanbeige4.3-3B | 3B | no disponible | no disponible | no disponible | Modelo base con arquitectura looped |
 
-No se dispone de datos de benchmarks ni de modelos comparables adicionales en la información proporcionada.
+La model card no aporta datos de contexto ni licencia del modelo original ni del fine-tune, por lo que no es posible establecer una comparativa cuantitativa de rendimiento; la comparacion se limita a parametros, formato de despliegue y contexto efectivo del archivo convertido.
 
 ## Limitaciones y advertencias
 
-- Contexto reducido a 4.096 tokens en esta conversión, frente a entradas mucho más largas del modelo original; el límite incluye plantilla de chat, turnos previos, mensaje nuevo y tokens generados (incluida la traza de razonamiento).
-- Riesgo de alucinación no cuantificado; no hay benchmarks publicados que lo midan.
-- Idiomas limitados a inglés y chino; no hay evidencia de rendimiento en castellano.
-- Sesgos conocidos: no disponible.
-- Licencia Apache 2.0 en la conversión; la licencia del modelo base WarCollarIndustries/Nanbeige4.3-3B-Chiseled no se indica en la información disponible, por lo que conviene verificarla antes de uso comercial.
-- Thinking activado por defecto: consume tokens de contexto y tiempo de generación; la desactivación con `ThinkingConfig(enable_thinking=False)` no se probó con estos ficheros.
-- Gestión del KV cache con thinking: LiteRT-LM elimina por defecto el razonamiento del KV cache tras cada respuesta y vuelve a prellenar el último turno sin él; en 0.20.1 una respuesta en streaming se marca como terminada mientras ese relleno ocurre en segundo plano y el siguiente mensaje espera.
-- Límite de 10 minutos en llamadas bloqueantes `send_message`.
-- No probado en GPU, NPU, Mac, iPhone, ni en móviles distintos del Pixel 11 Pro; el fichero int8 no se ejecutó en teléfono.
-- Antecedente de inestabilidad en Galaxy S26 GPU con una conversión int8 anterior del modelo base (reinicio del servidor de sistema Android).
-- Velocidad "aún en ajuste" según el autor; las actualizaciones están pendientes.
-- Repositorio con 3 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario muy limitados.
+- Contexto limitado a 4.096 tokens en estos archivos, que cubre el template de chat, los turnos previos, el mensaje nuevo y la traza de razonamiento generada. Si un mensaje no cabe, la solucion indicada es iniciar una conversacion nueva con un mensaje mas corto.
+- Comportamiento documentado de errores en versiones anteriores de LiteRT-LM: con 0.19.1 se devuelve `RESOURCE_EXHAUSTED` cuando un mensaje no cabe, con 0.19.2 `INVALID_ARGUMENT` para mensajes de 4.096 tokens o mas, y en ambos casos los mensajes posteriores de la misma conversacion siguen fallando.
+- Limite de 10 minutos en llamadas bloqueantes `send_message` (presente en la fuente de 0.20.1 y verificado en 0.18.1, 0.19.0 y 0.20.0): las respuestas largas fallan con `DEADLINE_EXCEEDED`. La llamada asincrona `send_message_async` no se detuvo a los 10 minutos en 0.20.0.
+- Gestion del KV cache con razonamiento activado: LiteRT-LM elimina la traza de razonamiento del KV cache tras cada respuesta y vuelve a hacer prefill del ultimo turno sin ella; en 0.20.1 la respuesta en streaming se marca como terminada mientras ese refill ocurre en segundo plano.
+- Estabilidad en Galaxy S26 GPU no verificada: con una conversion int8 anterior del base Nanbeige4.3-3B, el servidor de sistema Android se reinicio durante la primera ejecucion en la GPU del Galaxy S26 (sin reinicio del telefono). Estos archivos no se probaron en ese dispositivo.
+- Sin probar: GPU, NPU, Mac, iPhone, chat multi-turno y telefonos distintos del Pixel 11 Pro; el archivo int8 no se ejecuto en ningun telefono.
+- La evaluacion de calidad se limita a ocho preguntas cortas con equivalencia semantica frente al modelo original; no sustituye una bateria de benchmarks.
+- Riesgo de alucinacion en tareas largas o fuera del dominio verificado: al ser un modelo de 3B con contexto reducido, la fiabilidad cae fuera de preguntas cortas.
+- Licencia Apache 2.0 en el repositorio de la conversion, sin restricciones de uso comercial declaradas en la informacion disponible; no obstante, la licencia del modelo base y del fine-tune no se indica en la card, por lo que conviene verificarla antes de produccion.
+- Scikit de despliegue experimental: 71 descargas y 0 likes en el momento de la consulta; el propio autor describe la velocidad como pendiente de optimizar y advierte de que la conversion solo comprueba equivalencia con Chiseled, no la afirmacion de mejora frente a Nanbeige4.3-3B.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mlboydaisuke/Nanbeige4.3-3B-Chiseled-LiteRT-LM
-- Modelo base (Chiseled): https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled
-- Revisión concreta del modelo base: https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled/tree/3dac7ece33bef560674f55c87060eb9a02af9a08
-- Modelo original Nanbeige4.3-3B: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Herramienta de conversión hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- Fichero int4: https://huggingface.co/mlboydaisuke/Nanbeige4.3-3B-Chiseled-LiteRT-LM/blob/main/Nanbeige4.3-3B-Chiseled_int4.litertlm
-- Fichero int8: https://huggingface.co/mlboydaisuke/Nanbeige4.3-3B-Chiseled-LiteRT-LM/blob/main/Nanbeige4.3-3B-Chiseled_int8.litertlm
+- Modelo base (fine-tune): https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled
+- Revision concreta del base: https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled/tree/3dac7ece33bef560674f55c87060eb9a02af9a08
+- Modelo original: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Herramienta de conversion: https://github.com/john-rocky/hf-to-litertlm
+- Archivo int4: https://huggingface.co/mlboydaisuke/Nanbeige4.3-3B-Chiseled-LiteRT-LM/blob/main/Nanbeige4.3-3B-Chiseled_int4.litertlm
+- Archivo int8: https://huggingface.co/mlboydaisuke/Nanbeige4.3-3B-Chiseled-LiteRT-LM/blob/main/Nanbeige4.3-3B-Chiseled_int8.litertlm

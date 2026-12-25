@@ -2,112 +2,117 @@
 
 ## Resumen
 
-Loyal 6GB es un modelo de lenguaje de 26,90B parametros con pesos ternarios (valores -1, 0 y +1) desarrollado por Loyal AI, derivado de Qwen 3.8 27B y pensado para ejecucion local en equipos personales. Su ventaja principal es el tamano: el checkpoint completo se distribuye como un unico GGUF de 6,16 GB, unas 8,7 veces menos que el mismo modelo en 16 bits (53,8 GB), lo que permite ejecutarlo en un portatil junto al resto de aplicaciones del usuario. Mantiene la ventana de contexto completa de 262K tokens, modo de razonamiento previo a la respuesta y llamadas a herramientas.
+Loyal 6GB para Tenstorrent Tensix es una exportación ternaria del modelo LoyalAI/loyal-6gb, un transformer de 26,90B parámetros derivado de Qwen/Qwen3.8-27B, preparado por Xylolabs para ejecutarse en aceleradores NPU de Tenstorrent (arquitectura Blackhole). El modelo empaqueta las 400 proyecciones lineales ternarias `TQ1_0` en tensores de 2 bits `tq2` (`bfp2c`, grupo de tamaño 256), con los vectores de signo `explicit-post` plegados offline en los trits y una rotación de entrada compartida de bloque 1024 aplicada en tiempo de ejecución.
 
-Esta ficha concreta corresponde a la exportacion de Xylolabs para aceleradores Tenstorrent Blackhole (arquitectura Tensix). Se trata de un reempaquetado de las 400 proyecciones lineales ternarias `TQ1_0` del checkpoint original a tensores de 2 bits `tq2` (`bfp2c`, tamano de grupo 256), con los vectores de signo `explicit-post` plegados fuera de linea en los trits y la rotacion de entrada compartida por bloque de 1024 aplicada en tiempo de ejecucion. El repositorio ocupa 8,9 GB e incluye embeddings y cabeza LM cuantizados a int8 por grupos, normas en BF16/FP32 y el estado del mecanismo Gated DeltaNet.
+El propósito de esta ficha es ofrecer una alternativa cuantizada que reduce el peso del modelo a 8,915 GB (frente a los 53,8 GB en 16 bits) manteniendo una ventana de contexto de 262K y capacidades de razonamiento, llamada a herramientas y pensamiento. Es relevante ahora porque abre la puerta a desplegar modelos de 27B en hardware NPU de bajo consumo y en equipos locales sin depender de GPU convencionales.
 
-La relevancia de esta variante es que demuestra inferencia de un modelo ternario de 27B sobre hardware NPU no convencional (una sola chip Blackhole p300c con 32 GiB de DRAM), con paridad caractér a caractér frente a la ejecucion de referencia en llama.cpp sobre CPU/GPU.
+La exportación mantiene paridad de salida verificada con el GGUF de referencia en 9 prompts de prueba, con rendimiento medido en una sola NPU Blackhole p300c de 32 GiB de DRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrida: Gated DeltaNet + GQA (heredada de Qwen 3.8 27B) |
+| Arquitectura | Transformer híbrido Gated DeltaNet + GQA (heredado de Qwen3.8-27B), con proyecciones ternarias |
 | Parametros totales | 26,90B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens (262K) |
-| Tipos de cuantizacion | Ternaria (`TQ1_0` en el original, repaquetada a `tq2`/`bfp2c` de 2 bits con grupo 256); embeddings y LM head int8 por grupos (G=256); normas en BF16/FP32 |
-| Idiomas soportados | no disponible (la verificacion de paridad incluye prompts en ingles y coreano) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | 262K tokens |
+| Tipos de cuantizacion | Ternaria: `TQ1_0` original repackeado a 2 bits `tq2` (`bfp2c`, grupo 256), embeddings int8 agrupados (G=256), normas y estado GDN en BF16/FP32 |
+| Idiomas soportados | no disponible (los prompts de verificación incluyen inglés, coreano, aritmética, código, ciencia, lógica e historia) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de Transformers); el checkpoint base se publica como GGUF |
+| Formato de pesos | safetensors (carpeta `ternary-bfp2c/`), compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura hibrida que combina capas Gated DeltaNet (una forma de atencion lineal con estado recurrente) con capas de atencion GQA clasica, heredada de Qwen 3.8 27B. La cuantizacion ternaria afecta a 400 proyecciones lineales: cada peso se almacena como -1, 0 o +1. En esta exportacion para Tensix, esas proyecciones se repaquetearon a tensores de 2 bits con formato de punto flotante de bloque `bfp2c` y tamano de grupo 256; los vectores de signo del esquema `explicit-post` del checkpoint original se plegaron de forma offline en los trits, y la rotacion de entrada compartida por bloque de 1024 se aplica en tiempo de ejecucion. El estado del GDN y las normas se mantienen en BF16/FP32.
+Xylolabs parte del conferido `LoyalAI/loyal-6gb` (commit `5a1e0aadca6e25468146e0ef18e1f191102de693`), que a su vez deriva de Qwen/Qwen3.8-27B. El backbone es un transformer híbrido que combina Gated DeltaNet (GDN) con atención GQA estándar. Las 400 proyecciones lineales que originalmente usaban cuantización ternaria `TQ1_0` se transforman en tensores `tq2` de 2 bits con grupo de 256, integrando los signos `explicit-post` en los trits durante una fase offline y aplicando en runtime una rotación de entrada de bloque 1024.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del modelo base indica que se trata del primer checkpoint y que el entrenamiento continua. La verificacion de fidelidad se realizo con decodificacion voraz (`temp=0`) sobre 9 prompts (ingles sin plantilla y con plantilla de chat, coreano, aritmetica, codigo, ciencia, logica e historia), obteniendo salidas identicas token a token entre las configuraciones `hifi2` trazada, `hifi4` trazada y `hifi4` eager, y coincidencia caractér a caractér con `loyal-6gb.gguf` en llama.cpp.
+El entrenamiento heredado es el del modelo base Loyal 6GB, un modelo ternario de 27B orientado a asistentes personales locales. La model card del modelo base indica que este es el primer checkpoint y que el entrenamiento sigue en curso. Los detalles sobre el volumen de tokens, composición del dataset o etapas de RLHF/DPO no se especifican en la información disponible.
+
+La innovación técnica clave de esta exportación es el repackeado para TT-Metal/TT-NN de Tenstorrent: soporta dos niveles de fidelidad (`hifi2` por defecto y `hifi4`), modo traced y eager, y permite ejecutar los matmuls ternarios con literalidad próxima al bit original.
 
 ## Capacidades
 
-- Generacion de texto con modo de razonamiento previo a la respuesta (etiquetas think).
-- Llamada a herramientas y funciones, con formatos compatibles con el ecosistema Loyal; el modelo base reporta BFCL v3 y v4 como benchmarks principales.
-- Ejecucion de tareas de multiples pasos y uso de memoria entre turnos (BFCL v4 incluye pruebas de multi-turno y memoria).
-- Seguimiento de instrucciones, incluidas reglas nuevas no vistas en entrenamiento (IFBench).
-- Capacidad multilingue parcial: la verificacion de paridad incluye prompts en coreano, aunque no se publica la lista completa de idiomas.
-- Contexto largo de hasta 262K tokens, util para documentos extensos y conversaciones prolongadas.
-- No se documentan capacidades de vision, audio ni generacion de imagenes.
+- Generación de texto en conversational y modo base, incluido chain-of-thought con etiquetas think (heredadas de Qwen3.8-27B).
+- Razonamiento multi-paso: soporta decodificación con historial largo de 262K tokens.
+- Llamada a herramientas y function calling: usa formato compatible con Loyal; los benchmarks BFCL v3/v4 del modelo base indican buen soporte.
+- Agentes con memoria y tareas multi-turno: el modelo base fue entrenado específicamente para τ²-bench y τ³-bench.
+- Multilingüe: los prompt de verificación incluyen inglés y coreano; el conjunto completo de idiomas no está detallado.
+- Resolución de problemas aritméticos, lógica y generación de código en la evaluación de paridad.
+- Capacidad de instrucción: IFEval e IFBench del modelo base son competitivos frente a Qwen3.8 27B y Bonsai 2.5 27B.
 
 ## Casos de uso
 
-- Asistente personal local: el modelo cabe en 6,16 GB en formato GGUF y puede ejecutarse en un portatil junto a otras aplicaciones, manteniendo las conversaciones en la maquina del usuario sin enviar datos a la nube.
-- Automatizacion de atencion al cliente con herramientas: con BFCL v4 de 75,0 y τ³-bench de 84,2, el modelo puede encadenar consultas a APIs internas, gestionar estado entre turnos y resolver tareas de varios pasos en un dialogo de soporte.
-- Agentes de codigo en IDE: el soporte de llamadas a herramientas y el modo de razonamiento permiten integrarlo en asistentes que editan ficheros, ejecutan tests y consultan documentacion mediante function calling.
-- Procesamiento de documentos largos: la ventana de 262K tokens permite resumir, extraer informacion o responder preguntas sobre contratos, informes o bases de codigo completas en una sola pasada.
-- Despliegue en hardware Tenstorrent: esta exportacion concreta permite servir el modelo en una NPU Blackhole p300c con 12,25 GiB de DRAM ocupada, con 152,76 tok/s de prefill a 512 tokens y 14,21 tok/s de generacion a 128 tokens en modo trazado `hifi2`.
-- Evaluacion e investigacion en cuantizacion ternaria: el repositorio sirve como referencia reproducible de repaquetado `TQ1_0` a `bfp2c` con paridad verificada frente a llama.cpp, util para estudiar el impacto de la cuantizacion extrema en modelos de 27B.
-- Ejecucion offline en entornos aislados: al ser un unico fichero de pesos con licencia Apache 2.0, encaja en escenarios sin conectividad o con requisitos de soberania de datos.
+- Asistente personal local en portátil con NPU Tenstorrent Blackhole: el modelo cabe en los 32 GiB de DRAM de una p300c y deja ~19 GiB libres, permitiendo ejecutar un asistente de 27B con contexto de 262K junto a otras aplicaciones.
+- Atención al cliente multi-turno: la ventana de 262K y las métricas BFCL/τ³ del modelo base lo hacen adecuado para conversaciones largas con historial y llamadas a herramientas de backend.
+- Automatización de agentes de tareas: uso de tool calling en pipelines de decisión multi-paso (τ²-bench, BFCL v4) sobre hardware Tenstorrent de bajo consumo.
+- Generación de código asistida en equipos de desarrollo sin GPU: el modelo se ejecuta en NPU Tenstorrent, útil en entornos corporativos con hardware dedicado.
+- Inferencia en edge/robótica: el bajo peso (8,9 GB en el repo, 12,25 GiB de DRAM del dispositivo) permite desplegar LLM local en estaciones con poca memoria.
+- Evaluación de cuantización ternaria: como referencia reproducible para comparar `hifi2` vs `hifi4` y modo traced vs eager, con paridad verificada contra `loyal-6gb.gguf`.
+- Investigación en modelos híbridos Gated DeltaNet + GQA:用例 adecuado para estudiar el comportamiento de GDN en hardware no-GPU con cuantización ternaria.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por Loyal AI para el modelo base (Loyal 6GB) frente a Qwen 3.8 27B en 16 bits y Bonsai 2.5 27B, otro modelo ternario de 27B:
+Los benchmarks del modelo base Loyal 6GB (proporcionados en la model card) frente a Qwen 3.8 27B y Bonsai 2.5 27B:
 
 | Capacidad | Benchmark | Qwen 3.8 27B | Bonsai 2.5 27B | Loyal 6GB |
 |---|---|---:|---:|---:|
 | Seguimiento de instrucciones | IFEval | 91,3 | 90,8 | 91,8 |
 | Seguimiento de instrucciones (reglas nuevas) | IFBench | 71,0 | 71,0 | 75,9 |
-| Resolucion de problemas de usuario | τ²-bench | 80,6 | 82,0 | 82,4 |
+| Resolución de problemas de usuario | τ²-bench | 80,6 | 82,0 | 82,4 |
 | Llamada a herramientas | BFCL v3 | 71,2 | 72,6 | 76,2 |
 | Herramientas y memoria | BFCL v4 | 70,8 | 67,2 | 75,0 |
 | Completado de tareas | τ³-bench | 72,8 | 73,9 | 84,2 |
 
-Desglose de BFCL v4 para Loyal 6GB: Non-live AST 84,4; Live 78,2; deteccion de irrelevancia 77,9; multi-turno 53,0; memoria 69,3.
+Desglose de BFCL v4 para Loyal 6GB: Non-live AST 84,4; Live 78,2; Irrelevance detection 77,9; Multi-turn 53,0; Memory 69,3.
 
-Rendimiento de esta exportacion en una chip Blackhole p300c (32 GiB DRAM, 19,49 GiB libres con `max_seq=4352`), decodificacion voraz, un solo chip:
+Rendimiento de esta exportación en 1 NPU Blackhole p300c (32 GiB DRAM, 19,49 GiB libres a max_seq=4352):
 
 | Fidelidad | Modo | pp32 (tok/s) | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | DRAM (GiB) |
 |---|---|---:|---:|---:|---:|---:|
-| `hifi2` (por defecto) | trazado | 122,01 | 152,76 | 14,21 | 14,01 | 12,25 / 31,74 |
-| `hifi4` | trazado | 100,62 | 131,75 | 10,31 | 10,20 | 12,25 / 31,74 |
-| `hifi4` | eager | 102,10 | 131,77 | 5,67 | 5,20 | 12,25 / 31,87 |
+| hifi2 (defecto) | traced | 122,01 | 152,76 | 14,21 | 14,01 | 12,25 / 31,74 |
+| hifi4 | traced | 100,62 | 131,75 | 10,31 | 10,20 | 12,25 / 31,74 |
+| hifi4 | eager | 102,10 | 131,77 | 5,67 | 5,20 | 12,25 / 31,87 |
+
+Paridad: 9/9 prompts character-exact frente a `loyal-6gb.gguf` en llama.cpp, con decodificación greedy (temp=0).
 
 ## Requisitos de hardware
 
-- Tenstorrent Blackhole p300c: 1 chip con 32 GiB de DRAM; el modelo ocupa 12,25 GiB, dejando margen para el contexto. Es el unico hardware con cifras medidas en la informacion disponible.
-- El checkpoint base en GGUF ocupa 6,16 GB, por lo que en GPU consumer cabe en tarjetas con 8 GB o mas de VRAM; no se publican cifras de latencia para ese formato en la informacion disponible.
-- Opciones de despliegue: `tensix-runner` con `tensix-kernels` sobre TT-NN 0.83.0 para Tenstorrent; llama.cpp (con el parche `explicit-post` y el commit indicado en `runtime/llama-cpp-base-commit.txt`) para el GGUF original.
-- Throughput medido en Blackhole: 152,76 tok/s de prefill a 512 tokens y 14,21 tok/s de generacion en `hifi2` trazado; `hifi4` reduce la generacion a 10,31 tok/s en modo trazado y 5,67 tok/s en modo eager.
-- La fidelidad `hifi4` se activa con la variable de entorno `TENSIX_TERNARY_FIDELITY=hifi4`.
+- NPU Tenstorrent Blackhole p300c (1 chip, 32 GiB DRAM): ocupación de 12,25 GiB de DRAM del dispositivo, 19,49 GiB libres con max_seq=4352. Diseñado explícitamente para TT-QuietBox 2.
+- No se especifica soporte para GPU NVIDIA/AMD ni para inferencia en CPU; el runtime es `tensix-runner` sobre TT-Metal/TT-NN (versión 0.83.0).
+- No cabe en una consumer GPU convencional con el formato de esta exportación (safetensors bfp2c + kernels Tensix).
+- Despliegue: repo `XylolabsInc/tensix-runner` y `XylolabsInc/tensix-kernels` (commit `fafffbe`). Comando: `tensix-runner run ... --kernels /path/to/tensix-kernels --trace "..."`.
+- Latencia y throughput medidos arriba: pp32 hasta 122 tok/s, tg128 hasta 14,21 tok/s en hifi2 traced.
+- Para comparar: el modelo base en GGUF (`loyal-6gb.gguf`) se ejecuta en llama.cpp en hardware convencional, pero no es el objeto de esta exportación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Loyal 6GB (esta exportacion) | 26,90B | 262K | Ternaria 2 bits (`bfp2c`) | Apache 2.0 | Hugging Face (Xylolabs) y GGUF en LoyalAI |
-| Bonsai 2.5 27B | 27B | no disponible | Ternaria | no disponible | no disponible |
-| Qwen 3.8 27B | 27B | no disponible | 16 bits | no disponible | no disponible |
+| Modelo | Params | Contexto | Formato / hardware | Cuantización | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|---|
+| Xylolabs/loyal-6gb-Tenstorrent-Tensix (este) | 26,90B | 262K | safetensors, Tenstorrent Blackhole | Ternaria bfp2c (2 bits) | Apache 2.0 | HF, repo pequeño, 0 descargas |
+| LoyalAI/loyal-6gb | 27B | 262K | GGUF, llama.cpp | Ternaria (6,16 GB) | Apache 2.0 | HF, ampliamente disponible |
+| Bonsai 2.5 27B | 27B | no disponible | no disponible | Ternaria | no disponible | referencia de la model card |
+| Qwen 3.8 27B | 27B | no disponible | 16 bits (53,8 GB) | FP16/BF16 | no disponible | modelo base en HF |
 
-Frente a Bonsai 2.5 27B, Loyal 6GB obtiene mejores resultados en IFBench (75,9 frente a 71,0), BFCL v3 (76,2 frente a 72,6), BFCL v4 (75,0 frente a 67,2) y τ³-bench (84,2 frente a 73,9), con resultados similares en IFEval y τ²-bench. Frente a Qwen 3.8 27B en 16 bits, la version ternaria mejora en todos los benchmarks de la tabla salvo IFEval, donde la diferencia es minima (91,8 frente a 91,3), lo que sugiere que la cuantizacion ternaria no degrada estas tareas en este checkpoint.
+En benchmarks de instrucciones y herramientas (IFEval, BFCL, τ²-bench), Loyal 6GB supera a Bonsai 2.5 27B y a Qwen 3.8 27B. Esta exportación añade paridad character-exact con el GGUF en 9 prompts y rendimiento medido en NPU Tenstorrent, algo que las alternativas no ofrecen.
 
 ## Limitaciones y advertencias
 
-- Es el primer checkpoint de Loyal 6GB y el entrenamiento continua: el comportamiento puede cambiar entre versiones.
-- El modelo base en GGUF requiere una compilacion especifica de llama.cpp (con el parche `explicit-post` y el commit concreto) porque los pesos estan almacenados en una base rotada; una compilacion estandar no lo cargara correctamente.
-- Esta exportacion de Xylolabs solo se ha verificado en Tenstorrent Blackhole con TT-NN 0.83.0 y las versiones concretas de `tensix-runner` y `tensix-kernels` indicadas; no hay datos de compatibilidad con Wormhole ni con otras versiones de software.
-- La verificacion de paridad se limita a 9 prompts; no cubre todos los dominios ni idiomas.
-- No se publica informacion sobre sesgos, riesgo de alucinacion ni composicion del dataset de entrenamiento.
-- La lista completa de idiomas soportados no esta disponible; solo se confirma paridad en ingles y coreano.
-- La licencia Apache 2.0 permite uso comercial, pero la model card de esta exportacion advierte de que es un proyecto comunitario independiente sin afiliacion con Tenstorrent Inc.
-- El proyecto es reciente (creado en diciembre de 2026) y no registra descargas ni likes en el momento de la consulta, por lo que la madurez del soporte es limitada.
+- Es el primer checkpoint del modelo base; el entrenamiento sigue en curso y los resultados pueden cambiar.
+- La evaluación de benchmark es limitada en número de prompts (9/9) y en idiomas verificados (inglés y coreano principalmente); el resto de idiomas no está detallado.
+- El modelo base es ternario, por lo que puede presentar pérdidas de precisión en tareas numéricas extremas o de precisión fina.
+- El repo de esta exportación tiene 0 descargas y 0 likes; es un proyecto comunitario independiente, no afiliado a Tenstorrent Inc.
+- Licencia Apache 2.0 heredada; existen restricciones/avisos de trademarks (Tenstorrent, Tensix, Blackhole, Wormhole) que no deben usarse de forma que sugiera afiliación.
+- La cuantización ternaria introduce un riesgo mayor de alucinación en contextos largos; la paridad verificada se limita a 9 prompts concretos.
+- Depende de versiones específicas de TT-NN (0.83.0) y commits concretos de tensix-kernels y tensix-runner; cambios de versión pueden romper el rendimiento o la paridad.
+- El formato `bfp2c` no es directamente portable a llama.cpp ni a vLLM/TGI estándar; requiere el runtime específico.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/loyal-6gb-Tenstorrent-Tensix
-- Modelo base: https://huggingface.co/LoyalAI/loyal-6gb
-- Modelo Qwen 3.8 27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- GGUF del modelo base: https://huggingface.co/LoyalAI/loyal-6gb/resolve/main/loyal-6gb.gguf
-- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
-- Repositorio `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Pagina del modelo en Loyal AI: https://loyal.ai/6gb
-- Benchmark τ²-bench: https://github.com/sierra-research/tau2-bench/tree/v0.2.0
-- Benchmark τ³-bench: https://github.com/sierra-research/tau2-bench/tree/v1.0.1
+- Hugging Face: https://huggingface.co/Xylolabs/loyal-6gb-Tenstorrent-Tensix
+- Modelo base Loyal 6GB: https://huggingface.co/LoyalAI/loyal-6gb
+- Modelo base Qwen 3.8 27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- GGUF de referencia: https://huggingface.co/LoyalAI/loyal-6gb/resolve/main/loyal-6gb.gguf
+- Repo tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repo tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Overview de Loyal 6GB: https://loyal.ai/6gb
+- τ²-bench: https://github.com/sierra-research/tau2-bench/tree/v0.2.0
+- τ³-bench: https://github.com/sierra-research/tau2-bench/tree/v1.0.1

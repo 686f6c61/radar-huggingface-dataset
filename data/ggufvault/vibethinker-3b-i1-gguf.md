@@ -2,94 +2,93 @@
 
 ## Resumen
 
-VibeThinker-3B-i1-GGUF es una colección de cuantizaciones GGUF del modelo WeiboAI/VibeThinker-3B, un modelo de lenguaje de 3.085.938.688 parámetros (~3,09B) orientado a razonamiento matemático, generación de código e instrucciones, con una ventana de contexto de 131.072 tokens. La cuantización la publica el usuario ggufvault bajo una edición denominada i1-GGUF, que emplea cuantizaciones no lineales del tipo IQ (IQ4_NL, IQ4_XS, IQ3_M) generadas con llama.cpp y protegidas con tensores de salida y embeddings en Q8_0.
+VibeThinker-3B-i1-GGUF es la version cuantizada en formato GGUF del modelo WeiboAI/VibeThinker-3B, publicada por el usuario ggufvault bajo la edicion i1-GGUF con calibracion mediante iMatrix. Se trata de un modelo de 3.085.938.688 parametros (3,09 B) con arquitectura Qwen2ForCausalLM, derivado a su vez de Qwen/Qwen2.5-Coder-3B, y orientado a tareas de razonamiento matematico, generacion de codigo, GPQA e instrucciones conversacionales en ingles.
 
-El modelo base pertenece a la familia Qwen2 (arquitectura Qwen2ForCausalLM) y su linaje ascendente es Qwen/Qwen2.5-Coder-3B, lo que explica su especialización en código y matemáticas. La relevancia de esta ficha radica en que permite desplegar un modelo de razonamiento de 3B en hardware de consumo mediante llama.cpp, Ollama, LM Studio o Jan, manteniendo un contexto muy amplio (128K) y una plantilla de chat ChatML con soporte de herramientas.
+El modelo resuelve el problema de ejecutar un LLM de razonamiento en hardware modesto: al ofrecer cuantizaciones compactas no lineales (IQ4_NL, IQ4_XS e IQ3_M) con proteccion de tensores de salida y embedding en Q8_0, permite desplegar un modelo de 3 B con ventana de contexto de 131.072 tokens en GPU de consumo o incluso en CPU mediante llama.cpp, Ollama, LM Studio o Jan.
 
-La licencia es MIT y el modelo está etiquetado únicamente para inglés (en). El repositorio ocupa 5,3 GB y acumula 2.757 descargas en el momento de la consulta.
+Es relevante ahora porque el ecosistema de modelos pequenos con capacidades de razonamiento y tool calling se ha convertido en la opcion por defecto para despliegues locales y privados, y esta edicion concreta facilita la integracion en flujos de trabajo existentes gracias a su plantilla ChatML compatible con `--jinja`. El repositorio acumula 3.179 descargas y se actualizo el 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer causal decoder-only, familia Qwen2) |
-| Parametros totales | 3.085.938.688 (~3,09B) |
+| Arquitectura | Qwen2ForCausalLM (transformer decoder-only) |
+| Parametros totales | 3.085.938.688 (3,09 B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (edicion i1-GGUF con iMatrix); Q8_0, Q6_K, Q5_K_M y Q4_K_M disponibles en el repo hermano ggufvault/VibeThinker-3B-GGUF |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (edicion i1-GGUF con iMatrix); Q8_0 en tensores de salida y embedding |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizado); modelo base en safetensors segun metadatos de transformers |
-| Modelo base | WeiboAI/VibeThinker-3B (linaje ascendente: Qwen/Qwen2.5-Coder-3B) |
-| Plantilla de chat | ChatML (2.426 caracteres, compatible con --jinja) |
-| Tokens de parada / EOS | `<|im_end|>`, `<|im_start|>` |
-| Tamano del repositorio | 5,3 GB |
+| Formato de pesos | GGUF (tambien disponible la variante sin cuantizar en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal decoder-only de la familia Qwen2 (Qwen2ForCausalLM), con 3.085.938.688 parámetros. El modelo base WeiboAI/VibeThinker-3B deriva de Qwen/Qwen2.5-Coder-3B, lo que implica una base preentrenada orientada a código y matemáticas. La información disponible no detalla la composición del dataset de entrenamiento del modelo base ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones; únicamente las etiquetas del repositorio indican especialización en math, code, reasoning, gpqa e instruction-following.
+La arquitectura es un transformer decoder-only de tipo Qwen2ForCausalLM, con 3,09 B de parametros densos y una ventana maxima de 131.072 tokens. El linaje del modelo es WeiboAI/VibeThinker-3B, que a su vez parte de Qwen/Qwen2.5-Coder-3B, lo que explica su especializacion en codigo y razonamiento matematico. La plantilla de chat es ChatML, copiada de WeiboAI/VibeThinker-3B (2.426 caracteres) y lista para usarse con `--jinja`, con tokens de parada `<|im_end|>` y `<|im_start|>`.
 
-En cuanto al proceso de cuantización, esta edición i1-GGUF se ha generado con llama.cpp aplicando un perfil de protección de tensores (`sota_protect`) con tensores de salida y embeddings en Q8_0. La calibración emplea el corpus `bartowski_v6` (GGUFVault v6 Hybrid, que mezcla chat, tool calling, código y cadena de pensamiento), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los parámetros de calibración son `--chunks 40` y `--chunk 512`, es decir, aproximadamente 20.480 tokens de calibración.
+Esta publicacion concreta no es un reentrenamiento, sino una cuantizacion realizada con llama.cpp siguiendo un perfil `sota_protect` de proteccion de tensores y una calibracion con el corpus `bartowski_v6` (GGUFVault v6 Hybrid, mezcla de chat, tool calling, codigo y chain-of-thought). La composicion del dataset de calibracion incluye `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512`, lo que equivale a unos 20.480 tokens de calibracion. No se dispone de informacion sobre el numero de tokens de entrenamiento original, la composicion del dataset de preentrenamiento ni si se aplico RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla ChatML.
-- Razonamiento matemático y resolución de problemas tipo GSM8K y GPQA (según etiquetas del repositorio).
-- Generación y asistencia de código, heredada del linaje Qwen2.5-Coder-3B.
-- Soporte de tool calling / function calling mediante etiquetas XML `<tool_call>` y `<tool_response>` en la plantilla Jinja2 embebida en el GGUF.
-- Capacidad de instrucciones y conversación multi-turno.
-- Ventana de contexto larga de 131.072 tokens, adecuada para documentos extensos y conversaciones prolongadas.
-- Compatibilidad con flujos de agentes y razonamiento multi-paso gracias al soporte de herramientas y a la cadena de pensamiento incluida en la calibración.
-- Capacidad multilingüe limitada: el modelo está etiquetado solo para inglés.
-- No se dispone de información sobre modo de pensamiento explícito, visión ni audio.
+- Generacion de texto conversacional en ingles con plantilla ChatML y modo multi-turno.
+- Razonamiento matematico y resolucion de problemas tipo chain-of-thought (el modelo esta etiquetado con `math` y `gpqa`).
+- Generacion y explicacion de codigo, heredada del linaje Qwen2.5-Coder-3B.
+- Seguimiento de instrucciones (`instruction-following`) y conversacion general.
+- Soporte de tool calling y function calling mediante bloques XML `<tools>`, `<tool_call>` y `<tool_response>` definidos en la plantilla Jinja2 embebida.
+- Capacidad de razonamiento multi-paso y uso como agente en pipelines con llamadas a herramientas.
+- Ventana de contexto larga de 128K tokens, util para documentos extensos o historiales de conversacion largos.
+- Capacidades multimodales (vision, audio): no disponibles segun la informacion del repositorio.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede autocompletar y explicar código en un IDE o terminal integrado con llama.cpp u Ollama, aprovechando su linaje Qwen2.5-Coder-3B y su bajo requisito de VRAM en cuantización IQ4.
-- Resolución de problemas matemáticos paso a paso: con 128K de contexto y entrenamiento orientado a razonamiento, es adecuado para tutoría o verificación de ejercicios con cadenas de razonamiento largas.
-- Agente con tool calling en local: la plantilla ChatML con `<tool_call>` permite integrarlo en pipelines que invocan funciones (búsqueda, cálculo, APIs) sin depender de la nube.
-- Atención al cliente automatizada en inglés: gestiona conversaciones multi-turno con contexto extenso, aunque su cobertura lingüística se limita al inglés.
-- Procesamiento de documentos largos: la ventana de 131.072 tokens permite resumir, extraer información o responder preguntas sobre contratos, informes o bases de código extensas.
-- Despliegue en estaciones de trabajo sin GPU dedicada: las cuantizaciones IQ3_M e IQ4_XS reducen el peso a unos pocos GB, permitiendo inferencia en CPU con llama.cpp para prototipos y pruebas.
-- Integración en LM Studio, Jan u Open WebUI: el formato GGUF y la plantilla Jinja2 embebida facilitan su uso como backend conversacional en interfaces de escritorio.
+- Asistente de programacion local: el modelo puede autocompletar y explicar codigo en un IDE o en un pipeline de revision, aprovechando su linaje Qwen2.5-Coder y su capacidad de tool calling para consultar documentacion o ejecutar funciones.
+- Agente de automatizacion con herramientas: la plantilla ChatML incluye soporte nativo de `<tool_call>` y `<tool_response>`, lo que permite construir agentes que invocan APIs o funciones externas en varios pasos.
+- Tutoria matematica y resolucion de problemas: su orientacion a `math` y `gsm8k` lo hace adecuado para generar soluciones paso a paso en entornos educativos o de validacion interna.
+- Analisis de documentos largos: con 131.072 tokens de contexto, puede procesar informes, contratos o bases de codigo completas en una sola pasada sin trocear el texto.
+- Despliegue en portatil o estacion de trabajo sin GPU dedicada: al estar en GGUF con cuantizaciones IQ3_M e IQ4_XS, puede ejecutarse en CPU con llama.cpp o en GPU de consumo mediante Ollama o LM Studio.
+- Prototipado rapido de chatbots privados: sirve como backend local en Open WebUI, Jan o LM Studio para asistentes internos donde no se permite enviar datos a la nube.
+- Evaluacion comparativa de cuantizaciones: al ofrecer tres niveles (IQ3_M, IQ4_XS, IQ4_NL) del mismo modelo, permite medir el compromiso entre calidad y memoria en tareas de razonamiento y codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona los tags `gpqa`, `math`, `code` y `reasoning`, y describe el proceso de calibracion con `gsm8k` y `python_code_instructions_18k_alpaca`, pero no aporta metricas numericas ni comparaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,0-2,5 GB en IQ3_M, 2,5-3,0 GB en IQ4_XS e IQ4_NL (el repositorio completo pesa 5,3 GB e incluye varias cuantizaciones).
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 pueden ejecutarlo sin problemas, aunque las GPU de gama alta están sobredimensionadas para un modelo de 3B.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM; también es viable en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF; la plantilla ChatML embebida es compatible con `--jinja`.
-- Latencia y throughput estimados: no disponible (no se han publicado mediciones en la información proporcionada).
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB para IQ3_M, 2-2,5 GB para IQ4_XS e IQ4_NL, y en torno a 3,5-4 GB si se usa la variante Q8_0 de los tensores protegidos en un contexto corto; el tamano total del repositorio (5,3 GB) incluye todas las variantes.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM, como RTX 3050, RTX 3060, RTX 4060 o superiores; en entornos de servidor puede ejecutarse en A100, H100 o L40S, aunque el modelo es pequeno y no los aprovecha al maximo.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (RTX 3050/3060/4060/4090), y tambien en CPU con llama.cpp si se acepta mayor latencia.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF; el repositorio tambien indica compatibilidad con transformers y `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| VibeThinker-3B-i1-GGUF (este) | 3,09B | 131.072 | MIT | GGUF en HF (ggufvault) | Cuantizaciones IQ con protección de tensores; base Qwen2.5-Coder-3B |
-| Qwen/Qwen2.5-Coder-3B | 3,09B (aprox.) | 32.768 (segun ficha publica del modelo base, no verificable aqui) | Apache 2.0 (segun ficha publica, no verificable aqui) | safetensors y GGUF en HF | Modelo base del linaje; orientado a código |
-| WeiboAI/VibeThinker-3B | 3,09B | 131.072 | MIT | safetensors en HF | Modelo base sin cuantizar de esta ficha |
+| Modelo | Parametros | Contexto | Idioma | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ggufvault/VibeThinker-3B-i1-GGUF | 3,09 B | 131.072 | en | MIT | GGUF | Hugging Face (3.179 descargas) |
+| ggufvault/VibeThinker-3B-GGUF | 3,09 B | 131.072 | en | MIT | GGUF (K-Quants Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Hugging Face |
+| WeiboAI/VibeThinker-3B | 3,09 B | 131.072 | en | MIT | safetensors | Hugging Face |
+| Qwen/Qwen2.5-Coder-3B | 3,09 B | 32.768 (segun el modelo base documentado; no confirmado en esta ficha) | en y otros | Apache 2.0 | safetensors | Hugging Face |
 
-Los datos de contexto y licencia de los modelos comparables no están presentes en la información proporcionada y deben verificarse en sus respectivas fichas.
+La comparativa principal es con el propio modelo base sin cuantizar (WeiboAI/VibeThinker-3B) y con la variante de K-Quants estandar del mismo autor (ggufvault/VibeThinker-3B-GGUF). El modelo original Qwen2.5-Coder-3B aparece como ascendente del linaje, segun la propia model card.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documentan sesgos específicos en la información proporcionada.
-- Riesgo de alucinación: inherente a los modelos de 3B; la cuantización IQ3_M puede degradar la precisión en tareas matemáticas y de código frente a cuantizaciones mayores.
-- Limitaciones de idioma: el modelo está etiquetado solo para inglés (en); su rendimiento en castellano u otros idiomas no está garantizado.
-- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución; sin embargo, el modelo base Qwen2.5-Coder-3B tiene su propia licencia que conviene verificar.
-- Caveat de cuantización: las cuantizaciones IQ de 3 y 4 bits introducen pérdida de precisión; para producción con requisitos estrictos se recomienda Q5_K_M, Q6_K o Q8_0 del repo hermano.
-- Contexto efectivo: aunque la ventana es de 131.072 tokens, el rendimiento en contextos muy largos puede degradarse y no se han publicado evaluaciones al respecto.
-- Producción: el repositorio está mantenido por un usuario comunitario (ggufvault), no por el autor original del modelo; conviene validar la reproducibilidad de las cuantizaciones.
+- Idioma: el modelo esta etiquetado exclusivamente como ingles (`en`); su rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera inferior.
+- Sesgos: no se dispone de informacion sobre sesgos conocidos ni sobre evaluaciones de seguridad del modelo.
+- Riesgo de alucinacion: los modelos de 3 B con razonamiento presentan mayor tendencia a errores en tareas de codigo y matematicas cuando la cuantizacion es agresiva; la variante IQ3_M es la mas expuesta a perdida de calidad.
+- Cuantizacion no lineal: las variantes IQ* pueden degradar determinados comportamientos frente a safetensors o a K-Quants de mayor precision; se recomienda validar en el caso de uso concreto.
+- Licencia MIT: permite uso comercial, pero el modelo se distribuye sin garantias; conviene revisar la documentacion del modelo base WeiboAI/VibeThinker-3B y del ascendente Qwen2.5-Coder-3B por si existieran requisitos adicionales de atribucion.
+- Contexto largo: aunque la ventana es de 131.072 tokens, no hay datos sobre el rendimiento real en tareas de recuperacion de informacion a esa longitud.
+- Produccion: la model card no documenta benchmarks, latencias ni pruebas de robustez, por lo que cualquier despliegue productivo deberia incluir una evaluacion propia.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/VibeThinker-3B-i1-GGUF
-- Repositorio de cuantizaciones estándar K-Quants: https://huggingface.co/ggufvault/VibeThinker-3B-GGUF
+- Hugging Face: https://huggingface.co/ggufvault/VibeThinker-3B-i1-GGUF
 - Modelo base: https://huggingface.co/WeiboAI/VibeThinker-3B
+- Variante K-Quants estandar: https://huggingface.co/ggufvault/VibeThinker-3B-GGUF
 - Linaje ascendente: https://huggingface.co/Qwen/Qwen2.5-Coder-3B
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Pagina del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset de calibracion: https://huggingface.co/teknium/OpenHermes-2.5
+- Dataset de calibracion: https://huggingface.co/datasets/openai/gsm8k
+- Dataset de calibracion: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

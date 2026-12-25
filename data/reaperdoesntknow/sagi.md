@@ -2,99 +2,97 @@
 
 ## Resumen
 
-SAGI (Swarm AGI Language Model) es un modelo de lenguaje causal de 52,7 millones de parámetros desarrollado por el usuario reaperdoesntknow y publicado en Hugging Face bajo licencia Apache 2.0. Su propuesta es experimental: combina un decoder transformer convencional con una capa de dinámicas de inteligencia de enjambre (swarm intelligence) que actúa como estado cognitivo interno, condicionando la atención y las capas feed-forward mediante proyecciones aprendidas.
+SAGI (Swarm AGI Language Model) es un modelo de lenguaje causal experimental desarrollado por el usuario reaperdoesntknow y publicado en Hugging Face bajo licencia Apache 2.0. Propone una arquitectura hibrida que combina un decoder transformer convencional con una capa de dinamicas de enjambre (*swarm intelligence*) compuesta por hasta 20 agentes cognitivos internos que se comunican mediante enrutado diferenciable, mecanismos de confianza y memoria compartida.
 
-El modelo tiene 6 capas, tamaño oculto de 512, 8 cabezas de atención y una longitud de contexto de 2048 tokens, con el tokenizador de GPT-2 (50.257 tokens). La innovación principal es el módulo Swarm-7 V2.2, que mantiene un estado interno con hasta 20 agentes cognitivos, enrutamiento diferenciable top-5, mecanismos de confianza, memoria episódica y semántica, y un motor de curiosidad que inyecta objetivos novedosos cuando la sorpresa es baja.
+El modelo tiene 52,73 millones de parametros totales, 6 capas, dimension oculta de 512, 8 cabezas de atencion y una ventana de contexto de 2048 tokens con el tokenizador de GPT-2 (50.257 tokens de vocabulario). Su interes principal es conceptual: explora como acoplar un estado dinamico subsimbolico (denominado Swarm-7 V2.2) al calculo de atencion y feed-forward del transformer mediante proyecciones aprendidas.
 
-Es relevante como pieza de investigación sobre arquitecturas híbridas símbolo-subsímbolo, no como modelo de producción. El propio autor advierte que está entrenado solo con un subconjunto de TinyStories, que está infraentrenado y que sus salidas pueden ser repetitivas o incoherentes. No obstante, la combinación de enrutamiento diferenciable, presupuestos de recursos y dinámicas de confianza lo convierte en un banco de pruebas interesante para estudiar sistemas multiagente dentro de un transformer.
+Es relevante como objeto de estudio para investigadores interesados en arquitecturas multiagente y modelos adaptativos, no como herramienta de produccion. El propio autor lo califica como modelo de investigacion temprana, entrenado solo con un subconjunto de TinyStories y con calidad de generacion limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder + dinamicas de enjambre (Swarm-7 V2.2) |
-| Parametros totales | 52.729.731 |
-| Parametros activos | No aplica (no es MoE clasico; usa enrutamiento diferenciable top-5 sobre 20 agentes internos) |
+| Arquitectura | Transformer decoder con dinamicas de enjambre acopladas (state-conditioned attention y FFN con RoPE) |
+| Parametros totales | 52,73 M (52.729.731 segun metadatos del Hub) |
+| Parametros activos | No es un MoE clasico; el enrutado top-k (k=5) sobre 20 agentes internos es diferenciable, no disperso en parametros; valor de parametros activos no disponible |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
+| Tipos de cuantizacion | No disponible (el repo solo publica safetensors en precision completa) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (libreria transformers, PyTorch) |
 
+Detalles adicionales de configuracion: hidden size 512, 6 capas, 8 cabezas de atencion, vocabulario de 50.257 tokens (tokenizador GPT-2), dimension de estado del enjambre dim_s=64, dimension de tarea dim_t=32, dimension de observacion dim_obs=48, max_agents=20, topk_route=5 y K_thought_max=5 iteraciones de "pensamiento" por paso. Presupuestos de recursos por paso: computo 60,0, memoria 20,0 y energia 25,0.
+
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder de 6 capas con hidden size 512, 8 cabezas de atencion y embeddings RoPE. Sobre ese backbone se acopla un modulo de dinamicas cognitivas denominado Swarm-7 V2.2 que mantiene un estado interno S (dimension 64) y un vector de tarea T (dimension 32), actualizados a partir de observaciones derivadas de los embeddings de tokens (dimension 48). Ese estado condiciona la atencion y las activaciones feed-forward mediante proyecciones aprendidas, generando un flujo bidireccional entre el procesamiento simbolico (tokens) y el subsimbolico (dinamicas de enjambre).
+La arquitectura acopla dos flujos de informacion en bucle bidireccional. Por un lado, un modulo de dinamicas cognitivas (Swarm-7 V2.2) procesa observaciones derivadas de los embeddings de los tokens y actualiza un estado interno S y un estado de tarea T. Por otro, un transformer decoder de 6 capas cuyas patrones de atencion y activaciones feed-forward estan condicionados por ese estado mediante proyecciones aprendidas. El resultado es una mezcla de procesamiento simbolico (tokens) y subsimbolico (dinamicas del enjambre).
 
-El modulo de enjambre incluye hasta 20 agentes internos con enrutamiento diferenciable top-5, un MetaController con gating adaptativo y dinamicas de confianza, memoria dual (episodica y semantica) con utilidad de recuperacion entrenable, un motor de curiosidad que inyecta metas cuando la sorpresa es baja, un automodelo con rollback para detectar anomalias, presupuestos de recursos (computo 60,0; memoria 20,0; energia 25,0) y monitorizacion de valores con congelacion de plasticidad ante deriva. Los hiperparametros de confianza y plasticidad son: learning rate de confianza 0,07, EMA rapida 0,10 y EMA lenta 0,002, con valores nucleares `["truth", "safety", "efficiency"]`.
+Las innovaciones declaradas por el autor incluyen: enrutado diferenciable tipo mixture-of-experts continuo (DiffRouter) en lugar de seleccion dura de modulos; un MetaController con gating adaptativo y dinamicas de confianza que sesgan los componentes mas fiables; un sistema de memoria dual (episodica y semantica) con utilidad de recuperacion entrenable; un motor de curiosidad que inyecta objetivos novedosos cuando la sorpresa es baja; un automodelo con rollback para predecir transiciones de estado y detectar anomalias; dinamicas de recursos con conservacion suave (computo, memoria y energia); y monitorizacion de valores (`truth`, `safety`, `efficiency`) que congela la plasticidad si detecta deriva. Las tasas declaradas son trust learning rate 0,07, EMA rapida 0,10 y EMA lenta 0,002.
 
-El entrenamiento se realizo sobre un subconjunto de TinyStories, con optimizador AdamW (lr=3e-4, betas=(0,9; 0,999), weight_decay=0,01), scheduler de cosine annealing y precision FP32 en CPU (compatible con CUDA). No se documenta el numero de tokens de entrenamiento ni si hubo etapas de RLHF o DPO. El modelo se describe como infraentrenado.
+Entrenamiento: subconjunto de TinyStories, optimizador AdamW (lr=3e-4, betas 0,9 y 0,999, weight decay 0,01), scheduler de cosine annealing y precision FP32. El autor indica que el entrenamiento se realizo en CPU (compatible con CUDA). No se documentan numero de tokens totales ni fases de RLHF, DPO o ajuste por instrucciones.
 
 ## Capacidades
 
-- Generacion de texto causal en ingles con prompts simples y muestreo (temperatura, top-k, top-p).
-- Razonamiento iterativo limitado: hasta 5 iteraciones de "pensamiento" por paso (`K_thought_max` = 5), segun la configuracion del enjambre.
-- Enrutamiento interno adaptativo entre agentes cognitivos (top-5 de 20) con gating y confianza aprendida.
-- Memoria episodica y semantica interna con recuperacion entrenable.
-- Motor de curiosidad que activa exploracion cuando la sorpresa es baja.
-- Automodelo con deteccion de anomalias y rollback para autocorreccion.
-- Monitorizacion de alineacion a valores nucleares con congelacion de plasticidad.
-- No se documenta soporte de tool calling, function calling, agentes externos, vision, audio ni modo thinking explicito con etiquetas think.
+- Generacion de texto autoregresiva condicionada por el estado del enjambre.
+- Iteracion de "pensamiento" interna de hasta 5 pasos por token (K_thought_max=5).
+- Enrutado adaptativo entre agentes cognitivos internos con estimacion de confianza.
+- Memoria dual (episodica y semantica) con recuperacion entrenable, persistida en el estado del modelo.
+- Mecanismo de autocorreccion basado en prediccion de transiciones y rollback de estado.
+- Monitorizacion de deriva respecto a valores nucleares con congelacion de plasticidad.
+- Generacion de historias sencillas en ingles, dentro del dominio de TinyStories.
+- No dispone de tool calling, function calling, capacidades de agente externo, vision, audio ni modo thinking expuesto mediante etiquetas think.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas multiagente: el modelo sirve como banco de pruebas para estudiar enrutamiento diferenciable top-5 sobre 20 agentes internos y medir como afecta al flujo de gradientes y a la calidad de generacion.
-- Estudio de dinamicas de confianza y plasticidad: los parametros de trust learning rate (0,07) y las EMA rapida/lenta (0,10 / 0,002) permiten experimentar con consolidacion de memoria y deriva de comportamiento en modelos pequenos.
-- Educacion en inteligencia de enjambre aplicada a LLM: el diagrama de flujo del modelo y la separacion entre estado S, tarea T y observaciones facilitan explicar conceptos de sistemas adaptativos a estudiantes.
-- Experimentos de presupuestos de recursos: los budgets de computo (60,0), memoria (20,0) y energia (25,0) permiten simular restricciones computacionales y observar su efecto en la generacion.
-- Prototipado de memoria dual: la memoria episodica y semantica con utilidad de recuperacion entrenable puede evaluarse en tareas de continuidad narrativa con TinyStories como dominio controlado.
-- Generacion de cuentos cortos simples: dado su entrenamiento en TinyStories, puede producir historias breves en ingles para validar pipelines de inferencia con transformers antes de escalar a modelos mayores.
-- Evaluacion de mecanismos de rollback y deteccion de anomalias: el automodelo permite probar estrategias de autocorreccion en generacion autoregresiva con contexto de 2048 tokens.
+- Investigacion sobre arquitecturas multiagente: el modelo permite estudiar como un estado dinamico condicionado por la observacion modifica la atencion y las FFN de un transformer, reutilizando el codigo de transformers.
+- Educacion en inteligencia de enjambre aplicada a LLM: los parametros expuestos (max_agents=20, topk_route=5, presupuestos de recursos y valores nucleares) sirven como material didactico reproducible con un modelo de 0,2 GB.
+- Experimentos de memoria persistente: la memoria dual con utilidad de recuperacion entrenable permite probar mecanismos de recuperacion episodica en tareas de continuidad de narrativa a 2048 tokens.
+- Estudios de asignacion de recursos computacionales: el modulo de dinamicas de recursos (computo 60, memoria 20, energia 25) permite evaluar politicas de consumo/recuperacion de capacidades bajo restricciones.
+- Evaluacion de tecnicas de autocorreccion: el automodelo con rollback se puede instrumentar para medir deteccion de anomalias en transiciones de estado en tareas sinteticas.
+- Prototipado rapido en CPU: al ser un modelo de 52,73 M de parametros entrenable y ejecutable en CPU, sirve para validar pipelines de entrenamiento (AdamW, cosine annealing, FP32) antes de escalar.
+- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion ni cualquier aplicacion orientada a usuarios finales con requisitos de factualidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card declara el nombre "SAGI" con una lista de resultados vacia (`results: []`), por lo que no existen metricas oficiales (MMLU, HumanEval, GSM8K u otras) reportadas por el autor.
+No se han publicado resultados de benchmarks en la informacion disponible. El campo `model-index` de la model card declara una entrada `SAGI` con la lista `results` vacia. No se han reportado cifras de MMLU, HumanEval, GSM8K ni de perplejidad sobre TinyStories.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,21 GB solo para pesos (52,7 M de parametros x 4 bytes), mas activaciones y estado del enjambre; en la practica cabe holgadamente en cualquier GPU consumer.
-- VRAM estimada en FP16/BF16: alrededor de 0,11 GB para pesos; el overhead del estado de enjambre (dim_s=64, dim_t=32, dim_obs=48, 20 agentes) es despreciable frente a los pesos.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo no aprovechara su capacidad.
-- Cabe en GPU consumer y tambien en CPU: el autor indica que el entrenamiento se hizo en CPU, y la inferencia es viable en CPU sin GPU.
-- Opciones de despliegue: transformers (metodo documentado por el autor), y en principio cualquier runtime que cargue safetensors de PyTorch; no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, y la arquitectura custom del enjambre probablemente requiera el codigo del modelo en transformers.
-- Latencia y throughput estimados: no disponibles; al ser un modelo de 52,7 M de parametros con contexto de 2048, la latencia sera baja en GPU y aceptable en CPU, pero el autor no publica mediciones.
+- VRAM estimada para inferencia en FP32: aproximadamente 0,22 GB solo para pesos (52,73 M x 4 bytes), mas activaciones; cabe holgadamente en cualquier GPU consumer.
+- Almacenamiento: 0,2 GB de repositorio en el Hub, con pesos en safetensors.
+- GPU recomendadas: cualquier GPU consumer con al menos 1 GB de VRAM, incluidas GTX 1050 Ti o superiores. GPU de datacenter (A100, H100) solo tienen sentido para experimentacion con lotes grandes y el estado del enjambre.
+- Cabe en consumer GPU: si, en todas las NVIDIA RTX actuales y en CPU.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM` (metodo documentado por el autor). No hay conversiones publicadas a GGUF, ni soporte verificado en llama.cpp, Ollama, vLLM o TGI. El tag `endpoints_compatible` esta presente en el Hub, pero no hay configuraciones de inferencia publicadas.
+- Latencia y throughput: no disponible. El autor advierte de que las dinamicas de enjambre anaden sobrecarga frente a un transformer estandar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SAGI | 52,7 M | 2048 | Transformer decoder + swarm dynamics | Apache 2.0 | Hugging Face (transformers) |
-| GPT-2 small | 124 M | 1024 | Transformer decoder | MIT | Hugging Face, ampliamente soportado |
-| TinyLlama-1.1B | 1,1 B | 2048 | Transformer decoder (Llama) | Apache 2.0 | Hugging Face, vLLM, llama.cpp, Ollama |
-| SmolLM-135M | 135 M | 2048 | Transformer decoder | Apache 2.0 | Hugging Face, llama.cpp, transformers |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad | Benchmarks |
+|---|---|---|---|---|---|---|
+| SAGI (este modelo) | 52,73 M | 2048 | Transformer decoder + swarm dynamics | Apache 2.0 | Hugging Face, transformers | No publicados |
+| GPT-2 small | 124 M | 1024 | Transformer decoder | MIT (pesos OpenAI) | Hugging Face, transformers | Publicados (perplejidad en WebText) |
+| SmolLM-135M | 135 M | 2048 | Transformer decoder | Apache 2.0 | Hugging Face, transformers | Publicados por Hugging Face |
+| Alternativa de enjambre con LLM | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-SAGI es aproximadamente la mitad de GPT-2 small en parametros y un orden de magnitud menor que TinyLlama-1.1B. Frente a SmolLM-135M, tiene menos de la mitad de parametros pero incorpora mecanismos de enjambre, memoria dual y presupuestos de recursos que no existen en los modelos comparables. La contrapartida es que SAGI esta entrenado solo con TinyStories y no reporta benchmarks, mientras que los alternativos tienen evaluaciones publicas y soporte en multiples runtimes de inferencia. No se dispone de datos de rendimiento de SAGI para establecer comparaciones cuantitativas.
+Tres modelos de tamano comparable en la misma libreria (GPT-2 small y SmolLM-135M) ofrecen calidad de generacion sustancialmente superior por estar entrenados sobre corpus de gran escala; SAGI prioriza la exploracion arquitectonica sobre el rendimiento. No se han identificado alternativas publicas que integren un estado de enjambre diferenciable en un transformer con el mismo diseno.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion temprana: el autor lo describe como arquitectura experimental de integracion swarm-transformer, no apto para produccion.
-- Entrenamiento limitado: solo un subconjunto de TinyStories, por lo que las salidas son simples, de estilo cuento y probablemente repetitivas o incoherentes.
-- Infraentrenamiento reconocido: la model card advierte explicitamente de calidad de generacion baja.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en tareas estandar.
-- Solo ingles: el campo `language` declara unicamente `en`; no hay soporte multilingue documentado.
-- Contexto corto: 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Riesgo de alucinacion: al estar entrenado en historias sinteticas, no debe usarse para generacion de contenido factual.
-- Sin soporte documentado de tool calling, function calling ni integracion con agentes externos.
-- Overhead computacional: el propio autor senala que las dinamicas de enjambre anaden coste frente a un transformer estandar.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor desaconseja explicitamente aplicaciones de produccion y sistemas criticos de seguridad.
-- Dependencia de codigo custom: la arquitectura de enjambre requiere el codigo del modelo en transformers; no hay garantia de compatibilidad con runtimes alternativos.
-- Sin datos de sesgos: no se documenta analisis de sesgos ni evaluaciones de seguridad.
+- Modelo de investigacion temprana: el autor lo califica explicitamente como experimental.
+- Entrenado solo con un subconjunto de TinyStories: los textos de salida son simples, de estilo cuento, y pueden resultar repetitivos o incoherentes.
+- Infraentrenado: no se garantiza coherencia mas alla de unas pocas frases.
+- Unico idioma documentado: ingles. No hay evidencia de uso en castellano.
+- Ventana de contexto limitada a 2048 tokens.
+- Sobrecarga computacional de las dinamicas de enjambre frente a un transformer de igual tamano.
+- Sesgos: no se han documentado evaluaciones de sesgos; el dominio TinyStories puede inducir estereotipos narrativos.
+- Riesgo de alucinacion: alto en cualquier uso orientado a contenido factual, ya que el modelo no ha sido entrenado para ello.
+- Licencia Apache 2.0: permite uso comercial, pero el autor desaconseja expresamente produccion, sistemas criticos para la seguridad y generacion de contenido factual.
+- No se documenta soporte de tool calling, function calling ni integracion con agentes externos.
+- La URL de citacion de la model card contiene un error tipografico (`your-reaperdoesntknow`), por lo que conviene usar la URL canonica del Hub.
+- No se han publicado datos de evaluacion reproductibles; cualquier cifra de calidad debe obtenerse mediante evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/SAGI
-- Model card (README): https://huggingface.co/reaperdoesntknow/SAGI/blob/main/README.md
-- Repositorio de pesos: https://huggingface.co/reaperdoesntknow/SAGI/tree/main
-- Perfil del autor: https://huggingface.co/reaperdoesntknow
-- TinyStories (dataset de entrenamiento): https://huggingface.co/datasets/roneneldan/TinyStories
-- Tokenizador GPT-2: https://huggingface.co/gpt2
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/SAGI
+- Ficha del autor en Hugging Face: https://huggingface.co/reaperdoesntknow
+- Paper, repositorio de codigo, demo y blog: no disponibles en la informacion proporcionada.

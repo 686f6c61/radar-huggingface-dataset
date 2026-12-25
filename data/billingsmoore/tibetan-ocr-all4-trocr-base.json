@@ -59,6 +59,25 @@
   "removal_pattern": null,
   "renamed_to": "billingsmoore/trocr-base-tibetan-ocr-all4",
   "renamed_at": "2026-12-24T07:30:37.357Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "All four datasets (joint)",
+      "metric": "CER",
+      "value": 0.0944
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "All four datasets (joint)",
+      "metric": "SER",
+      "value": 0.1371
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "All four datasets (joint)",
+      "metric": "BoTok-SWER",
+      "value": 0.1719
+    }
+  ],
   "sources": []
 }

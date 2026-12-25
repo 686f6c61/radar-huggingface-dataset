@@ -2,84 +2,91 @@
 
 ## Resumen
 
-PCNet (Prior Category Network) es un modelo de segmentación universal de tomografías computarizadas (CT) en 3D, presentado en el articulo "PCNet: Prior Category Network for CT Universal Segmentation Model" publicado en *IEEE Transactions on Medical Imaging* (vol. 43, no. 9, pp. 3319–3330, septiembre de 2024). Lo desarrolla un equipo de investigacion vinculado a la Universidad de Pekin (repositorio ANMMILab-PKU) y los pesos oficiales se distribuyen en Hugging Face bajo el identificador `Chenyixin/PCNet`.
+PCNet (Prior Category Network) es un modelo de segmentacion universal de tomografias computarizadas (CT) publicado en *IEEE Transactions on Medical Imaging* (vol. 43, no. 9, 2024) por Chen, Gao, Zhu, Shao, Lu, Han y Xie. Se distribuyen los pesos oficiales del articulo bajo licencia Apache 2.0 en el repositorio Hugging Face `Chenyixin/PCNet`, con un total de 7,6 GB en el repositorio.
 
-El modelo resuelve el problema de la segmentacion anatomica universal en CT: en lugar de entrenar un modelo distinto por cada estructura u organo, PCNet incorpora "prior category embeddings" congelados extraidos de un CLIP-ResNet101 (matriz de 137 × 512) que condicionan la red para segmentar multiples categorias anatomicas con un unico checkpoint. La red se construye sobre la arquitectura STU-Net (un transformer 3D tipo nnU-Net con autoentrenamiento), en dos variantes: STU-Net-Large y STU-Net-Huge.
+El modelo resuelve la segmentacion volumetrica de estructuras anatomicas en CT de cuerpo completo mediante una red de categorias previas (PC): incorpora embeddings de categoria anatomica de 137 x 512 dimensiones obtenidos de un CLIP-ResNet101 congelado, que condicionan al backbone para segmentar distintas estructuras con un unico modelo en lugar de una red por organo. Emplea backbones STU-Net en dos variantes, STU-Net-Large (checkpoint `STUNetLwPC.pth`) y STU-Net-Huge (`STUNetHwPC.pth`), y se integra en el ecosistema TotalSegmentator.
 
-Es relevante porque ofrece una alternativa open source (licencia Apache 2.0) a soluciones propietarias o de uso restringido como TotalSegmentator, con pesos entrenados y codigo publico, y porque demuestra que el condicionamiento por embeddings de categoria permite un modelo universal de segmentacion CT con un coste de almacenamiento reducido (repo de 1,8 GB).
+Su relevancia practica reside en que ofrece una alternativa de un solo modelo y pesos abiertos a pipelines de segmentacion medica propietarios, con inferencia en PyTorch pura y preprocesado estandarizado (remuestreo a 1,5 x 1,5 x 1,5 mm en orientacion RAS, clipping a [-1000, 1000] HU y normalizacion lineal a [0, 1]).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | STU-Net 3D (transformer tipo nnU-Net con autoentrenamiento) condicionado por prior category embeddings de CLIP-ResNet101 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision 3D; patch de entrada 128³ para STU-Net-L y 192³ para STU-Net-H) |
-| Tipos de cuantizacion | no disponible (pesos en precision completa `.pth` de PyTorch) |
+| Arquitectura | CNN 3D tipo STU-Net (variantes Large y Huge) con modulo de categoria previa (PC) basado en embeddings CLIP-ResNet101 congelados |
+| Parametros totales | no disponible (no se indica el recuento exacto; el repo pesa 7,6 GB con dos checkpoints y el fichero de embeddings) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de segmentacion de imagenes/volumenes; no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (solo se documentan pesos en precision de PyTorch `.pth`) |
 | Idiomas soportados | no disponible (modelo de imagen medica, sin componente textual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch `.pth` (checkpoints `STUNetLwPC.pth`, `STUNetHwPC.pth`, `clip_RN101_norm_137x512_HCS_large.pth`) |
+| Formato de pesos | `.pth` de PyTorch: `STUNetLwPC.pth`, `STUNetHwPC.pth`, `clip_RN101_norm_137x512_HCS_large.pth` |
 
 ## Arquitectura y entrenamiento
 
-PCNet combina un backbone STU-Net 3D (una variante de nnU-Net que incorpora bloques transformer y preentrenamiento auto-supervisado a gran escala) con un modulo de "prior category" que inyecta embeddings anatomicos congelados obtenidos de CLIP-ResNet101. El vector de embedding tiene dimension 137 × 512, correspondiente a 137 categorias anatomicas, y actua como condicionamiento para que la red genere la segmentacion de la categoria solicitada. Se ofrecen dos variantes: STU-Net-Large (patch de inferencia 128 × 128 × 128 con solapamiento 0,5) y STU-Net-Huge (patch 192 × 192 × 192 con solapamiento 0,5).
+PCNet se construye sobre STU-Net, un backbone 3D de segmentacion derivado de la familia nnU-Net/STU-Net, disponible en dos escalas: STU-Net-Large y STU-Net-Huge. La innovacion principal es el modulo Prior Category (PC): se toman embeddings de 137 categorias anatomicas con dimension 512 calculados con un CLIP-ResNet101 congelado (`clip_RN101_norm_137x512_HCS_large.pth`) y se inyectan en el backbone para guiar la segmentacion de cada estructura objetivo. El resultado es un modelo universal de segmentacion CT de cuerpo completo, en linea con el enfoque de TotalSegmentator.
 
-El preprocesado de entrada especificado en la model card consiste en remuestrear el volumen CT a `1,5 × 1,5 × 1,5 mm` isotropico en orientacion RAS, recortar las intensidades a `[-1000, 1000]` HU y normalizar linealmente a `[0, 1]`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF/DPO (no aplicables a un modelo de segmentacion). La innovacion tecnica principal es el uso de embeddings de categoria congelados como prior para unificar la segmentacion de multiples estructuras anatomicas en un solo modelo universal.
+En cuanto al entrenamiento, la model card no detalla el numero de tokens, el numero de volumenes CT utilizados, la composicion del dataset ni si se aplicaron tecnicas de refinamiento tipo RLHF o DPO (no aplicables en segmentacion). El pipeline de preprocesado documentado exige volumentes CT remuestreados a vanguardia isotropica de 1,5 x 1,5 x 1,5 mm en orientacion RAS, con intensidades recortadas a [-1000, 1000] HU y normalizadas linealmente a [0, 1]. El articulo de referencia (DOI 10.1109/TMI.2024.3395349) es la fuente donde deben consultarse los detalles de entrenamiento, que no estan reproducidos en la model card.
 
 ## Capacidades
 
-- Segmentacion 3D de estructuras anatomicas en volumenes CT, con 137 categorias anatomicas definidas en el espacio de embeddings de CLIP-ResNet101.
-- Segmentacion universal: un unico checkpoint cubre multiples organos y estructuras, condicionado por el embedding de la categoria objetivo.
-- Procesamiento de volumenes CT con remuestreo isotropico a 1,5 mm y normalizacion de intensidades HU.
-- Dos variantes de capacidad: STU-Net-Large (menor coste computacional) y STU-Net-Huge (mayor capacidad y patch de inferencia 192³).
-- Inferencia por parches con solapamiento 0,5 para volumenes de gran tamano.
-- Integracion con PyTorch mediante las clases `PCNetSTUNetLarge` y `PCNetSTUNetHuge` del modulo `stunet_model`.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni multilingues, al ser un modelo exclusivamente de vision medica.
+- Segmentacion volumetrica 3D de estructuras anatomicas en CT de cuerpo completo con un unico modelo universal.
+- Segmentacion guiada por categoria anatomica mediante embeddings CLIP-ResNet101 de 137 categorias (dimension 512).
+- Dos escalas de backbone intercambiables: STU-Net-Large (mayor eficiencia) y STU-Net-Huge (mayor capacidad).
+- Carga directa en PyTorch mediante las clases `PCNetSTUNetLarge` y `PCNetSTUNetHuge` del repositorio de codigo `stunet_model`.
+- Compatibilidad conceptual con el formato de tareas de TotalSegmentator (tag `totalsegmentator`), si bien la model card no detalla la lista completa de etiquetas de salida.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision medica.
+- No se documentan capacidades de vision general, audio, thinking mode ni generacion de texto.
 
 ## Casos de uso
 
-- Segmentacion anatomica automatica en radiologia clinica: dado un volumen CT de cuerpo completo, PCNet segmenta las 137 estructuras anatomicas condicionando cada pasada por su embedding de categoria, lo que permite generar mascaras multiplorgano con un unico modelo desplegado.
-- Planificacion de radioterapia: la delimitacion automatica de organos de riesgo (OAR) y volumen tumoral se beneficia del patch de 128³ o 192³ y del solapamiento 0,5 para cubrir volumenes toracicos y abdominales completos.
-- Investigacion en imagen medica: el modelo sirve como baseline reproducible (licencia Apache 2.0, codigo y pesos publicos) para comparar tecnicas de segmentacion universal frente a TotalSegmentator u otras propuestas.
-- Analisis volumetrico y cuantificacion: al segmentar estructuras de forma consistente, se pueden calcular volumenes de organos para estudios longitudinales (seguimiento de hepatomegalia, esplenomegalia, etc.).
-- Preprocesado para pipelines de IA medica: las mascaras generadas pueden alimentar modelos posteriores de deteccion de lesiones, clasificacion o registro de imagenes, actuando como etapa de segmentacion previa.
-- Anonimizacion y control de calidad de datasets: la segmentacion de estructuras permite verificar la integridad de volumenes CT y detectar artefactos o recortes antes de incorporar estudios a un dataset de entrenamiento.
-- Docencia y prototipado: al ser un modelo abierto con dos variantes de tamano, permite experimentar en entornos academicos con GPU de gama media (STU-Net-L) o alta (STU-Net-H) sin depender de licencias comerciales.
+- Segmentacion de organos en CT abdominales para investigacion clinica: el checkpoint `STUNetLwPC.pth` permite obtener mascaras de multiples estructuras con una sola pasada, reduciendo el coste de mantener una red por organo.
+- Integracion en pipelines de TotalSegmentator: los tags del repositorio y el preprocesado estandarizado (1,5 mm isotropico, RAS, HU [-1000, 1000]) facilitan sustituir o comparar con los modelos de referencia de TotalSegmentator en flujos existentes.
+- Planificacion de radioterapia: la segmentacion volumetrica de organos de riesgo y volumen tumoral sobre CT de planificacion es un uso tipico; el modelo Huge ofrece mayor capacidad cuando la precision del contorno es critica.
+- Cuantificacion de volumen y analisis morfometrico: al producir mascaras 3D en espacio RAS isotropico, los volumenes resultantes se pueden medir directamente en milimetros cubicos sin reprocesado adicional.
+- Generacion de datos etiquetados a escala para entrenar modelos aguas abajo: el modelo universal puede actuar como etiquetador automatico de grandes cohortes de CT, con revision humana posterior.
+- Investigacion en segmentacion universal: el modulo PC con embeddings CLIP permite estudiar el efecto de la informacion semantica de categoria en el rendimiento de segmentacion, comparando STU-Net-Large frente a STU-Net-Huge.
+- Prototipado academico con pesos abiertos: la licencia Apache 2.0 y los pesos en PyTorch puro permiten reproducir resultados del articulo sin dependencias propietarias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo de *IEEE Transactions on Medical Imaging* (DOI: 10.1109/TMI.2024.3395349) para los resultados experimentales, pero no se incluyen tablas de metricas (Dice, etc.) en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite al articulo *PCNet: Prior Category Network for CT Universal Segmentation Model* (IEEE TMI, 2024) para las metricas, pero no incluye tablas de Dice, Hausdorff ni comparativas numericas en el repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 1,8 GB, lo que da una cota inferior del peso de los checkpoints, pero el consumo en inferencia depende del patch (128³ o 192³) y del solapamiento 0,5.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano de los checkpoints (STU-Net-L y STU-Net-H) y el patch 3D, se requiere una GPU con memoria suficiente para procesar volumenes de 128³ o 192³, tipicamente GPUs de datacenter (A100, H100) o GPUs consumer de gama alta con suficiente VRAM, aunque no se especifica.
-- Cabe en GPU consumer: no disponible (no se indica VRAM minima ni GPU concretas).
-- Opciones de despliegue: PyTorch nativo mediante las clases `PCNetSTUNetLarge` y `PCNetSTUNetHuge` del modulo `stunet_model`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentacion 3D).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio pesa 7,6 GB e incluye dos checkpoints (STU-Net-Large y STU-Net-Huge) mas el fichero de embeddings; el checkpoint Huge es el de mayor huella, pero no se publica el desglose por fichero.
+- GPU recomendadas: no especificadas por el autor. Por el tamano de los checkpoints, se requiere una GPU con suficiente memoria para cargar pesos de un backbone STU-Net Huge 3D; no hay datos para confirmar modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: no disponible; el autor no documenta requisitos minimos.
+- Opciones de despliegue: carga en PyTorch mediante `torch.load` y las clases `PCNetSTUNetLarge` / `PCNetSTUNetHuge` del repositorio de codigo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentacion).
+- Latencia y throughput: no disponibles.
+- Nota de despliegue: la inferencia se documenta con `overlap 0.5` (solapamiento de ventanas deslizantes del 0,5), lo que implica ejecutar el backbone sobre parches solapados y fusionar las predicciones, con el coste computacional asociado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Categorias | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Backbone / tamano | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PCNet (STU-Net-L / H) | Segmentacion CT 3D universal | 137 categorias anatomicas | Patch 128³ / 192³, solapamiento 0,5 | Apache 2.0 | Pesos y codigo publicos en Hugging Face y GitHub |
-| TotalSegmentator | Segmentacion CT 3D universal | Multiples estructuras (referenciado en tags) | Volumenes CT completos | No disponible en la informacion | Referenciado en los tags del modelo |
-| STU-Net (base) | Segmentacion 3D | Depende del entrenamiento | Patch 3D | No disponible en la informacion | Backbone sobre el que se construye PCNet |
+| PCNet (este modelo) | Segmentacion CT universal 3D | STU-Net-L y STU-Net-H + PC con CLIP-ResNet101 | Volumenes CT a 1,5 mm isotropico RAS | Apache 2.0 | Pesos en HF, codigo en GitHub |
+| TotalSegmentator | Segmentacion CT universal 3D | nnU-Net (varios modelos) | Volumenes CT | Codigo y pesos publicados bajo licencia propia del proyecto | Ampliamente extendido |
+| STU-Net (base) | Segmentacion medica 3D | STU-Net-S/B/L/H | Volumenes 3D | Ver repositorio original | Pesos publicados |
+| nnU-Net | Framework de segmentacion medica | Configurable por tarea | Volumenes 3D | Apache 2.0 | Codigo abierto |
 
-No se dispone de datos comparativos de rendimiento (Dice, etc.) entre PCNet y TotalSegmentator en la informacion proporcionada; la comparativa se limita a aspectos estructurales y de licencia.
+Nota: los datos de parametros exactos y metricas de los modelos comparados no estan disponibles en la informacion proporcionada; PCNet se posiciona como una variante de STU-Net que anade el modulo de categoria previa y sigue el esquema de tareas de TotalSegmentator.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse con datasets clinicos concretos, el rendimiento puede degradarse en poblaciones o equipos CT distintos a los del entrenamiento.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos o negativos en la segmentacion de estructuras anatomicas, especialmente en categorias poco representadas.
-- Limitaciones de contexto o idioma: no aplica idioma (modelo de imagen); la entrada debe remuestrearse a 1,5 mm isotropico en orientacion RAS y normalizarse a `[-1000, 1000]` HU, por lo que volumenes con otras caracteristicas requieren preprocesado especifico.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el articulo y el codigo asociados pueden tener condiciones adicionales no detalladas en la model card.
-- Caveats para produccion: no se documentan metricas de rendimiento ni requisitos de VRAM en la informacion disponible; la inferencia por parches con solapamiento 0,5 implica coste computacional elevado en volumenes grandes; los checkpoints son `.pth` en precision completa, sin versiones cuantizadas oficiales.
-- El modelo no incluye componente textual ni capacidades de razonamiento; cualquier uso fuera de segmentacion de CT 3D no esta soportado.
+- No se publican metricas de rendimiento en la model card; cualquier evaluacion en produccion debe realizarse contra un conjunto de validacion propio o contra los resultados del articulo (DOI 10.1109/TMI.2024.3395349).
+- No se detalla la lista completa de estructuras que el modelo segmenta ni el mapeo de las 137 categorias a etiquetas de salida.
+- El preprocesado es estricto: fuera de volumentes CT remuestreados a 1,5 mm isotropico en orientacion RAS con intensidades en [-1000, 1000] HU normalizadas a [0, 1], el rendimiento no esta garantizado.
+- Es un modelo de investigacion medica; no se documenta validacion regulatoria (CE, FDA) ni uso clinico aprobado. No debe usarse para decision clinica sin supervision de un profesional.
+- Riesgo de sesgo: no se documenta la composicion demografica ni la procedencia de los datos de entrenamiento, por lo que se desconocen posibles sesgos por poblacion, equipo o protocolo de adquisicion.
+- Riesgo de alucinacion anatomica: como todo modelo de segmentacion, puede generar mascaras plausibles pero incorrectas en anatomias atipicas, artefactos metalicos o patologias no representadas en entrenamiento.
+- No hay soporte de cuantizacion documentado ni formatos GGUF/ONNX; el despliegue queda ligado a PyTorch y a la implementacion de `stunet_model`.
+- No es un modelo multimodal ni de lenguaje: no acepta texto ni genera descripciones, pese a usar embeddings CLIP como condicionamiento interno de categoria.
+- El repositorio tiene 0 descargas y 0 likes en la fecha de la ficha y se actualizo por ultima vez en diciembre de 2026; el mantenimiento y la comunidad son inexistentes de momento.
+- La licencia Apache 2.0 permite uso comercial de los pesos, pero el uso clinico queda sujeto a la normativa sanitaria aplicable, no cubierta por la licencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Chenyixin/PCNet
 - Repositorio de codigo: https://github.com/ANMMILab-PKU/PCNet-Prior-Category-Network-for-CT-Universal-Segmentation-Model
 - Articulo (DOI): https://doi.org/10.1109/TMI.2024.3395349
+- Cita: Chen, Y.; Gao, Y.; Zhu, L.; Shao, W.; Lu, Y.; Han, H.; Xie, Z. "PCNet: Prior Category Network for CT Universal Segmentation Model". IEEE Transactions on Medical Imaging, vol. 43, no. 9, pp. 3319-3330, sept. 2024.

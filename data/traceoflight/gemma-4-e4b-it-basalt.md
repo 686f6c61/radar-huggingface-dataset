@@ -2,65 +2,63 @@
 
 ## Resumen
 
-Gemma-4-E4B-it-Basalt es un empaquetado en formato FP8 del modelo multimodal google/gemma-4-E4B-it de Google DeepMind, distribuido por el usuario TraceofLight bajo el formato Basalt. No es un modelo nuevo ni un fine-tune: es una conversión de pesos a FP8 (E4M3) que integra en un unico fichero de 11,86 GiB las torres de vision y audio, el cabezal de salida y el drafter MTP (google/gemma-4-E4B-it-assistant) para decodificacion especulativa.
+Gemma-4-E4B-it-Basalt es un empaquetado en FP8 del modelo multimodal google/gemma-4-E4B-it de Google DeepMind, distribuido en el formato propietario Basalt y publicado por el usuario TraceofLight. El pack integra en un unico archivo de 11,86 GiB los pesos cuantizados del modelo, las torres de vision y audio en BF16 y el drafter de decodificacion especulativa MTP (google/gemma-4-E4B-it-assistant), habilitando inferencia any-to-any con entrada de texto, imagen, video y audio.
 
-El pack esta pensado para el motor Basalt (fork con la rama `feature/gemma4-e4b_multimodal`), que permite servir el modelo con entrada any-to-any (texto, imagen, video y audio) y decodificacion especulativa activada. El autor reporta una fidelidad alta frente al modelo BF16 original (KLD medio de 0,0069 en texto y 97,5 % de coincidencia en el token top-1) y mejoras de velocidad frente a llama.cpp Q8_0 en una RTX 5080, con hasta 323,9 tok/s generando con 4 tokens de borrador.
+La relevancia de esta ficha es operativa: las versiones oficiales de Basalt no ejecutan todavia Gemma 4 E4B, por lo que el autor mantiene un fork con la rama feature/gemma4-e4b_multimodal que es obligatoria para cargar el pack. El modelo base pertenece a la familia Gemma 4 en variante E4B "it" (instruida), con licencia Apache-2.0 y modelo base google/gemma-4-E4B-it.
 
-Su relevancia es practica: facilita desplegar un modelo multimodal de la familia Gemma 4 en un unico artefacto con cuantizacion FP8 y decodificacion especulativa, aunque el soporte oficial de Basalt para Gemma 4 E4B aun no existe y requiere compilar una rama especifica.
+No se dispone de datos sobre arquitectura interna, numero de parametros, longitud de contexto ni composicion del entrenamiento en la informacion proporcionada; la model card se centra en el proceso de cuantizacion, la comparativa de calidad frente al BF16 original y las cifras de velocidad frente a llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base google/gemma-4-E4B-it; el pack incluye torres de vision y audio y drafter MTP) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 (E4M3) en atencion, MLP y cabezal de salida; PLE con tabla BF16 y proyecciones FP8; token embedding BF16; torres de vision y audio BF16; drafter MTP en FP8 |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo base multimodal de Google; el pack incluye torres de vision y audio mas drafter MTP) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se han medido prompts de hasta 6.000 tokens, sin confirmar el limite) |
+| Tipos de cuantizacion | FP8 (E4M3) en atencion, MLP y output head; proyecciones PLE en FP8 con tabla en BF16; token embedding, torres de vision y audio en BF16; drafter MTP en FP8 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Basalt (fichero unico `Gemma-4-E4B-it-F8.basalt`, 11,86 GiB) |
+| Formato de pesos | Basalt (`Gemma-4-E4B-it-F8.basalt`, 11,86 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es google/gemma-4-E4B-it, de Google DeepMind, con pipeline any-to-any y capacidades multimodales de vision y audio. La informacion disponible no detalla la arquitectura interna del modelo base (tipo de transformer, numero de capas, dimensiones ni datos de entrenamiento, tokens vistos o tecnicas de alineacion como RLHF o DPO).
+No se detalla la arquitectura interna del modelo base en la informacion disponible. Lo que si documenta la ficha del pack es el esquema de cuantizacion y empaquetado: atencion, MLP y output head en FP8 E4M3; capa PLE con tabla en BF16 y proyecciones en FP8; token embedding, torre de vision y torre de audio en BF16; y decodificacion especulativa mediante el modelo asistente google/gemma-4-E4B-it-assistant de tipo MTP, tambien en FP8. Todo ello en un unico archivo Basalt.
 
-El pack Basalt aplica cuantizacion FP8 (E4M3) a atencion, MLP y cabezal de salida, mantiene el token embedding en BF16, usa tabla PLE en BF16 con proyecciones FP8 y conserva las torres de vision y audio en BF16. Incluye el drafter MTP google/gemma-4-E4B-it-assistant en FP8 para decodificacion especulativa dentro del mismo fichero. El autor no documenta el proceso de conversion ni los datos de calibracion empleados.
+El proceso de ajuste del pack se valida frente al modelo BF16 original en respuestas greedy propias: KLD media de 0,0069 y 97,5 % de coincidencia en el token top sobre 4.088 posiciones de texto; KLD entre 0,007 y 0,018 con 94,2 % en 5 imagenes y 120 posiciones; KLD 0,017 con 16/16 en 32 fotogramas de video y 16 posiciones; y KLD igual o inferior a 0,012 con 26/27 en 2 clips de audio y 27 posiciones. El changelog v0.1.1 indica la correccion de un byte corrupto en un peso del MLP de la capa 28.
 
 ## Capacidades
 
-- Generacion de texto con el modelo base Gemma 4 E4B-it.
-- Entrada multimodal any-to-any: imagen, video y audio (activado con `--vision dynamic`).
-- Decodificacion especulativa mediante el drafter MTP incluido en el pack.
-- Procesamiento de audio en WAV nativo; otros formatos y video requieren FFmpeg.
-- Capacidades de razonamiento, codigo y matematicas heredadas del modelo base (no detalladas en la informacion disponible).
-- Soporte de tool calling, agentes y multilingueismo: no disponible en la informacion proporcionada.
+- Generacion de texto en modo any-to-any con pipeline_tag any-to-any.
+- Comprension de imagen, video y audio: las torres de vision y audio estan incluidas en el pack y se activan con `--vision dynamic`.
+- Entrada de audio en formato WAV nativo; otros formatos y video requieren FFmpeg.
+- Decodificacion especulativa mediante drafter MTP incluido, con configuracion de 2 y 4 tokens de borrador.
+- Procesamiento de audio largo mediante fragmentacion automatica en bloques de 30 segundos.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, modo de razonamiento explicito ni el conjunto de idiomas soportados.
 
 ## Casos de uso
 
-- Transcripcion y analisis de audio en local: el pack acepta audio WAV directamente y procesa clips de hasta 30 segundos por fragmento, lo que permite transcribir o resumir grabaciones en una GPU de consumo sin depender de APIs externas.
-- Descripcion y analisis de imagenes en produccion: con `--vision dynamic` el modelo recibe imagenes y responde en texto; el tiempo hasta el primer token reportado en una RTX 5070 Ti es de 123 ms, adecuado para interfaces interactivas.
-- Analisis de video: el pack procesa frames de video (el autor evaluo 32 frames) y mantiene 16/16 coincidencias con el modelo BF16, util para resumen o etiquetado de clips cortos.
-- Servicio multimodal de baja latencia: la decodificacion especulativa con 2 o 4 tokens de borrador eleva la generacion a 294,7 y 323,9 tok/s en una RTX 5080, lo que permite atender peticiones interactivas con un solo modelo.
-- Prototipado de pipelines any-to-any: al integrar texto, vision, audio y drafter en un unico fichero de 11,86 GiB, simplifica el despliegue en entornos de investigacion donde se quiere evaluar el modelo completo sin gestionar varios artefactos.
-- Evaluacion comparativa de cuantizaciones: el pack sirve como referencia FP8 frente a BF16 y Q8_0 de llama.cpp para medir impacto en calidad (KLD 0,0069 en texto) y velocidad antes de decidir el formato de produccion.
+- Transcripcion y analisis de audio: el pack procesa entradas de audio WAV (y otros formatos via FFmpeg) y divide automaticamente grabaciones de mas de 30 segundos en bloques, lo que permite alimentar reuniones o notas de voz ejecutando VAD previo para descartar silencios.
+- Analisis de video: con `--vision dynamic` se pueden pasar fotogramas de video (la medicion usa 32 fotogramas) para tareas de comprension visual con un primer token en torno a 123 ms en una RTX 5070 Ti con PCIe 4.0 x4.
+- Asistentes multimodales autoalojados: al empaquetar texto, imagen, video y audio en un unico archivo de 11,86 GiB, el despliegue con `basalt serve` simplifica entornos donde no se quieren ensamblar multiples modelos.
+- Servicio de baja latencia con decodificacion especulativa: el uso del drafter MTP eleva el throughput de generacion de 154,7 tok/s sin borrador a 323,9 tok/s con 4 tokens de borrador en una RTX 5080, adecuado para chatbots interactivos.
+- Procesamiento de prompts largos: los tiempos de prompt medidos (57 ms para 2.000 tokens y 172 ms para 6.000 tokens) favorecen cargas de resumen o analisis de documentos extensos en un unico archivo.
+- Valoracion de calidad de cuantizacion en pipelines propios: los datos de KLD y coincidencia de token top permiten usar este pack como referencia para decidir si la perdida de FP8 es aceptable frente al BF16 original en una aplicacion concreta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor reporta metricas de fidelidad frente al modelo BF16 original y de velocidad frente a llama.cpp Q8_0:
+Calidad frente al BF16 original (respuestas greedy del propio modelo):
 
-| Metrica | Valor |
-|---|---|
-| KLD medio en texto (4.088 posiciones) | 0,0069 |
-| Coincidencia token top-1 en texto | 97,5 % |
-| KLD medio en imagenes (5 imagenes, 120 posiciones) | 0,007–0,018 |
-| Coincidencia token top-1 en imagenes | 94,2 % |
-| Coincidencia en video (32 frames, 16 posiciones) | 16/16 |
-| Coincidencia en audio (2 clips, 27 posiciones) | 26/27 |
-| KLD medio en audio | 0,012 o menos |
-| Referencia llama.cpp Q8_0 en el mismo texto | KLD 0,0018, 98,6 % |
+| Entrada | KLD media | Coincidencia token top |
+|---|---|---|
+| Texto (4.088 posiciones) | 0,0069 | 97,5 % |
+| Imagen (5 imagenes, 120 posiciones) | 0,007–0,018 | 94,2 % |
+| Video (32 fotogramas, 16 posiciones) | 0,017 | 16/16 |
+| Audio (2 clips, 27 posiciones) | <= 0,012 | 26/27 |
 
-Velocidad en texto, RTX 5080, una peticion, greedy:
+Como referencia, en el mismo texto llama.cpp Q8_0 obtiene 0,0018 y 98,6 % de coincidencia.
+
+Velocidad frente a llama.cpp (`8387d23`, Q8_0, mismo drafter), texto en RTX 5080, una peticion, greedy (formatos de peso distintos, por lo que no es una comparacion a calidad equivalente):
 
 | Metrica | Este pack | llama.cpp |
 |---|---|---|
@@ -70,51 +68,50 @@ Velocidad en texto, RTX 5080, una peticion, greedy:
 | Prompt de 2.000 tokens | 57 ms | 105 ms |
 | Prompt de 6.000 tokens | 172 ms | 299 ms |
 
-Tiempo hasta el primer token en RTX 5070 Ti (PCIe 4.0 x4):
+Tiempo al primer token en RTX 5070 Ti (PCIe 4.0 x4):
 
 | Entrada | Este pack | llama.cpp |
 |---|---|---|
 | Una imagen | 123 ms | 97 ms |
-| 17 s de habla | 180 ms | 96 ms |
+| 17 s de audio | 180 ms | 96 ms |
 
-El propio autor advierte que la comparacion con llama.cpp no es a igual calidad porque los formatos de pesos difieren, y que las muestras de imagen, video y audio son pequenas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero de pesos ocupa 11,86 GiB; con overhead de ejecucion y cache KV, se necesita una GPU con al menos 16 GB de VRAM para inferencia comoda, y mas si se procesan entradas multimodales largas.
-- GPU recomendadas: RTX 5080 y RTX 5070 Ti son las usadas por el autor en las mediciones; tarjetas con 16 GB o mas de VRAM (RTX 4080/4090, RTX 5080, A100, H100) son adecuadas.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB o superiores; no cabe en GPUs de 8 o 12 GB sin reducir precision o longitud de contexto.
-- Opciones de despliegue: motor Basalt con la rama `feature/gemma4-e4b_multimodal` (compilacion propia segun la guia del repositorio); las versiones oficiales de Basalt aun no soportan Gemma 4 E4B. El modelo base puede servirse con llama.cpp u otros motores, pero el pack FP8 depende de Basalt.
-- Latencia y throughput: 154,7 tok/s sin drafting y 323,9 tok/s con 4 tokens de borrador en RTX 5080; 57 ms para prompt de 2.000 tokens y 172 ms para 6.000 tokens; 123 ms hasta el primer token con una imagen en RTX 5070 Ti.
+- El archivo de pesos ocupa 11,86 GiB en FP8; el repositorio completo suma 25,5 GB.
+- Los datos publicados se han medido en una RTX 5080 y en una RTX 5070 Ti, ambas GPU consumer para escritorio, lo que indica que el pack cabe en consumer GPU con 16 GB o mas de VRAM; no se indica la holgura marginal.
+- No se documentan requisitos para GPU de datacenter (A100, H100 u otras).
+- Despliegue: exclusivamente mediante el fork de Basalt en la rama `feature/gemma4-e4b_multimodal` (`basalt serve Gemma-4-E4B-it-F8.basalt --vision dynamic`). Las versiones oficiales de Basalt no ejecutan Gemma 4 E4B todavia.
+- La entrada de video y de audio distinto de WAV requiere FFmpeg instalado.
+- Latencia y throughput medidos: 323,9 tok/s de generacion con 4 tokens de borrador, 57 ms para un prompt de 2.000 tokens y 172 ms para 6.000 tokens (RTX 5080); 123 ms para primer token con una imagen y 180 ms con 17 s de audio (RTX 5070 Ti, PCIe 4.0 x4).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-4-E4B-it-Basalt | No disponible | No disponible | Basalt FP8 (11,86 GiB) | Apache-2.0 | Hugging Face, requiere Basalt con rama especifica |
-| google/gemma-4-E4B-it (BF16) | No disponible | No disponible | safetensors | Apache-2.0 | Hugging Face, modelo oficial |
-| google/gemma-4-E4B-it-assistant | No disponible | No disponible | safetensors | Apache-2.0 | Hugging Face, drafter MTP oficial |
-| Version Q8_0 en llama.cpp | No disponible | No disponible | GGUF | Apache-2.0 (modelo base) | llama.cpp |
-
-Los datos de parametros y contexto de los modelos comparables no estan disponibles en la informacion proporcionada. La diferencia clave del pack Basalt es el formato FP8 con torres multimodales y drafter integrados en un unico fichero, frente al BF16 oficial o al Q8_0 de llama.cpp.
+| Modelo | Parametros | Formato | Licencia | Notas |
+|---|---|---|---|---|
+| Gemma-4-E4B-it (BF16, base) | no disponible | safetensors/BF16 (no especificado) | Apache-2.0 | Referencia de calidad original; el pack mantiene 97,5 % de coincidencia en token top sobre texto |
+| Gemma-4-E4B-it en llama.cpp Q8_0 (con mismo drafter) | no disponible | GGUF Q8_0 | Apache-2.0 | Mejor calidad en texto (KLD 0,0018 y 98,6 %) pero menor throughput (262,0 tok/s con 4 tokens de borrador) |
+| Gemma-4-E4B-it-Basalt (este pack) | no disponible | Basalt FP8 | Apache-2.0 | Mayor velocidad en generacion y prompt; ligeramente peor KLD en texto |
 
 ## Limitaciones y advertencias
 
-- El audio de mas de 30 segundos se divide en fragmentos de 30 segundos, lo que puede perder contexto entre fragmentos.
-- El audio silencioso puede describirse como habla; el autor recomienda aplicar VAD (voice activity detection) antes de enviar solo los segmentos con voz.
-- Las mediciones de calidad en imagen, video y audio se basan en muestras muy pequenas (5 imagenes, 32 frames, 2 clips), por lo que no son concluyentes.
-- La comparacion de velocidad con llama.cpp no es a igual calidad porque los formatos de pesos difieren.
-- Las versiones oficiales de Basalt no ejecutan Gemma 4 E4B; hay que compilar la rama `feature/gemma4-e4b_multimodal`, lo que anade friccion de despliegue y mantenimiento.
-- Video y audio en formatos distintos de WAV requieren FFmpeg instalado.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni restricciones adicionales del modelo base en la documentacion proporcionada.
-- La licencia Apache-2.0 del pack remite al enlace de licencia de Gemma 4 de Google; conviene revisar los terminos de uso del modelo base antes de un despliegue comercial.
+- Las muestras multimodales evaluadas son muy pequenas (5 imagenes, 120 posiciones; 32 fotogramas, 16 posiciones; 2 clips de audio, 27 posiciones), por lo que las cifras de calidad en imagen, video y audio no son estadisticamente robustas.
+- En texto, el pack es menos fiel al BF16 que llama.cpp Q8_0 (KLD 0,0069 frente a 0,0018); los resultados de velocidad frente a llama.cpp no son comparaciones a igual calidad porque los formatos de peso difieren.
+- Audio de mas de 30 segundos se divide en bloques de 30 segundos, lo que puede perder contexto en conversaciones o grabaciones largas.
+- El audio silencioso puede describirse erroneamente como habla; el modelo original tiene el mismo comportamiento y el autor recomienda ejecutar deteccion de actividad de voz (VAD) previa.
+- Requiere compilar un fork no oficial de Basalt: las versiones oficiales no soportan Gemma 4 E4B, lo que implica dependencia de una rama mantenida por un particular.
+- El changelog refleja un error de corrupcion corregido en la v0.1.1 (un byte en un peso MLP de la capa 28); conviene verificar la version del archivo antes de desplegar.
+- No se dispone de informacion sobre sesgos, idiomas soportados, longitud de contexto maxima ni capacidades de tool calling del modelo base en la informacion proporcionada.
+- Al ser una cuantizacion FP8 (E4M3), se espera degradacion en tareas de precision numerica, aunque no cuantificada en benchmarks estandar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TraceofLight/Gemma-4-E4B-it-Basalt
+- Repositorio en Hugging Face: https://huggingface.co/TraceofLight/Gemma-4-E4B-it-Basalt
+- README en coreano: ./README.ko.md (referenciado en el repositorio)
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
 - Drafter MTP: https://huggingface.co/google/gemma-4-E4B-it-assistant
-- Repositorio Basalt: https://github.com/jesdga95/basalt
-- Rama del fork: https://github.com/TraceofLight/basalt/tree/feature/gemma4-e4b_multimodal
-- Guia de compilacion: https://github.com/TraceofLight/basalt/blob/feature/gemma4-e4b_multimodal/docs/building.md
+- Proyecto Basalt original: https://github.com/jesdga95/basalt
+- Fork con soporte Gemma 4 E4B: https://github.com/TraceofLight/basalt/tree/feature/gemma4-e4b_multimodal
+- Guia de compilacion de la rama: https://github.com/TraceofLight/basalt/blob/feature/gemma4-e4b_multimodal/docs/building.md
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

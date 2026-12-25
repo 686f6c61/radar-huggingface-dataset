@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mehmetabak/meddroid-v9-second-opinion-gguf",
+  "slug": "mehmetabak-meddroid-v9-second-opinion-gguf",
+  "author": "mehmetabak",
+  "url": "https://huggingface.co/mehmetabak/meddroid-v9-second-opinion-gguf",
+  "created_at": "2026-12-25T16:28:25.000Z",
+  "updated_at": "2026-12-25T18:26:20.000Z",
+  "license": "health-ai-developer-foundations",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "medical",
+    "medgemma",
+    "meddroid",
+    "second-opinion",
+    "en",
+    "base_model:CryptoGod97/meddroid-v9",
+    "base_model:quantized:CryptoGod97/meddroid-v9",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3880263168,
+  "parameters_human": "3.88B",
+  "storage_bytes": 2489902656,
+  "storage_human": "2.5 GB",
+  "context_length": 131072,
+  "base_model": "CryptoGod97/meddroid-v9, google/medgemma-4b-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

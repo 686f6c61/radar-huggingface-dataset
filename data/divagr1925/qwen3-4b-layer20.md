@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Layer 20 es un adaptador ligero sobre Qwen3-4B que convierte el modelo base en un sistema híbrido de decisión y generación. Desarrollado por Divyansh Agrawal (usuario divagr1925), añade una cabeza de salida temprana en la capa 20 del transformer y un adaptador LoRA conmutable que se activa únicamente cuando la decisión requiere razonamiento adicional. El resultado es un único artefacto de 85 MB adicionales sobre un modelo de 8 GB que puede elegir entre opciones sin generar texto, razonar brevemente antes de elegir, o comportarse como el Qwen3-4B original sin modificar sus pesos.
+Layer 20 es un adaptador experimental publicado por divagr1925 sobre el modelo base Qwen3-4B. Su propuesta es convertir el LLM en un modelo híbrido que actúa a la vez como generador de texto y como clasificador de decisiones, mediante una "puerta" (gate) de salida temprana situada en la capa 20 de la red. Un cabezal de 28 millones de parámetros lee los estados ocultos de esa capa y decide si la petición es una decisión con una opción claramente ganadora, una decisión con opciones reñidas o una petición de texto normal.
 
-La propuesta resuelve un problema práctico en agentes y sistemas de enrutamiento: cuando el software debe seleccionar una opción entre varias, un LLM convencional gasta tokens generando texto innecesario. Layer 20 permite salidas tempranas en la capa 20 (de las 36 totales del modelo base), evitando ejecutar las 16 capas restantes en decisiones claras. Es relevante porque demuestra una técnica de early-exit aplicada a un modelo de 4B parámetros con licencia Apache-2.0, desplegable en GPU de consumo.
+La motivación es evitar cargar dos modelos distintos (un clasificador y un LLM) para aplicaciones que deciden y además conversan. El adaptador pesa unos 85 MB y comparte las capas congeladas de Qwen3-4B, de modo que existe un único punto de servicio. Cada ruta del gate tiene un comportamiento distinto: salida inmediata en la capa 20 para decisiones fáciles, razonamiento breve con etiquetas think y capas 21-36 activas para decisiones dudosas, y comportamiento idéntico a Qwen3-4B para el resto de peticiones.
+
+El propio autor lo describe como una prueba de arquitectura, no como un modelo optimizado para decisiones: para llevarlo a producción haría falta un post-entrenamiento específico orientado a tareas de decisión. El tamaño del repositorio es de 0,2 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-4B) con cabeza de salida temprana en capa 20 y adaptador LoRA conmutable |
-| Parametros totales | 4B (modelo base congelado) + 85 MB de adaptador y modulo de salida |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen3-4B; no especificada en la informacion proporcionada) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (pesos del modelo); MIT (codigo) |
-| Formato de pesos | Safetensors (libreria transformers; repo de 0.2 GB) |
+| Arquitectura | Qwen3-4B (transformer) + cabezal de decision de 28M parametros en la capa 20 y LoRA en capas 21-36; salida temprana por puerta |
+| Parametros totales | Modelo base Qwen3-4B + adaptador de unos 85 MB (el censo exacto de parametros del adaptador no esta disponible) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el demo de decision admite prompts de hasta 256 tokens por defecto, ampliable con `--max-state-len` |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Pesos de transformers; repositorio de 0,2 GB con adaptador LoRA y cabezal de decision sobre Qwen/Qwen3-4B |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B, un transformer decoder-only de 36 capas y 4.000 millones de parametros. Sobre ese modelo congelado se añaden dos componentes: una cabeza de decisión en la capa 20 que lee el estado oculto en ese punto y produce una eleccion entre las opciones proporcionadas, y un adaptador LoRA conmutable situado por encima que se activa cuando la decision es ajustada y requiere un breve razonamiento antes de elegir. Si la peticion no incluye opciones, el adaptador se desactiva y el modelo responde como el Qwen3-4B original con los pesos intactos.
+Layer 20 mantiene congelados los pesos de Qwen3-4B y añade dos piezas: un cabezal de 28 millones de parámetros que lee los estados ocultos de la capa 20 y una LoRA que solo se activa en las capas 21 a 36. Una petición de decisión llega como prompt más lista de opciones. Ambas se procesan en una única pasada por las primeras 20 capas con una máscara de atención especial: cada opción ve el prompt y a sí misma, pero no a las demás, y todas arrancan en la misma posición, por lo que el orden de la lista no altera las puntuaciones. Cada opción se formula como pregunta ("Proposed option: ... Is this the best option for the state above?").
 
-El entrenamiento se realizo sobre DecisionBench v4, un conjunto de 1.071 casos que, segun el autor, no se utilizo durante el entrenamiento. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica principal es el mecanismo de salida temprana en capa 20: en decisiones claras, las 16 capas restantes nunca se ejecutan, reduciendo el coste computacional.
+En la capa 20, el cabezal agrupa (pooling) el prompt en un vector y cada opción en otro, aplica un pequeño bloque de atención para comparar las opciones entre sí y produce una probabilidad por opción. Un clasificador independiente usa el vector del prompt y la presencia o ausencia de opciones para determinar si la petición es o no una decisión. Según la salida del gate se elige una de tres rutas: salida inmediata si hay una opción con ventaja clara, ruta "think" con capas 21-36 y LoRA activa si las dos primeras opciones están a menos de 0,3 de probabilidad (aproximadamente el 20 % de los casos de DecisionBench), y ruta "LLM" con la LoRA desactivada para el resto, con logits idénticos bit a bit a Qwen3-4B según las comprobaciones del autor.
+
+Existe además un mecanismo de continuación (`src/handoff.py`) que reutiliza el cálculo de las capas 1-20 hecho durante el gate cuando se elige la ruta "think": conserva la caché de atención y los estados ocultos de la capa 20 y reenvía solo las opciones y las capas 21-36. Según el autor, reutiliza el 84 % de los tokens del prompt en las capas inferiores. No se detalla en la información disponible el volumen de datos de entrenamiento del cabezal ni del LoRA, ni si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional como Qwen3-4B cuando no se proporcionan opciones.
-- Seleccion de una opcion entre una lista mediante salida temprana en la capa 20, sin generar tokens de texto.
-- Modo "think" con razonamiento breve antes de elegir cuando la decision es ajustada, activando el adaptador LoRA.
-- Conmutacion automatica entre los tres modos (snap, think, talk) segun la peticion.
-- Compatibilidad con endpoints de transformers (tag endpoints_compatible).
-- Capacidades heredadas de Qwen3-4B: generacion de texto, razonamiento, codigo y matematicas (no detalladas especificamente en la informacion proporcionada).
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional heredada de Qwen3-4B en la ruta "LLM".
+- Clasificación de decisiones: selección de la mejor opción entre una lista de hasta 16 opciones según el autor (el demo acepta hasta 8).
+- Salida temprana en la capa 20 para decisiones con un margen de probabilidad amplio, sin ejecutar las capas 21-36.
+- Modo "think" breve con etiquetas think cuando las dos primeras opciones están reñidas.
+- Margen configurable (`--min-margin`) para ajustar la proporción de peticiones que piensan frente a las que salen antes.
+- Continuación desde la capa 20 para reutilizar el cálculo de las capas inferiores en prompts largos.
+- Razonamiento sobre opciones mediante la relectura de la lista como conjunto tras el gate.
+- Compatibilidad con el pipeline `text-generation` de transformers.
+- Soporte de tool calling, agentes, visión, audio y capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo recibe el texto del ticket y una lista de categorias o acciones posibles, y elige una en la capa 20 sin generar texto, reduciendo latencia y coste en comparacion con un LLM que debe escribir la respuesta completa.
-- Agentes que seleccionan su siguiente paso: en un bucle de agente, Layer 20 puede elegir entre acciones disponibles (consultar herramienta, responder, escalar) de forma rapida, reservando el modo "think" para decisiones ambiguas.
-- Clasificacion de intenciones en asistentes conversacionales: dado un mensaje del usuario y un conjunto de intenciones predefinidas, el modelo selecciona la correcta con salida temprana, y si no hay opciones claras, responde conversacionalmente como Qwen3-4B.
-- Sistemas de triaje en atencion al cliente: el modelo decide entre "reembolsar", "escalar" o "cerrar" sin generar texto, con la opcion de activar razonamiento breve cuando el caso es dudoso.
-- Evaluacion comparativa de opciones: cuando se pide al modelo que compare alternativas sin elegir, el modo conversacional se activa y responde como Qwen3-4B (aunque el autor advierte que puede confundir una peticion de comparacion con una de eleccion).
-- Despliegue en GPU de consumo para decisiones de bajo coste: con aproximadamente 12 GB de VRAM, el modelo puede ejecutarse en una RTX 4090 o similar, sirviendo tanto decisiones rapidas como conversacion general en un unico artefacto.
-- Prototipado de sistemas híbridos de decision y generacion: util para investigadores que quieran evaluar tecnicas de early-exit sin entrenar un modelo desde cero, ya que los pesos base permanecen congelados.
+- Enrutado de tickets de soporte: ante un ticket y una lista de acciones posibles (reembolsar, escalar, cerrar), la ruta "Exit" devuelve la acción en una sola pasada por 20 capas, sin generar texto, lo que reduce el coste frente a pedir al LLM que razone la respuesta.
+- Validación de políticas internas: con una regla de gastos y varias opciones de aprobación, la ruta "Think" produce un bloque think breve y una justificación cuando la elección no es obvia, útil para auditoría.
+- Clasificación de registros JSON en procesos de software: las 1.071 decisiones de DecisionBench v4 sobre registros JSON de tareas reales de software muestran el caso de uso objetivo del autor.
+- Chatbots híbridos: el mismo modelo atiende consultas conversacionales normales (ruta "LLM", idéntica a Qwen3-4B) y decisiones estructuradas, simplificando el despliegue a un único endpoint.
+- Ahorro en prompts largos: con el módulo de continuación, peticiones de 1.600 a 3.200 tokens reducen el tiempo hasta iniciar el razonamiento de 113 ms a 80 ms en una L40S según el autor.
+- Prototipado de investigación sobre salida temprana: el código y el gate son abiertos y permiten experimentar con la posición de la capa de corte y el margen, adecuado para estudiar inferencia adaptativa.
+- Filtrado previo en pipelines de agentes: decidir si una petición requiere acción sobre herramientas o es conversación genérica antes de invocar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-Medidos en una NVIDIA L40S con DecisionBench v4 (1.071 casos, 268 usados para medir velocidad en PyTorch plano, una peticion a la vez):
+El autor menciona DecisionBench v4 (1.071 decisiones sobre registros JSON de tareas reales de software) como conjunto de evaluación, pero la información proporcionada no incluye puntuaciones de precisión sobre él. Los únicos datos cuantitativos publicados son de latencia del mecanismo de continuación en una NVIDIA L40S:
 
-| Modelo / modo | Precision | Decisiones por segundo | Tokens escritos |
-|---|---|---|---|
-| Layer 20, snap | 74,9% | 27,2 | 0 |
-| Qwen3-4B, sin thinking | 75,4% | 16,8 | 1 |
-| Layer 20, think | 81,6% | No disponible | 84 |
-| Qwen3-4B, full thinking | 84,7% | No disponible | 565 |
+| Longitud de prompt | Empezar de cero | Continuar desde capa 20 |
+|---|---|---|
+| Menos de 800 tokens | 50 ms | 53 ms |
+| 800-1.600 tokens | 62 ms | 55 ms |
+| 1.600-3.200 tokens | 113 ms | 80 ms |
 
-El autor indica que Layer 20 es una forma mas rapida de usar Qwen, no un Qwen mas inteligente: cuando la precision es critica, el modo full thinking del modelo base sigue disponible.
+Para el resto de benchmarks (MMLU, HumanEval, GSM8K y similares) no se han publicado resultados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 12 GB para el despliegue completo (modelo base de 8 GB mas adaptador de 85 MB y overhead de inferencia).
-- GPU recomendadas: NVIDIA L40S (usada para los benchmarks), RTX 4090 u otras GPU con 12 GB o mas de VRAM.
-- Cabe en GPU de consumo: si, en RTX 4090 y modelos con al menos 12 GB de VRAM.
-- Opciones de despliegue: transformers (libreria principal), con scripts de demo en el repositorio GitHub (scripts/demo.py con --cuda-graphs). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 27,2 decisiones por segundo en modo snap y 16,8 en Qwen3-4B sin thinking, medidos en L40S con PyTorch plano y una peticion a la vez.
+- Es necesaria una GPU NVIDIA según el quickstart del autor.
+- Descarga inicial de Qwen3-4B de aproximadamente 8 GB, además del adaptador (0,2 GB de repositorio).
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño del modelo base, el umbral habitual se sitúa en torno a 8-10 GB en precisión nativa, pero el autor no publica cifras.
+- GPU recomendadas: el autor usa una NVIDIA L40S como referencia para las mediciones de latencia. No se indican otras.
+- Compatibilidad con GPUs de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: transformers vía el repositorio de GitHub (scripts/demo.py con `--cuda-graphs`); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: los únicos datos son los tiempos hasta el inicio del razonamiento en la L40S y los márgenes del gate descritos arriba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Modo de decision | Precision (DecisionBench v4) | Licencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|
-| Layer 20 (snap) | 4B + 85 MB | Salida temprana en capa 20, 0 tokens | 74,9% | Apache-2.0 |
-| Layer 20 (think) | 4B + 85 MB | Adaptador LoRA, 84 tokens | 81,6% | Apache-2.0 |
-| Qwen3-4B sin thinking | 4B | Generacion completa, 1 token | 75,4% | Apache-2.0 |
-| Qwen3-4B full thinking | 4B | Generacion completa, 565 tokens | 84,7% | Apache-2.0 |
+| divagr1925/Qwen3-4B-Layer20 | Qwen3-4B + adaptador de ~85 MB | no disponible | Salida temprana con gate en la capa 20 | Apache 2.0 |
+| Qwen/Qwen3-4B (base) | 4B | no disponible en la informacion proporcionada | LLM denso estándar | Apache 2.0 |
 
-No se dispone de datos de comparacion con otros modelos de early-exit o de decision en la informacion proporcionada.
+No hay en la información proporcionada comparativas con otros modelos de salida temprana ni con clasificadores de decisión, por lo que no se dispone de una tabla comparativa más amplia.
 
 ## Limitaciones y advertencias
 
-- El autor advierte que el modelo puede confundir una peticion corta de comparacion ("no elijas, solo compara") con una eleccion; recomienda omitir las opciones cuando se quiera conversar.
-- Layer 20 no es mas preciso que Qwen3-4B en modo full thinking (81,6% frente a 84,7%); es una optimizacion de velocidad, no de calidad.
-- Los benchmarks se midieron en 268 de los 1.071 casos de DecisionBench v4, con una peticion a la vez en PyTorch plano; el rendimiento en produccion con batching puede diferir.
-- No se especifican sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma en la informacion proporcionada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un proyecto reciente (creado en diciembre de 2026) sin validacion comunitaria extensa.
-- La licencia Apache-2.0 permite uso comercial de los pesos, y el codigo es MIT; el modelo base Qwen3-4B mantiene su propia licencia Apache-2.0.
-- El despliegue requiere aproximadamente 12 GB de VRAM, lo que excluye GPU de consumo con menos memoria.
+- El autor lo declara una prueba de arquitectura: no está optimizado como modelo de decisión y requeriría post-entrenamiento específico para producción.
+- Margen del gate de 0,3: alrededor del 20 % de los casos de DecisionBench entran en la ruta "think", lo que limita el ahorro real en esas consultas.
+- La ruta "think" relee las opciones como lista conjunta; el demo no usa todavía el módulo de continuación y empieza de cero, lo que anula el beneficio en prompts cortos (incluso 53 ms frente a 50 ms por debajo de 800 tokens).
+- El demo limita a 8 opciones y 256 tokens de prompt por defecto; el modelo se diseñó para 16 opciones como máximo según el autor.
+- No se han documentado sesgos, idiomas soportados ni calidad multilingüe.
+- Riesgo de alucinación: no evaluado en la información disponible; la salida temprana devuelve una opción sin texto explicativo, lo que puede ocultar incertidumbre del modelo.
+- Dependencia de la GPU NVIDIA en el código de demo y ausencia de soporte documentado para motores de despliegue estándar (vLLM, llama.cpp, Ollama).
+- Licencia Apache 2.0: permite uso comercial, con la obligación de conservar avisos de licencia y atribución; el modelo base Qwen3-4B tiene la misma licencia según los metadatos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/divagr1925/Qwen3-4B-Layer20
 - ModelScope: https://www.modelscope.ai/models/Spartan1925/Qwen3-4B-Layer20
-- GitHub (Qwenputer): https://github.com/divagr18/qwenputer
-- GitHub (Layer 20): https://github.com/divagr18/layer-20
+- Repositorio GitHub: https://github.com/divagr18/layer-20
+- Módulo de continuación: https://github.com/divagr18/layer-20/blob/main/src/handoff.py
 - DecisionBench: https://github.com/atlanai/decision-bench
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- ORCID del autor: https://orcid.org/0009-0003-0739-2473

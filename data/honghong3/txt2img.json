@@ -1,0 +1,45 @@
+{
+  "schema": 2,
+  "id": "honghong3/TXT2IMG",
+  "slug": "honghong3-txt2img",
+  "author": "honghong3",
+  "url": "https://huggingface.co/honghong3/TXT2IMG",
+  "created_at": "2026-11-20T02:27:34.000Z",
+  "updated_at": "2026-12-25T14:37:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "text-to-image",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 79173617651,
+  "storage_human": "79.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

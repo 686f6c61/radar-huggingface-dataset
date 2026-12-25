@@ -2,115 +2,117 @@
 
 ## Resumen
 
-Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF es una version compactada y cuantizada del modelo multimodal google/gemma-4-26B-A4B-it, publicada por tenet-lab en formato GGUF. El autor aplica una tecnica de poda de expertos en arquitecturas Mixture-of-Experts (REAP) que reduce el modelo de 25,81B a 15,81B parametros totales (un -38,74%), pasando de 128 a 72 expertos enrutados en las 30 capas, combinada con destilacion forward-KL desde el modelo profesor y una cuantizacion calibrada por tareas denominada CKA-GGUF.
+Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF es una distribución cuantizada en formato GGUF de un modelo derivado de `google/gemma-4-26B-A4B-it`, publicada por `tenet-lab` (usuario `mrAndreyIsachenko`). El autor aplica una compactación MoE mediante poda de expertos con calibración de activaciones (REAP, de 128 a 72 expertos enrutados en las 30 capas) y destilación forward-KL de top-64 profesores, reduciendo el total de parámetros de 25,81B a 15,81B (-38,74 %) manteniendo una configuración de 4B por token activo (A4B / top-8). El resultado son ficheros de 9,66 GiB (Q4_K_M) y 7,37 GiB (IQ3_M) pensados para GPUs de 12–16 GB y Macs de Apple Silicon con 16 GB.
 
-El modelo conserva la naturaleza MoE con unos 4B parametros activos por token (top-8) y mantiene el proyector de vision multimodal sin modificar (mmproj-model-f16.gguf). Su objetivo es ofrecer una alternativa bajo licencia Apache-2.0 que quepa en GPUs de 12-16 GB o Macs con Apple Silicon de 16 GB, sin necesidad de offload por PCIe, orientada a casos de uso de codigo, AppSec, DevSecOps y despliegue en entornos con requisitos de gobernanza en EE. UU. y la UE.
+La relevancia para desarrolladores es doble: por un lado, ofrece un modelo multimodal (pipeline `image-text-to-text`, con proyector de visión `mmproj-model-f16.gguf`) ejecutable en hardware de consumo sin offload por PCIe; por otro, apunta a usos de ciberseguridad y DevSecOps (tags `appsec`, `devsecops`, `low-overrefusal`, `false-refusal-calibration`) y a una licencia Apache-2.0 compatible con gobernanza empresarial en EE. UU. y la UE. El autor declara 95,83 % y 96,67 % de macro media en GSM8K y HumanEval según cuantización.
 
-La relevancia actual radica en que demuestra que la poda agresiva de expertos en un MoE multimodal puede mantener un rendimiento competitivo en tareas de razonamiento matematico y generacion de codigo (95,00% en GSM8K y 96,67% en HumanEval con Q4_K_M, segun datos del autor) mientras reduce sustancialmente los requisitos de memoria para inferencia local.
+Conviene tener presente que se trata de una compresión no oficial de un modelo base, con benchmarks solo en dos tareas y sin verificación independiente por parte de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal con poda de expertos REAP |
-| Parametros totales | 15.236.790.926 (~15,24B); el autor reporta 15,81B tras compactacion desde 25,81B |
-| Parametros activos | ~4B (top-8 expertos activos por token, denominacion A4B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | CKA-Q4_K_M (9,66 GiB), CKA-IQ3_M (7,37 GiB); proyectores y routers en F32/Q8_0 |
-| Idiomas soportados | Ingles (segun metadatos de la model card) |
+| Arquitectura | Transformer Mixture-of-Experts (Gemma-4) con compactación REAP: 128 a 72 expertos enrutados en 30 capas; activación de 4B por token (top-8); proyector de visión multimodal |
+| Parametros totales | 15,81B tras compactación (25,81B en el modelo base); metadatos del Hub: 15.236.790.926 |
+| Parametros activos | 4B (A4B, top-8) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: CKA-Q4_K_M (9,66 GiB), CKA-IQ3_M (7,37 GiB); routers en F32, proyecciones densas GeGLU fijadas a Q8_0; proyector de visión F16 (1,11 GiB) |
+| Idiomas soportados | Inglés (`en` en la model card; campo de idiomas del Hub no disponible) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio) |
+| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-26B-A4B-it, un transformer MoE multimodal con 30 capas y 128 expertos enrutados por capa. La intervencion de tenet-lab consiste en una compactacion REAP (Router-based Expert Activation Pruning) calibrada por activaciones y sin padding, que reduce el numero de expertos enrutados de 128 a 72 en todas las capas, lo que rebaja el total de parametros de 25,81B a 15,81B. Adicionalmente se aplica destilacion forward-KL pura desde el modelo profesor (top-64) para recuperar capacidad tras la poda, y una cuantizacion CKA-GGUF ajustada a las tareas objetivo.
+El modelo parte de `google/gemma-4-26B-A4B-it`, un MoE multimodal con 26B de parámetros totales y 4B activos por token. El proceso de Tenet consiste en una poda de expertos guiada por perfiles de activación REAP (identificador `K=72`, con `reap_activation_profile.json` incluido en el repositorio) junto con una destilación forward-KL de top-64 usando el modelo original como profesor, más una cuantización "CKA-GGUF" con matriz de importancia (`imatrix.dat`). Se conservan los 30 routers de capa en F32 y se fija el MLP denso GeGLU a Q8_0 para evitar degradaciones de precisión en las partes más sensibles.
 
-Los detalles tecnicos de la cuantizacion incluyen mantener los 30 routers de capa (router.proj, per_expert_scale, ffn_gate_inp) en F32 y fijar las proyecciones densas paralelas GeGLU (blk.*.ffn_gate, ffn_up, ffn_down) en Q8_0, lo que preserva la precision del enrutamiento y de las capas densas mientras se comprime el resto. El proyector de vision multimodal se distribuye aparte en F16 (mmproj-model-f16.gguf, 1,11 GiB) sin modificar respecto al modelo base. Se incluyen artefactos de reproducibilidad: imatrix.dat, compact_report.json y reap_activation_profile.json.
+No se detallan en la información disponible la composición del dataset de destilación, el número de tokens de entrenamiento, ni si hubo etapas de RLHF o DPO adicionales. La model card describe un ajuste "terse-unslop" con calibración de falsos rechazos (`false-refusal-calibration`), orientado a reducir negativas injustificadas y a producir salidas concisas, además de una configuración de razonamiento desactivada (`--reasoning off`) para los benchmarks declarados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento matematico y resolucion de problemas (GSM8K).
-- Generacion de codigo (HumanEval) y tareas de programacion.
-- Capacidades multimodales de vision: pipeline image-text-to-text con proyector mmproj separado.
-- Orientado a AppSec y DevSecOps segun los tags del autor.
-- Ajuste de calibracion de rechazos ("low-overrefusal", "false-refusal-calibration") y modo "terse-unslop" para respuestas concisas.
-- Compatible con tool calling y function calling a traves de los runtimes GGUF (llama.cpp, Ollama), aunque no se detalla soporte nativo en la informacion disponible.
-- Modo de razonamiento desactivable (--reasoning off en llama.cpp) para respuestas directas.
-- Capacidades de agente y razonamiento multi-paso: no disponible de forma explicita en la informacion proporcionada.
+- Generación de texto conversacional en inglés, con modo "terse" de respuestas concisas.
+- Comprensión multimodal de imagen y texto (`image-text-to-text`), mediante el proyector de visión `mmproj-model-f16.gguf`.
+- Razonamiento matemático y resolución de problemas de aritmética con enunciado (GSM8K).
+- Generación de código (HumanEval pass@1 declarado).
+- Enfoque declarado en seguridad de aplicaciones y DevSecOps: auditoría de código, análisis de configuración y flujos AppSec.
+- Menor tasa de rechazo injustificado según el autor ("low-overrefusal"), útil en tareas legítimas de seguridad ofensiva/defensiva.
+- No se documenta en la información disponible soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta explícitamente modo thinking; en los benchmarks se ejecuta con razonamiento desactivado y escribe "etiquetas think" cuando procede.
 
 ## Casos de uso
 
-- Asistencia de programacion en local: el modelo puede generar y completar codigo en entornos de desarrollo sin conexion, aprovechando su rendimiento en HumanEval (96,67% pass@1 con Q4_K_M) y su huella de 9,66 GiB que cabe en GPUs de 12-16 GB.
-- Revision de seguridad de codigo (AppSec): con orientacion a DevSecOps y baja tasa de rechazos, puede integrarse en pipelines de revision estatica para analizar parches y sugerir correcciones en entornos air-gapped.
-- Despliegue en estaciones de trabajo con Apple Silicon: la variante IQ3_M (7,37 GiB) permite ejecutar el modelo en Macs de 16 GB de memoria unificada mediante llama.cpp u Ollama, sin offload por PCIe.
-- Analisis de imagenes y documentos con texto: gracias al proyector de vision F16, puede procesar capturas, diagramas o documentacion escaneada junto con instrucciones textuales en flujos de extraccion de informacion.
-- Automatizacion de tareas de razonamiento matematico y calculo: su 95,00% en GSM8K lo hace adecuado para asistentes que resuelven problemas aritmeticos y verificaciones numericas en entornos con requisitos de gobernanza Apache-2.0.
-- Chat de soporte tecnico en ingles con respuestas concisas: el ajuste "terse-unslop" y la calibracion de rechazos reducen respuestas evasivas, util en atencion al cliente automatizada o asistentes internos.
-- Evaluacion y benchmarking de modelos comprimidos: los artefactos de reproducibilidad (imatrix, perfiles de activacion REAP) permiten a investigadores reproducir y comparar el efecto de la poda de expertos.
+- Auditoría de código en local para AppSec: el modelo cabe en 12–16 GB de VRAM con Q4_K_M (9,66 GiB) y permite revisar repositorios sin enviar código a la nube, lo que encaja con el tagging `appsec`/`devsecops` del autor.
+- Triaje de hallazgos de seguridad en pipelines CI/CD: con salida concisa ("terse") y baja tasa de falsos rechazos, puede clasificar alertas de SAST y proponer parches sin bloquear análisis legítimos.
+- Asistente de programación en estaciones de trabajo con GPU única: HumanEval pass@1 declarado del 96,67 % en CKA-Q4_K_M y 96,67 % en IQ3_M lo sitúan como opción local para autocompletado y refactorización en un entorno con 12–16 GB.
+- Razónamiento matemático para desarrolladores: GSM8K 95 % 0-shot en Q4_K_M con solo 4B activos permite usar el modelo para problemas aritméticos de negocio sin depender de una API externa.
+- Análisis de capturas y diagramas de red: gracias al proyector de visión multimodal (`mmproj-model-f16.gguf`, 1,11 GiB), puede describir capturas de errores, diagramas de arquitectura o pantallas de consola, algo útil en soporte técnico de seguridad.
+- Cumplimiento y gobernanza Apache-2.0: para empresas en EE. UU. y la UE que necesitan un modelo con licencia permisiva y despliegue on-premise, esta compresión hereda la licencia Apache-2.0 del modelo base y evita restricciones de uso comercial.
+- Despliegue en Mac de 16 GB Apple Silicon: la cuantización IQ3_M (7,37 GiB) permite trabajo interactivo en portátiles con memoria unificada, sin necesidad de offload a disco.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente), medidos con llama.cpp CUDA, temp=0 y --reasoning off:
+Datos declarados por el autor en el model-index y en la model card (llama.cpp CUDA, `temp=0`, `--reasoning off`):
 
-| Metrica | CKA-Q4_K_M | CKA-IQ3_M |
-|---|---|---|
-| GSM8K (0-shot, accuracy) | 95,00% | 96,67% |
-| HumanEval (pass@1) | 96,67% | 96,67% |
-| Macro Avg | 95,83% | 96,67% |
-| Tamano en disco / VRAM estatica | 9,66 GiB | 7,37 GiB |
-| Throughput (H200, 1 slot) | 50,5 tok/s | 47,4 tok/s |
+| Cuantizacion | Tamano en disco | GSM8K (0-shot) | HumanEval (pass@1) | Macro media | Throughput (H200, 1 slot) |
+|---|---|---|---|---|---|
+| CKA-Q4_K_M | 9,66 GiB | 95,00 % | 96,67 % | 95,83 % | 50,5 tok/s |
+| CKA-IQ3_M | 7,37 GiB | 96,67 % | 96,67 % | 96,67 % | 47,4 tok/s |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, MMMU u otros) en la informacion disponible.
+En el model-index del Hub solo aparecen las métricas de la cuantización CKA-Q4_K_M (95 en GSM8K y 96,67 en HumanEval). El resto de cifras proviene de la tabla de la model card. No se han publicado en la información disponible resultados de MMLU, MMLU-Pro, AIME, LiveCodeBench ni comparativas con el modelo base sin comprimir. Todos los números están sin verificar (`verified: false`) y no se comparan contra `google/gemma-4-26B-A4B-it` original.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 9,66 GiB con Q4_K_M y 7,37 GiB con IQ3_M para los pesos; anadir 1,11 GiB si se usa el proyector de vision F16. El autor indica diseno para GPUs de 12-16 GB sin offload por PCIe.
-- GPU recomendadas: el autor reporta throughput en H200 (50,5 tok/s con Q4_K_M, 1 slot); no se detallan cifras para A100, RTX 4090 u otras.
-- Cabe en GPU de consumo: si, en tarjetas de 12-16 GB (por ejemplo, gama RTX 4080/4090 o equivalentes) segun las cifras de VRAM declaradas.
-- Apple Silicon: disenado para Macs de 16 GB de memoria unificada con la variante IQ3_M.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio; el autor proporciona un comando de Ollama (ollama run hf.co/tenet-lab/Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF:Q4_K_M).
-- Latencia y throughput: 50,5 tok/s (Q4_K_M) y 47,4 tok/s (IQ3_M) en H200 con un solo slot, segun el autor.
+- VRAM estática estimada: 9,66 GiB para Q4_K_M y 7,37 GiB para IQ3_M; añadir 1,11 GiB si se carga el proyector de visión F16. Los pesos totales del repositorio suman 34,6 GB, por lo que conviene descargar solo el fichero GGUF y el `mmproj` necesarios.
+- GPU recomendadas: H200 o A100 para producción con alta concurrencia (el autor reporta 50,5 tok/s con un solo slot en H200); RTX 4090/4080/4070 Ti de 16 GB o superior y RTX 3060/4060 Ti de 12–16 GB para uso local.
+- Cabe en GPU de consumo: sí, en tarjetas de 12 GB con IQ3_M (7,37 GiB) y en 16 GB con Q4_K_M (9,66 GiB) más el proyector de visión; también en Mac de 16 GB Apple Silicon con memoria unificada.
+- Opciones de despliegue: `llama.cpp` (cliente `llama-server` y CLI), Ollama (`ollama run hf.co/tenet-lab/...:Q4_K_M`), LM Studio, y mediante la propia herramienta `tenet-lab` (v0.4.0+ con subcomandos `fit`, `inspect` y `compact`).
+- Latencia y throughput: únicamente se informa de 50,5 tok/s (Q4_K_M) y 47,4 tok/s (IQ3_M) en H200; no hay datos para GPUs de consumo ni para batch mayor que 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Benchmark declarado | Disponibilidad |
 |---|---|---|---|---|---|
-| Tenet-Gemma-4-14B-A4B v4 (este) | ~15,24B totales / ~4B activos | no disponible | GSM8K 95,00%, HumanEval 96,67% (Q4_K_M) | Apache-2.0 | GGUF en Hugging Face |
-| google/gemma-4-26B-A4B-it (base) | 25,81B totales / ~4B activos | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| Tenet-Gemma-4-E4B v4 | no disponible | no disponible | no disponible | Apache-2.0 | GGUF, 5,0 GiB |
-| Tenet-Qwen4-16B-A3B v4 | no disponible | no disponible | no disponible | no disponible | GGUF, 10,1 GiB |
+| Tenet-Gemma-4-14B-A4B-Compact (este) | 15,81B totales / 4B activos | No disponible | Apache-2.0 | GSM8K 95-96,67 % / HumanEval 96,67 % | GGUF en Hugging Face |
+| google/gemma-4-26B-A4B-it (base) | 25,81B totales / 4B activos | No disponible | Apache-2.0 | No disponible en esta ficha | Pesos originales en Hugging Face |
+| Tenet-Gemma-4-E4B-Terse-Unslop-v4 | No disponible | No disponible | Apache-2.0 | No disponible | GGUF (5,0 GiB) |
+| Tenet-Qwen3.6-16B-A3B-Compact | No disponible (A3B) | No disponible | No disponible | No disponible | GGUF (9,7 GiB) |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparacion de rendimiento se limita a los resultados declarados para este modelo.
+No se dispone de comparativas independientes ni de datos de benchmarks de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (campo "verified": false).
-- La poda de expertos (128 a 72) implica perdida de capacidad respecto al modelo base; el impacto en tareas fuera de GSM8K y HumanEval no esta documentado.
-- El modelo esta orientado al ingles (language: en); el rendimiento en castellano u otros idiomas no esta evaluado.
-- La longitud de contexto no esta especificada en la informacion disponible.
-- La calibracion de rechazos ("low-overrefusal") puede aumentar el riesgo de respuestas inadecuadas en dominios sensibles si no se anaden salvaguardas externas.
-- Aunque la licencia es Apache-2.0, conviene revisar las condiciones del modelo base google/gemma-4-26B-A4B-it para uso comercial y redistribucion.
-- El soporte multimodal depende del archivo mmproj separado; sin el, las capacidades de vision no estan disponibles.
-- No hay informacion sobre sesgos conocidos ni sobre evaluaciones de seguridad en la documentacion proporcionada.
+- Solo se declaran capacidades en inglés; el uso en castellano no está evaluado pese a la licencia permisiva.
+- Los benchmarks provienen exclusivamente de dos tareas (GSM8K y HumanEval) ejecutadas con razonamiento desactivado y a `temp=0`; no hay mediciones verificadas por terceros ni de contexto largo, multimodalidad ni seguridad.
+- La poda de expertos (128 a 72) puede afectar a capacidades no medidas, especialmente en dominios raros, idiomas distintos del inglés o tareas de razonamiento multi-paso.
+- El ajuste "unslop" busca reducir falsos rechazos; esto puede implicar una menor probabilidad de negarse a peticiones sensibles en escenarios de seguridad, lo que exige controles propios en producción.
+- La cuantización CKA-GGUF mezcla Q4_K_M/IQ3_M con routers F32 y proyecciones densas Q8_0; conviene validar en el dominio propio antes de desplegar y no asumir equivalencias exactas con el modelo base.
+- No se documentan soporte de function calling, agentes ni uso comercial restringido; la licencia Apache-2.0 sí permite uso comercial, pero la responsabilidad de que el modelo derivado cumpla los términos del base recae en el usuario.
+- Los datos de latencia solo existen para H200 y un único slot; no hay garantías de rendimiento en GPUs de consumo.
+- Los enlaces de la búsqueda web devuelven resultados sobre la película *Tenet* y no están relacionados con el modelo; se omiten en la sección de enlaces.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tenet-lab/Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- Notebook de Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Repositorio GitHub (tenet-lab): https://github.com/mrAndreyIsachenko/tenet-lab
+- Notebook de Colab (T4): https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
 - Paquete PyPI: https://pypi.org/project/tenet-lab/
 - Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
-- Informe de sistemas (DOI): https://doi.org/10.5281/zenodo.24845085
+- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
 - Sitio web: https://tenet-lab.org
-- Coleccion HF Tenet v4: https://huggingface.co/collections/tenet-lab/tenet-v4-compact-moe-edge-cka-gguf-and-air-gapped-appsec-6b19215fdd229aa9a132f55c
-- Benchmark SecGym-Eval: https://huggingface.co/datasets/tenet-lab/SecGym-Eval
-- Repositorio SecGym-Eval: https://github.com/tenet-lab/SecGym-Eval
+- Foundry (recetas REAP y auditoría offline): https://foundry.tenet-lab.org
+- Colección Tenet v4 en Hugging Face: https://huggingface.co/collections/tenet-lab/tenet-v4-compact-moe-edge-cka-gguf-and-air-gapped-appsec-6b19215fdd229aa9a132f55c
+- Dataset/benchmark SecGym-Eval (Hugging Face): https://huggingface.co/datasets/tenet-lab/SecGym-Eval
+- Dataset/benchmark SecGym-Eval (GitHub): https://github.com/tenet-lab/SecGym-Eval
 - Edere PR Gate: https://tenet-lab.org/edere.html
-- Foundry: https://foundry.tenet-lab.org
 - Modelo hermano Tenet-Qwen4-16B-A3B: https://huggingface.co/tenet-lab/Tenet-Qwen4-16B-A3B-Compact-Terse-Unslop-v4-GGUF
-- Modelo hermano Tenet-Qwen4-12B-A3B: https://huggingface.co/tenet-lab/Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF
+- Modelo hermano Tenet-Qwen4-12B-A3B UltraCompact: https://huggingface.co/tenet-lab/Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF
 - Modelo hermano Tenet-Qwen3.6-16B-A3B: https://huggingface.co/tenet-lab/Tenet-Qwen3.6-16B-A3B-Compact-Terse-Unslop-v4-GGUF
+- Modelo hermano Tenet-Gemma-4-14B-A4B (no cuantizado en el enlace citado): https://huggingface.co/tenet-lab/Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF
 - Modelo hermano Tenet-Gemma-4-E4B: https://huggingface.co/tenet-lab/Tenet-Gemma-4-E4B-Terse-Unslop-v4-GGUF
 - Modelo hermano Tenet-Qwen3.5-4B: https://huggingface.co/tenet-lab/Tenet-Qwen3.5-4B-Terse-Unslop-v4-GGUF
+- Perfil de kernels CUDA/Metal del autor: https://huggingface.co/tenet-lab
+- Wikipedia sobre la película *Tenet* (resultado de búsqueda no relacionado): https://en.m.wikipedia.org/wiki/Tenet
+- Wikipedia en francés sobre la película (no relacionado): https://fr.m.wikipedia.org/wiki/Tenet_(film)
+- AlloCiné (no relacionado): https://www.allocine.fr/film/fichefilm_gen_cfilm=251315.html
+- IMDb (no relacionado): https://m.imdb.com/title/tt6723592/
+- Explication de Film (no relacionado): https://explicationdefilm.com/2020/08/26/tenet/

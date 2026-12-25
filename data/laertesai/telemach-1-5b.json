@@ -66,6 +66,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus HumanEval",
+      "metric": "pass@1",
+      "value": 73.2
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus HumanEval+",
+      "metric": "pass@1",
+      "value": 68.3
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus MBPP",
+      "metric": "pass@1",
+      "value": 72.5
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "EvalPlus MBPP+",
+      "metric": "pass@1",
+      "value": 65.1
+    }
+  ],
   "sources": []
 }

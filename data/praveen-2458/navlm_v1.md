@@ -2,77 +2,86 @@
 
 ## Resumen
 
-`Praveen-2458/navlm_v1` es un repositorio de modelo publicado en Hugging Face bajo el identificador de autor `Praveen-2458`. El nombre sugiere una implementación o adaptación de la familia NavLM (modelos de lenguaje orientados a navegación web o agentes de navegador), aunque la model card no aporta ninguna descripción funcional que lo confirme. El repositorio fue creado y actualizado el 22 de diciembre de 2026 y registra cero descargas y cero likes en el momento de la consulta.
+NavLM v1 es un modelo de generacion de texto de 1,7 mil millones de parametros ajustado para operaciones maritimas, seguridad y cumplimiento normativo en entornos sin conexion. Lo publica el usuario Praveen-2458 en Hugging Face y forma parte de la aplicacion movil NavLM, construida con React Native y Expo sobre los runtimes `llama.rn` y `whisper.rn`.
 
-La información disponible es mínima: únicamente la licencia Apache 2.0, la etiqueta de región `us` y un README reducido a la declaración de licencia. No se especifican arquitectura, número de parámetros, longitud de contexto, idiomas, formato de pesos ni datos de entrenamiento. Se trata, por tanto, de un repositorio sin documentación técnica publicada, lo que impide evaluar su idoneidad para uso en producción o investigación.
+El modelo toma como base Qwen3-1.7B y se distribuye en formato GGUF cuantizado en Q4_K_M (1,03 GB), pensado para inferencia en CPU de movil mediante `mmap`. El repositorio incluye ademas `whisper-tiny.bin` (74 MB) para transcripcion de voz offline, de modo que la aplicacion cubre entrada por texto y por voz sin conexion a red.
 
-A efectos prácticos, esta ficha documenta lo que se puede verificar y marca explícitamente como no disponible todo aquello que el autor no ha hecho público. Cualquier evaluación de capacidades o rendimiento requeriría inspeccionar directamente los archivos del repositorio (configuración, tokenizer y pesos) o contactar con el autor.
+Su relevancia actual es acotada pero concreta: demuestra un flujo completo de ajuste de dominio (preentrenamiento continuado, SFT por fases y alineamiento ORPO) empaquetado para edge computing en un unico repositorio de 1,2 GB. El modelo no usa RAG: el conocimiento maritimo esta incorporado en los pesos, lo que simplifica el despliegue pero limita la actualizacion de la informacion regulatoria a nuevos ciclos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only (backbone Qwen3-1.7B) |
+| Parametros totales | 1.720.574.976 (~1,72 mil millones) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4.096 tokens en movil; 40.960 tokens en el artefacto |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | GGUF (`model.gguf`, 1.107.409.280 bytes); `whisper-tiny.bin` para ASR |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre `navlm_v1` sugiere una primera versión de un modelo de lenguaje para tareas de navegación, pero no hay confirmación documental de si se trata de un transformer denso, una arquitectura híbrida, un modelo de tipo encoder-decoder o una adaptación de otro modelo base.
+El modelo es un transformer decoder-only denso con backbone Qwen3-1.7B, cuantizado a Q4_K_M para ejecucion en CPU de dispositivo movil con carga por `mmap`. El pipeline de entrenamiento declarado por el autor tiene tres etapas: preentrenamiento continuado (CPT) con datos del dominio maritimo, SFT por fases que incluye una fase con etiquetas think para razonamiento paso a paso y otra de respuestas concisas, y alineamiento por preferencias con ORPO. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni los datos concretos de RLHF o DPO mas alla de la mencion a ORPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
+El modelo incorpora dos modos de operacion conmutables mediante los tokens `/think` y `/no_think`: el primero genera razonamiento paso a paso dentro de las etiquetas think y el segundo responde de forma directa, orientado a consultas operativas rapidas. El autor indica que el conocimiento de dominio esta integrado en los pesos sin recuperacion aumentada (No-RAG), lo que reduce la infraestructura necesaria en el dispositivo pero implica que el modelo no puede incorporar normativa nueva sin reentrenamiento. El contexto operativo se limita a 4.096 tokens en movil, muy por debajo del contexto de 40.960 tokens del artefacto.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- No hay confirmación de soporte de generación de texto, razonamiento, código o matemáticas.
-- No hay confirmación de soporte de tool calling ni function calling.
-- No hay confirmación de capacidades de agente o razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües.
-- No hay confirmación de modos especiales (modo de razonamiento con etiquetas think, visión, audio u otros).
+- Generacion de texto y respuestas conversacionales en ingles orientadas a operaciones maritimas, seguridad y cumplimiento normativo.
+- Modo de razonamiento conmutable: `/think` para razonamiento paso a paso con etiquetas think y `/no_think` para respuestas concisas y directas.
+- Respuestas a trampas de seguridad (*safety traps*) segun la fase de SFT descrita en la model card.
+- Inferencia completamente offline en dispositivo movil mediante `llama.cpp` / `llama.rn`.
+- Entrada de voz offline mediante el modelo companion `whisper-tiny.bin`.
+- Compatible con endpoints (tag `endpoints_compatible` en los metadatos del Hub).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision, audio directo en el LLM ni soporte multilingue fuera del ingles.
 
 ## Casos de uso
 
-Dado que no se documentan capacidades ni especificaciones, los casos de uso que se enumeran a continuación son hipótesis condicionadas a que el repositorio contenga un modelo funcional verificable tras inspección directa:
-
-- Evaluación exploratoria en investigación: clonar el repositorio, inspeccionar `config.json` y el tokenizer para determinar arquitectura y vocabulario, y ejecutar una inferencia mínima que confirme que los pesos son cargables.
-- Integración en prototipos de agentes de navegación: si el modelo implementa de hecho las funciones sugeridas por su nombre, podría emplearse en tareas de comprensión de páginas web o generación de acciones de navegador, aunque esto requiere validación previa.
-- Fine-tuning experimental: la licencia Apache 2.0 permite adaptar los pesos a dominios concretos, siempre que el modelo base sea funcional y su arquitectura esté documentada.
-- Benchmark interno de referencia: servir como punto de partida para comparar variantes posteriores del mismo autor (`v2`, `v3`, etc.) si publica versiones sucesivas.
-- Docencia y aprendizaje: usar el repositorio como ejemplo de publicación de modelos en Hugging Face y de buenas prácticas de documentación (o de su ausencia).
-- Auditoría de reproducibilidad: analizar el repositorio como caso de estudio sobre trazabilidad de modelos publicados sin model card detallada.
+- Asistencia operativa a bordo sin conectividad: la aplicacion NavLM descarga el GGUF y el modelo Whisper al primer arranque y permite consultar procedimientos operativos y de seguridad con contexto de 4.096 tokens, suficiente para listas de comprobacion y fichas de procedimiento.
+- Consulta de normativa maritima offline: el conocimiento esta integrado en los pesos (No-RAG), de modo que un oficial puede consultar requisitos de seguridad o cumplimiento en zonas sin cobertura sin depender de servidores externos.
+- Dictado y transcripcion de partes de novedades: el binario `whisper-tiny.bin` convierte voz en texto en el propio dispositivo y el LLM lo estructura en un parte operativo o registro de guardia.
+- Formacion y simulacros en movil: el modo `/think` expone el razonamiento paso a paso, lo que permite usar el modelo como apoyo en escenarios de entrenamiento de tripulacion donde interesa ver la justificacion de cada recomendacion.
+- Evaluacion de riesgos en movilidad: el modelo pesa 1,03 GB en Q4_K_M y se ejecuta por `mmap` en CPU, por lo que cabe en telefonos y tablets de gama media destinados a uso rudo en cubierta.
+- Base para desarrolladores de aplicaciones de nincho: al ser Apache 2.0 y usar formato GGUF estandar, cualquier equipo puede partir de estos pesos y volver a ajustarlos para otro dominio regulado (pesca, puertos, aduanas) con el mismo pipeline CPT, SFT y ORPO.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (depende del tamaño de parámetros, que no se ha publicado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; debe verificarse el formato de pesos del repositorio antes de elegir un runtime.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en Q4_K_M (el archivo GGUF ocupa 1.107.409.280 bytes), mas el overhead del runtime y la cache KV para 4.096 tokens.
+- Cabe en GPU de consumo y en CPU de dispositivo movil; el disenio apunta especificamente a inferencia por `mmap` en CPU de movil, segun los tags `edge-ai`, `offline` y `mobile`.
+- GPU recomendadas: no disponibles; no se documentan requisitos de GPU en la informacion proporcionada.
+- Opciones de despliegue: `llama.cpp` / `llama.rn` (runtime declarado en la model card). Otros servidores compatibles con GGUF como Ollama, vLLM o TGI no estan confirmados por el autor.
+- Latencia y throughput: no disponibles.
+- Espacio de almacenamiento: 1,2 GB de repositorio (1,03 GB de LLM mas 74 MB de Whisper-tiny).
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha identificado en la información proporcionada ningún modelo comparable, y el nombre del repositorio no permite asociarlo con una familia conocida de forma fiable.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NavLM v1 (`Praveen-2458/navlm_v1`) | 1,72 mil millones | 4.096 en movil / 40.960 en artefacto | GGUF Q4_K_M | Apache 2.0 | Hugging Face y GitHub |
+| Qwen3-1.7B (base) | 1,7 mil millones (no disponible el detalle) | No disponible | No disponible | No disponible | No disponible |
+| Whisper-tiny (componente companion) | No disponible | No aplica (ASR) | `whisper-tiny.bin` de 74 MB | No disponible | Incluido en el mismo repositorio |
+
+No se dispone en la informacion proporcionada de datos de rendimiento de los modelos comparables ni de otros modelos ajustados para el dominio maritimo, por lo que la comparativa se limita a los datos estructurales arriba indicados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no hay descripción de arquitectura, entrenamiento, datos ni evaluación, lo que impide reproducir o auditar el modelo.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validación externa.
-- Riesgo elevado de que el repositorio contenga pesos incompletos, un modelo no entrenado o únicamente código auxiliar; es necesario inspeccionar los archivos antes de cualquier uso.
-- No se puede descartar riesgo de alucinación, sesgos o comportamientos indeseados, ya que no hay evaluación publicada.
-- La licencia Apache 2.0 permite uso comercial y modificación, pero la ausencia de documentación sobre el origen de los datos de entrenamiento impide verificar el cumplimiento de obligaciones adicionales de atribución o de licencias de terceros.
-- No apto para producción sin una evaluación previa completa por parte del equipo adoptante.
+- El modelo solo declara soporte de ingles; no se documenta rendimiento en castellano ni en otros idiomas.
+- Sesgos conocidos: no disponibles; no se publica analisis de sesgos ni evaluacion de seguridad mas alla de la mencion a *safety traps* en la fase de SFT.
+- Riesgo de alucinacion: al no usar RAG y tener normativa integrada en los pesos, las respuestas regulatorias pueden quedar desactualizadas respecto a la normativa vigente; para uso operativo real conviene verificacion humana.
+- El contexto efectivo en movil es de 4.096 tokens, cuatro veces menor que el contexto de 40.960 tokens del artefacto, lo que limita documentos largos y conversaciones extensas.
+- Licencia Apache 2.0: permite uso comercial y modificaciones, pero no se documentan restricciones adicionales del autor ni condiciones de atribucion especificas mas alla de las de la licencia.
+- Recomendaciones de seguridad: el aviso de la model card incluye un encabezado que advierte de que el contenido citado son datos de referencia; conviene revisar el codigo de la aplicacion companion antes de ejecutar los artefactos en produccion.
+- Repositorio con 25 descargas y 0 likes en la fecha de la ficha: no hay evidencia comunitaria de validacion ni de pruebas externas de calidad.
+- La model card no especifica tokens de entrenamiento, composicion del dataset ni evaluaciones, por lo que no es posible estimar la cobertura real del dominio maritimo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Praveen-2458/navlm_v1
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/Praveen-2458/navlm_v1
+- Repositorio GitHub de la aplicacion NavLM: https://github.com/Praveen2458/NavLM
+- Repositorio GitHub del autor: https://github.com/Praveen2458

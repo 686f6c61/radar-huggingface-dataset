@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1038,
+  "downloads_30d": 1064,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -65,15 +65,9 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Tool Calling",
-      "dataset": "SakThai Bench v2",
-      "metric": "Selection Accuracy (internal)",
-      "value": 57
-    },
-    {
       "task": "Functional Workbench",
-      "dataset": "SakThai Context 7B health eval (.eval_results/health-sakthai-context-7b-128k-2026-08-01.yaml)",
-      "metric": "Functional workbench checks (8/8, Tesla T4 2026-07-07)",
+      "dataset": "SakThai Context 7B merged workbench (eval/workbench-7b-2026-07-07.json)",
+      "metric": "Functional workbench checks (8/8, Tesla T4 2026-07-07) — run on the merged base this recipe extends",
       "value": 8
     }
   ],

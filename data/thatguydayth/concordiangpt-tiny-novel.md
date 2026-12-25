@@ -2,52 +2,49 @@
 
 ## Resumen
 
-ConcordianGPT-tiny-novel es un modelo de lenguaje de tipo decoder-only Transformer desarrollado por ThatGuyDayth, entrenado desde cero sobre una única novela de fantasia de aproximadamente 150.000 palabras titulada "Concordian of the Two Ends", escrita por el propio autor. Con 4.052.052 parametros, se trata de un proyecto educativo disenado para recorrer de forma completa el pipeline de entrenamiento de un LLM: preentrenamiento, ajuste supervisado (SFT) y RLHF.
+ConcordianGPT-tiny-novel es un modelo de lenguaje decoder-only de unos 4,05 millones de parametros entrenado desde cero por el desarrollador independiente ThatGuyDayth. Su particularidad es que todo el corpus de entrenamiento consiste en una unica novela de fantasia de aproximadamente 150.000 palabras titulada "Concordian of the Two Ends", escrita por el propio autor. El objetivo no es competir con modelos de proposito general, sino servir como proyecto educativo para recorrer el pipeline completo de entrenamiento de un LLM: tokenizacion BPE, preentrenamiento, ajuste supervisado (SFT) y optimizacion por RLHF.
 
-La arquitectura emplea un tokenizador BPE a nivel de byte de 2.000 tokens y un modelo TinyGPT de 6 capas con `n_embd=192`, `n_head=6` y `block_size=128`. El modelo no pretende ser un asistente de proposito general, sino una demostracion practica de las distintas fases de entrenamiento, incluyendo un modelo de recompensa escalar entrenado con perdida de ranking por pares Bradley-Terry y optimizacion mediante REINFORCE con linea base de grupo y una restriccion KL por token frente al ancla SFT congelada.
+La arquitectura es un Transformer decoder-only de 6 capas con una dimension de embedding de 192, 6 cabezas de atencion y una ventana de contexto de solo 128 tokens. Usa un tokenizador Byte-Level BPE propio de 2.000 tokens y se distribuye como pesos en safetensors dentro de un bundle de codigo PyTorch personalizado, con una variante ONNX disponible en un Space de Hugging Face para ejecucion en navegador.
 
-Su relevancia actual es puramente didactica: sirve como referencia reproducible de un pipeline completo de RLHF en un modelo lo bastante pequeno como para entrenarse en hardware modesto, y como ejemplo de tokenizacion BPE personalizada y enmascaramiento de perdida en prompts.
+Su relevancia actual es didactica y experimental: demuestra con un caso real y reproducible un proceso completo de RLHF con un modelo de recompensa de tipo escalar y optimizacion REINFORCE con linea base por grupo y restriccion KL exacta frente al ancla SFT. Con licencia MIT y 4 millones de parametros, resulta util para estudiar el comportamiento de un modelo de juguete sobre un dominio extremadamente estrecho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only Transformer (TinyGPT), 6 capas |
-| Parametros totales | 4.052.052 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (TinyGPT personalizado), `n_embd=192`, `n_head=6`, 6 capas |
+| Parametros totales | 4.052.052 (~4,05 M) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 128 tokens (`block_size=128`) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | no disponible (se menciona una version ONNX en un Space, sin detalles de cuantizacion) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (bundle PyTorch con `tinygpt_model.py`) |
-
-Datos adicionales: `n_embd=192`, `n_head=6`, tokenizador Byte-Level BPE de 2.000 tokens, 4 tokens de chat (`<|pad|>`, `<|user|>`, `<|assistant|>`, `<|end|>`).
+| Formato de pesos | safetensors, con bundle de codigo PyTorch personalizado (`tinygpt_model.py`); variante ONNX en Space |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer decoder-only de 6 capas con dimension de embedding 192 y 6 cabezas de atencion, entrenado desde cero. El tokenizador es un Byte-Level BPE personalizado de 2.000 tokens, lo que explica la aparicion ocasional de "empalmes de subpalabras" que el propio autor advierte. La ventana de contexto es de 128 tokens, muy limitada en comparacion con modelos modernos.
+El modelo es un Transformer decoder-only de 6 capas con dimension de embedding 192, 6 cabezas de atencion y ventana de contexto de 128 tokens. El tokenizador es un Byte-Level BPE entrenado especificamente para el corpus, con un vocabulario de 2.000 tokens, al que se anadieron 4 tokens especiales de chat: `<|pad|>`, `<|user|>`, `<|assistant|>` y `<|end|>`.
 
-El entrenamiento se estructuro en tres fases: (1) preentrenamiento sobre el texto completo de la novela; (2) SFT anadiendo los cuatro tokens de chat y aplicando enmascaramiento de perdida en el prompt (valor `-100`); y (3) RLHF, con un modelo de recompensa escalar entrenado mediante perdida de ranking por pares Bradley-Terry y optimizacion con REINFORCE de linea base de grupo, incluyendo una restriccion KL exacta por token contra el ancla SFT congelada. No se documentan innovaciones como decodificacion especulativa ni atencion lineal.
+El entrenamiento se estructura en tres fases. Primero, un preentrenamiento sobre una unica novela de fantasia en ingles de unas 150.000 palabras. Despues, una fase de SFT con enmascaramiento de la perdida del prompt (`-100`) para convertir el modelo base en un modelo de conversacion. Por ultimo, una fase de RLHF que entrena un modelo de recompensa escalar con perdida de ranking por pares de Bradley-Terry y optimiza el generador mediante REINFORCE con linea base por grupo y una restriccion KL por token exacta frente al ancla SFT congelada. Esta ultima combinacion es la innovacion tecnica mas destacada del proyecto y lo que lo hace interesante como referencia didactica.
 
 ## Capacidades
 
-- Generacion de texto en ingles con sesgo fuerte hacia prosa de fantasia y dialogo.
-- Continuacion de fragmentos narrativos y generacion de respuestas en formato de chat (gracias a los tokens `<|user|>` y `<|assistant|>`).
-- Razonamiento, codigo, matematicas, vision y audio: no disponibles; el modelo no fue entrenado para estas tareas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles.
-- Capacidad especial: ningun modo de razonamiento ni etiquetas think documentadas.
+- Generacion de texto en ingles condicionada a un estilo narrativo de fantasia, heredado de la novela de entrenamiento.
+- Modo conversacional basico mediante tokens especiales de chat (turnos usuario/asistente) incorporados en la fase de SFT.
+- Continuacion de prosa y dialogos; la model card anticipa un sesgo fuerte hacia el dialogo.
+- Aprendizaje por refuerzo a partir de preferencias: el proceso es reproducible con el modelo de recompensa incluido en el pipeline descrito.
+- Ejecucion en navegador mediante la version ONNX publicada en un Hugging Face Space.
+- No dispone de tool calling, ventana larga, vision, audio, codigo ni capacidades multilingues.
 
 ## Casos de uso
 
-- Experimentacion educativa con pipelines de RLHF: el modelo permite reproducir de principio a fin las fases de preentrenamiento, SFT y RLHF con un coste computacional minimo, ideal para cursos y talleres.
-- Generacion de prosa de fantasia estilizada: puede usarse para continuar fragmentos narrativos con el estilo de la novela original, por ejemplo a partir de un dialogo inicial como el que muestra la model card.
-- Estudio de tokenizacion BPE personalizada: sirve para analizar el comportamiento de un vocabulario de 2.000 tokens y sus artefactos de segmentacion en textos en ingles.
-- Prototipado de interfaces de chat con tokens especiales: util para validar el diseno de plantillas de conversacion con `<|user|>`, `<|assistant|>` y `<|end|>` antes de escalar a modelos mayores.
-- Investigacion sobre restricciones KL en RLHF: la implementacion de una restriccion KL exacta por token contra el ancla SFT puede reutilizarse como referencia en experimentos de alineamiento.
-- Pruebas de carga y benchmarking de infraestructura de inferencia: por su tamano (4M de parametros), permite validar pipelines de despliegue (carga de safetensors, generacion, latencia) sin consumir GPUs de gama alta.
-- Demostraciones docentes de alucinacion y sesgo de dominio: el modelo ilustra de forma controlada como un entrenamiento sobre un corpus unico produce respuestas fuera de dominio y sesgo hacia el estilo del corpus.
+- Educacion sobre el pipeline completo de LLM: el registro de preentrenamiento, SFT y RLHF permite usar el proyecto como plantilla didactica para reproducir de extremo a extremo un entrenamiento pequeno con hardware modesto.
+- Investigacion sobre RLHF a escala reducida: la combinacion de Bradley-Terry para el modelo de recompensa y REINFORCE con restriccion KL exacta es un caso de estudio concreto para comparar estabilidad del entrenamiento y deriva respecto al ancla SFT.
+- Generacion de prosa de fantasia con estilo consistente: al estar entrenado solo con la novela, resulta adecuado para continuar dialogos y escenas con la voz literaria del corpus original, algo util para prototipos de escritura asistida en ese dominio.
+- Demostracion en navegador: gracias a la variante ONNX en un Space, sirve para talleres y presentaciones donde se quiera mostrar un modelo generativo funcionando en el cliente sin infraestructura.
+- Estudio de tokenizacion BPE reducida: con 2.000 tokens de vocabulario, es un ejemplo claro de los efectos de un vocabulario pequeno en la fragmentacion de subpalabras y en la calidad de la generacion.
+- Investigacion sobre olvido catastrofico y sobreajuste: entrenar un modelo de 4 millones de parametros sobre una sola obra permite experimentar sobre cuan rapidamente aparece la memorizacion del corpus y como afecta a la diversidad de salida.
+- Base para experimentos de destilacion o adaptacion: sirve como punto de partida barato para comparar tecnicas de ajuste fino, LoRA o cuantizacion aplicadas a modelos diminutos.
 
 ## Benchmarks y rendimiento
 
@@ -55,34 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa (4M de parametros en FP32 ocupan aproximadamente 16 MB de pesos; el resto corresponde a activaciones y overhead del runtime). Cabe sobradamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090, incluso integradas) o CPU; no requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier modelo.
-- Opciones de despliegue: el bundle es un modulo Python personalizado (`tinygpt_model.py`) que se carga con `load_bundle`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 100 MB en precision estandar; con pesos fp32 de unos 4 millones de parametros, alrededor de 16 MB mas las activaciones, que son minimas por la ventana de 128 tokens.
+- GPU recomendadas: cualquier GPU, incluso integradas, es suficiente. Tambien funciona en CPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, series anteriores) y en dispositivos de borde.
+- Opciones de despliegue: el bundle PyTorch personalizado (`tinygpt_model.py` + `load_bundle`) y la variante ONNX en el Space de Hugging Face. No se ha publicado soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible de forma explicita; por el tamano, la generacion es de milisegundos por token en CPU y GPU modernas, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ConcordianGPT-tiny-novel | 4,05M | 128 tokens | MIT | Hugging Face (bundle PyTorch) |
-| Modelos TinyGPT educativos genericos | Variable (tipicamente <10M) | Variable | Variable | Repositorios academicos |
-| GPT-2 small | 124M | 1.024 tokens | MIT | Hugging Face |
-| Modelos de juguete tipo nanoGPT | ~10M | 128-256 tokens | MIT | GitHub |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ConcordianGPT-tiny-novel | ~4,05 M | 128 tokens | Preentrenamiento + SFT + RLHF sobre una novela | MIT | Hugging Face (repo + Space ONNX) |
+| Modelos TinyGPT de juguete en Hugging Face | no disponible | no disponible | normalmente solo preentrenamiento | variable | Hugging Face |
+| GPT-2 small | 124 M | 1.024 tokens | Corredor web general | MIT | Hugging Face, ampliamente soportado |
+| TinyStories (variantes ~1-33 M) | 1-33 M | no disponible | Dataset sintetico de cuentos | variable | Hugging Face |
 
-La comparativa con modelos de la misma categoria (modelos de juguete de pocos millones de parametros) muestra que ConcordianGPT destaca por documentar un pipeline completo de RLHF con modelo de recompensa y restriccion KL, algo poco frecuente en modelos de este tamano. Frente a GPT-2 small (124M, contexto de 1.024 tokens), queda muy por debajo en capacidad y contexto, pero su proposito es educativo y no de proposito general. No se dispone de datos de benchmarks para establecer comparaciones de rendimiento cuantitativas.
+La comparativa es solo cualitativa: no hay datos de benchmarks para este modelo ni se dispone de informacion de rendimiento detallada de los alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio severo: entrenado sobre una unica novela de fantasia, produce prosa de fantasia y dialogo incluso fuera de contexto.
-- Riesgo alto de alucinacion: no es un asistente de proposito general y no dispone de conocimiento factual fiable.
-- Contexto muy limitado: 128 tokens, insuficiente para conversaciones multi-turno o documentos largos.
-- Solo ingles: no soporta otros idiomas.
-- Artefactos de tokenizacion: el vocabulario BPE de 2.000 tokens provoca empalmes de subpalabras ocasionales.
-- Licencia MIT: permite uso comercial, pero el modelo no es adecuado para produccion por su calidad y alcance.
-- Sin soporte documentado en frameworks de inferencia estandar (vLLM, llama.cpp, Ollama, TGI); requiere el bundle Python del autor.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en comunidad ni mantenimiento continuado.
+- Es un modelo de juguete educativo, no un asistente de proposito general; las salidas degradan fuera del dominio de la novela.
+- Alcance linguistico exclusivamente en ingles; no cubre castellano ni otros idiomas.
+- Ventana de contexto de 128 tokens, muy corta para conversacion multi-turno real.
+- Riesgo alto de alucinacion y de mezcla de subpalabras procedentes de un vocabulario BPE de solo 2.000 tokens.
+- Sesgos heredados de una unica obra literaria de fantasia escrita por el autor, con sesgo marcado hacia el dialogo.
+- Alto riesgo de memorizar el corpus de entrenamiento por su tamano reducido; no deberia usarse para datos reales ni para generar informacion factual.
+- Licencia MIT: sin restricciones particulares de uso comercial, aunque la utilidad practica en produccion es limitada.
+- Sin soporte documentado de cuantizacion, tool calling ni integracion en APIs de servicio; solo existe el bundle PyTorch personalizado y la variante ONNX.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThatGuyDayth/ConcordianGPT-tiny-novel
+- Modelo en Hugging Face: https://huggingface.co/ThatGuyDayth/ConcordianGPT-tiny-novel
+- Space con version ONNX para navegador: https://huggingface.co/spaces/ThatGuyDayth/ConcordianGPT-tiny-novel-onnx

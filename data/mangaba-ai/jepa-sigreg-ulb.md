@@ -2,82 +2,88 @@
 
 ## Resumen
 
-`mangaba-ai/jepa-sigreg-ulb` es un par de encoders preentrenados con JEPA (Joint Embedding Predictive Architecture) orientados a la deteccion de fraude en transacciones tabulares y series temporales. Lo desarrolla Mangaba AI y se publica en Hugging Face con la libreria `pytorch`. El modelo se entrena de forma auto-supervisada sobre ventanas de 32 transacciones consecutivas del dataset ULB de fraude en tarjetas de credito, y se acompaña de una cabeza de clasificacion supervisada para la tarea final de fraude.
+Mangaba JEPA Fraude (ULB) es un modelo de deteccion de fraude en transacciones tabulares desarrollado por Mangaba AI (Brasil). El modelo combina un encoder Transformer pre-entrenado mediante JEPA (Joint Embedding Predictive Architecture), una tecnica de aprendizaje auto-supervisado que predice representaciones latentes de porciones enmascaradas de la entrada, con una cabeza de clasificacion supervisada para deteccion de fraude. Se distribuye en dos variantes que comparten el mismo pipeline y solo difieren en el regularizador anti-colapso empleado durante el pre-entrenamiento: VICReg (varianza y covarianza) y SIGReg (LeJEPA, que verifica que las proyecciones del embedding sigan una gaussiana estandar).
 
-El repositorio incluye dos variantes del mismo pipeline que solo difieren en el regularizador anti-colapso: `vicreg/` (varianza y covarianza, al estilo VICReg) y `sigreg/` (SIGReg, del trabajo LeJEPA, que comprueba si las proyecciones del embedding siguen una gaussiana estandar). El encoder es un transformer pre-norm de 4 capas, dimension 128 y 4 cabezas, con un predictor de 2 capas. El interes practico es metodologico: compara dos regularizadores auto-supervisados sobre un problema real de fraude con datos tabulares y ventanas temporales, aunque los resultados publicados son preliminares.
+El modelo opera sobre ventanas de 32 transacciones consecutivas del dataset ULB (David-Egea/Creditcard-fraud-detection), clasificando cada ventana como positiva si contiene al menos una transaccion fraudulenta. El encoder es un Transformer pre-norm de 4 capas, dimension 128 y 4 cabezas de atencion, acompanado de un predictor de 2 capas. El pre-entrenamiento se realiza durante 2000 pasos con una mascara del 40% y EMA inicial de 0,996; el fine-tune supervisado posterior dura 5 epocas con BCE ponderada por clase.
+
+La relevancia del modelo radica en su enfoque: aplicar arquitecturas JEPA al dominio tabular y de series temporales de fraude, un area donde predominan los modelos de gradient boosting. Ademas, la comparacion entre VICReg y SIGReg aborda un problema central en el aprendizaje auto-supervisado (el colapso de representaciones). Las diferencias observadas entre variantes son minimas (AP de 0,801 frente a 0,806), por lo que el modelo debe considerarse un estudio experimental mas que una solucion de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer pre-norm (encoder JEPA) + predictor de 2 capas + cabeza de fraude |
-| Parametros totales | no disponible (dim 128, 4 capas, 4 cabezas; conteo exacto no publicado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32 transacciones consecutivas (ventana fija) |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`) |
-| Idiomas soportados | no aplica (modelo tabular / series temporales) |
-| Licencia | other (propiedad intelectual de Mangaba AI, ver seccion de propiedad intelectual del card) |
-| Formato de pesos | PyTorch `.pt` (`encoder.pt`, `fraud_best.pt`) |
+| Arquitectura | Transformer pre-norm (encoder JEPA) con predictor de 2 capas y cabeza de clasificacion supervisada |
+| Parametros totales | No disponible (dim 128, 4 capas, 4 cabezas en el encoder; tamano exacto no publicado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventana de 32 transacciones consecutivas |
+| Tipos de cuantizacion | No disponible (pesos en PyTorch state dict) |
+| Idiomas soportados | Portuguese (pt) segun la model card; el modelo opera sobre datos tabulares, no texto natural |
+| Licencia | Other (propiedad intelectual de Mangaba AI; uso sujeto a consulta) |
+| Formato de pesos | Checkpoints PyTorch (`encoder.pt`, `fraud_best.pt` con state dicts) |
 
 ## Arquitectura y entrenamiento
 
-El encoder es un transformer pre-norm de 4 capas con dimension 128 y 4 cabezas de atencion, acompañado de un predictor de 2 capas, siguiendo el esquema JEPA de prediccion en el espacio de representaciones. El preentrenamiento se realiza sobre ventanas de 32 transacciones consecutivas del dataset ULB, etiquetadas como positivas si contienen al menos una fraude. Se entrena durante 2000 pasos con learning rate 3e-4, mascara del 40% y EMA inicial de 0,996.
+El encoder es un Transformer pre-norm de 4 capas con dimension de modelo 128 y 4 cabezas de atencion. Se pre-entrena bajo el paradigma JEPA: se enmascara un 40% de la entrada y el modelo aprende a predecir las representaciones latentes de las porciones enmascaradas mediante un predictor de 2 capas. El pre-entrenamiento consta de 2000 pasos con tasa de aprendizaje 3e-4 y un coeficiente EMA inicial de 0,996, metodo habitual para mantener actualizado el encoder objetivo en arquitecturas JEPA y evitar que el objetivo se desplace demasiado rapido.
 
-La innovacion tecnica reside en la comparacion de dos regularizadores anti-colapso: VICReg (pesos de varianza 1,0 y covarianza 0,04) y SIGReg de LeJEPA (peso 0,05 con 256 proyecciones, que testa si las proyecciones del embedding siguen una gaussiana estandar). El fine-tune supervisado se ejecuta durante 5 epocas con learning rate 1e-4 en el encoder y 1e-3 en la cabeza, usando BCE con peso de clase. El codigo de entrenamiento no es publico.
+Las dos variantes se distinguen por el regularizador anti-colapso: VICReg penaliza con peso 1,0 la varianza y 0,04 la covarianza de las representaciones, mientras que SIGReg (LeJEPA) aplica un peso de 0,05 sobre 256 proyecciones para verificar que las proyecciones del embedding sigan una distribucion gaussiana estandar. Tras el pre-entrenamiento, se anade una cabeza de fraude y se realiza un fine-tune supervisado durante 5 epocas con tasa 1e-4 en el encoder y 1e-3 en la cabeza, usando entropia cruzada binaria con peso de clase. El codigo de entrenamiento no es publico.
 
 ## Capacidades
 
-- Extraccion de representaciones auto-supervisadas sobre ventanas de 32 transacciones tabulares.
-- Clasificacion binaria de fraude mediante la cabeza supervisada incluida en `fraud_best.pt`.
-- Deteccion de anomalias en series temporales de transacciones con contexto fijo de 32 pasos.
-- Comparacion controlada de regularizadores anti-colapso (VICReg frente a SIGReg) en un mismo pipeline.
-- No soporta generacion de texto, tool calling, agentes, vision ni capacidades multilingues: es un modelo especializado en datos tabulares y series temporales.
+- Clasificacion binaria de fraude sobre ventanas de 32 transacciones consecutivas.
+- Extraccion de representaciones latentes de datos tabulares y de series temporales mediante el encoder JEPA pre-entrenado.
+- Pre-entrenamiento auto-supervisado con prediccion de representaciones enmascaradas (JEPA).
+- Dos estrategias de regularizacion anti-colapso intercambiables (VICReg y SIGReg/LeJEPA).
+- Operacion sobre atributos tabulares del dataset ULB (variables anonimizadas de tarjetas de credito).
+- No soporta generacion de texto, codigo, tool calling, agentes ni capacidades multimodales; la etiqueta de idioma `pt` no implica procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- Deteccion de fraude en tarjetas de credito: el encoder procesa ventanas de 32 transacciones y la cabeza supervisada devuelve una probabilidad de fraude por ventana, util para priorizar alertas en un sistema de scoring.
-- Investigacion en aprendizaje auto-supervisado tabular: el par de variantes permite reproducir y comparar VICReg frente a SIGReg sobre un dataset publico de fraude, como referencia metodologica.
-- Prototipado de sistemas de alertas antifraude: la ventana fija de 32 transacciones encaja con pipelines de streaming que agrupan eventos por lotes antes de inferir.
-- Analisis de anomalias en series de transacciones: el embedding preentrenado puede reutilizarse como extractor de caracteristicas para clasificadores aguas abajo distintos de la cabeza de fraude original.
-- Evaluacion de modelos con clases muy desbalanceadas: el uso de BCE con peso de clase y las metricas AP y recall@1%FPR sirven de plantilla para problemas con pocos positivos.
-- Benchmark interno de regularizadores anti-colapso: equipo de investigacion que quiera validar LeJEPA/SIGReg frente a VICReg en datos tabulares puede partir de estos checkpoints.
+- Deteccion de fraude en tarjetas de credito en produccion: el modelo clasifica ventanas de 32 transacciones y puede marcar como sospechosas aquellas ventanas con al menos una operacion fraudulenta, sirviendo como filtro previo a revision humana.
+- Investigacion academica en aprendizaje auto-supervisado tabular: las dos variantes (VICReg frente a SIGReg) permiten reproducir la comparacion de regularizadores anti-colapso en un dominio concreto.
+- Baseline para sistemas de scoring de riesgo: sus metricas (AP 0,801-0,806, AUC 0,913, recall@1%FPR 0,779) pueden servir de referencia al evaluar modelos de gradient boosting o redes tabulares alternativas sobre el mismo dataset.
+- Prototipado de motores de alertas antifraude en entornos con datos tabulares anonimizados: el encoder puede reutilizarse como extractor de caracteristicas congelado en pipelines posteriores.
+- Evaluacion offline de estrategias de umbral: el recall@1%FPR de 0,779 permite estudiar el compromiso entre deteccion y carga operativa de revisiones manuales.
+- Benchmark de pre-entrenamiento JEPA en datos tabulares: util para grupos que investigan si JEPA supera al pre-entrenamiento supervisado en tareas tabulares con etiquetas escasas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el card sobre el conjunto de validacion, epoca 5, una sola semilla:
+Resultados publicados por el autor (validacion, epoca 5, una semilla):
 
 | Regularizador | AP | AUC | recall@1%FPR |
 |---|---|---|---|
 | VICReg | 0,801 | 0,913 | 0,779 |
 | SIGReg (LeJEPA) | 0,806 | 0,913 | 0,779 |
 
-La diferencia de AP es de 0,005, dentro del margen que el propio autor considera no fiable con una unica semilla y 68 positivos en validacion. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) porque el modelo no es de lenguaje.
+La diferencia de AP entre variantes es de 0,005, no significativa con una sola semilla y 68 positivos en validacion. No se publican comparaciones con modelos de referencia (por ejemplo, gradient boosting o redes tabulares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en el card; por arquitectura (transformer de 4 capas, dim 128) el modelo es muy pequeno y cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; el checkpoint se carga con `torch.load(..., map_location="cpu")`, por lo que la inferencia en CPU es viable.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna (incluso integradas), dado el tamano reducido del encoder.
-- Opciones de despliegue: inferencia directa con PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo tabular).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; con dimension 128, 4 capas y ventanas de 32 transacciones, el modelo es muy pequeno y cabe holgadamente en GPU consumer, aunque no se publica la cifra exacta de parametros.
+- GPU recomendadas: cualquier GPU con al menos algunos GB de VRAM resulta suficiente; tambien se puede ejecutar en CPU, como muestra el ejemplo de carga del autor con `map_location="cpu"`.
+- Cabe en GPU consumer: si, con amplio margen (modelo de dimension 128 y 4 capas).
+- Opciones de despliegue: inferencia directa con PyTorch cargando `fraud_best.pt`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo de lenguaje.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la informacion disponible. El propio card solo compara internamente las dos variantes (VICReg frente a SIGReg) del mismo pipeline.
+No se dispone de comparaciones con modelos comparables en la informacion proporcionada. El autor no publica resultados frente a baselines de deteccion de fraude tabular (regresion logistica, XGBoost, LightGBM, redes tabulares o modelos JEPA similares), por lo que no es posible construir una tabla comparativa con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Una sola semilla por variante, sin intervalo de confianza; diferencias de AP por debajo de ~0,01 no son fiables.
-- El fine-tune se evaluo en el split de validacion (`--eval_split val`), por lo que los numeros son optimistas.
-- La validacion contiene solo 68 positivos, lo que limita la potencia estadistica de las metricas.
-- El dataset ULB no incluye identificador de cliente; las ventanas mezclan origenes y el modelo no representa el escenario de produccion con secuencias por cliente.
+- Una sola semilla por variante y sin intervalos de confianza; diferencias por debajo de 0,01 de AP no son fiables con 68 positivos en validacion.
+- La evaluacion se hizo sobre el conjunto de validacion (`--eval_split val`) y la epoca elegida fue la ultima en ambas variantes, por lo que los numeros son optimistas.
+- El dataset ULB no tiene identificador de cliente: las ventanas mezclan origenes y el modelo no representa el escenario real de produccion con secuencias por cliente.
 - No se ha probado con datos reales de clientes.
-- El codigo de entrenamiento es privado; la reproducibilidad completa no esta garantizada.
-- La licencia es `other` y los pesos son propiedad intelectual de Mangaba AI (titularidad registrada a nombre del fundador hasta la constitucion del CNPJ); el uso comercial requiere revisar los terminos con el autor.
-- El dataset ULB no se redistribuye; debe respetarse la licencia original de `David-Egea/Creditcard-fraud-detection`.
+- El codigo de entrenamiento es privado; la reproduccion depende del autor.
+- Los pesos y la model card son propiedad intelectual de Mangaba AI; la licencia es `other` y no se detallan permisos explicitos de uso comercial. Mangaba AI se encuentra en constitucion y la titularidad esta registrada a nombre del fundador.
+- El dataset no se redistribuye; el uso debe respetar la licencia original de `David-Egea/Creditcard-fraud-detection`.
+- La etiqueta de idioma `pt` no implica capacidades de procesamiento de lenguaje natural: el modelo solo opera sobre datos tabulares.
+- No hay informacion publicada sobre sesgos; al entrenarse con un unico dataset financiero anonimizado, la generalizacion a otros dominios o distribuciones es incierta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/jepa-sigreg-ulb
-- Dataset: https://huggingface.co/datasets/David-Egea/Creditcard-fraud-detection
-- Web de Mangaba AI: https://mangaba.ia.br
+- Dataset usado: https://huggingface.co/datasets/David-Egea/Creditcard-fraud-detection
+- Coleccion de Mangaba AI (decision, riesgo y fraude): https://huggingface.co/collections/mangaba-ai/mangaba-ai-decisao-risco-e-fraude-6b0c19cc13450a8df1d30192
+- Todos los modelos de Mangaba AI: https://huggingface.co/mangaba-ai
+- Sitio de Mangaba AI: https://mangaba.ia.br y https://www.mangaba.ia.br

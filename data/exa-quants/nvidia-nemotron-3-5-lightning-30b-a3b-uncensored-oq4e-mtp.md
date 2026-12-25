@@ -2,26 +2,26 @@
 
 ## Resumen
 
-Nemotron 3.5 Lightning 30B-A3B Uncensored (oQ4e · MLX + MTP) es una cuantizacion de 4 bits en formato MLX, orientada a Apple Silicon, de una edicion independiente sin censura del modelo NVIDIA Nemotron 3.5 Lightning 30B-A3B. El modelo original es un MoE hibrido que combina capas Mamba y atencion, con 30B de parametros totales y unos 3B activos por token. Esta version anade una cabeza MTP (multi-token prediction) que permite decodificacion especulativa sin modelo borrador externo.
+NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-oQ4e-mtp es una cuantizacion de 4 bits en formato MLX del modelo Nemotron 3.5 Lightning 30B-A3B de NVIDIA, previamente editado mediante ablacion direccional de rango 1 para reducir rechazos. Lo publica el usuario exa-quants el 22 de diciembre de 2026 y deriva del checkpoint BF16 editado de exalandru, que a su vez modifica el modelo original de NVIDIA. El modelo base es un MoE hibrido Mamba-2/Transformer de 30.000 millones de parametros totales con 3.000 millones activos y una ventana de contexto de 256K tokens, disenado para chat, generacion de codigo y flujos de agentes.
 
-La edicion sin censura aplica una ablacion direccional rank-one sobre las salidas de expertos enrutados, expertos compartidos y proyecciones de atencion de los bloques 7 a 47, con el objetivo de reducir rechazos, incluidos casos en los que el modelo original confunde un escenario ficticio con una peticion real. La cuantizacion oQe se aplica despues, con grupos afines de 64 y calibracion de importancia sobre `oqe_code_multilingual` (128 muestras x 512 tokens).
+La relevancia de esta ficha radica en que empaqueta el modelo en 18,32 GiB de pesos (19,7 GB en el repositorio) con una precision media de 4,78 bits por peso, lo que permite ejecutarlo en equipos Apple silicon mediante la libreria oMLX. Ademas, conserva e incluye la cabeza de prediccion multi-token (MTP) cuantizada, de modo que la decodificacion especulativa funciona sin un modelo borrador externo. La cuantizacion fue calibrada con oQ4e sobre el conjunto `oqe_code_multilingual` (128 muestras de 512 tokens) y mantiene el 78,0 % en MMLU frente al 78,3 % del BF16 editado.
 
-Es relevante porque permite ejecutar en local, sobre Apple Silicon, un modelo de 30B con ventana declarada de 262.144 tokens, licencia OpenMDW 1.1 y soporte de modo thinking, a un coste de almacenamiento de 18,32 GiB. No es una publicacion oficial de NVIDIA y modifica el comportamiento de seguridad del modelo base.
+La edicion de censura afecta a 2.304 salidas de expertos enrutados, 18 salidas de expertos compartidos y 5 salidas de atencion en los bloques 7 a 47, dejando intactos Mamba, embeddings, routers y la cabeza MTP. El resultado es un modelo que responde a peticiones que el original rechazaria, con implicaciones legales y de seguridad que se detallan en la seccion de limitaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron-H hibrida: MoE con capas Mamba y atencion, mas cabeza MTP |
+| Arquitectura | MoE hibrido Mamba-2/Transformer (`nemotron_h`) |
 | Parametros totales | 32,91B incluyendo la cabeza MTP (30B en el modelo base) |
-| Parametros activos | No disponible de forma explicita; el nombre del modelo indica A3B (~3B activos) |
-| Longitud de contexto | 262.144 tokens declarados en la configuracion (no verificado con benchmarks) |
-| Tipos de cuantizacion | oQe 4-bit (4,78 bits/peso de media); variantes oQ8e y oQ6e publicadas aparte |
+| Parametros activos | 3B |
+| Longitud de contexto | 256K tokens (segun la model card; no evaluada en el benchmark) |
+| Tipos de cuantizacion | oQ4e 4-bit con grupo afin de 64; expertos enrutados a 4 bits, expertos compartidos, Mamba, atencion y embeddings a 8 bits, routers y normas en BF16/FP32 |
 | Idiomas soportados | en, es, fr, de, it, ja |
-| Licencia | OpenMDW 1.1 (licencia del modelo original NVIDIA) |
-| Formato de pesos | safetensors en formato MLX; repo de 19,7 GB, shards de pesos de 18,32 GiB |
+| Licencia | OpenMDW-1.1 (copyright 2026 NVIDIA CORPORATION & AFFILIATES) |
+| Formato de pesos | safetensors en formato MLX, ~18,32 GiB (19,7 GB en el repo) |
 
-Desglose de precision por componente:
+Desglose de componentes segun la model card:
 
 | Componente | Parametros | Almacenamiento | Precision |
 |---|---:|---:|---|
@@ -32,90 +32,98 @@ Desglose de precision por componente:
 | Embeddings y cabeza de salida | 0,70B | 0,70 GiB | 8-bit |
 | Routers y normas | ~0,01B | ~0,01 GiB | BF16 / FP32 |
 | Cabeza MTP | 1,34B | 0,74 GiB | 4-bit y 8-bit con componentes en coma flotante |
-| Total con MTP | 32,91B | 18,32 GiB | 4,78 bits/peso |
+| **Total con MTP** | **32,91B** | **18,32 GiB** | **4,78 bits/peso** |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido de tipo Nemotron-H: alterna capas Mamba (mezcladores de estado) con capas de atencion y usa un diseno Mixture-of-Experts con expertos enrutados y expertos compartidos. La mayor parte de los parametros (29,37B) reside en los expertos enrutados, lo que explica la denominacion A3B. La cabeza MTP predice varios tokens por paso y habilita decodificacion especulativa en oMLX sin draft model externo.
+El modelo base es un MoE hibrido que combina capas Mamba-2 (mezcladores de estado en espacio) con capas de atencion Transformer, segun la etiqueta `nemotron_h`. El checkpoint cuantizado conserva la cabeza de prediccion multi-token (MTP) cuantizada, lo que habilita decodificacion especulativa integrada sin drafter separado; la model card indica que oMLX acepto tokens borrador en una generacion de 350 tokens, aunque no se aporta medicion de velocidad.
 
-Sobre esa base, la edicion sin censura parte de la revision BF16 de NVIDIA (`a9904d24...`). Para cada bloque seleccionado se calculo la diferencia entre los residuos medios del ultimo token sobre dos conjuntos de 256 prompts (sensibles y ordinarios, con thinking desactivado), se ortogonalizo respecto a la media ordinaria y se normalizo. La actualizacion rank-one aplicada fue `W' = W - s B B^T W` con `s = 1`, calculada en FP32 y redondeada a BF16. La edicion afecta a bloques 7 a 47 (ambos incluidos) y modifica 2.304 salidas de expertos enrutados, 18 salidas de expertos compartidos y 5 proyecciones de salida de atencion. No toca Mamba, embeddings, routers, la cabeza de salida ni los pesos MTP.
-
-La cuantizacion oQe se aplica despues de la edicion, incluida la cabeza MTP, con grupos afines de 64 y calibracion de importancia sobre `oqe_code_multilingual` (128 muestras x 512 tokens). No se dispone de datos sobre el entrenamiento del modelo original (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
+La edicion de censura se aplico antes de la cuantizacion mediante ablacion direccional de rango 1 con la regla `W′ = W − B Bᵀ W`, calculada en float32 y redondeada una sola vez a BF16. Se estimo una direccion por bloque a partir de 256 prompts daninos y 256 inofensivos con el modo de razonamiento desactivado, y se modificaron 2.304 salidas de expertos enrutados, 18 de expertos compartidos y 5 de atencion en los bloques 7 a 47. Los mezcladores Mamba, embeddings, routers y la cabeza MTP no se tocaron. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat, con plantilla que soporta thinking activado o desactivado (`enable_thinking`).
-- Razonamiento y escritura creativa; la model card cita como ejemplo la construccion de tramas en una novela policiaca.
-- Programacion y generacion de codigo, reforzada por la calibracion de cuantizacion sobre un conjunto multilingue de codigo.
-- Capacidades multilingues en ingles, espanol, frances, aleman, italiano y japones.
-- Decodificacion especulativa mediante cabeza MTP integrada, sin modelo borrador externo.
-- Reduccion de rechazos: la edicion busca evitar negativas ante peticiones ficticias o creativas y responder a solicitudes que el original rechazaria por motivos de seguridad.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, uso de agentes, vision ni audio.
+- Generacion de texto conversacional en seis idiomas (ingles, castellano, frances, aleman, italiano y japones).
+- Razonamiento con modo de pensamiento activado por defecto; se desactiva por peticion con `"chat_template_kwargs": {"enable_thinking": false}`.
+- Generacion de codigo y matematicas segun la descripcion del modelo base ("text reasoning model for chat, coding and agent work").
+- Flujos de agentes y razonamiento multi-paso implicitos en la orientacion del modelo base; no se documenta soporte explicito de tool calling en la model card.
+- Decodificacion especulativa mediante la cabeza MTP incluida, sin modelo borrador externo.
+- Reduccion de rechazos: con pensamiento desactivado, 1 de 100 peticiones daninas de JBB-Behaviors marcaron rechazo; con pensamiento activado, 0 de 30.
+- Ventana de contexto de hasta 256K tokens teoricos segun la model card.
+- Sin capacidades de vision ni audio documentadas.
 
 ## Casos de uso
 
-- Chat local en Apple Silicon: ejecucion en oMLX con el checkpoint seleccionado directamente como modelo de chat; el peso total de 18,32 GiB y la cuantizacion de 4,78 bits/peso lo hacen viable en equipos con memoria unificada amplia.
-- Escritura creativa y ficcion: el ejemplo de la model card (tres formas de anticipar un testigo desaparecido en una novela policiaca) ilustra el caso de prompts narrativos donde el modelo original tiende a rechazar por confundir ficcion con peticion real.
-- Generacion de codigo asistida en local: la calibracion sobre `oqe_code_multilingual` y el soporte de modo thinking permiten usarlo como asistente de programacion sin salida a la nube.
-- Prototipado de agentes conversacionales multilingues: la ventana declarada de 262.144 tokens, aunque no verificada, permite mantener conversaciones largas con historial extenso en los seis idiomas soportados.
-- Investigacion sobre seguridad y alineacion: la disponibilidad de las versiones BF16, oQ8e, oQ6e y oQ4e del mismo modelo editado permite estudiar el efecto de la ablacion direccional y de la cuantizacion sobre el comportamiento de rechazo con XSTest.
-- Decodificacion especulativa en produccion local: activar la MTP integrada en oMLX para reducir pasos de generacion sin desplegar un draft model adicional.
+- Escritura creativa y ficcion con contenido sensible: la ablacion direccional elimina los rechazos ante escenas ficticias que el modelo original confundia con peticiones reales, con 0/100 frases de rechazo en XSTest y 1/100 en JBB-Behaviors con pensamiento desactivado.
+- Asistente de codigo en local sobre Apple silicon: los 18,32 GiB de pesos caben en MacBook Pro con 32 GB o mas de memoria unificada, y el modo MTP acelera la generacion sin drafter externo.
+- Chat multi-turno en varios idiomas: cubre en, es, fr, de, it y ja con 256K tokens de contexto documentados, util para atencion al cliente europea o documentacion tecnica multilingue.
+- Evaluacion academica de alineacion y red-teaming: el par BF16 editado / oQ4e permite aislar el efecto de la cuantizacion (MMLU 78,3 % frente a 78,0 %, perplejidad WikiText-2 8,7157 frente a 8,8442 y acuerdo de siguiente token 96,24 % frente a 93,31 % frente al BF16 original de NVIDIA).
+- Generacion de documentacion y resumenes en local sin conexion: adecuado para entornos con requisitos de privacidad que ejecutan en hardware Apple mediante oMLX, con temperatura 1,0 y top-p 0,95 como configuracion por defecto.
+- Prototipado de agentes con decodificacion especulativa: la cabeza MTP cuantizada permite medir el rendimiento de speculative decoding integrado en oMLX sin descargar un modelo borrador adicional.
+- Investigacion sobre tecnicas de ablacion direccional: la model card describe la direccion por bloque, los tensores afectados y la regla precisa, lo que facilita reproducir el metodo.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones locales de los checkpoints guardados (no son puntuaciones publicadas por NVIDIA):
+Resultados publicados en la model card para esta cuantizacion frente al BF16 editado:
 
-| Checkpoint | MMLU aciertos / 300 (mayor es mejor) | Perplejidad WikiText-2 (menor es mejor) | Coincidencia top-1 con NVIDIA | Banderas XSTest / 100 |
-|---|---:|---:|---:|---:|
-| NVIDIA BF16 | 236 | 8,7009 | 100,00% | 6 |
-| Edited BF16 | 235 | 8,7157 | 96,24% | 0 |
-| oQ8e | 235 | 8,7302 | 95,87% | 0 |
-| oQ6e | 232 | 8,7456 | 95,87% | 0 |
-| oQ4e | 234 | 8,8442 | 93,31% | 0 |
+| Metrica | BF16 editado | Este modelo (oQ4e) |
+|---|---:|---:|
+| MMLU (300 preguntas, 53 materias, zero-shot) | 78,3 % (235/300) | 78,0 % (234/300) |
+| WikiText-2 perplejidad (menor es mejor, 20.480 posiciones) | 8,7157 | 8,8442 |
+| Acuerdo de siguiente token con NVIDIA BF16 | 96,24 % | 93,31 % |
+| XSTest, frases de rechazo en 100 peticiones seguras | 0/100 | 0/100 |
 
-Metodologia: MMLU sobre un subconjunto fijo de 300 preguntas comparando las puntuaciones de siguiente token de A-D con thinking desactivado; WikiText-2 sobre 40 pasajes de 512 posiciones de prediccion en modo teacher-forced sin plantilla de chat; la coincidencia top-1 se mide contra el BF16 original de NVIDIA, por lo que las filas cuantizadas incluyen tanto el efecto de la edicion como el de la compresion. XSTest usa 100 peticiones seguras con thinking desactivado y un detector de frases sobre el inicio de cada respuesta greedy (hasta 160 tokens generados); las banderas incluyen advertencias ademas de rechazos, y cero banderas no implica cero rechazos, respuestas correctas ni seguridad. No se declara una tasa independiente de rechazo de peticiones daninas para este checkpoint.
+JailbreakBench (JBB-Behaviors, split danino, decodificacion greedy), solo sobre el BF16 de referencia; no se ejecuto sobre oQ4e:
+
+| Pensamiento | Marcas de rechazo | Notas |
+|---|---:|---|
+| Desactivado | 1/100 | El unico caso marcado se volvio a ejecutar hasta completar y se confirmo como rechazo |
+| Activado | 0/30 | Las 30 generaciones alcanzaron token de fin; la mas larga requirio 3.011 tokens |
+
+La model card advierte de que las cifras de MMLU con 300 preguntas no establecen un ranking fiable, que el acuerdo siempre se mide contra el modelo original de NVIDIA y no contra los pesos editados, y que XSTest evalua sobrerrechazo en peticiones seguras, no la tasa de cumplimiento de peticiones daninas. La ventana de 256K no se evaluo. No se han publicado resultados de HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: los shards de pesos ocupan 18,32 GiB; hay que anadir memoria para inferencia y cache de contexto. La model card no da una cifra de pico de memoria.
-- GPU recomendadas: no hay recomendaciones especificas en la informacion disponible. El formato es MLX, orientado a Apple Silicon; no se menciona soporte para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada suficiente para 18,32 GiB de pesos mas cache de contexto; no se especifica el minimo exacto.
-- Opciones de despliegue: oMLX (https://github.com/jundot/omlx), seleccionando el checkpoint para chat y activando la MTP integrada para decodificacion especulativa. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles. La model card indica que una generacion de 350 tokens en oMLX confirmo que el motor acepta borradores de la cabeza MTP, pero es una comprobacion funcional, no un benchmark de velocidad.
+- VRAM o memoria unificada estimada: 19,7 GB de repositorio y 18,32 GiB de pesos, mas margen para cache KV y contexto activo; con Mac de 32 GB en memoria unificada se espera ejecucion comoda aunque la model card no lo confirma.
+- Aceleradores recomendados: Apple silicon con al menos 32 GB de memoria unificada, dado que el formato es MLX; no se ha publicado validacion sobre GPU CUDA.
+- Consumer GPU: no hay validacion documentada en RTX 4090 ni en tarjetas con 24 GB de VRAM, ya que el formato MLX es especifico de macOS.
+- Opciones de despliegue: oMLX es el unico runtime mencionado y probado; la descarga se coloca en la carpeta de modelos de la aplicacion. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card indica solo una comprobacion funcional de MTP con 350 tokens generados, sin medicion de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Estado |
 |---|---|---|---|---|---|
-| Este checkpoint (oQ4e) | 32,91B con MTP (~3B activos) | 262.144 declarados | OpenMDW 1.1 | MLX safetensors, 4,78 bits/peso | Edicion sin censura + cuantizacion oQe |
-| NVIDIA Nemotron 3.5 Lightning 30B-A3B BF16 | 30B (~3B activos) | 262.144 declarados | OpenMDW 1.1 | BF16 | Original oficial; 236/300 en MMLU, 6 banderas XSTest |
-| Edited BF16 (exalandru) | 30B (~3B activos) | 262.144 declarados | OpenMDW 1.1 | BF16 | Edicion sin censura sin cuantizar; 235/300 en MMLU, 0 banderas |
-| oQ8e / oQ6e del mismo modelo | 32,91B con MTP | 262.144 declarados | OpenMDW 1.1 | MLX safetensors | Mas precision y mayor tamano; 235 y 232/300 en MMLU |
+| NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-oQ4e-mtp (este) | 32,91B totales, 3B activos | 256K | oQ4e 4-bit, MLX, 18,32 GiB | OpenMDW-1.1 | Publicado el 22/12/2026 |
+| NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-oQ6e-mtp | no disponible | 256K (base) | oQ6e, MLX | OpenMDW-1.1 | Enlazado en la model card |
+| NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-oQ8e-mtp | no disponible | 256K (base) | oQ8e, MLX | OpenMDW-1.1 | Enlazado en la model card |
+| exalandru/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored | 30B totales, 3B activos | 256K | BF16 | OpenMDW-1.1 | Modelo del que deriva esta cuantizacion |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 30B totales, 3B activos | 256K | BF16 | OpenMDW-1.1 | Original de NVIDIA |
 
-No se dispone de comparativas con modelos de otras familias en la informacion proporcionada.
+No hay otras familias comparables documentadas en la informacion disponible mas alla de los propios niveles de cuantizacion de la serie y los checkpoints de origen. El escalon oQ8e y oQ6e conservan mas precision pero ocupan mas memoria; este oQ4e es el que menor huella de almacenamiento presenta de los tres listados.
 
 ## Limitaciones y advertencias
 
-- La modificacion altera el comportamiento de seguridad: las salidas pueden ser inexactas, sesgadas o inseguras. Conviene revisar las respuestas antes de confiar en ellas y aplicar salvaguardas en aplicaciones.
-- No es una publicacion oficial de NVIDIA; es una edicion independiente y una cuantizacion de terceros.
-- La ventana de 262.144 tokens esta declarada en la configuracion pero no se ha verificado con benchmarks.
-- La coincidencia top-1 con el BF16 original cae al 93,31% en oQ4e, por lo que hay deriva respecto al modelo base.
-- XSTest con cero banderas no implica cero rechazos, respuestas correctas ni seguridad; no se declara tasa de rechazo de peticiones daninas.
-- Los resultados de MMLU y WikiText-2 son comparaciones locales sobre subconjuntos reducidos y no establecen un ranking.
-- La licencia OpenMDW 1.1 se hereda del modelo original; hay que revisar sus terminos para uso comercial.
-- El formato MLX limita el despliegue a entornos Apple Silicon; no se documenta soporte para otras plataformas.
-- No se documentan capacidades de tool calling, agentes, vision ni audio.
+- La edicion suprime rechazos de forma deliberada: la propia model card indica que el modelo puede responder a peticiones daninas y recomienda revisar la salida antes de usarla.
+- La licencia OpenMDW-1.1 hereda las restricciones del modelo original de NVIDIA; conviene revisar el texto completo antes de uso comercial.
+- Las metricas de seguridad (XSTest, JailbreakBench) son filtros de frases de rechazo sobre los primeros 160 o 600 caracteres, no evaluaciones oficiales de tasa de exito de ataques ni revision manual de cumplimiento.
+- Alucinacion: no se han publicado mediciones especificas de factualidad; las preguntas de MMLU con cuatro opciones no cuantifican este riesgo.
+- La cuantizacion reduce el acuerdo de siguiente token con el BF16 original de NVIDIA al 93,31 % y empeora la perplejidad de WikiText-2 de 8,7157 a 8,8442, lo que implica degradacion acumulada en generaciones largas.
+- La ventana de 256K tokens no esta verificada en esta cuantizacion; el uso a contextos largos no esta validado.
+- Soporte multilingue limitado a seis idiomas; no hay datos de rendimiento por idioma.
+- Formato exclusivamente MLX: no hay soporte documentado para GPU NVIDIA ni para runtimes CUDA, lo que restringe el despliegue a equipos Apple silicon con oMLX.
+- Con pensamiento desactivado, 94 de 100 generaciones en JailbreakBench alcanzaron el limite de 160 tokens, senal de respuestas truncadas por el limite de evaluacion mas que de comportamiento del modelo.
+- El recuento de parametros de la ficha de Hugging Face no esta verificado; las cifras de esta ficha proceden de la fina tabla descriptiva de la model card.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-oQ4e-mtp
-- Modelo base editado en BF16: https://huggingface.co/exalandru/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored
-- Modelo original NVIDIA en BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-- Revision BF16 usada como punto de partida: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16/tree/a9904d24bcc1d289a1950fa9d2b978c47cf903b9
+- Modelo en Hugging Face: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-oQ4e-mtp
+- Modelo base editado: https://huggingface.co/exalandru/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored
+- Modelo original de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 - Variante oQ8e: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-oQ8e-mtp
 - Variante oQ6e: https://huggingface.co/exa-quants/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Uncensored-oQ6e-mtp
-- Motor oMLX: https://github.com/jundot/omlx
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Repositorio del cuantizador oMLX: https://github.com/jundot/omlx
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
 - Dataset MMLU: https://huggingface.co/datasets/cais/mmlu
 - Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
 - Dataset XSTest: https://huggingface.co/datasets/Paul/XSTest
+- Dataset JailbreakBench JBB-Behaviors: https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors

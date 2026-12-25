@@ -2,85 +2,84 @@
 
 ## Resumen
 
-ProKope-Redact-8K es un modelo de extracción de características y etiquetado de tokens (token classification) especializado en detección y redacción de información personal identificable (PII). Lo desarrolla ProKope-AI como un fine-tune de answerdotai/ModernBERT-large, una arquitectura encoder-only de tipo transformer diseñada para contextos largos. El modelo resuelve el problema de localizar entidades sensibles (nombres, direcciones, identificadores financieros, etc.) en documentos de hasta 8.000 tokens, un escenario habitual en pipelines de cumplimiento normativo y anonimización de datos.
+ProKope-Redact-8K es un modelo de etiquetado de tokens (token classification) publicado por ProKope-AI y especializado en la detección y redacción de información personal identificable (PII). Se construye como un ajuste fino de `answerdotai/ModernBERT-large`, una arquitectura encoder-only orientada a contexto largo, y expone el pipeline de `feature-extraction` de Transformers aunque su tarea principal es la clasificación de entidades a nivel de token. El modelo suma unos 394,97 millones de pesos y amplía la ventana de ModernBERT hasta 8K, lo que le permite trabajar con documentos extensos sin trocear.
 
-Su relevancia radica en combinar la eficiencia de un encoder (sin decodificación autoregresiva) con una ventana de contexto de 8K, lo que permite procesar documentos completos en una sola pasada y con menor coste computacional que un modelo generativo equivalente. Incorpora una cabeza de tipo GlobalPointer, técnica habitual para reconocimiento de entidades con spans solapados o anidados, y se entrenó sobre datasets de PII como nvidia/Nemotron-PII y conjuntos sintéticos de Gretel. El acceso está restringido (gated) y la licencia es propietaria de ProKope.
+Su relevancia actual radica en que aborda un problema de cumplimiento y privacidad concreto: localizar datos personales dentro de texto corporativo antes de que lleguen a otros sistemas (bases de datos, logs, pipelines de entrenamiento o servicios de terceros). El modelo se entrena con datasets dedicados a PII como Nemotron-PII y datos sintéticos financieros y de enmascarado, y se publica como modelo abierto pero de acceso restringido, lo que obliga a aceptar condiciones en el Hub antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (ModernBERT-large) con cabeza GlobalPointer |
+| Arquitectura | Transformer encoder-only (ModernBERT-large, ajustado para clasificación de tokens con GlobalPointer) |
 | Parametros totales | 394.968.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens (indicado por el sufijo 8K del nombre) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | prokope-proprietary (licencia "other", acceso gated) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 8K (8000 tokens; ampliación sobre la base ModernBERT) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican versiones GGUF) |
+| Idiomas soportados | ingles (en) |
+| Licencia | prokope-proprietary (acceso restringido, requiere aceptar condiciones) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de answerdotai/ModernBERT-large, un encoder transformer moderno que introduce mejoras sobre BERT clásico: atención con rotary positional embeddings (RoPE), alternancia entre atención local y global, y soporte nativo de secuencias largas. Sobre esa base, ProKope-AI añade una cabeza de token classification basada en GlobalPointer, un mecanismo que modela los spans de entidades como pares inicio-fin en una matriz, lo que facilita detectar entidades solapadas o anidadas frente a un clasificador BIO tradicional.
+El modelo parte de `answerdotai/ModernBERT-large`, un encoder de 394 millones de parámetros que combina atención con ventana deslizante y rotativa para manejar secuencias largas con coste cuadrático reducido, y añade una cabeza de extracción de entidades spans basada en GlobalPointer (la referencia en las metadatos al `token-classification`, `custom_code`, `globalpointer`, `long-context` y `8k`). El ajuste se realiza sobre la base y luego se extiende la ventana hasta 8K para permitir redacción sobre documentos completos de una pasada.
 
-El entrenamiento se realizó como fine-tuning supervisado sobre datasets de PII: nvidia/Nemotron-PII, gretelai/synthetic_pii_finance_multilingual y gretelai/gretel-pii-masking-en-v1. No se dispone de información sobre el número total de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de RLHF o DPO (poco habituales en tareas de etiquetado). Tampoco se documentan innovaciones adicionales como decodificación especulativa, al no ser un modelo generativo.
+Los datos de entrenamiento indicados en la ficha del Hub son `nvidia/Nemotron-PII`, `gretelai/synthetic_pii_finance_multilingual` y `gretelai/gretel-pii-masking-en-v1`, lo que sugiere una mezcla de conjuntos de PII de dominio general, financiero (sintético) y de enmascarado. No se especifican número de tokens, composición exacta ni fases de RLHF/DPO; la tarea es de extracción, no de generación, por lo que no se aplican alineamientos generativos. No está disponible información sobre técnicas de decodificación especulativa ni detalles del entrenamiento continuado de contexto.
 
 ## Capacidades
 
-- Detección y etiquetado de entidades PII en texto en inglés (nombres, direcciones, identificadores, datos financieros, etc.).
-- Redacción/anonimización de documentos: identificación de spans sensibles para su posterior enmascarado.
-- Procesamiento de contexto largo (hasta 8K tokens), adecuado para documentos completos sin troceado agresivo.
-- Extracción de características (feature-extraction) para pipelines downstream.
-- Soporte de spans solapados o anidados gracias a la cabeza GlobalPointer.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Extracción de entidades PII en texto en inglés (nombres, direcciones, teléfonos, identificadores, datos financieros, etc., según los conjuntos de entrenamiento).
+- Clasificación a nivel de token y span, adecuada para detectar y devolver localizaciones de entidades para posterior redacción o enmascarado.
+- Contexto largo de hasta 8K tokens, lo que evita partir documentos medianos en ventanas.
+- Soporte de salida con offsets de span para integrarse en pipelines de anonimización.
+- Capacidades multilingües: solo inglés; no hay soporte multilingüe declarado.
+- Tool calling, agentes y razonamiento multi-paso: no aplicables (modelo de extracción, no generativo).
+- Modos especiales (thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Anonimización de historiales clínicos o documentos legales: el modelo localiza nombres, direcciones y números de identificación en documentos de hasta 8K tokens, permitiendo enmascararlos antes de almacenarlos o compartirlos con terceros.
-- Cumplimiento de RGPD/GDPR en pipelines de datos: integrado como paso previo a la ingesta en data lakes, detecta PII en textos en inglés y marca los spans para su redacción automática.
-- Procesamiento de documentos financieros: entrenado parcialmente con datasets financieros sintéticos, es adecuado para localizar números de cuenta, tarjetas o identificadores fiscales en extractos y contratos.
-- Preprocesado para entrenamiento de modelos: filtrar o redactar PII de corpus antes de usarlos para fine-tuning de LLMs, reduciendo riesgos legales.
-- Enmascarado en logs y telemetría: aplicar el modelo sobre registros de aplicaciones para eliminar datos personales antes de enviarlos a sistemas de observabilidad.
-- Auditoría de conjuntos de datos: ejecutar el modelo sobre datasets existentes para cuantificar la presencia de PII y generar informes de exposición.
-- Enrutado y clasificación documental: usar las etiquetas de entidades como señal auxiliar para clasificar documentos por sensibilidad.
+- Anonimización de expedientes y documentos internos: el modelo identifica entidades PII y las localiza a nivel de span, lo que permite enmascararlas antes de almacenar, compartir o enviar el texto a un tercero; la ventana de 8K evita trocear la mayoría de expedientes.
+- Limpieza de datasets para entrenamiento de modelos: en la fase previa a la ingesta, se ejecuta sobre corpus no estructurados para eliminar datos personales y reducir el riesgo de memorización de PII en modelos auspiciados.
+- Redacción en tiempo real para servicios de atención al cliente: el modelo puede ejecutarse sobre logs de conversación (texto en inglés) y marcar teléfonos, direcciones y nombres antes de la persistencia en el CRM.
+- Cumplimiento normativo (privacidad y protección de datos): como capa de auditoría, se ejecuta sobre volcados de correo, tickets o contratos para generar informes de exposición de PII con las posiciones identificadas.
+- Protección de flujos financieros sintéticos: dado el material de entrenamiento financiero, puede usarse para revisar notas y extractos antes de pasar por LLMs externos o herramientas analíticas.
+- Integración en pipelines ETL: al ser un encoder rápido y no generativo, se puede llamar por API/vLLM o como microservicio entre etapas de procesamiento para enmascarar PII antes de que los datos entren en almacenes o modelos.
+- Auditoría de logs y trazas: detección de datos personales en trazas de aplicaciones y registros de infraestructura para evitar fugas de información en observabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los tags del repositorio mencionan `eval-results`, `piibench` y `pii-zero`, pero no se proporcionan cifras concretas (F1, precisión, recall) en los metadatos accesibles.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: ~1,6 GB (395M parámetros × 4 bytes); en fp16/bf16: ~0,8 GB; en int8: ~0,4 GB.
-- Cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090, así como en CPU para cargas por lotes.
-- GPU recomendadas para producción de alto throughput: A100, H100 o L40S, aunque el modelo es lo bastante pequeño para no requerirlas.
-- Opciones de despliegue: transformers (librería nativa, con `trust_remote_code` por el código custom de la cabeza GlobalPointer), y potencialmente ONNX o TorchScript para servir; no se documenta soporte en vLLM, llama.cpp ni Ollama (no es un modelo generativo).
-- Latencia y throughput: no disponibles en la información proporcionada. Al ser un encoder de 395M parámetros con contexto de 8K, se espera un throughput alto en GPU, pero no hay cifras oficiales.
+- VRAM estimada para inferencia: con pesos en fp32 (≈1,58 GB para 394,97 M parámetros) y activaciones de 8K tokens, el pico es moderado; con fp16 (≈0,79 GB) y bf16 las activaciones pueden requerir varios GB adicionales, especialmente con batch grande.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para throughput alto y lotes grandes; RTX 4090 (24 GB) para lotes medios; L4/A10G son suficientes para un servicio con lotes pequeños.
+- GPU de consumo: sí, cabe con holgura en RTX 3090 y 4090 en bf16/fp16; también en GPUs con 12 GB o menos si se reduce el batch size o la longitud.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` (requiere aceptar la licencia), más servicios de inferencia como TEI, vLLM o TGI; llama.cpp/Ollama no aplican al no haber GGUF publicado.
+- Latencia y throughput estimados: no disponibles; al ser un encoder y no un modelo generativo, la latencia por documento suele ser de decenas de milisegundos en GPU, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Base | Parametros | Contexto | Tarea | Licencia |
 |---|---|---|---|---|---|
-| ProKope-Redact-8K | 395M | 8K | Detección PII (token classification) | Propietaria (gated) | Hugging Face, acceso restringido |
-| answerdotai/ModernBERT-large | 395M | 8K | Encoder general (base) | Apache 2.0 | Hugging Face, abierto |
-| Microsoft Presidio (basado en spaCy/transformers) | Variable | Depende del backend | Detección PII | MIT | Código abierto |
-| Piiranha (modelo PII basado en DeBERTa) | ~180M | 512 | Detección PII | no disponible | Hugging Face |
+| ProKope-Redact-8K | ModernBERT-large | 394,97 M | 8K | Detección de PII / token classification | propietaria (acceso restringido) |
+| ModernBERT-large (base) | ModernBERT | 394 M | 8K | Encoder general | MIT (según su ficha) |
+| Modelos PII de spaCy / Presidio | varios (NER) | pequeños | 512-1K típicos | NER/PII clásico | según componente |
+| DeBERTa-v3 y variantes NER | DeBERTa-v3 | ~300-400 M | 512 típicos | NER general | MIT |
 
-ProKope-Redact-8K se diferencia de ModernBERT-large por estar especializado en PII y por su cabeza GlobalPointer, a costa de una licencia propietaria y acceso restringido. Frente a soluciones como Presidio, ofrece un modelo único entrenado específicamente para la tarea, aunque con menor flexibilidad de personalización. La comparación con Piiranha es favorable en contexto (8K frente a 512), pero no hay datos de benchmarks para confirmar diferencias de precisión.
+La ventaja diferencial de ProKope-Redact-8K frente a encoders NER genéricos es la ventana de 8K y la especialización en PII; la contrapartida es la licencia propietaria y el acceso restringido. No se dispone de resultados de benchmarks para una comparación de rendimiento cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al entrenarse sobre datasets sintéticos y de dominio financiero, puede tener menor cobertura en dominios no representados (por ejemplo, textos médicos o jurídicos específicos).
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en la detección de entidades, lo que en un pipeline de redacción puede dejar PII sin enmascarar o enmascarar texto inocuo.
-- Limitaciones de idioma: solo inglés; no debe usarse con textos en castellano u otros idiomas sin validación previa.
-- Restricciones de licencia: licencia propietaria de ProKope con acceso gated; es necesario aceptar condiciones en Hugging Face y revisar los términos para uso comercial.
-- Caveat de producción: requiere `trust_remote_code` por el código custom de la cabeza GlobalPointer, lo que implica auditar el código antes de desplegarlo en entornos sensibles.
-- No es un modelo generativo: no puede sustituir a un LLM en tareas de resumen o reescritura; su salida son etiquetas de spans.
+- Sesgos conocidos: hereda sesgos de los conjuntos de entrenamiento (PII sintética/financiera y Nemotron-PII) y puede tener menor cobertura de PII en dominios no representados.
+- Riesgo de alucinación: no aplica la generación, pero sí puede haber falsos positivos y falsos negativos en la detección de entidades; requiere validación en el dominio de uso.
+- Limitaciones de contexto e idioma: solo inglés; la ventana de 8K está ampliada sobre la base, pero no hay validación publicada de calidad en los extremos de la ventana.
+- Restricciones de licencia: licencia `prokope-proprietary` y acceso restringido (gated), por lo que el uso comercial puede requerir condiciones adicionales de ProKope-AI; conviene revisar la licencia antes de producción.
+- Dependencias de código: requiere `trust_remote_code=True` por `custom_code`; auditar el código al ejecutar en entornos sensibles.
+- Madurez: modelo recién publicado (diciembre de 2026), con muy pocas descargas y sin benchmarks públicos; evaluar exhaustivamente antes de confiar en producción.
+- No disponible: detalles de datos de entrenamiento, recuentos de tokens, tasas de error en PIIBench/PII-Zero pese a las etiquetas del Hub.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ProKope-AI/ProKope-Redact-8K
 - Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
-- Dataset nvidia/Nemotron-PII: https://huggingface.co/datasets/nvidia/Nemotron-PII
-- Dataset gretelai/synthetic_pii_finance_multilingual: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual
-- Dataset gretelai/gretel-pii-masking-en-v1: https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1
+- Datasets de entrenamiento: https://huggingface.co/datasets/nvidia/Nemotron-PII, https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual, https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1

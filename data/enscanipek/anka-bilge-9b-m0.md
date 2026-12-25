@@ -2,105 +2,120 @@
 
 ## Resumen
 
-ANKA-Bilge-9B-M0 es un adaptador LoRA de 47.185.920 parametros publicado por el usuario enscanipek sobre el modelo base BILGEM-AI/Bilge-9B-base, de arquitectura Qwen3 y orientado al turco. No es un modelo conversacional: es el punto de referencia ("Reference M0") de un estudio de transferencia sobre colapso de modelos (model collapse) en entrenamiento recursivo, en el que se comparan dos ramas de adaptacion humana sobre texto sintetico generado iterativamente.
+ANKA-Bilge-9B-M0 es un adaptador LoRA de investigación publicado por enscanipek sobre el modelo base BILGEM-AI/Bilge-9B-base, un modelo de 9.000 millones de parámetros de la familia Qwen3 orientado a turco. El adaptador contiene 47.185.920 parámetros entrenables almacenados en FP32 (180,06 MiB en 504 tensores) y se distribuye como repositorio PEFT de 0,4 GB. Su propósito no es el despliegue productivo, sino servir como punto de partida reproducible en un estudio sobre colapso de modelos por entrenamiento recursivo con texto sintético.
 
-El adaptador se fusiona con el modelo base en FP16 para producir M0, que actua con tres funciones dentro del experimento: proporcionar los pesos iniciales de todos los estudiantes, generar las continuaciones compartidas D1 y puntuar microbatches como profesor fijo para la rama Guard. Sobre texto turco de validacion (Wiki-40B), M0 obtiene una NLL media de 0,8890 y una perplejidad de 2,4327, que sirven de ancla para medir la deriva de las generaciones posteriores.
+M0 se ajustó sobre 20.000 documentos del corpus Turkish Wiki-40B y alcanza una perplejidad de validación de 18,90 (NLL medio de 2,9393) sobre texto humano. En el diseño experimental, M0 inicializa todos los estudiantes posteriores (Collapse y Guard, generaciones M1 a M3), genera el primer conjunto de objetivos sintéticos y actúa como profesor congelado para la variante Guard. Es relevante ahora porque ofrece una referencia abierta y trazable para medir deriva de perplejidad y repetición en cadenas de destilación recursiva.
 
-Su relevancia es metodologica mas que de producto: documenta de forma reproducible como la adaptacion recursiva sobre salidas propias degrada la calidad (la rama Collapse pasa de 0,8890 a 1,5000 de NLL en tres generaciones) y como una regularizacion con KL hacia el profesor fijo (rama Guard) contiene parcialmente esa deriva (0,9978 en M3).
+El modelo solo soporta continuación de texto en turco: no es un modelo de chat ni está alineado con instrucciones. La revisión R1 corrigió un error de decodificación de texto de una ejecución anterior, por lo que los artefactos R1 deben usarse de forma conjunta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen3) con adaptador LoRA |
-| Parametros totales | 47.185.920 parametros LoRA (504 tensores en FP32, 180,06 MiB); parametros del modelo base no disponibles |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer causal de la familia Qwen3 con adaptador LoRA (PEFT) sobre BILGEM-AI/Bilge-9B-base |
+| Parametros totales | Modelo base de 9B (nombre Bilge-9B); adaptador de 47.185.920 parametros |
+| Parametros activos | No es MoE; no disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en FP32; la evaluacion se realiza tras fusion en FP16) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (adaptador en FP32; el base se cita como FP16 para fusion) |
 | Idiomas soportados | Turco (tr) |
-| Licencia | bilge-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA: adapter_model.safetensors, adapter_config.json, export.json) |
+| Licencia | bilge-community-1.0 (etiqueta `license: other`) |
+| Formato de pesos | safetensors (adaptador LoRA PEFT, 504 tensores en FP32); requiere fusion con el base FP16 |
+| Libreria | peft |
+| Tamano del repo | 0,4 GB |
+| Descargas / likes | 37 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango bajo sobre BILGEM-AI/Bilge-9B-base, un modelo de la familia Qwen3. El adaptador contiene 504 tensores almacenados en FP32 y debe fusionarse con el base fijado en FP16 para obtener M0; el repositorio no distribuye pesos completos, solo el delta de adaptacion (0,2 GB de tamano total de repo).
+El adaptador se aplica sobre Bilge-9B, un transformer causal de 9.000 millones de parámetros de la familia Qwen3. El entrenamiento de M0 consistió en adaptación supervisada con LoRA sobre 20.000 documentos del dataset google/wiki40b en turco, con objetivos de texto humano, hasta alcanzar una perplejidad de validación de 18,90 y un NLL medio de 2,9393 medidos sobre un panel de validación humano. El autor indica explícitamente que no se midió la mejora respecto al base sin adaptar.
 
-El entrenamiento de M0 se realizo con datos humanos de Turkish Wiki-40B (dataset google/wiki40b). A partir de M0, el diseno experimental genera continuaciones sinteticas: los prefijos humanos aportan contexto y solo las continuaciones generadas contribuyen como objetivos de entrenamiento. La rama Collapse entrena con entropia cruzada; la rama Guard anade una penalizacion de KL directa desde el profesor fijo M0 con temperatura 1, muestreando uno de ocho microbatches por actualizacion y ponderando el termino KL con un factor de 0,25. La tasa de aprendizaje mas baja tambien forma parte de Guard, por lo que el diseno no aisla la contribucion exclusiva del termino KL.
+El diseño experimental posterior usa M0 como inicializador común de todos los estudiantes y como profesor congelado en la rama Guard. En las generaciones M1 a M3, los prefijos son humanos pero solo las continuaciones generadas contribuyen como objetivos de entrenamiento. La rama Collapse optimiza entropía cruzada; la rama Guard añade una divergencia KL directa desde el profesor M0 a temperatura 1, muestreando uno de ocho microbatches por actualización y ponderando el término KL por 0,25 tras multiplicar por ocho y normalizar por el recuento de tokens objetivo válidos. Las posiciones de prompt y padding están enmascaradas. El autor advierte que la tasa de aprendizaje inferior forma parte de Guard, por lo que la comparación no aísla la contribución de la KL. El bucle de entrenamiento R1 utilizó anka-guard 0.1.1 para el enrutado de objetivos, la entropía cruzada y la KL forward muestreada.
 
 ## Capacidades
 
-- Generacion de texto en turco: completado de texto causal sobre prefijos humanos.
-- Funcion como profesor fijo para puntuar microbatches en el marco de destilacion del estudio.
-- Generacion de las continuaciones compartidas D1 que alimentan ambas ramas experimentales.
-- Punto de referencia de calidad (NLL y perplejidad) para medir deriva en entrenamiento recursivo.
-- No es un modelo de chat: no incorpora plantilla conversacional ni ajuste por instrucciones.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Continuación de texto en turco sobre prefijos humanos; es la única tarea declarada.
+- Generación autoregresiva con decodificación por muestreo (en las evaluaciones se usó temperatura 0,8 y top-p 0,9 con hasta 128 tokens).
+- No es un modelo de chat: no hay alineación con instrucciones ni formato conversacional.
+- No se declaran capacidades de tool calling ni function calling.
+- No se declaran capacidades de agente, razonamiento multi-paso ni modo de pensamiento.
+- No se declaran capacidades multilingües más allá del turco.
+- No se declaran capacidades de visión, audio ni matemáticas avanzadas.
+- Sirve como profesor congelado y generador de objetivos sintéticos en el marco de investigación anka-guard.
 
 ## Casos de uso
 
-- Investigacion sobre colapso de modelos: M0 sirve como linea base para cuantificar cuanto degrada la calidad cada generacion de entrenamiento recursivo; su NLL de 0,8890 es el punto de partida frente a los 1,5000 de Collapse M3.
-- Reproduccion de experimentos de destilacion con profesor fijo: el adaptador permite reconstruir M0 y usarlo como profesor que puntua microbatches con KL a temperatura 1, tal como se describe en el diseno de la rama Guard.
-- Evaluacion de mitigacion de deriva: comparar checkpoints de la familia (M0, Collapse M1-M3, Guard M1-M3) sobre el mismo panel turco de 1.024 documentos con 175 objetivos cada uno.
-- Estudio de repeticion en generacion: M0 proporciona las metricas de referencia (Repeat-3 del 19,10 %, Distinct-3 del 93,68 %, 73 de 1.000 casos de repeticion severa) contra las que se miden los modelos posteriores.
-- Analisis de preferencias con paneles binarios y de cinco opciones: M0 conserva 166 de 287 elecciones claveadas en el panel binario, dato util para medir si el ajuste recursivo preserva preferencias.
-- Base para experimentos de adaptacion al turco: al estar entrenado sobre Wiki-40B, el adaptador puede reutilizarse como inicializacion en estudios de ajuste de dominio en turco con LoRA.
+- Investigación sobre colapso de modelos: M0 es el punto de referencia frente al que se mide la degradación de perplejidad de las ramas Collapse y Guard en las generaciones M1 a M3, con un panel de validación fijo de 175 tokens objetivo por documento.
+- Reproducción de experimentos de entrenamiento recursivo: al requerir la fusión del adaptador con el base FP16 y el uso de anka-guard 0.1.1, permite replicar el bucle completo de generación de objetivos sintéticos y enrutado.
+- Línea base de perplejidad en turco: el valor de 18,90 sobre Wiki-40B ofrece una referencia para comparar adaptadores LoRA de dominio turco sobre la misma arquitectura.
+- Evaluación de diversidad y repetición: los protocolos Repeat-3, Distinct-3, KR-287 y Multi-KR100 descritos por el autor sirven como banco de pruebas reproducible con 1.000 prompts emparejados de 48 tokens.
+- Estudio de mitigación de deriva mediante KL: la función de M0 como profesor congelado permite investigar cómo la regularización KL reduce la pérdida de preferencias (Guard retuvo 161 de las 168 preferencias de M0 frente a 152 de Collapse).
+- Adaptación base para ajuste posterior: M0 como inicializador LoRA común sobre el mismo M0 fusionado puede reutilizarse como semilla en estudios de destilación controlada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos publicados son metricas de validacion internas del estudio:
-
-| Checkpoint | NLL media | PPL | Objetivos de entrenamiento |
+| Checkpoint | Mean NLL | PPL | Objetivos de entrenamiento |
 |---|---:|---:|---|
-| Reference M0 | 0,8890 | 2,4327 | Texto humano |
-| Collapse M1 | 0,9996 | 2,7171 | D1 compartido |
-| Guard M1 | 0,9370 | 2,5524 | D1 compartido |
-| Collapse M2 | 1,2506 | 3,4924 | D2 de Collapse M1 |
-| Guard M2 | 0,9829 | 2,6721 | D2 de Guard M1 |
-| Collapse M3 | 1,5000 | 4,4816 | D3 de Collapse M2 |
-| Guard M3 | 0,9978 | 2,7123 | D3 de Guard M2 |
+| Reference M0 | 2,9393 | 18,90 | Texto humano |
+| Collapse M1 | 3,3133 | 27,48 | D1 compartido |
+| Guard M1 | 3,1440 | 23,20 | D1 compartido |
+| Collapse M2 | 4,2248 | 68,36 | D2 desde Collapse M1 |
+| Guard M2 | 3,3224 | 27,73 | D2 desde Guard M1 |
+| Collapse M3 | 5,3306 | 206,56 | D3 desde Collapse M2 |
+| Guard M3 | 3,3645 | 28,92 | D3 desde Guard M2 |
 
-La comparacion principal (Guard M3 menos Collapse M3) arroja una diferencia de NLL por documento de -0,50219 nats por token, con intervalo bootstrap pareado del 95 % de -0,51674 a -0,48773.
+En M3 la perplejidad de Guard fue un 86,00% inferior a la de Collapse (intervalo de confianza del 95% emparejado: 85,55% a 86,43%). La comparación preespecificada fue la diferencia media emparejada de pérdida por documento (Guard menos Collapse): −1,96605 nats por token objetivo (IC 95%: −1,99725 a −1,93422). El autor advierte de que las perplejidades brutas entre familias de modelos no son directamente comparables.
 
-| Modelo | Repeat-3 | Distinct-3 | Repeticion severa | KR-287 claveado | Multi-KR100 claveado |
+| Checkpoint | Repeat-3 | Distinct-3 | Severe | KR-287 keyed | Multi-KR100 keyed |
 |---|---:|---:|---:|---:|---:|
-| Reference M0 | 19,10 % | 93,68 % | 73/1.000 | 166/287 | 29/100 |
-| Collapse M3 | 38,97 % | 81,33 % | 312/1.000 | 160/287 | 29/100 |
-| Guard M3 | 31,98 % | 87,04 % | 221/1.000 | 164/287 | 31/100 |
+| Reference M0 | 15,66% | 94,26% | 81/1.000 | 168/287 | 42/100 |
+| Collapse M3 | 64,82% | 58,22% | 746/1.000 | 159/287 | 40/100 |
+| Guard M3 | 57,89% | 65,48% | 654/1.000 | 169/287 | 40/100 |
+
+En repetición severa (cobertura de trigramas de palabra ≥ 50%), la diferencia Guard menos Collapse fue de −9,20 puntos porcentuales (IC 95%: −12,60 a −5,90); solo Collapse cruzó el umbral en 193 prompts y solo Guard en 101. En KR-287, Guard retuvo 161 de las 168 preferencias clave de M0 y Collapse 152, aunque el margen medio de Guard sobre la alternativa fue menor (0,305 frente a 0,458 nats por token). En Multi-KR100 ambos brazos situaron la clave primera en 40 ítems por suma de log probabilidades contando empates; exigiendo un ganador único, Guard obtiene 38 y Collapse 39.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador pesa 180,06 MiB en FP32 y se fusiona con un modelo base de 9B en FP16, por lo que el requisito dominante es el del base (orientativamente 18-20 GB en FP16, estimacion no confirmada en la documentacion).
-- GPU recomendadas: no disponible. Por el tamano del base (9B), serian necesarias GPU de datacenter (A100, H100) o consumer de gama alta para FP16; no hay datos del autor al respecto.
-- Cabe en GPU consumer: no disponible de forma explicita; depende de la cuantizacion aplicada al modelo base fusionado.
-- Opciones de despliegue: la libreria declarada es peft; el flujo documentado es fusionar el adaptador con el base fijado en FP16 y cargar el resultado. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia estructural, el modelo fusionado tiene 9B parámetros; en FP16 suponen aproximadamente 18 GB de pesos y en cuantizaciones de 8 y 4 bits alrededor de 9 GB y 5 GB respectivamente, sin contar caché KV ni sobrecarga del runtime, aunque el autor no publica estas cifras.
+- GPU recomendadas: no disponibles. No hay datos de latencia ni throughput.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: el flujo indicado por el autor es cargar el adaptador PEFT y fusionarlo con el base fijado en FP16 usando load_anka.py. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria. Los unicos puntos de comparacion documentados son los propios checkpoints de la familia ANKA-Bilge-9B (Collapse y Guard en generaciones M1 a M3), recogidos en la seccion de benchmarks.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ANKA-Bilge-9B-M0 | Base 9B + adaptador LoRA de 47.185.920 parametros | No disponible | PPL 18,90; NLL 2,9393 sobre panel turco | bilge-community-1.0 | Hugging Face (37 descargas) |
+| ANKA-Bilge-9B-Collapse-M1 | Mismo base y adaptador | No disponible | PPL 27,48; NLL 3,3133 | No disponible en el detalle | Hugging Face |
+| ANKA-Bilge-9B-Guard-M1 | Mismo base y adaptador | No disponible | PPL 23,20; NLL 3,1440 | No disponible en el detalle | Hugging Face |
+| ANKA-Bilge-9B-Guard-M3 | Mismo base y adaptador | No disponible | PPL 28,92; NLL 3,3645; Repeat-3 57,89% | No disponible en el detalle | Hugging Face |
+
+No se han proporcionado datos de modelos comparables externos de la misma categoría (ajuste LoRA en turco de 9B) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat: no debe usarse como asistente conversacional ni con plantillas de instrucciones.
-- Solo soporta turco; no hay evidencia de capacidades multilingues.
-- Requiere fusionarse con el modelo base BILGEM-AI/Bilge-9B-base en FP16; cargar el adaptador de forma aislada no produce un modelo funcional.
-- Su puntuacion de validacion mide el ajuste tras la fusion en FP16 y no mide mejora sobre Bilge sin adaptar.
-- Las metricas de NLL y perplejidad solo son comparables dentro de esta familia; la tokenizacion y la evaluacion difieren del estudio de Qwen.
-- En generacion muestra tendencia a la repeticion: Repeat-3 del 19,10 % y 73 de 1.000 casos de repeticion severa ya en el checkpoint de referencia.
-- La licencia bilge-community-1.0 es de tipo "other"; deben revisarse sus terminos antes de cualquier uso comercial.
-- La comparacion Guard frente a Collapse no aisla el efecto del termino KL, porque la tasa de aprendizaje inferior forma parte de la rama Guard.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible.
+- No es un modelo de chat: solo produce continuación de texto en turco y no sigue instrucciones.
+- Las evaluaciones se limitan a un panel turco de Wiki-40B con 175 tokens objetivo por documento; no hay benchmarks generales de conocimiento, razonamiento ni código.
+- La longitud de contexto no está documentada, lo que impide planificar tareas de contexto largo.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Sesgos conocidos: no documentados en la información disponible; el entrenamiento usa exclusivamente Wiki-40B, lo que restringe el dominio y el registro lingüístico.
+- La licencia bilge-community-1.0 es de tipo "other"; el régimen de uso comercial no se detalla en la información proporcionada y debe revisarse en el archivo LICENSE enlazado desde la model card.
+- Uso en producción: el autor lo posiciona como artefacto de investigación, no como modelo listo para servicio.
+- Los artefactos R1 sustituyen a la ejecución previa, que contenía un error de decodificación de texto; mezclar revisiones anteriores invalida la comparación.
+- La brecha de perplejidad entre Guard y Collapse no aísla el efecto de la KL, porque la tasa de aprendizaje inferior es parte del método Guard.
+- El autor advierte de que las perplejidades brutas no son comparables entre familias de modelos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/enscanipek/ANKA-Bilge-9B-M0
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Checkpoint Guard M3: https://huggingface.co/enscanipek/ANKA-Bilge-9B-Guard-M3
-- Coleccion ANKA Guard (mitigacion de colapso de modelos): https://huggingface.co/collections/enscanipek/anka-guard-model-collapse-mitigation-6b280c7c4ebe9eb3b732ca0a
-- Research Atlas (Space): https://huggingface.co/spaces/enscanipek/anka-guard
-- Codigo: https://github.com/enscanipek/anka-guard
-- Paquete PyPI: https://pypi.org/project/anka-guard/0.1.1/
 - Licencia Bilge: https://bilge.gov.tr/license
+- Research Atlas (space): https://huggingface.co/spaces/enscanipek/anka-guard
+- Colección ANKA Guard (mitigación de colapso de modelos): https://huggingface.co/collections/enscanipek/anka-guard-model-collapse-mitigation-6b280c7c4ebe9eb3b732ca0a
+- Guard M3: https://huggingface.co/enscanipek/ANKA-Bilge-9B-Guard-M3
+- Código: https://github.com/enscanipek/anka-guard
+- Paquete PyPI: https://pypi.org/project/anka-guard/0.1.1/
+- Historial de revisiones: https://huggingface.co/enscanipek/ANKA-Bilge-9B-M0/commits/main
 - Dataset: https://huggingface.co/datasets/google/wiki40b
-- Configuracion LoRA: https://huggingface.co/enscanipek/ANKA-Bilge-9B-M0/blob/0923b4081cb396c4dc7ab18934cb89c203e8b4ca/adapter_config.json
-- Hashes de ficheros: https://huggingface.co/enscanipek/ANKA-Bilge-9B-M0/blob/0923b4081cb396c4dc7ab18934cb89c203e8b4ca/export.json
+- Archivos referenciados en el repo: adapter_model.safetensors, adapter_config.json, export.json, load_anka.py, LICENSE

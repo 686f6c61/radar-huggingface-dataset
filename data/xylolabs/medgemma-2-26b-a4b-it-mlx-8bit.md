@@ -1,95 +1,110 @@
 # Xylolabs/medgemma-2-26B-A4B-it-MLX-8bit
 
 ## Resumen
-MedGemma 2 26B A4B IT MLX 8bit es una cuantización de 8 bits en formato MLX del modelo google/medgemma-2-26B-A4B-it, publicado por Xylolabs. El modelo original es un Mixture-of-Experts (MoE) de 26.000 millones de parámetros totales y aproximadamente 4.000 millones de parámetros activos por token, construido sobre la arquitectura Gemma 4 sin modificaciones estructurales y orientado a tareas médicas multimodales (texto e imagen).
 
-La cuantización emplea el método OBS con preservación de los codificadores de visión y audio en BF16, y está pensada para ejecutarse con mlx-lm y mlx-vlm en hardware Apple Silicon. El objetivo es ofrecer a desarrolladores e investigadores una versión de menor huella de memoria (27,957 GB de pesos) que mantiene una fidelidad alta respecto al modelo BF16, medida mediante divergencia KL y acuerdo Top-1 sobre WikiText-2, chat y datos de retención.
+MedGemma 2 26B A4B IT MLX 8bit es la version cuantizada a 8 bits en formato MLX del modelo multimodal medico `google/medgemma-2-26B-A4B-it`, publicada por Xylolabs para su uso con `mlx-lm` y `mlx-vlm` en hardware Apple Silicon. El modelo base es un Mixture-of-Experts (MoE) instruct-tuned construido sobre la arquitectura Gemma 4 sin modificaciones estructurales, con 26B de parametros totales y aproximadamente 4B de parametros activos por token, disenado para despliegues en servidores hospitalarios on-premise y nube privada.
 
-Su relevancia actual radica en que permite desplegar un modelo médico multimodal de contexto largo (hasta 256K tokens en la variante de 26B) en estaciones de trabajo Mac, con una pérdida de precisión medible y documentada, lo que facilita la evaluación y el prototipado local en flujos clínicos.
+La cuantizacion se ha realizado con el metodo OBS en dos pasadas mas un reajuste de escalas y sesgos, manteniendo los pesos del codificador de vision (SigLIP) en BF16 sin cuantizar, lo que preserva la precision en tareas de imagen-texto. El repositorio ocupa 27,957 GB y declara tasas de acuerdo top-1 frente al modelo en BF16 del 87,44% en WikiText-2, 92,26% en conversacion y 89,24% en texto retenido.
+
+La relevancia actual reside en que permite ejecutar localmente un modelo medico multimodal de razonamiento de 26B en estaciones de trabajo con Apple Silicon, evitando el envio de datos clinicos a servicios externos y cumpliendo con las restricciones de la licencia HAI-DEF que rigen tanto el modelo base como esta cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con Mixture-of-Experts (Gemma 4 26B A4B) |
-| Parametros totales | 26B (según el modelo base google/medgemma-2-26B-A4B-it) |
-| Parametros activos | Aproximadamente 4B por token (A4B) |
-| Longitud de contexto | Hasta 256K tokens en la variante 26B (según model card upstream) |
-| Tipos de cuantizacion | 8-bit MLX (OBS, dos pasadas con reajuste de escala y sesgo); codificadores de visión y audio en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | Health AI Developer Foundations (HAI-DEF Terms of Use) |
-| Formato de pesos | safetensors (MLX), 27,957 GB en el repositorio (28,0 GB reportados) |
+| Arquitectura | Gemma 4 Mixture-of-Experts multimodal (texto + vision); codificador de vision SigLIP en BF16 |
+| Parametros totales | 26B (el repo declara 26B en el identificador; recuento de parametros no verificado) |
+| Parametros activos | Aproximadamente 4B por token (variante A4B) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la variante hermana E4B declara hasta 128K tokens) |
+| Tipos de cuantizacion | 8 bits MLX con metodos OBS en dos pasadas y reajuste de escala/sesgo; codificador de vision en BF16 |
+| Idiomas soportados | No disponibles |
+| Licencia | Health AI Developer Foundations (HAI-DEF) Terms of Use; el termino `license:other` con identificador `health-ai-developer-foundations` |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura de Gemma 4 en su diseño 26B Mixture-of-Experts: un transformer decoder-only con enrutamiento MoE que activa aproximadamente 4B parámetros por token. El componente de lenguaje de MedGemma 2 se somete a post-entrenamiento partiendo de Gemma 4, con datos médicos desidentificados (la model card upstream se corta en ese punto, por lo que no se detalla el número de tokens ni la composición completa del dataset). No se especifica en la información disponible si hubo RLHF o DPO.
 
-La cuantización de Xylolabs aplica OBS en dos pasadas con reajuste de escala y sesgo, manteniendo los codificadores de visión (SigLIP) y audio en BF16 sin cuantizar, lo que preserva las capacidades multimodales. El resultado se distribuye como pesos MLX compatibles con mlx-lm y mlx-vlm.
+El modelo sigue la arquitectura Gemma 4 sin modificaciones de base, en una configuracion MoE instruct-tuned. El checkpoint base, `google/medgemma-2-26B-A4B-it`, es un modelo mixto de imagen y texto que acepta entrada visual y textual (`pipeline_tag: image-text-to-text`) y es capaz de razonamiento sobre contenido medico. Google lo describe como el salto de MedGemma desde "question answering multimodal pasivo" hacia modeles con capacidad de razonamiento para flujos clinicos reales, aunque en la informacion disponible no se detalla el numero de tokens de entrenamiento, la composicion del corpus, ni si hubo etapas de RLHF o DPO.
+
+La cuantizacion aplicada por Xylolabs incorpora dos decisiones tecnicas destacables: (1) preservar los codificadores de vision y audio en BF16 sin cuantizar, lo que mantiene la precision de las tareas visuales en un modelo cuyo caso de uso principal es la imagen medica; y (2) un esquema OBS (Optimal Brain Quantization) en dos pasadas con refit posterior de escalas y bias. Los pesos son compatibles con el runtime MLX mediante `mlx-lm` y `mlx-vlm`.
 
 ## Capacidades
-- Comprensión de imagen y texto (pipeline image-text-to-text), con codificador visual SigLIP.
-- Generación de texto médico y respuesta a preguntas clínicas multimodales.
-- Razonamiento en flujos clínicos, orientado a la transición de respuesta pasiva a razonamiento (según la model card upstream).
-- Capacidad de contexto largo: hasta 256K tokens en la variante 26B.
-- Soporte de audio mencionado en la descripción de la cuantización (codificador de audio en BF16), aunque la model card upstream disponible no detalla la tarea de audio.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
+
+- Generacion de texto y vision-lenguaje (`image-text-to-text`), orientada a contenido clinico y medico.
+- Razonamiento en multiples pasos, segun la descripcion del autor ("reasoning-capable models"), con soporte de modo conversacional e instruct.
+- Comprension de imagenes medicas mediante el codificador SigLIP preservado en BF16.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de audio: el autor menciona un codificador de audio en BF16, pero la `pipeline_tag` es `image-text-to-text` y no se detalla soporte de audio en produccion.
+- Razonamiento multi-agente o workflows de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Resumen de hallazgos de imagen médica: el modelo recibe una imagen (por ejemplo, una radiografía) y un prompt textual, y genera un resumen de hallazgos; el codificador SigLIP en BF16 preserva la calidad de la representación visual.
-- Asistencia a la codificación clínica: a partir de notas e informes extensos, el contexto de hasta 256K tokens permite procesar historiales completos y extraer códigos o entidades sin truncar.
-- Triage y apoyo a la decisión en servidor hospitalario on-premise: la variante 26B está pensada para servidores privados, y la cuantización 8-bit reduce la huella de memoria a unos 28 GB.
-- Prototipado local en Mac para investigadores: con mlx-vlm se ejecuta directamente en Apple Silicon, útil para evaluar respuestas médicas antes de pasar a producción.
-- Generación de preguntas y respuestas educativas en salud: el modelo puede crear material formativo multimodal a partir de casos e imágenes.
-- Evaluación comparativa de cuantizaciones: los datos de KL y Top-1 permiten a un equipo decidir entre 3, 4, 6 y 8 bits según su presupuesto de memoria y tolerancia a la pérdida de precisión.
+
+- Resumen de informes de imagen medica: dado un texto e imagen (por ejemplo, radiologia de torax), el modelo genera un resumen de hallazgos principales; el repositorio incluye el ejemplo literal `"Summarize key imaging findings for pneumonia."`, lo que indica que el caso de uso de imagen-texto es el previsto.
+- Despliegue on-premise en hospitales: gracias a la cuantizacion 8 bits y el runtime MLX, el modelo puede ejecutarse localmente en una estacion de trabajo Apple Silicon sin enviar datos de pacientes a la nube, cumpliendo con la licencia HAI-DEF.
+- Asistencia clinica conversacional multi-turno: el checkpoint `-it` es instruct-tuned y conversacional, adecuado para sesiones de preguntas y respuestas con profesionales sanitarios.
+- Prototipado de aplicaciones de salud con desarrolladores: la model card incluye instrucciones "Slowstart for humans" con un unico prompt de linea de comandos para lanzar inferencia via `mlx_vlm.generate`, lo que reduce la friccion de adopcion.
+- Integracion en pipelines de evaluacion comparativa: al estar cuantizado en 8 bits y haber sido medido frente al BF16 con metricas de divergencia KL top-1, es util como punto de comparacion en estudios de cuantizacion sobre modelos medicos.
+- Razonamiento en contextos de investigacion medica: dado el soporte de `mlx-vlm` y la arquitectura MoE, puede emplearse en entornos de investigacion con aceleracion Apple Silicon para tareas de comprension de imagen y texto.
+- Despliegue con codigo via agentes: la tarjeta incluye un prompt para agentes de programacion que ejecutan la instalacion, lo que facilita la automatizacion del arranque del modelo en entornos de desarrollo.
 
 ## Benchmarks y rendimiento
-Datos de precisión de la cuantización medidos en NVIDIA H200 (PyTorch) frente a BF16:
+
+Los unicos datos de rendimiento publicados en la informacion disponible son las metricas de fidelidad de cuantizacion frente al modelo BF16, medidas en NVIDIA H200 con PyTorch:
 
 | Build | Tamano | WikiText-2 KL (Top-1) | Chat KL (Top-1) | Held-out KL (Top-1) |
 |---|---:|---:|---:|---:|
-| Xylolabs 8bit | 27,957 GB | 0,113084 (87,44%) | 0,071283 (92,26%) | 0,097301 (89,24%) |
-| Xylolabs MLX 3-bit | 12,953 GB | 0,262191 (79,31%) | 0,318644 (82,16%) | 0,223417 (82,44%) |
-| Xylolabs MLX 4-bit | 15,346 GB | 0,239316 (80,50%) | 0,286998 (83,30%) | 0,212312 (83,40%) |
-| Xylolabs MLX 6-bit | 21,651 GB | 0,133846 (86,24%) | 0,101730 (90,50%) | 0,110569 (88,30%) |
+| **Xylolabs 8bit** | 27.957 GB | 0.113084 (87.44%) | 0.071283 (92.26%) | 0.097301 (89.24%) |
+| Xylolabs MLX 3-bit | 12.953 GB | 0.262191 (79.31%) | 0.318644 (82.16%) | 0.223417 (82.44%) |
+| Xylolabs MLX 4-bit | 15.346 GB | 0.239316 (80.50%) | 0.286998 (83.30%) | 0.212312 (83.40%) |
+| Xylolabs MLX 6-bit | 21.651 GB | 0.133846 (86.24%) | 0.101730 (90.50%) | 0.110569 (88.30%) |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/memoria estimada para inferencia: los pesos ocupan 27,957 GB en 8 bits; en hardware Apple Silicon se comparte memoria unificada, por lo que se recomienda un equipo con al menos 32 GB de memoria unificada para dejar margen al contexto y a las activaciones.
-- GPU recomendadas: el formato MLX está orientado a Apple Silicon (series M). Los datos de precisión se midieron en NVIDIA H200 con PyTorch, no con MLX.
-- Cabe en GPU de consumo: no en GPUs NVIDIA de consumo con el formato MLX; para CUDA habría que usar el modelo base en otro formato.
-- Opciones de despliegue: mlx-lm y mlx-vlm (comando `python -m mlx_vlm.generate`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- Tamano del repositorio: 27,957 GB, lo que orienta un requisito de memoria unificada en el orden de 28 GB o mas para cargar los pesos en memoria.
+- VRAM equivalente: al ser un formato MLX, el modelo esta pensado para memoria unificada de Apple Silicon (chip M-series). No se indican requisitos de VRAM para GPU NVIDIA en la informacion proporcionada.
+- GPU recomendadas: no hay recomendaciones especificas en la informacion disponible. Brahms mediciones del autor se hicieron en NVIDIA H200 con PyTorch para evaluar fidelidad de cuantizacion, no para despliegue productivo del modelo MLX.
+- Cabe en GPU de consumo: en Apple Silicon, si el sistema dispone de al menos ~28 GB de memoria unificada; no disponible para GPU consumer discretas.
+- Opciones de despliegue: `mlx-lm` y `mlx-vlm` (runtime oficial indicado); `llama.cpp`, vLLM, Ollama y TGI no se mencionan en la informacion proporcionada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs medgemma-2-26B-A4B-it MLX 8bit | 26B MoE (~4B activos) | Hasta 256K | HAI-DEF | MLX safetensors (8-bit) | 27,957 GB, KL WikiText-2 0,113 |
-| Xylolabs medgemma-2-26B-A4B-it MLX 4bit | 26B MoE (~4B activos) | Hasta 256K | HAI-DEF | MLX safetensors (4-bit) | 15,346 GB, KL WikiText-2 0,239 |
-| Xylolabs medgemma-2-26B-A4B-it MLX 6bit | 26B MoE (~4B activos) | Hasta 256K | HAI-DEF | MLX safetensors (6-bit) | 21,651 GB, KL WikiText-2 0,134 |
-| google/medgemma-2-26B-A4B-it (BF16) | 26B MoE (~4B activos) | Hasta 256K | HAI-DEF | safetensors BF16 | Modelo base de referencia |
+| Xylolabs medgemma-2-26B-A4B-it-MLX-8bit (este) | 26B / ~4B activos | No disponible | 87,44% top-1 en WikiText-2 frente a BF16 | HAI-DEF Terms of Use | Hugging Face, runtime MLX |
+| Xylolabs medgemma-2-26B-A4B-it-MLX-6bit | 26B / ~4B activos | No disponible | 86,24% top-1 en WikiText-2 | HAI-DEF Terms of Use | Hugging Face, runtime MLX |
+| Xylolabs medgemma-2-26B-A4B-it-MLX-4bit | 26B / ~4B activos | No disponible | 80,50% top-1 en WikiText-2 | HAI-DEF Terms of Use | Hugging Face, runtime MLX |
+| google/medgemma-2-26B-A4B-it (BF16) | 26B / ~4B activos | No disponible | Referencia BF16 | HAI-DEF Terms of Use | Hugging Face, ecosistema Google |
+
+No se dispone de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Licencia HAI-DEF: restringe el uso; es necesario revisar los términos de Health AI Developer Foundations antes de cualquier despliegue comercial o clínico.
-- Riesgo de alucinación inherente a modelos de lenguaje; en dominio médico requiere supervisión humana y validación clínica.
-- La cuantización 8-bit introduce una pérdida medible (KL 0,113 en WikiText-2, acuerdo Top-1 del 87,44%), mayor que en la versión 6-bit en chat (0,071 frente a 0,102) pero con más memoria.
-- Idiomas soportados no documentados en la información disponible; no se garantiza cobertura multilingüe.
-- La model card upstream disponible está truncada, por lo que faltan detalles de entrenamiento, sesgos conocidos y evaluación clínica.
-- El formato MLX limita el despliegue a hardware Apple Silicon; para CUDA o servidores x86 se necesitaría otra conversión.
-- No se documentan capacidades de tool calling ni de agentes en la información proporcionada.
+
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: como modelo instruct de salud, puede generar contenido clinicamente incorrecto; la informacion proporcionada no cuantifica este riesgo.
+- El modelo es una cuantizacion, no el original; las metricas de KL y top-1 muestran divergencia respecto al BF16 (hasta un 12,56% de desacuerdo top-1 en WikiText-2), lo que puede traducirse en degradacion en tareas sensibles.
+- Longitud de contexto no confirmada en la informacion disponible; no asumir ventanas largas sin verificacion.
+- Idiomas soportados no disponibles; no asumir soporte multilingue.
+- Restricciones de licencia: la licencia HAI-DEF Terms of Use incluye las restricciones de la Seccion 3.2 y una Prohibited Use Policy que aplican a todo uso y redistribucion. No es una licencia permisiva generica y puede impedir usos comerciales concretos.
+- Para produccion: es una cuantizacion comunitaria (Xylolabs) de un modelo de Google; el codigo de cuantizacion, la calibracion y el mantenimiento no estan respaldados por el autor original. Verificar `/BENCHMARKS.md`, `NOTICE` y `PROHIBITED_USE_POLICY.md` antes de desplegar.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de los pesos ni la VRAM a partir de el; la medida fiable es el tamano del repo (27,957 GB).
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-MLX-8bit
 - Modelo base: https://huggingface.co/google/medgemma-2-26B-A4B-it
-- Guía de ejecución Model Zoo: https://modelzoo.xylolabs.com/m/medgemma-2-26b-a4b-it-mlx-8bit/
-- Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
-- Términos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Documentación MedGemma: https://developers.google.com/health-ai-developer-foundations/medgemma
-- GitHub MedGemma: https://github.com/google-health/medgemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/health/medgemma-2
-- Blog de investigación: https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers
-- Colección MedGemma 2: https://huggingface.co/collections/google/medgemma-2
-- Model Garden: https://console.cloud.google.com/agent-platform/publishers/google/model-garden/medgemma2
-- Model card Gemma 4: https://gemma.ai/models/gemma-4/model-card/
-- Benchmark completo: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-MLX-8bit/blob/main/BENCHMARKS.md
+- Run guide / Model Zoo: https://modelzoo.xylolabs.com/m/medgemma-2-26b-a4b-it-mlx-8bit/
+- Repositorio mlx-vlm de Neywa-Labs: https://github.com/Neywa-Labs/mlx-vlm
+- Repositorio tensix-bfp-gptq de Xylolabs: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/
+- Licencia HAI-DEF Terms of Use: https://developers.google.com/health-ai-developer-foundations/terms
+- Google Model Garden: https://console.cloud.google.com/agent-platform/publishers/google/model-garden/medgemma2
+- Coleccion Hugging Face de MedGemma 2: https://huggingface.co/collections/google/medgemma-2
+- GitHub de Google Health: https://github.com/google-health/medgemma
+- Launch Blog: https://blog.google/innovation-and-ai/technology/health/medgemma-2
+- Research Blog: https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers
+- Documentacion de MedGemma: https://developers.google.com/health-ai-developer-foundations/medgemma
+- Variantes cuantizadas hermanas: https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-MLX-3bit, https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-MLX-4bit, https://huggingface.co/Xylolabs/medgemma-2-26B-A4B-it-MLX-6bit
+- Referencias citadas en la model card (arXiv): 2604.05081, 2405.03162, 2601.13918, 2308.16458, 2410.21591, 2605.20176, 2506.04405, 2505.11733, 2412.19260, 2203.14371, 2009.13081, 2603.09018, 1909.06146, 2511.15718, 2510.01179, 2411.15640, 1605.01397, 2404.05590, 2102.09542
+- Model cards previas de MedGemma: https://developers.google.com/health-ai-developer-foundations/medgemma/model-card-v1 y https://developers.google.com/health-ai-developer-foundations/medgemma/model-card-v1.5

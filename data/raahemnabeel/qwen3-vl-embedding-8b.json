@@ -5,7 +5,7 @@
   "author": "raahemnabeel",
   "url": "https://huggingface.co/raahemnabeel/qwen3-vl-embedding-8b",
   "created_at": "2026-10-31T07:27:31.000Z",
-  "updated_at": "2026-11-02T15:50:18.000Z",
+  "updated_at": "2026-12-21T09:34:27.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "blackhole",
+    "p100",
     "p150",
     "p150x2",
     "p150x4",

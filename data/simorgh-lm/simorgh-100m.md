@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Simorgh 100M (سیمرغ ۱۰۰ میلیونی) es un modelo de lenguaje en persa (farsi) desarrollado por simorgh-lm, entrenado completamente desde cero: tokenizador, arquitectura y pesos. No se ha partido de ningún modelo preentrenado ni de pesos ajenos, lo que lo convierte en un ejercicio de investigación reproducible sobre entrenamiento de LLM en un idioma de recursos medios.
+Simorgh 100M es un modelo de lenguaje en persa (farsi) entrenado completamente desde cero por el proyecto simorgh-lm: tokenizador, arquitectura y entrenamiento, sin reutilizar pesos preentrenados de terceros. Se trata de un GPT decoder-only de aproximadamente 105,6 millones de parametros, con 14 capas, 12 cabezas de atencion y ancho 768, disenado para generar texto en persa y mantener conversaciones basicas.
 
-La arquitectura es un transformer decoder-only tipo GPT con 14 capas, 12 cabezas de atención y anchura 768, con embeddings atados y posiciones aprendidas. Tiene aproximadamente 105,6 millones de parámetros y una ventana de contexto de 512 tokens. El entrenamiento se ha realizado en hardware doméstico (un portátil con RTX 5060 de 8 GB y Colab gratuito), lo que resulta relevante para la comunidad que investiga modelos pequeños entrenados de forma independiente.
+El modelo resuelve un nicho concreto: disponer de un LM pequeno, entrenado de forma reproducible en hardware de consumo (una RTX 5060 de 8 GB y Colab gratuito) y con licencia MIT, orientado a experimentacion e investigacion en modelado del persa. Su contexto es de solo 512 tokens y su entrenamiento se baso en 2.000 millones de tokens procedentes de Wikipedia en persa y FineWeb-2.
 
-El modelo está pensado como demostración y como base para experimentos, no como herramienta de producción: el propio autor advierte de que escribe persa con fluidez pero con frecuencia comete errores factuales y de razonamiento. Se distribuye bajo licencia MIT y en formato de checkpoint PyTorch (`best.pt`).
+Es relevante ahora por su caracter didactico y abierto: publica el checkpoint, el codigo de arquitectura, los datos usados y la receta de ajuste conversacional (incluida una fase de penalizacion tipo NPO a partir de valoraciones positivas y negativas), lo que lo convierte en una referencia util para estudiar pipelines completos de entrenamiento en idiomas de bajos recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT: 14 capas, 12 cabezas, anchura 768, posiciones aprendidas, embeddings atados |
-| Parametros totales | ~105,6M |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (GPT), 14 capas, 12 cabezas, ancho 768, posiciones aprendidas, embeddings atados |
+| Parametros totales | ~105,6 M |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | No disponible (solo checkpoint PyTorch en punto flotante; no se publican versiones GGUF ni cuantizadas) |
+| Tipos de cuantizacion | no disponible (solo se distribuye checkpoint de precision completa en PyTorch; cuantizacion a 8/4 bits posible via PyTorch pero no documentada) |
 | Idiomas soportados | Persa (fa) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoint PyTorch (`best.pt`), diccionario con `model`, `model_args` y `tokenizer` serializado como cadena JSON |
+| Formato de pesos | PyTorch (`best.pt`, diccionario con `model`, `model_args` y `tokenizer` serializado como JSON) |
+| Tokenizador | Byte-level BPE, 8.000 tokens, entrenado sobre los mismos datos |
+| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura GPT estándar: transformer decoder-only con 14 capas, 12 cabezas de atención, dimensión de modelo de 768, embeddings de tokens atados a la proyección de salida y embeddings posicionales aprendidos. El tokenizador es un BPE a nivel de byte con un vocabulario de 8.000 tokens, entrenado sobre los mismos datos que el modelo.
+El modelo sigue una arquitectura GPT clasica de tipo decoder-only: 14 bloques transformer con 12 cabezas de atencion multi-cabeza, dimension de modelo de 768, codificacion de posiciones aprendida y embeddings de entrada y salida atados. El tokenizador es un Byte-level BPE de 8.000 tokens, entrenado conjuntamente a partir de los datos de preentrenamiento.
 
-El preentrenamiento se realizó durante 61.000 pasos sobre 2.000 millones de tokens procedentes de Wikipedia en persa y de FineWeb-2 en persa. El proceso partió de un modelo de 30M y fue creciendo hasta los ~105,6M; los pesos se promediaron cada 1.000 pasos entre el portátil y Colab. La pérdida de validación reportada es de aproximadamente 2,9, con el preentrenamiento aún en curso según la model card. No se mencionan técnicas de RLHF, DPO ni decodificación especulativa.
+El preentrenamiento cubre 61.000 pasos sobre 2.000 millones de tokens, utilizando Wikipedia en persa y FineWeb-2 en persa. El proceso comenzo a partir de un modelo de 30 millones de parametros que se fue ampliando ("grown") y se ejecuto en una RTX 5060 de 8 GB y en Colab gratuito, promediando pesos cada 1.000 pasos entre entornos. La perdida de validacion final fue de 2,81 en el paso 61.000.
 
-El ajuste conversacional (chat tuning) se hizo con datos en persa de Aya, SynTran-fa, Persian Chat (traducción de UltraChat), mauxitalk-persian y pares de título de Wikipedia a primer párrafo. El formato de chat empleado es `پرسش: <pregunta>\nپاسخ: <respuesta><|endoftext|>`, repetido para turnos anteriores.
+Sobre el modelo base se realizo un ajuste conversacional con los conjuntos Aya (persa), SynTran-fa, Persian Chat (traduccion de UltraChat), mauxitalk-persian y pares de titulo de Wikipedia al primer parrafo. Posteriormente se aplico un ajuste adicional a partir de valoraciones positivas y negativas recogidas en la pagina de chat del proyecto, con una penalizacion de estilo NPO para las respuestas negativas. El formato de chat es `پرسش: <pregunta>\nپاسخ: <respuesta><|endoftext|>`, repetido para turnos anteriores.
 
 ## Capacidades
 
-- Generación de texto en persa con fluidez gramatical.
-- Conversación multi-turno básica mediante el formato de chat definido por el autor.
-- Capacidad de respuesta a preguntas cortas y generación de texto a partir de un contexto de hasta 512 tokens.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso explícito.
-- No se documenta modo de razonamiento extendido (etiquetas think) ni capacidades de visión o audio.
-- Capacidad multilingüe limitada al persa; no se reportan resultados en otros idiomas.
+- Generacion de texto en persa (farsi) con fluidez sintactica en frases cortas.
+- Conversacion multi-turno muy basica, limitada por la ventana de 512 tokens.
+- Formato de chat simple (`پرسش` / `پاسخ`) y cierre con el token `<|endoftext|>`.
+- Generacion autoregresiva con muestreo top-k y temperatura (el ejemplo de la model card usa top-k 40 y temperatura 0,7).
+- No soporta tool calling ni function calling de forma nativa.
+- No dispone de modo de razonamiento explicito ni etiquetas think documentadas.
+- No incluye capacidades de vision, audio ni multimodalidad.
+- Ajuste conversacional a partir de valoraciones humanas escasas (NPO-style).
 
 ## Casos de uso
 
-- Investigación sobre entrenamiento desde cero: el modelo sirve como referencia reproducible de un pipeline completo (tokenizador, arquitectura, datos, entrenamiento en hardware doméstico) para estudiar cómo escala el rendimiento de modelos GPT pequeños en un idioma de recursos medios.
-- Experimentación académica con modelos de menos de 200M de parámetros: útil para comparar configuraciones de arquitectura, tokenizador o datos en un entorno de bajo coste computacional.
-- Generación de texto en persa para prototipos: puede emplearse para completar frases o párrafos cortos en aplicaciones de demostración donde no se requiera precisión factual.
-- Base para ajuste fino (fine-tuning) posterior: al ser un checkpoint PyTorch abierto bajo MIT, puede servir como punto de partida para tareas específicas en persa con datasets propios.
-- Pruebas de formato conversacional: permite validar pipelines de chat con el formato `پرسش/پاسخ` antes de escalar a modelos mayores.
-- Educación y divulgación: el código y los pesos permiten mostrar de forma práctica cómo se construye y entrena un LLM desde cero, incluyendo la gestión de checkpoints y el promediado de pesos.
-- Evaluación de cuantización y despliegue en entornos de bajos recursos: aunque no se publican versiones cuantizadas, el tamaño del checkpoint (0,3 GB) facilita experimentar con técnicas de compresión en CPU o GPU de gama baja.
+- Investigacion y experimentacion academica sobre entrenamiento de LM desde cero en idiomas de bajos recursos: el proyecto publica tokenizador, arquitectura, datos y receta completa, por lo que sirve como caso de estudio reproducible en una GPU de gama de consumo.
+- Prototipado rapido de interfaces conversacionales en persa con respuestas cortas: su formato de chat `پرسش`/`پاسخ` permite integrarlo directamente en un chat simple sin postprocesado complejo.
+- Evaluacion de tecnicas de ajuste por preferencias (NPO-style) en modelos pequenos: la model card documenta el uso de valoraciones positivas y negativas para penalizar respuestas rechazadas, lo que lo hace adecuado como banco de pruebas para experimentos de alineamiento a baja escala.
+- Benchmark de referencia para comparar arquitecturas o tecnicas de entrenamiento en un modelo de 100 M de parametros con presupuesto de 2B tokens: permite medir efectos de cambios en tokenizador, estrategia de croissance o learning rate.
+- Fine-tuning ligero o destilacion para tareas persas de dominio restringido (por ejemplo, generacion de titulares cortos o completado de texto): el tamano de 105,6 M y el checkpoint PyTorch permiten adaptaciones en placas modestas.
+- Demostracion docente de pipelines completos (datos, tokenizacion, pretraining, post-training y despliegue) gracias a que todo el codigo y los pesos estan publicados con licencia MIT.
+- Generacion de borradores textuales para moderacion o clasificacion posterior en persa, siempre que se aplique una capa de validacion externa por su tendencia a inventar contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una pérdida de validación de aproximadamente 2,9 durante el preentrenamiento, sin métricas estandarizadas como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica cuantitativa reportada por el autor es la perdida de validacion final: 2,81 en el paso 61.000.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~105,6M de parámetros, el checkpoint en punto flotante de 32 bits ocupa aproximadamente 0,4 GB; en fp16 rondaría los 0,2 GB, por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el autor lo entrenó en una RTX 5060 de 8 GB y en Colab gratuito, lo que indica que la inferencia es viable en GPUs de gama baja (GTX 1050, RTX 3050, etc.) e incluso en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna y en muchas integradas.
-- Opciones de despliegue: el autor proporciona un script de inferencia en PyTorch puro que carga `best.pt` mediante `huggingface_hub` y la clase `GPT` del repositorio de código. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, ni versiones GGUF.
-- Latencia y throughput estimados: no disponible.
+- Inferencia en CPU: el checkpoint en precision completa (~0,7 GB) cabe facilmente en RAM convencional y se ejecuta con PyTorch estandar; no hay datos de latencia publicados.
+- VRAM estimada en GPU: aproximadamente 0,5-1 GB para el modelo en FP32 con contexto corto (512 tokens), segun el ejemplo de la model card; no se reportan cifras medidas.
+- GPU de referencia del proyecto: RTX 5060 de 8 GB para entrenamiento; Colab gratuito tambien se uso para entrenamiento, lo que indica que la inferencia cabe holgadamente en cualquier GPU de gama media o baja con al menos 2-4 GB.
+- Entrenamiento completo reproducible en GPU consumer de 8 GB y entornos en la nube gratuitos, segun el autor.
+- Opciones de despliegue: la model card indica carga via `torch.load` con `huggingface_hub` y la clase `GPT` del repositorio de codigo. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y no se distribuyen pesos en GGUF ni en formatos compatibles de forma directa.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparativas publicadas por el autor. Como referencia estructural, se puede comparar con otros modelos pequeños de la misma categoría, aunque sin métricas de rendimiento verificables:
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Simorgh 100M | ~105,6M | 512 tokens | Persa | MIT | Checkpoint PyTorch |
-| GPT-2 small | 124M | 1.024 tokens | Inglés | MIT | PyTorch / safetensors |
-| SmolLM-135M | 135M | 2.048 tokens | Inglés (principalmente) | Apache 2.0 | safetensors / GGUF |
-| Qwen2.5-0.5B | 494M | 32.768 tokens | Multilingüe | Apache 2.0 | safetensors / GGUF |
+| Simorgh 100M | ~105,6 M | 512 | Persa | MIT | Entrenado desde cero en hardware de consumo, checkpoint PyTorch |
+| Modelos persa comparables (por ejemplo, familia de modelos persas pequenos disponibles en Hugging Face) | no disponible | no disponible | Persa (en general) | variable | No se dispone de datos especificos en la informacion proporcionada |
 
-La comparativa de rendimiento no está disponible porque Simorgh 100M no publica resultados en benchmarks estándar.
+No se dispone en la informacion proporcionada de resultados de benchmarks ni de datos de modelos equivalentes de referencia para una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el modelo es pequeño: escribe persa con fluidez pero comete errores factuales y de razonamiento con frecuencia.
-- Riesgo elevado de alucinación: puede generar afirmaciones incorrectas, sesgadas o inventadas.
-- No debe usarse para decisiones médicas, legales, financieras ni de otro tipo con impacto real.
-- La ventana de contexto es de solo 512 tokens, lo que limita conversaciones largas y documentos extensos.
-- El modelo solo soporta persa; no se ha evaluado su comportamiento en otros idiomas.
-- El preentrenamiento seguía en curso en el momento de publicar la model card, por lo que el rendimiento puede cambiar en futuras actualizaciones.
-- La licencia MIT permite uso comercial, pero las licencias de los datasets de origen (CC BY-SA 4.0 para Wikipedia, ODC-By 1.0 para FineWeb-2, Apache 2.0 para Aya) pueden imponer obligaciones de atribución o compartir igual sobre los datos derivados; conviene revisarlas antes de un uso comercial.
-- No se publican versiones cuantizadas ni integraciones con frameworks de despliegue estándar, lo que añade trabajo de integración para producción.
-- El formato de pesos es un diccionario PyTorch personalizado (`best.pt`) que requiere la clase `GPT` del repositorio de código del autor, no compatible directamente con `transformers`.
+- El propio autor advierte que el modelo es pequeno: escribe persa fluido pero comete errores de contenido, de razonamiento y hechos.
+- Riesgo elevado de alucinacion: puede generar afirmaciones falsas, sesgadas o inventadas, incluso en respuestas de apariencia fluida.
+- No debe usarse para decisiones medicas, legales, financieras ni de otra indole critica, segun la model card.
+- Ventana de contexto muy limitada (512 tokens), lo que restringe conversaciones largas y tareas de recuperacion de informacion.
+- Monolingue: solo persa (fa); no hay soporte documentado de castellano ni de otros idiomas.
+- Ausencia de tool calling, function calling, modo de razonamiento y capacidades multimodales.
+- Licencia MIT permisiva, pero los datos de origen tienen licencias diversas (Wikipedia CC BY-SA 4.0, FineWeb-2 ODC-By 1.0, Aya Apache 2.0, SynTran-fa, Persian Chat y mauxitalk-persian MIT), por lo que conviene revisar obligaciones de atribucion al redistribuir derivados.
+- Solo se distribuye un checkpoint PyTorch (`best.pt`); no hay versiones cuantizadas oficiales y la integracion con motores de inferencia optimizados no esta documentada.
+- Proyecto en fase temprana (creado en diciembre de 2026, sin descargas ni likes registrados), por lo que la validacion comunitaria es nula.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/simorgh-lm/simorgh-100m
-- Demo (Space): https://huggingface.co/spaces/simorgh-lm/chat
-- Código: https://github.com/Persian-GPT/simorgh
-- Página del proyecto: https://persian-gpt.github.io/simorgh/
-- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Hugging Face: https://huggingface.co/simorgh-lm/simorgh-100m
+- Codigo: https://github.com/Persian-GPT/simorgh
+- Demo de chat: https://persian-gpt.github.io/simorgh/chat/
+- Sitio del proyecto: https://persian-gpt.github.io/simorgh/
+- Canal de Telegram: https://t.me/SimorghGPT
+- Dataset FineWeb-2 (persa): https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Dataset Aya: https://huggingface.co/datasets/CohereLabs/aya_dataset
 - Dataset SynTran-fa: https://huggingface.co/datasets/SLPL/syntran-fa
 - Dataset Persian Chat: https://huggingface.co/datasets/saied/Persian_Chat_Dataset

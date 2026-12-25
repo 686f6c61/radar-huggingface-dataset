@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "aoxo/asmr-m1-preview",
+  "slug": "aoxo-asmr-m1-preview",
+  "author": "aoxo",
+  "url": "https://huggingface.co/aoxo/asmr-m1-preview",
+  "created_at": "2026-11-03T05:13:47.000Z",
+  "updated_at": "2026-12-25T19:07:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "text-to-speech",
+    "asmr",
+    "chatterbox",
+    "lora",
+    "webasmr",
+    "en",
+    "base_model:ResembleAI/chatterbox",
+    "base_model:adapter:ResembleAI/chatterbox",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 180933120,
+  "storage_human": "181 MB",
+  "context_length": null,
+  "base_model": "ResembleAI/chatterbox",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

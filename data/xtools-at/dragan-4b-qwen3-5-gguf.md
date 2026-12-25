@@ -1,110 +1,100 @@
 # xtools-at/Dragan-4B-Qwen3.5-GGUF
 
 ## Resumen
-
-Dragan 4B es un ajuste fino supervisado (SFT) centrado en el croata, construido sobre la arquitectura Qwen3.5-4B. Lo publica el desarrollador xtools-at y deriva de un merge previo denominado Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic. El objetivo declarado es corregir los defectos tipicos de los modelos Qwen al operar en croata: calcos del ingles, orden de cliticos roto, deriva hacia vocabulario ekavico/serbio y perdida de calidad de razonamiento cuando se piensa en croata.
-
-El modelo se entrena con trazas de razonamiento paso a paso en croata (etiquetas think y campo `reasoning_content`), de modo que el modelo no traduzca al vuelo desde el ingles. Ademas incorpora entrenamiento especifico en lektura (correccion de estilo), declinaciones, distincion c/ć e ije/je, colocacion de cliticos y eliminacion de anglicismos rigidos. Esta ficha corresponde a la version cuantizada estatica en formato GGUF del modelo original en bf16.
-
-La relevancia actual radica en que se trata de un modelo pequeno (4.326.350.848 parametros) especializado en un idioma de recursos limitados, con soporte de tool calling, razonamiento multi-paso y pipeline image-text-to-text. Es una pre-release experimental, en evaluacion interna, con licencia "other" y sin descargas ni likes registrados en el Hub en el momento de la consulta.
+Dragan 4B es un ajuste fino supervisado (SFT) orientado al croata, desarrollado por xtools-at sobre la arquitectura Qwen3.5-4B. Su objetivo es corregir los problemas habituales de los modelos Qwen al razonar en croata: calcos del ingles, orden de cliticos incorrecto, deriva hacia vocabulario ekavico/serbio y perdida de calidad cuando se pide razonamiento en idioma local. Incorpora trazas de razonamiento nativo en croata (etiquetas think) ademas de capacidades de codigo y uso de herramientas. La version publicada aqui es la cuantizacion estatica en GGUF del modelo original en `bfloat16`, con 4.326.350.848 parametros de pesos completos y un repositorio de 20,3 GB que agrupa multiples niveles de cuantizacion. Se trata de una pre-release experimental bajo evaluacion interna y con licencia `other`, por lo que su uso en produccion requiere revisar los terminos antes de adoptarla.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5 (familia Qwen3.5-4B) |
+| Arquitectura | Transformer de Qwen3.5-4B (base: xtools-at/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic) |
 | Parametros totales | 4.326.350.848 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (max_seq_len de entrenamiento: 8192) |
-| Tipos de cuantizacion | GGUF estatico (niveles concretos no disponibles) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8.192 tokens (max_seq_len del entrenamiento; no se documenta extension posterior) |
+| Tipos de cuantizacion | Estatica GGUF (niveles concretos no detallados en la informacion disponible; repo de 20,3 GB con varios quants) |
 | Idiomas soportados | hr, en, zh, es, ru, ja |
 | Licencia | other |
-| Formato de pesos | GGUF (repo de 20,3 GB); modelo base en safetensors/bf16 |
+| Formato de pesos | GGUF (cuantizacion estatica); original en safetensors/bfloat16 |
 | Pipeline | image-text-to-text |
 | Libreria | transformers |
-| Modelo base | xtools-at/Dragan-4B-Qwen3.5 (relacion: quantized) |
+| Tamano del repositorio | 20,3 GB |
+| Fecha de creacion | 2026-12-22 |
+| Descargas / likes | 2.556 / 1 |
 
 ## Arquitectura y entrenamiento
+Dragan 4B es un ajuste fino de `xtools-at/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic`, un merge SLERP de base Qwen3.5-4B con arquitectura transformer. El entrenamiento se realizo con LoRA SFT en `bfloat16` con enmascaramiento de perdida solo sobre el asistente (assistant-only loss masking), con hiperparametros `r=16`, `alpha=32`, `lr=2e-4`, 1,3 epocas y `max_seq_len=8192`. La perdida final de entrenamiento fue 0,699 y la de evaluacion 0,787 sobre un holdout proporcional del 5 %.
 
-El modelo parte de la arquitectura Qwen3.5-4B, un transformer denso de aproximadamente 4,3 mil millones de parametros. El ajuste se realizo mediante LoRA SFT en bf16 con enmascarado de perdida solo en el turno del asistente. Los hiperparametros declarados son r=16, alpha=32, learning rate 2e-4, 1,3 epocas y max_seq_len de 8192. La perdida de entrenamiento fue 0,699 y la de evaluacion 0,787 sobre un holdout proporcional del 5%.
-
-El mix de entrenamiento combina 7.500 entradas de SFT: 2.100 de un dataset sintetico propio en croata con trazas de razonamiento (Apache-2.0), 850 de cada uno de cuatro datasets croatas de la coleccion croguana (chat multi-turno, wiki instruct, NER y aritmetica) y 500 de cada uno de cuatro datasets de replay en ingles (destilados de DeepSeek-V4, trazas reconstruidas de Claude Opus 4.6 y 4.7, y trazas agenticas de Hermes). El replay en ingles busca preservar las capacidades generales de razonamiento, codigo e instrucciones mientras se especializa en croata.
-
-La innovacion tecnica destacable es el entrenamiento explicito de trazas de pensamiento en croata nativo, junto con datos de entradas "sucias" del mundo real: prompts sin diacriticos, dialectos regionales (kajkavski, cakavski) y code-switching Cro-English de entorno IT, con respuestas siempre en croata estandar claro. El modelo procede de una cadena de merges SLERP con etiquetas "heretic"/"decensored", lo que implica modificaciones de alineacion de seguridad respecto al modelo original.
+El conjunto de datos combina 7.500 entradas SFT: 2.100 de un dataset sintetico propio en croata (razonamiento, lektura, extraccion, STEM, RAG, dialectos, decodificacion legal/administrativa, localizacion de UI, anti-sycophancy y uso de herramientas agenticas) y 850 de cada uno de los cinco subconjuntos de la coleccion `croguana` (chat multi-turno, wiki instruct, NER, aritmetica). Para mitigar el olvido catastrofico en ingles se anadieron 500 entradas por cada uno de cuatro datasets en ingles (DeepSeek-V4-Distill, dos TraceInversion de Claude Opus y hermes-agent-reasoning-traces). El foco tecnico es el razonamiento nativo en croata con etiquetas think y `reasoning_content`, el cuidado de la norma estandar (declinaciones, `c/ć`, `ije/je`, colocacion de cliticos) y la robustez ante entradas sin diacriticos, dialectos kajkavski/cakavski y code-switching Cro-English.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno en croata estandar, con especial atencion a lektura, declinaciones, c/ć, ije/je y colocacion de cliticos.
-- Razonamiento paso a paso con trazas en croata nativo (etiquetas think y `reasoning_content`), evitando el razonamiento en ingles traducido al vuelo.
-- Generacion de codigo y depuracion en terminal, con flujos de recuperacion tras fallos.
-- Tool calling y function calling, incluyendo busqueda web multi-paso (`web_search`).
-- Flujos agenticos de varios pasos y razonamiento multi-step.
-- RAG con respuestas fundamentadas y dialogos anti-sycophancy.
-- Extraccion estructurada y reconocimiento de entidades nombradas (NER) en croata.
-- Aritmetica y razonamiento cuantitativo paso a paso en croata.
-- Comprension de entradas sin diacriticos, dialectos regionales y code-switching Cro-English.
-- Capacidades multilingues declaradas en hr, en, zh, es, ru y ja (el foco de entrenamiento es el croata).
-- Pipeline image-text-to-text declarado en metadatos (capacidad de vision; nivel de soporte no detallado).
-- Modelo "uncensored"/"decensored" segun etiquetas del autor: menor rechazo a peticiones.
+- Generacion de texto conversacional en croata estandar con correccion gramatical y ortografica (lektura).
+- Razonamiento paso a paso en croata mediante trazas internas con etiquetas think y campo `reasoning_content`.
+- Generacion de codigo y depuracion en contexto de terminal, con flujos multi-paso.
+- Uso de herramientas y function calling: `web_search`, ejecucion/debugging en terminal y recuperacion tras fallos.
+- Razonamiento multi-paso y flujos agenticos, con datos de hermes-agent-reasoning-traces.
+- RAG con respuestas fundamentadas y dialogos anti-sycophancy (wan "corregir" al usuario cuando procede).
+- Reconocimiento de entidades nombradas y extraccion estructurada en croata.
+- Razonamiento matematico cuantitativo paso a paso en croata.
+- Comprension de entradas "sucias": sin diacriticos, dialectos regionales y mezcla Cro-English.
+- Multilingue: hr, en, zh, es, ru, ja (entrenamiento dominante en croata e ingles).
+- Entrada multimodal imagen-texto por pipeline declarado (`image-text-to-text`), si bien no se documenta el alcance de vision en el modelo card.
+- Modelo "uncensored / decensored / heretic" segun etiquetas del autor (sin filtros de rechazo explicitos).
 
 ## Casos de uso
-
-- Correccion y lektura de textos en croata: el modelo fue entrenado explicitamente en lektura, declinaciones y distincion c/ć e ije/je, por lo que puede usarse como revisor estilistico de contenidos editoriales, legales o administrativos en croata estandar.
-- Atencion al cliente en croata: gestiona conversaciones multi-turno con entradas sin diacriticos o con code-switching Cro-English, respondiendo siempre en croata estandar claro, lo que encaja con usuarios reales que escriben rapido desde movil.
-- Asistentes de codigo y agentes de terminal: soporta tool calling, depuracion en terminal y recuperacion tras fallos, adecuado para integrarse en pipelines de CI/CD o entornos de desarrollo con instrucciones en croata.
-- Extraccion estructurada y NER sobre documentos croatas: entrenado con `hr-ner-chat` y datos de extraccion, util para procesar facturas, contratos o formularios y devolver campos estructurados.
-- Localizacion de interfaces (UI): el dataset sintetico incluye localizacion de UI, de modo que el modelo puede traducir y adaptar cadenas de producto al croata evitando calcos del ingles.
-- Tutoria y soporte educativo en croata: con datos de STEM, matematicas paso a paso (`hr-arithmetic`) y dialogos de tutoria, sirve para explicar conceptos y resolver ejercicios mostrando el razonamiento en croata.
-- RAG sobre documentacion local: entrenado con QA fundamentado y wiki instruct, puede responder preguntas sobre corpus croatas citando el contexto proporcionado y resistiendo presion de sycophancy.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 4,3B en GGUF, cabe en GPU de consumo y en CPU via llama.cpp u Ollama, util para prototipos y aplicaciones locales en croata.
+- Atencion al cliente en croata: el modelo gestiona conversaciones multi-turno en croata estandar y tolera entradas sin diacriticos o con mezcla de ingles, util para soporte tecnico local con hasta 8.192 tokens de contexto.
+- Lektura y correccion editorial: ideal para revisar textos croatas (declinaciones, `c/ć`, `ije/je`, orden de cliticos) en flujos de CMS o pipelines de publicacion.
+- Localizacion de interfaces y documentacion: traduccion y adaptacion de cadenas de UI y textos legales/administrativos evitando calcos del ingles.
+- Asistentes agenticos con tool calling: integracion con `web_search` y herramientas de terminal para tareas de investigacion o depuracion multi-paso.
+- RAG sobre normativa croata: respuestas fundamentadas en documentos legales o administrativos locales con baja tasa de invencion, apoyandose en el conjunto de wiki-instruct y datos legales.
+- Extraccion estructurada y NER: procesamiento de contratos, facturas o textos administrativos croatas para poblar bases de datos o validar formularios.
+- Tutoria y soporte educativo: explicaciones paso a paso de matematicas y STEM en croata, aprovechando las trazas de razonamiento nativo.
+- Despliegue local en estaciones de trabajo: al ser un GGUF de ~4B se puede ejecutar con llama.cpp/Ollama en GPUs de consumo para privacidad de datos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta perdidas de entrenamiento (0,699) y evaluacion (0,787), sin metricas estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos cuantitativos reportados por el autor son las perdidas de entrenamiento (0,699) y evaluacion (0,787) sobre un holdout del 5 %.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de 4,3B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 3-4 GB de VRAM y las de 8 bits en torno a 5-6 GB (estimacion orientativa, no confirmada en la informacion).
-- GPU recomendadas: no disponible; por tamano, cabe en GPU de consumo como RTX 3060/4060/4090 y en GPU de datacenter como A100 o H100 sin problema.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 6-8 GB o mas segun cuantizacion.
-- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con GGUF; el modelo base usa transformers. El repo esta marcado como `endpoints_compatible`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: alrededor de 3 GB en cuantizacion Q4_K_M, ~5 GB en Q5_K_M y ~8 GB en Q8_0 (estimaciones habituales para un transformer de ~4,3B en GGUF; el autor no publica cifras exactas).
+- GPU recomendadas: A100, H100 o L40S para servido en produccion con `vLLM` o `TGI` (original en bfloat16, ~9 GB de pesos). Para uso en cuantizacion GGUF en GPU de consumo: RTX 4090, RTX 4080, RTX 3090 con holgura.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en cuantizacion Q4/Q5 (RTX 3060 Ti 8 GB, RTX 4060 Ti 16 GB, RTX 3080 10 GB, Mac con Apple Silicon 16 GB unificada).
+- Opciones de despliegue: `transformers` con el modelo original, `llama.cpp`/`Ollama`/`LM Studio` con los GGUF, `vLLM` y `TGI` con el bfloat16; el repo tambien declara `endpoints_compatible` para Inference Endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Foco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dragan 4B Qwen3.5 (GGUF) | 4,33B | no disponible (entrenado a 8192) | Croata nativo, razonamiento, tool use | other | GGUF en Hub, 0 descargas |
-| Qwen3.5-4B (base de la familia) | ~4B | no disponible | Multilingue general | no disponible | Ampliamente disponible |
-| Wukong-4B-Qwen3.5 (merge previo) | ~4B | no disponible | Merge SLERP con heretic | no disponible | Hub de xtools-at |
-| Modelos croatas de la coleccion croguana | no disponible | no disponible | SFT croata | varian (CC BY, CC BY-SA, Tencent Hy) | Hub de croguana |
+| Dragan 4B (este) | 4,3B | 8.192 | Croata nativo + coding + tool use | other | HF (GGUF y bfloat16) |
+| xtools-at/Wukong-4B-Qwen3.5 (base) | ~4B | no disponible | Base merge sin ajuste croata | no disponible en los datos | HF |
+| Qwen3.5-4B (base original) | ~4B | no disponible | Multilingue general | no disponible en los datos | HF |
+| croguana SFT (modelos derivados) | variable | no disponible | Croata SFT | depende del modelo base | HF |
+
+La comparativa cuantitativa con benchmarks no esta disponible porque el autor no publica resultados. Los modelos locales croatas de la coleccion `croguana` son alternativas directas para tareas SFT en croata, pero no hay datos comparativos publicados en la informacion consultada.
 
 ## Limitaciones y advertencias
-
-- Es una pre-release experimental en evaluacion interna: no debe asumirse estabilidad de calidad en produccion.
-- Licencia "other": las condiciones exactas de uso comercial no estan detalladas en la informacion disponible y deben verificarse en el repo antes de desplegar.
-- Riesgo de alucinacion: como cualquier SFT de 4B, puede inventar hechos, citas o resultados de herramientas; el entrenamiento anti-sycophancy reduce pero no elimina el problema.
-- La cadena de merges incluye etiquetas "heretic"/"decensored"/"uncensored": el filtrado de seguridad esta reducido, lo que exige controles propios en aplicaciones expuestas a usuarios.
-- Herencia de licencias de los datasets: el mix incluye datos con Tencent Hy License 1.0, CC BY-SA 4.0, CC BY 4.0, Apache-2.0 y MIT, lo que puede condicionar la redistribucion.
-- El foco es el croata: el rendimiento en es, ru, ja, zh y en es secundario y no esta medido en la informacion disponible.
-- Longitud de contexto efectiva no confirmada: el entrenamiento uso 8192 tokens como max_seq_len; no hay datos de extension de contexto.
-- Capacidad image-text-to-text declarada en metadatos pero no documentada en la model card; no asumir soporte de vision solido sin pruebas.
-- Sin benchmarks publicados ni descargas registradas: no hay evidencia externa de rendimiento frente a alternativas.
-- El repo GGUF ocupa 20,3 GB, lo que sugiere multiples cuantizaciones; conviene verificar el nivel de cuantizacion adecuado antes de descargar.
+- Version experimental pre-release: el autor indica que esta bajo evaluacion interna, por lo que la estabilidad y la calidad no estan garantizadas en produccion.
+- Licencia `other`: no se especifica si permite uso comercial; revisar los terminos antes de desplegar en empresa.
+- Etiquetas `uncensored`/`decensored`/`heretic`: el modelo no aplica filtros de rechazo; requiere politicas de moderacion externas si se expone a usuarios.
+- Riesgo de alucinacion: propio de modelos de 4B sin RLHF explicito; el autor no reporta cifras de tasas de alucionacion.
+- Contexto limitado a 8.192 tokens en entrenamiento; no se documenta extension a ventanas mayores.
+- Capacidad de vision declarada por pipeline (`image-text-to-text`), pero el modelo card no describe entrenamiento multimodal: no es seguro que la entrada de imagen funcione de forma fiable.
+- Idiomas distintos del croata e ingles (zh, es, ru, ja) no estan documentados con niveles de calidad; el entrenamiento dominante es hr/en.
+- Entrenado con muy pocas entradas (7.500) para una tarea tan amplia; cobertura limitada en dominio legal/admin y STEM.
+- No hay datos de benchmarks, por lo que no se puede comparar objetivamente con modelos de la misma categoria.
+- La cuantizacion GGUF puede degradar el razonamiento nativo en croata si se usan niveles agresivos (Q2/Q3); preferir Q5/Q8 para calidad.
 
 ## Enlaces
-
-- Modelo GGUF: https://huggingface.co/xtools-at/Dragan-4B-Qwen3.5-GGUF
-- Modelo base (bf16): https://huggingface.co/xtools-at/Dragan-4B-Qwen3.5
-- Merge previo: https://huggingface.co/xtools-at/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic
-- Perfil del autor: https://huggingface.co/xtools-at
-- Coleccion croguana: https://huggingface.co/croguana
+- Modelo GGUF en Hugging Face: https://huggingface.co/xtools-at/Dragan-4B-Qwen3.5-GGUF
+- Modelo original en bfloat16: https://huggingface.co/xtools-at/Dragan-4B-Croatian-Qwen3.5
+- Base Wukong-4B: https://huggingface.co/xtools-at/Wukong-4B-Qwen3.5-Claude-Opus-DeepSeek-SLERP-2xMerge-heretic
 - Dataset sintetico propio: https://huggingface.co/datasets/xtools-at/Dragan-HR-Croatian-Synthetic-Reasoning-Gemini4-Neon-2200x
-- Dataset croguana sintetico: https://huggingface.co/datasets/croguana/hy4-croatian-synthetic-v1
-- Dataset wiki instruct: https://huggingface.co/datasets/croguana/hr-wiki-instruct
-- Dataset NER: https://huggingface.co/datasets/croguana/hr-ner-chat
-- Dataset aritmetica: https://huggingface.co/datasets/croguana/hr-arithmetic
-- Dataset DeepSeek-V4 distill: https://huggingface.co/datasets/Jackrong/DeepSeek-V4-Distill-8000x
-- Dataset Claude Opus 4.6 TraceInversion: https://huggingface.co/datasets/Jackrong/Claude-opus-4.6-TraceInversion-9000x
-- Dataset Claude Opus 4.7 TraceInversion: https://huggingface.co/datasets/Jackrong/Claude-opus-4.7-TraceInversion-5000x
-- Dataset trazas agenticas Hermes: https://huggingface.co/datasets/lambda/hermes-agent-reasoning-traces
+- Coleccion croguana: https://huggingface.co/croguana
+- Dataset croguana/hy4-croatian-synthetic-v1: https://huggingface.co/datasets/croguana/hy4-croatian-synthetic-v1
+- Dataset croguana/hr-wiki-instruct: https://huggingface.co/datasets/croguana/hr-wiki-instruct
+- Dataset croguana/hr-ner-chat: https://huggingface.co/datasets/croguana/hr-ner-chat
+- Dataset croguana/hr-arithmetic: https://huggingface.co/datasets/croguana/hr-arithmetic
+- Dataset DeepSeek-V4-Distill-8000x: https://huggingface.co/datasets/Jackrong/DeepSeek-V4-Distill-8000x
+- Dataset Claude-opus-4.6-TraceInversion-9000x: https://huggingface.co/datasets/Jackrong/Claude-opus-4.6-TraceInversion-9000x
+- Dataset Claude-opus-4.7-TraceInversion-5000x: https://huggingface.co/datasets/Jackrong/Claude-opus-4.7-TraceInversion-5000x
+- Dataset hermes-agent-reasoning-traces: https://huggingface.co/datasets/lambda/hermes-agent-reasoning-traces
+- Perfil del autor: https://huggingface.co/xtools-at

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Allinsama/mlx-community__mel-roformer-mlx",
+  "slug": "allinsama-mlx-community__mel-roformer-mlx",
+  "author": "Allinsama",
+  "url": "https://huggingface.co/Allinsama/mlx-community__mel-roformer-mlx",
+  "created_at": "2026-12-25T16:35:13.000Z",
+  "updated_at": "2026-12-25T17:22:45.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mel_band_roformer",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 228202788,
+  "parameters_human": "228.2M",
+  "storage_bytes": 912885288,
+  "storage_human": "913 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

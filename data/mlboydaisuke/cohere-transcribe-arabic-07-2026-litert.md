@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Cohere Transcribe Arabic 07-2026 LiteRT es una conversion del modelo de reconocimiento automatico del habla CohereLabs/cohere-transcribe-arabic-07-2026 a formato LiteRT-LM y MediaPipe, publicada por el usuario mlboydaisuke. El repositorio contiene dos ficheros `.litertlm` de 2,05 GB cada uno: uno transcribe voz en arabe y el otro voz en ingles, ambos en ventanas de 30 segundos. El modelo esta pensado para inferencia en dispositivo (on-device), sin depender de servidores externos.
+`mlboydaisuke/cohere-transcribe-arabic-07-2026-LiteRT` es una conversion a LiteRT-LM del modelo de reconocimiento automatico del habla `CohereLabs/cohere-transcribe-arabic-07-2026`, publicada por el usuario mlboydaisuke el 8 de diciembre de 2026. Su objetivo es llevar un modelo ASR de Cohere a inferencia en dispositivo (CPU de Linux o de Android) mediante MediaPipe y el runtime LiteRT-LM, sin necesidad de GPU ni de servidores de inferencia.
 
-El modelo base es un finetune de CohereLabs/cohere-transcribe-03-2026, de tipo `cohere_asr`, con un encoder FastConformer con atencion de posicion relativa y un decoder Transformer. La conversion mantiene la arquitectura pero cuantiza a int8 y empaqueta los pesos para los runtimes de LiteRT-LM y MediaPipe, lo que reduce el peso a aproximadamente 2 GB por idioma.
+El repositorio contiene dos ficheros `.litertlm` de 2,05 GB cada uno: uno especializado en voz en arabe y otro en voz en ingles. Cada fichero fija su idioma en el momento de escritura, ya que el modelo base solo declara arabe e ingles en su configuracion. La conversion usa el tipo de modelo Whisper de LiteRT-LM y transcribe en ventanas de 30 segundos.
 
-Su relevancia radica en que permite ejecutar ASR de calidad en CPU de dispositivos moviles y servidores sin GPU. Segun la model card, el fichero en ingles alcanza un 1,83 % de word error rate sobre 73 clips de LibriSpeech dev-clean en CPU de servidor, y en un Pixel 8a reproduce las mismas transcripciones letra por letra. La licencia Apache 2.0 facilita su integracion en productos comerciales.
+Es relevante porque demuestra un flujo reproducible (documentado con comandos de `hf-to-litertlm`) para empaquetar un codificador FastConformer con decodificador Transformer en un formato que corre en el CPU de un Pixel 8a con LiteRT-LM v0.19.0, con un WER de 1,83 % en 73 clips de LibriSpeech dev-clean. La traccion es todavia baja (87 descargas, 0 likes) y el rendimiento solo se ha verificado en dos ejemplos de arabe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder FastConformer con atencion de posicion relativa y decoder Transformer (tipo `cohere_asr`) |
+| Arquitectura | FastConformer encoder con atencion de posicion relativa + Transformer decoder (tipo `cohere_asr` en el modelo base) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventanas de audio de 30 segundos por inferencia |
-| Tipos de cuantizacion | int8 |
-| Idiomas soportados | arabe (ar) e ingles (en), un fichero por idioma |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM / MediaPipe), dos ficheros de 2.054.723.120 bytes cada uno |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio procesado en ventanas fijas de 30 s) |
+| Tipos de cuantizacion | INT8 (ficheros `*_int8.litertlm`, 2,05 GB cada uno) |
+| Idiomas soportados | arabe (ar) e ingles (en), con un fichero por idioma; no hay deteccion automatica de idioma |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM / MediaPipe AudioTranscriber, tipo de modelo Whisper) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `cohere_asr`: un encoder FastConformer con atencion de posicion relativa seguido de un decoder Transformer autorregresivo. La conversion a LiteRT-LM utiliza el tipo de modelo Whisper del runtime y escribe la aritmetica en PyTorch mediante transformers 5.14.1. Segun la model card, en el primer clip de LibriSpeech la aritmetica exportada difiere de transformers como maximo en 7,2e-7 en la salida del encoder y 2,1e-5 en los logits del decoder, con el mismo argmax en cada posicion; el grafo int8 decodifica los mismos 22 tokens que esa aritmetica en ese clip.
+El modelo base `CohereLabs/cohere-transcribe-arabic-07-2026` es un finetune de `CohereLabs/cohere-transcribe-03-2026`, de tipo `cohere_asr`: un codificador FastConformer con atencion de posicion relativa y un decodificador Transformer. El repositorio no aporta datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
-No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La conversion se realizo con las etapas de reconocimiento del habla de la herramienta hf-to-litertlm sobre la revision `b4ed00974b7adaf3089eb34eaecb9c7f955b49e7` del modelo fuente. Cada fichero lleva fijado en su prompt el token de no timestamps, por lo que no genera marcas de tiempo por palabra.
+La conversion se realizo con los pasos de reconocimiento del habla de `hf-to-litertlm`, ejecutados uno a uno sobre una copia local del modelo base en la revision `b4ed00974b7adaf3089eb34eaecb9c7f955b49e7`. El export carga el modelo con transformers 5.14.1 y traduce su aritmetica al grafo LiteRT equivalente. El prompt fijado en cada fichero incluye la etiqueta de control `<|notimestamp|>`, por lo que no se generan marcas temporales por palabra. El vocabulario de cada fichero es de 16.384 tokens y carece de `<|translate|>`, lo que tiene consecuencias en el manejo del idioma de sesion (ver Limitaciones).
 
 ## Capacidades
 
-- Transcripcion de voz a texto en arabe y en ingles, en ventanas de 30 segundos.
-- Inferencia en dispositivo sobre CPU, sin GPU, mediante LiteRT-LM o MediaPipe.
-- Dos ficheros independientes: `cohere-transcribe-arabic-07-2026_ar_int8.litertlm` para arabe y `cohere-transcribe-arabic-07-2026_en_int8.litertlm` para ingles.
-- Reproduccion determinista entre plataformas: mismas transcripciones en CPU de servidor x86-64 y en CPU de Pixel 8a.
-- No soporta cambio de idioma en tiempo de ejecucion: el idioma queda fijado al escribir cada fichero.
-- No genera marcas de tiempo por palabra.
-- No soporta traduccion ni otros idiomas fuera de ar y en.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo puramente ASR.
+- Transcripcion de voz en arabe (fichero `_ar_`) y en ingles (fichero `_en_`), en ventanas de 30 segundos de audio.
+- Inferencia en CPU en dispositivos Android (probado en Pixel 8a con Android 16) y en servidores x86-64 con Ubuntu 24.04.
+- Integracion con MediaPipe `AudioTranscriber` (Python, MediaPipe 1.2.0) y con LiteRT-LM (`omni_runner`, v0.19.0).
+- Entrada de audio mono a 16 kHz en formato float32 (en el ejemplo de uso).
+- No soporta marcas temporales por palabra.
+- No soporta hall expectations de traduccion ni cambio de idioma en tiempo de ejecucion: el idioma esta fijado por fichero.
+- No se han probado GPU, iOS, MediaPipe fuera de Linux ni audio de duracion superior a una ventana de 30 segundos.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz en ingles: el fichero `_en_` procesa clips de hasta 30 segundos con un 1,83 % de WER en LibriSpeech dev-clean, adecuado para dictado y actas en dispositivos sin GPU.
-- Subtitulado y transcripcion de contenido en arabe: el fichero `_ar_` reproduce el texto del modelo fuente en los ejemplos de referencia, util para digitalizar audio en arabe en entornos con requisitos de privacidad.
-- Procesamiento en el borde (edge) en Android: al ejecutarse en CPU de un Pixel 8a con LiteRT-LM v0.19.0, permite transcribir sin enviar audio a la nube, lo que reduce latencia y cumple requisitos de privacidad.
-- Integracion en aplicaciones de escritorio Linux: MediaPipe 1.2.0 en Python permite incorporar la transcripcion en pipelines locales con `soundfile` y `numpy`.
-- Sistemas de accesibilidad: transcripcion de voz a texto en tiempo casi real en dispositivos de gama media, sin necesidad de hardware especializado.
-- Automatizacion de archivos de audio en servidores x86-64: el modelo se ejecuto en CPU Intel Xeon Platinum 8488C con 16 vCPUs, por lo que puede desplegarse en flotas de servidores sin GPU para procesamiento por lotes.
-- Prototipado rapido de ASR bilingue: al disponer de dos ficheros separados y ligeros (2 GB cada uno), se pueden evaluar ambos idiomas en un mismo equipo sin infraestructura dedicada.
+- Subtitulado y transcripcion en movil sin conexion: con los ficheros `_en_` o `_ar_` y MediaPipe en Android, se puede transcribir voz en el propio dispositivo (probado en el CPU de un Pixel 8a) sin enviar audio a la nube, util en entornos con requisitos de privacidad.
+- Dictado offline en terminal Android: usando LiteRT-LM `omni_runner` con `--backend=cpu` y la carpeta de cache propia de cada fichero, se obtiene un transcript de texto a partir de un WAV de 16 kHz.
+- Pipeline de transcripcion por lotes en servidor CPU: en un servidor Ubuntu x86-64 se puede procesar audio de hasta 30 segundos por ventana con MediaPipe 1.2.0, con el WER de referencia de 1,83 % del fichero en ingles sobre LibriSpeech dev-clean.
+- Prototipado de ASR arabe en investigacion: el fichero `_ar_` reproduce el texto del modelo original en transformers (con `language="ar"`) en los dos ejemplos oficiales, lo que permite validar conversiones o comparar runtimes sin levantar un entorno de transformers.
+- Evaluaciones de bajo coste en dispositivos de borde: el consumo de 2,05 GB por fichero y la inferencia por CPU permiten desplegar en hardware sin GPU para experimentos puntuales.
+- Base para transcripciones de cadenas idiomaticas almacenadas en Android: al fijar el idioma por fichero y no depender de red, encaja en apps que graban audio monolingue y necesitan texto sin latencia de servidor.
+- Referencia de reproducibilidad de conversion: los comandos de `REPRODUCE.md` en `hf-to-litertlm` permiten a otro equipo replicar el export de un `cohere_asr` a LiteRT-LM y comprobar transcripts contra el modelo base.
 
 ## Benchmarks y rendimiento
 
 | Fichero | Dispositivo y runtime | Audio | Resultado |
 |---|---|---|---|
-| Ingles | CPU de servidor Ubuntu (Intel Xeon Platinum 8488C, 16 vCPUs), MediaPipe 1.2.0 | 73 clips de LibriSpeech dev-clean (hf-internal-testing/librispeech_asr_dummy), de 1,6 a 29,4 s cada uno | 1,83 % de word error rate (21 errores en 1.150 palabras) |
-| Arabe | mismo | los dos ejemplos en arabe del repositorio fuente (`examples/sample1.wav`, `examples/sample2.wav`) | mismo texto que el modelo fuente en transformers (`language="ar"`) en ambos, tras eliminar el espacio inicial del texto del modelo fuente |
-| Ambos | CPU de Pixel 8a (Android 16), LiteRT-LM v0.19.0 | fichero ingles: los 3 primeros de los 73 clips; fichero arabe: los dos ejemplos en arabe | mismas transcripciones que en el servidor Ubuntu, letra por letra |
+| Ingles | CPU de servidor Ubuntu (Intel Xeon Platinum 8488C, 16 vCPUs), MediaPipe 1.2.0 | 73 clips de LibriSpeech dev-clean (`hf-internal-testing/librispeech_asr_dummy`), 1,6 a 29,4 s cada uno | 1,83 % WER (21 errores en 1.150 palabras) |
+| Arabe | mismo | los dos ejemplos arabes del repo base (`examples/sample1.wav`, `examples/sample2.wav`) | mismo texto que el modelo base en transformers (`language="ar"`), quitando el espacio inicial |
+| Ambos | CPU de Pixel 8a (Android 16), LiteRT-LM v0.19.0 | Ingles: primeros 3 clips de los 73; arabe: los dos ejemplos | mismos transcripts que en el servidor Ubuntu, letra por letra |
 
-Comparado con el modelo fuente en transformers (greedy, `language="en"`) sobre los 8 primeros de los 73 clips: tras la normalizacion del chequeo de WER, 7 transcripciones coinciden (6 de ellas letra por letra tras eliminar el espacio inicial) y la octava difiere en 1 edicion de palabra sobre 199 palabras. No se han publicado cifras de velocidad; la model card indica que el rendimiento se sigue ajustando.
+Comparativa adicional frente al modelo base en transformers (greedy, `language="en"`) sobre los 8 primeros clips: tras normalizar el texto, 7 transcripts coinciden (6 letra por letra quitando el espacio inicial) y el restante difiere en 1 edicion de palabra sobre 199 palabras.
+
+No se han publicado datos de throughput ni latencia. No se han publicado resultados de benchmarks para arabe salvo la igualdad de texto en dos ejemplos.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia se ejecuta en CPU.
-- Tamano en disco: 2,05 GB por fichero (dos ficheros, uno por idioma).
-- GPU recomendadas: no se han probado GPU; la model card indica que no se ha testeado en GPU.
-- Cabe en dispositivos consumer: si, se ejecuto en CPU de un Pixel 8a (Android 16) con LiteRT-LM v0.19.0.
-- Servidor de referencia: CPU Intel Xeon Platinum 8488C con 16 vCPUs y Ubuntu 24.04, con MediaPipe 1.2.0.
-- Opciones de despliegue: LiteRT-LM (`omni_runner` con `--backend=cpu --model_name=whisper`) y MediaPipe (`AudioTranscriber` en Python). Para MediaPipe en Linux se requieren `libegl1`, `libgles2` y `libgl1`.
-- Latencia y throughput: no disponibles; la model card no publica cifras y senala que la velocidad se sigue ajustando.
-- No probado: GPU, iOS, MediaPipe fuera de Linux y audio de mas de una ventana de 30 segundos.
+- VRAM: no se requiere GPU; la inferencia se ha ejecutado en CPU. Cada fichero ocupa 2,05 GB en disco y en memoria durante la carga (cuantizacion INT8).
+- GPU recomendadas: no hay GPU recomendada ni probada; el autor indica que no se ha probado GPU.
+- Cabe en dispositivos de consumo: si, en telefonos Android con LiteRT-LM v0.19.0 (probado en Pixel 8a, Android 16) con CPU y en servidores x86-64 Ubuntu 24.04.
+- Opciones de despliegue: MediaPipe `AudioTranscriber` (Python, MediaPipe 1.2.0) y LiteRT-LM `omni_runner` con `--backend=cpu --model_name=whisper`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Dependencias del sistema: en Linux, el wheel de MediaPipe requiere `libEGL.so.1`, `libGLESv2.so.2` y `libGL.so.1` (`apt-get install libegl1 libgles2 libgl1` en Debian/Ubuntu).
+- Latencia y throughput: no disponibles; el autor indica que la velocidad se sigue ajustando.
+- Cache: `omni_runner` exige una carpeta de cache distinta para cada fichero (`cache_ar`, por ejemplo) y copiar el fichero como `model_ar.litertlm` o `model_en.litertlm`.
+- `libwebgpu_dawn.so` debe estar en la misma carpeta que `omni_runner` en Android.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / audio | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cohere Transcribe Arabic 07-2026 LiteRT (este) | no disponible | ventanas de 30 s | ar, en | Apache 2.0 | `.litertlm` int8 |
-| CohereLabs/cohere-transcribe-arabic-07-2026 (fuente) | no disponible | ventanas de 30 s | ar, en | no disponible en la informacion proporcionada | safetensors (transformers) |
-| CohereLabs/cohere-transcribe-03-2026 | no disponible | ventanas de 30 s | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible |
-
-No se dispone de datos de benchmarks comparativos con otros modelos ASR en la informacion proporcionada.
+| `mlboydaisuke/cohere-transcribe-arabic-07-2026-LiteRT` | no disponible | ventanas de 30 s | 1,83 % WER en LibriSpeech dev-clean (ingles, MediaPipe, CPU); arabe verificado en 2 ejemplos | apache-2.0 | LiteRT-LM / MediaPipe |
+| `CohereLabs/cohere-transcribe-arabic-07-2026` (modelo base) | no disponible | no disponible | referencia de comparacion del arbol; sin tabla publica en la informacion disponible | no disponible en la informacion | Hugging Face, transformers |
+| `CohereLabs/cohere-transcribe-03-2026` | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| Whisper original de OpenAI (tipo de modelo usado por LiteRT-LM) | no disponible | ventanas de 30 s | no disponible | no disponible en la informacion | runtime LiteRT-LM `whisper` |
 
 ## Limitaciones y advertencias
 
-- El idioma esta fijado en cada fichero: usar el fichero `_ar_` para arabe y el `_en_` para ingles; no hay cambio de idioma en tiempo de ejecucion.
-- En LiteRT-LM de la rama principal, si una `Speech2TextSessionConfig` fija `language`, la sesion reconstruye el prompt con tokens de control de Whisper que el tokenizer de estos ficheros no incluye (vocabulario de 16.384 tokens), por lo que se debe dejar el idioma sin fijar. LiteRT-LM v0.19.0 y MediaPipe 1.2.0 leen el prompt solo del fichero.
-- No genera marcas de tiempo por palabra: el prompt fijado incluye el token de no timestamps.
-- El fichero en arabe solo se verifico con los dos ejemplos en arabe del repositorio fuente, por lo que la cobertura de evaluacion en arabe es muy limitada.
-- No probado en GPU, iOS, MediaPipe fuera de Linux ni con audio de mas de 30 segundos; no hay cifras de velocidad en telefono.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; al ser un modelo ASR, los errores se manifiestan como sustituciones, omisiones o inserciones de palabras.
-- Licencia Apache 2.0, que permite uso comercial, pero conviene verificar las condiciones del modelo base CohereLabs, no detalladas en la informacion proporcionada.
-- La cuantizacion int8 introduce una desviacion numerica respecto al modelo fuente (hasta 2,1e-5 en los logits del decoder en el clip de prueba), aunque sin cambios en el argmax en ese caso.
+- Idioma fijo por fichero: usar el fichero `_ar_` para arabe y `_en_` para ingles. El fichero y el idioma no se pueden cambiar en ejecucion, porque la configuracion del modelo base solo lista esos dos idiomas.
+- Idioma de sesion en LiteRT-LM main branch: si una `Speech2TextSessionConfig` fija `language`, aunque sea el mismo idioma del fichero, la sesion Whisper reconstruye el prompt con los tokens de control de Whisper y recurre a la tabla de idiomas de Whisper (ids desde 50258), fuera del vocabulario de 16.384 tokens del fichero. Hay que dejar `language` sin definir. LiteRT-LM v0.19.0 y MediaPipe 1.2.0 leen el prompt solo del fichero.
+- Sin marcas temporales: el prompt fijado contiene `<|notimestamp|>`, por lo que no se pueden obtener timestamps por palabra.
+- Validacion limitada en arabe: el fichero `_ar_` solo se ha comprobado con los dos ejemplos del repositorio base; no hay evaluacion con un conjunto mayor.
+- No probado: GPU, iOS, MediaPipe fuera de Linux y audio de mas de una ventana de 30 segundos (no hay procesado de audio largo ni troceado documentado). No hay cifras de velocidad en telefono.
+- Riesgo de alucinacion y sesgos: no hay datos sobre sesgos ni sobre el comportamiento del modelo en audios fuera de dominio o con ruido de fondo; no se debe asumir robustez fuera de los clips de prueba.
+- Compatibilidad de runtime: las pruebas se han hecho con LiteRT-LM v0.19.0 y MediaPipe 1.2.0; otras versiones pueden requerir el backend CPU y las librerias graficas de Linux.
+- Repositorio con poca traccion (87 descargas, 0 likes) y creado el 8 de diciembre de 2026; la informacion de velocidad esta incompleta.
+- La conversacion del export se interrumpe en la model card disponible, de modo que las notas completas de conversion deben consultarse en `REPRODUCE.md`.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/cohere-transcribe-arabic-07-2026-LiteRT
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026
-- Modelo antecesor del base: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
+- Modelo prebase: https://huggingface.co/CohereLabs/cohere-transcribe-03-2026
+- Fichero arabe: https://huggingface.co/mlboydaisuke/cohere-transcribe-arabic-07-2026-LiteRT/blob/main/cohere-transcribe-arabic-07-2026_ar_int8.litertlm
+- Fichero ingles: https://huggingface.co/mlboydaisuke/cohere-transcribe-arabic-07-2026-LiteRT/blob/main/cohere-transcribe-arabic-07-2026_en_int8.litertlm
 - Herramienta de conversion: https://github.com/john-rocky/hf-to-litertlm
 - Instrucciones de reproduccion: https://github.com/john-rocky/hf-to-litertlm/blob/06a302b1da114eef5dfbfcb84f30ebd0ec8cc7ff/REPRODUCE.md#cohere-transcribe-arabic-cohere_asr-a-gated-repo--the-export-the-pack-and-the-check-as-separate-steps-2026-12-08
-- Dataset de evaluacion: https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy
+- Conjunto de evaluacion en ingles: https://huggingface.co/datasets/hf-internal-testing/librispeech_asr_dummy

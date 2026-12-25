@@ -62,31 +62,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "PROVIDER | English meaning - Cambridge Dictionary",
-      "url": "https://dictionary.cambridge.org/dictionary/english/provider",
-      "snippet": "PROVIDER definition: 1. someone who provides something: 2. someone who provides something: 3. a company or…. Learn more."
-    },
-    {
-      "title": "PROVIDER Definition & Meaning - Merriam-Webster",
-      "url": "https://www.merriam-webster.com/dictionary/provider",
-      "snippet": "Nov 18, 2026 · The meaning of PROVIDER is one that provides; especially : breadwinner. How to use provider in a sentence."
-    },
-    {
-      "title": "PMJAY - Provider",
-      "url": "https://provider.nha.gov.in/",
-      "snippet": "Transaction Management System - Provider LOGIN Captcha* Registered Mobile No/User ID * Clear All"
-    },
-    {
-      "title": "Provider - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Provider",
-      "snippet": "This disambiguation page lists articles associated with the title Provider. If an internal link incorrectly led you here, you may wish to …"
-    },
-    {
-      "title": "provider | Flutter package - Pub",
-      "url": "https://pub.dev/packages/provider",
-      "snippet": "Dec 10, 2026 · ProxyProvider is a provider that combines multiple values from other providers into a new object and sends the result …"
-    }
-  ]
+  "sources": []
 }

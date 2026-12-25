@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3 es una cuantizacion en formato EXL3 (ExLlamaV3) del modelo Qwen4-35B-A3B, un transformer MoE hibrido con vision desarrollado por Qwen (Alibaba) y cuantizado por superbolt-labs. El modelo base combina 35.000 millones de parametros totales con solo 3.000 millones activos por token, mediante una arquitectura MoE de 256 expertos por capa y 40 capas que alterna atencion lineal GDN (Gated DeltaNet) con atencion dispersa en una proporcion 3:1, e incluye una tabla de n-gramas PLE de 20.000 millones de parametros y contexto nativo de 1 millon de tokens.
+Qwen4-35B-A3B-EXL3 es una cuantización en formato EXL3 (QTIP lattice, self-calibrated) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por superbolt-labs. El modelo base es un MoE híbrido GDN (gated delta net) más atención dispersa, con 35.000 millones de parámetros totales y 3.000 millones activos, 40 capas, contexto nativo de 1 millón de tokens y soporte de visión (pipeline image-text-to-text). Esta ficha cubre específicamente la rama EXL3, pensada para ExLlamaV3 / TabbyAPI.
 
-La ficha cubre la coleccion de 9 ramas cuantizadas EXL3/EXL3-SC con precisiones entre 2,00 y 6,00 bits por peso (bpw), disenadas para ejecutarse en ExLlamaV3 y TabbyAPI. La rama principal (`main`, 4,17 bpw) ocupa 16,86 GiB de VRAM activa en GPU, lo que permite servir un modelo de 35.000 millones de parametros con capacidades multimodales en una unica GPU de consumo de 24 GB. La tabla de n-gramas PLE se mantiene en 8 bits en RAM del host o SSD, sin coste de VRAM.
+La relevancia de esta publicación radica en la colección de 9 ramas cuantizadas entre 2,00 y 6,00 bpw, con una huella de VRAM activa de entre 8,63 y 24,41 GiB, lo que permite ejecutar un modelo MoE multimodal de 35B en GPUs de consumo (por ejemplo, RTX 4090 para ramas bajas y medias). La tabla de n-gramas PLE (20B parámetros) se mantiene a 8 bits en RAM de sistema o SSD, sin coste de VRAM en GPU.
 
-Es relevante ahora porque demuestra que las tecnicas de cuantizacion auto-calibrada con verificacion KLD permiten comprimir un MoE multimodal de 35B a un rango de 8,6-24,4 GiB de VRAM con perdida de calidad medible y acotada frente a la referencia BF16.
+La rama `main` (4.17bpw_sc_opt_mae) sirve 16,86 GiB de VRAM activa con KLD in-domain de 0,0500 y un 93,36% de Top-1% match frente a la referencia BF16, etiquetada como nivel PLATINUM por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (GDN linear attention + sparse attention, ratio 3:1), 40 capas, 256 expertos por capa, con tabla PLE de n-gramas y vision |
-| Parametros totales | 35B (modelo base); 10.097.079.936 parametros en los pesos del repo cuantizado |
-| Parametros activos | 3B (MoE) |
-| Longitud de contexto | 1M tokens nativos |
-| Tipos de cuantizacion | EXL3 / EXL3-SC (QTIP lattice, self-calibrated), 9 ramas de 2,00 a 6,00 bpw; tabla PLE en 8 bits (ng8) |
+| Arquitectura | MoE híbrido (GDN + atención dispersa), 40 capas, con codificador de visión |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B |
+| Longitud de contexto | 1M tokens nativo |
+| Tipos de cuantizacion | EXL3 / EXL3-SC entre 2,00 y 6,00 bpw (9 ramas) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (ExLlamaV3 / EXL3) |
+| Formato de pesos | safetensors (EXL3 para ExLlamaV3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `Qwen4MoeForConditionalGeneration`, un MoE hibrido de 35B totales y 3B activos con 256 expertos por capa en 40 capas. La topologia alterna atencion lineal GDN con atencion dispersa en proporcion 3:1, lo que reduce el coste de atencion en contextos largos y permite el contexto nativo de 1M tokens. Incluye una tabla PLE (n-gram embedding) de 20B parametros y soporte de vision (pipeline `image-text-to-text`). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+El modelo base es un Mixture-of-Experts híbrido que combina capas GDN (gated delta net) con atención dispersa, con 40 capas, 35B parámetros totales y 3B activos por token. Incluye además una tabla de n-gramas PLE de 20B parámetros y un codificador de visión para tareas image-text-to-text. El contexto nativo es de 1M tokens.
 
-La cuantizacion EXL3 usa reticulas QTIP con calibracion automatica (self-calibrated) y verificacion dual KLD frente a la referencia BF16 (63,67 GiB de VRAM activa, suelo de ruido in-domain de 0,0132 KLD y WikiText-2 de 0,0315 KLD). Cada rama se evalua con `exllamav3/eval/qbench.py` y se clasifica en tiers PLATINUM, GOLD, SILVER o EXTREME. La tabla PLE se mantiene en 8 bits y ExLlamaV3 la transmite desde RAM del host o NVMe, con 0,0 GiB de VRAM adicional.
+La versión aquí publicada es una cuantización EXL3 con calibración propia (self-calibrated) mediante cuantización de lattice QTIP. Superbolt-labs aplica un proceso de calibración y protección ("X-Ray") con verificación doble de KLD frente a la referencia BF16 (63,67 GiB de VRAM activa). No se detalla en la información disponible la composición del dataset de entrenamiento, si hubo RLHF/DPO, ni el número de tokens de preentrenamiento.
+
+En la colección se mantiene la tabla PLE en formato `ng8` (8 bits) alojada en RAM de host o SSD, con 0,0 GiB de VRAM en GPU. Cada rama tiene un tamaño de repositorio que incluye ese componente (~21 GiB).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Comprension de imagen y texto (image-text-to-text), con pipeline multimodal.
-- Contexto de hasta 1M tokens nativos, adecuado para documentos largos y conversaciones extensas.
-- Arquitectura MoE con 3B parametros activos: inferencia mas rapida que un denso de 35B.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto conversacional multi-turno.
+- Comprensión multimodal image-text-to-text mediante codificador de visión.
+- Razonamiento y procesamiento de contexto largo (hasta 1M tokens).
+- Ejecución eficiente gracias a MoE con 3B parámetros activos.
+- No se ha detallado en la información disponible si soporta tool calling/function calling, uso de agentes, ni un modo "thinking".
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener historiales largos y documentos de producto sin truncar. La rama de 4,17 bpw (16,86 GiB) cabe en una RTX 4090.
-- Analisis de documentos largos con imagenes: al ser multimodal, puede procesar informes con tablas y figuras junto a texto extenso, usando el contexto de 1M tokens para contratos, expedientes o manuales tecnicos.
-- Asistente de codigo en local: con 3B parametros activos y cuantizacion de 4 bpw, la latencia es baja en GPU de consumo, adecuado para autocompletado y revision en entornos sin conexion.
-- Procesamiento de imagenes medicas o tecnicas con descripcion textual: el pipeline image-text-to-text permite generar informes descriptivos a partir de imagenes, con despliegue en servidor propio por la licencia Apache 2.0.
-- Despliegue en estaciones de trabajo con una sola GPU: la rama de 2,00 bpw (8,63 GiB) permite ejecutar el modelo en GPUs de 12 GB, util para prototipado y entornos con VRAM limitada.
-- Servicio de inferencia con TabbyAPI: las recetas de lanzamiento (`exllamav3-tabbyapi.sh`) permiten exponer el modelo como API compatible con OpenAI para integrarlo en pipelines internos.
-- Evaluacion de calidad de cuantizacion: las 9 ramas con KLD verificado permiten a investigadores medir el compromiso calidad/VRAM en un MoE multimodal de 35B.
+- Asistente multimodal de larga duración: atención al cliente o copiloto documental con conversaciones que acumulan cientos de miles de tokens, aprovechando el contexto de 1M.
+- Procesamiento de documentos extensos con imágenes: análisis de informes, facturas o manuales combinando texto y figuras, gracias al pipeline image-text-to-text.
+- Despliegue en una única RTX 4090 (24 GB): las ramas 3,5–4,17 bpw caben con comodidad (14,5–16,9 GiB de VRAM activa) y dejan margen para KV-cache.
+- Estimación de calidad en entornos con VRAM limitada: la rama 2,00 bpw (8,63 GiB) permite ejecutar el MoE en GPUs consumer de gama media con degradación controlada (KLD 0,2781).
+- Servidor de inferencia con TabbyAPI/ExLlamaV3: la colección incluye scripts de lanzamiento (`exllamav3-tabbyapi.sh`) listos para usar.
+- Evaluación de calidad y calibración: las métricas de KLD y Top-1% match permiten elegir la rama según el presupuesto de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se publican metricas de calidad de cuantizacion (KLD y perplejidad frente a la referencia BF16):
+El autor publica métricas de calidad (KLD y PPL) frente a la referencia BF16 (VRAM activa 63,67 GiB; suelo de ruido in-domain 0,0132 KLD y WikiText-2 0,0315 KLD):
 
-| Rama | BPW | VRAM GPU activa | KLD in-domain | Top-1% match | PPL in-domain (ref 1,493) | KLD WikiText-2 | PPL WikiText-2 (ref 7,009) | Tier |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| `6.00bpw` | 6,00 | 24,41 GiB | 0,0185 | 95,96% | 1,481 | 0,0375 | 7,027 | PLATINUM |
-| `5.00bpw` | 5,00 | 20,50 GiB | 0,0261 | 95,00% | 1,507 | 0,0478 | 7,005 | PLATINUM |
-| `main` (4.17bpw_sc_opt_mae) | 4,17 | 16,86 GiB | 0,0500 | 93,36% | 1,547 | no disponible | no disponible | PLATINUM |
-| `4.00bpw` | 4,00 | 16,58 GiB | 0,0436 | 93,52% | 1,533 | 0,0692 | 7,046 | PLATINUM |
-| `3.50bpw` | 3,50 | 14,48 GiB | 0,0685 | 92,05% | 1,572 | 0,0976 | 7,033 | GOLD |
-| `3.00bpw` | 3,00 | 12,61 GiB | 0,1025 | 89,84% | 1,631 | 0,1361 | 7,080 | GOLD |
-| `2.50bpw` | 2,50 | 10,51 GiB | 0,1694 | 86,72% | 1,748 | 0,2127 | 7,275 | SILVER |
-| `2.00bpw` | 2,00 | 8,63 GiB | 0,2781 | 82,54% | 1,959 | 0,2895 | 7,292 | EXTREME |
+| Rama (`--revision`) | Weight BPW | Head BPW | VRAM activa | Disco (incl. ng8 PLE) | KLD in-domain (ref PPL 1,493) | Top-1% match | PPL in-domain | KLD WikiText-2 (ref PPL 7,009) | PPL WikiText-2 | Nivel |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `6.00bpw` | 6,00 | 6,0 | 24,41 GiB | ~47 GiB | 0,0185 | 95,96% | 1,481 | 0,0375 | 7,027 | PLATINUM |
+| `5.00bpw` | 5,00 | 6,0 | 20,50 GiB | ~43 GiB | 0,0261 | 95,00% | 1,507 | 0,0478 | 7,005 | PLATINUM |
+| `main` (`4.17bpw_sc_opt_mae`) | 4,17 | 5,0 | 16,86 GiB | ~39 GiB | 0,0500 | 93,36% | 1,547 | no disponible | no disponible | PLATINUM |
+| `4.00bpw` | 4,00 | 6,0 | 16,58 GiB | ~39 GiB | 0,0436 | 93,52% | 1,533 | 0,0692 | 7,046 | PLATINUM |
+| `3.65bpw` | 3,65 | 5,0 | ~14,81 GiB | ~37 GiB | no disponible | no disponible | no disponible | no disponible | no disponible | GOLD |
+| `3.50bpw` | 3,50 | 5,0 | 14,48 GiB | ~37 GiB | 0,0685 | 92,05% | 1,572 | 0,0976 | 7,033 | GOLD |
+| `3.00bpw` | 3,00 | 5,0 | 12,61 GiB | ~35 GiB | 0,1025 | 89,84% | 1,631 | 0,1361 | 7,080 | GOLD |
+| `2.50bpw` | 2,50 | 4,0 | 10,51 GiB | ~33 GiB | 0,1694 | 86,72% | 1,748 | 0,2127 | 7,275 | SILVER |
+| `2.00bpw` | 2,00 | 4,0 | 8,63 GiB | ~31 GiB | 0,2781 | 82,54% | 1,959 | 0,2895 | 7,292 | EXTREME |
+
+No se han publicado benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 8,63 GiB (2,00 bpw) y 24,41 GiB (6,00 bpw) de VRAM activa en GPU, segun la rama. La tabla PLE ng8 (~21 GiB) reside en RAM del host o NVMe con 0,0 GiB de VRAM.
-- GPU recomendadas: RTX 4090 (24 GB) para las ramas de 4,00-6,00 bpw; RTX 3090/4080 (16-24 GB) para 3,50-4,17 bpw; GPUs de 12 GB para 2,00-2,50 bpw. A100/H100 no son necesarias para el rango de VRAM activa.
-- Cabe en GPU de consumo: si, desde 8,63 GiB hasta 24,41 GiB segun rama.
-- Opciones de despliegue: ExLlamaV3 y TabbyAPI (libreria nativa `exllamav3`). Existen formatos alternativos del mismo autor para llama.cpp/Ollama/LM Studio (GGUF), vLLM/SGLang (MXFP8) y TensorRT-LLM/vLLM Blackwell (NVFP4).
-- Latencia y throughput estimados: no disponible. El modelo activa 3B parametros por token, lo que reduce el coste de computo respecto a un denso de 35B.
+- VRAM activa en GPU: entre 8,63 GiB (rama 2.00bpw) y 24,41 GiB (rama 6.00bpw) según la tabla del autor.
+- Total en disco: incluye ~21 GiB adicionales por la tabla PLE `ng8`, alojada en RAM de host / SSD, con 0,0 GiB de VRAM en GPU.
+- GPU consumer: las ramas 2,00–4,00 bpw (8,6–16,9 GiB) caben en una RTX 4090 de 24 GB. Las ramas 5,00 y 6,00 bpw (20,5 y 24,4 GiB) encajan justas o fuera del límite en GPU de 24 GB.
+- GPU profesionales: A100, H100 u equivalentes de 40–80 GB permiten usar las ramas altas con margen de KV-cache.
+- Motor de inferencia: ExLlamaV3 / TabbyAPI (libería `exllamav3`). La colección incluye scripts `exllamav3-tabbyapi.sh` en el repositorio `superbolt-labs/recipes`.
+- Latencia y throughput: no se han publicado datos en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Formato | Licencia | VRAM minima |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-EXL3 (esta ficha) | 35B | 3B | 1M | EXL3 | Apache 2.0 | 8,63 GiB (2,00 bpw) |
-| Qwen4-35B-A3B (BF16) | 35B | 3B | 1M | safetensors | Apache 2.0 | 63,67 GiB activa |
-| Qwen4-35B-A3B-GGUF (superbolt-labs) | 35B | 3B | 1M | GGUF | Apache 2.0 | 24,0-55,9 GiB |
-| Qwen4-35B-A3B-NVFP4 (superbolt-labs) | 35B | 3B | 1M | NVFP4 | Apache 2.0 | 25-28 GiB |
-| Qwen4-35B-A3B-MXFP8 (superbolt-labs) | 35B | 3B | 1M | MXFP8 | Apache 2.0 | 76 GiB |
+| Modelo | Parametros (total/activo) | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| `superbolt-labs/Qwen4-35B-A3B-EXL3` (esta ficha) | 35B / 3B | 1M | EXL3 (9 ramas, 2,0–6,0 bpw) | Apache 2.0 | VRAM activa 8,6–24,4 GiB |
+| `superbolt-labs/Qwen4-35B-A3B-GGUF` | 35B / 3B | 1M | GGUF (7 niveles imatrix) | Apache 2.0 | 24,0–55,9 GiB en disco; motor llama.cpp/Ollama/LM Studio |
+| `superbolt-labs/Qwen4-35B-A3B-NVFP4` | 35B / 3B | 1M | NVFP4 (4 perfiles) | Apache 2.0 | 25–28 GiB; TensorRT-LLM/vLLM en Blackwell |
+| `superbolt-labs/Qwen4-35B-A3B-MXFP8` | 35B / 3B | 1M | MXFP8-W8A16 | Apache 2.0 | 76 GiB; vLLM/SGLang |
+| `Qwen/Qwen4-35B-A3B` (base BF16) | 35B / 3B | 1M | safetensors BF16 | Apache 2.0 | 63,67 GiB de VRAM activa |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de calidad medible: en la rama de 2,00 bpw el KLD in-domain sube a 0,2781 y el Top-1% match baja al 82,54%, frente a 0,0185 y 95,96% en 6,00 bpw. Para produccion se recomienda 4,00 bpw o superior.
-- La rama `main` (4,17 bpw) no tiene datos de KLD en WikiText-2 publicados, solo in-domain.
-- El repo ocupa 194,3 GB en total por incluir las 9 ramas; el disco por rama es de ~31-47 GiB incluyendo la tabla PLE ng8.
-- La tabla PLE ng8 (~21 GiB) requiere RAM del host o almacenamiento NVMe rapido; no cabe en VRAM.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible; la model card no detalla cobertura linguistica.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar los terminos del modelo base Qwen/Qwen4-35B-A3B.
-- La libreria exllamav3 limita el despliegue a ese ecosistema; para otros motores hay que usar las variantes GGUF, NVFP4 o MXFP8 del mismo autor.
-- Solo 57 descargas y 0 likes en el momento de la consulta: ecosistema de validacion limitado.
+- Los sesgos del modelo base Qwen4-35B-A3B no se documentan en la información disponible.
+- Riesgo de alucinación inherente al modelo; no se han publicado tasas específicas.
+- Idiomas soportados no disponibles en la ficha del repositorio; conviene verificar en el modelo base.
+- Al ser una cuantización EXL3 de 2–4 bpw, hay pérdida medible de calidad frente a BF16 (KLD creciente a partir de 3,00 bpw; en 2,00 bpw el Top-1% match baja al 82,54%). Para tareas sensibles a precisión conviene usar ramas de 4,00 bpw o superiores.
+- El repositorio completo supera los 194 GB en disco; no es necesario descargar todas las ramas. Se recomienda descargar solo la revisión deseada, pero la tabla PLE `ng8` (~21 GiB) debe estar disponible en RAM/SSD.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar también las condiciones del modelo base por si añadieran restricciones adicionales.
+- La inferencia está ligada a ExLlamaV3; no es portable a vLLM o llama.cpp sin cuantizar de nuevo (existen ramas GGUF, NVFP4 y MXFP8 en la misma colección).
+- Las métricas de calidad publicadas (KLD/PPL) proceden del autor y no han sido verificadas por terceros en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-EXL3
+- Repositorio Hugging Face: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-EXL3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Coleccion de formatos SuperBolt Labs: https://huggingface.co/collections/superbolt-labs/qwen4-35b-a3b-6b227bb4564af6bdbb6ea5bd
-- Variante GGUF: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-GGUF
-- Variante NVFP4: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-NVFP4
-- Variante MXFP8: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-MXFP8
+- Colección de formatos Qwen4-35B-A3B: https://huggingface.co/collections/superbolt-labs/qwen4-35b-a3b-6b227bb4564af6bdbb6ea5bd
+- Rama GGUF: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-GGUF
+- Rama NVFP4: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-NVFP4
+- Rama MXFP8: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-MXFP8
 - Recetas de despliegue: https://github.com/superbolt-labs/recipes/tree/main/models/qwen/qwen4-35b-a3b
 - Script TabbyAPI: https://github.com/superbolt-labs/recipes/blob/main/models/qwen/qwen4-35b-a3b/exllamav3-tabbyapi.sh

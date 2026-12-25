@@ -2,48 +2,48 @@
 
 ## Resumen
 
-AlexandraLoRA es un adaptador LoRA (Low-Rank Adaptation) para generacion de imagenes a partir de texto, disenado para funcionar sobre el modelo base FLUX.1-dev de Black Forest Labs. Lo publica el usuario PavenFraHaven en Hugging Face bajo licencia MIT y con la libreria diffusers. El repositorio ocupa 0,3 GB, lo que es coherente con un adaptador LoRA de rango bajo y no con un modelo completo.
+AlexandraLoRA es un adaptador LoRA de generación de imágenes texto-a-imagen desarrollado por el usuario PavenFraHaven y publicado en Hugging Face. Se trata de un ajuste fino ligero sobre el modelo base FLUX.1-Krea-dev de Black Forest Labs, distribuido en formato compatible con la librería diffusers y con un tamaño de repositorio de 0,7 GB.
 
-El modelo resuelve el problema de especializar un modelo de difusion de gran tamano (FLUX.1-dev) en un concepto o estilo concreto sin necesidad de reentrenar ni redistribuir los pesos base. Al tratarse de un LoRA, el usuario debe cargar FLUX.1-dev por separado y aplicar el adaptador encima. Su relevancia es limitada: no tiene descargas ni likes, la model card es practicamente vacia y no incluye prompt de instancia ni ejemplos de uso, por lo que se trata de un adaptador experimental o personal sin validacion publica.
+El modelo resuelve la personalización de la generación de imágenes sobre FLUX.1-Krea-dev mediante un adaptador que se carga junto al modelo base, evitando el coste de almacenar y servir una copia completa de los pesos del modelo fundacional. Su relevancia es limitada y experimental: el repositorio no incluye prompt de instancia definido, no tiene descargas significativas ni documentación técnica más allá de la plantilla de LoRA de diffusion.
 
-No se dispone de informacion sobre arquitectura interna del adaptador (rango, modulos objetivo), datos de entrenamiento, numero de pasos ni hiperparametros.
+La información disponible es escasa: la model card no documenta datos de entrenamiento, hiperparámetros, dataset ni ejemplos de uso más allá de un widget vacío.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre FLUX.1-dev (modelo de difusion text-to-image) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión FLUX.1-Krea-dev |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el prompt de texto depende del codificador de texto de FLUX.1-dev) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | pesos diffusers (safetensors, presumiblemente; no confirmado en la informacion) |
+| Formato de pesos | Pesos de diffusers (repositorio de 0,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se basa en la tecnica LoRA aplicada sobre FLUX.1-dev, un modelo de difusion de Black Forest Labs con arquitectura transformer de flujo (flow matching) y un codificador de texto tipo T5/CLIP. LoRA congela los pesos base e inserta matrices de bajo rango en determinadas capas, de modo que el entrenamiento solo actualiza una fraccion minima de parametros. El resultado es un fichero de 0,3 GB que se carga junto al modelo base mediante la libreria diffusers.
+El artefacto es un adaptador LoRA destinado a cargarse sobre el modelo base black-forest-labs/FLUX.1-Krea-dev, un modelo de difusión texto-a-imagen. La model card tan solo declara la etiqueta `template:diffusion-lora`, el modelo base y una licencia MIT, sin describir la arquitectura interna del adaptador, el rango empleado ni las capas objetivo.
 
-No hay informacion disponible sobre el dataset de entrenamiento, el numero de imagenes, el rango del LoRA, los modulos objetivo (attention, MLP, etc.), la tasa de aprendizaje, el numero de pasos ni si se uso regularizacion o tecnicas como DreamBooth. Tampoco se indica el concepto o estilo que el adaptador pretende capturar: la model card no incluye `instance_prompt` (aparece como `null`) ni descripcion textual del sujeto. No se documenta ninguna innovacion tecnica adicional.
+No se dispone de información sobre el conjunto de datos de entrenamiento, el número de pasos, la tasa de aprendizaje, el prompt de instancia (figura como `null`) ni si se aplicaron técnicas de regularización o ajuste de hiperparámetros. Tampoco hay constancia de evaluación cuantitativa del adaptador.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) cuando se combina con FLUX.1-dev.
-- Especializacion en un concepto o estilo concreto mediante el adaptador LoRA, aunque el concepto no esta documentado.
-- Compatible con la libreria diffusers y el ecosistema de FLUX.1-dev.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No tiene capacidades multilingues propias: la comprension del prompt depende del codificador de texto de FLUX.1-dev.
-- No dispone de modo thinking, vision de entrada, audio ni otras modalidades.
+- Generación de imágenes texto-a-imagen al combinarse con el modelo base FLUX.1-Krea-dev.
+- Personalización estilística o de sujeto mediante un adaptador de bajo rango cargable en diffusers.
+- Integración en pipelines que ya utilicen FLUX.1-Krea-dev mediante carga de adaptadores LoRA.
+- Capacidades multilingües: no disponibles (el modelo no procesa texto como fin principal; depende del codificador de texto del modelo base).
+- Tool calling, agentes y razonamiento multi-paso: no aplicable a este tipo de modelo.
+- Modos especiales (thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Generacion de imagenes de un personaje o estilo concreto: el adaptador se aplica sobre FLUX.1-dev para producir imagenes coherentes con el concepto entrenado, siempre que el usuario conozca el prompt de instancia (no documentado).
-- Prototipado creativo en diseno grafico: combinado con FLUX.1-dev en diffusers para explorar variaciones visuales de un estilo, con la ventaja de que el adaptador pesa solo 0,3 GB y se puede intercambiar rapidamente.
-- Experimentacion academica con LoRA: util como ejemplo de adaptador de bajo rango sobre un modelo de difusion moderno para estudiar tecnicas de personalizacion.
-- Integracion en pipelines de generacion de imagenes bajo demanda: al ser un fichero pequeno, se puede cargar y descargar en entornos con ancho de banda limitado, aunque requiere FLUX.1-dev completo para funcionar.
-- Fine-tuning iterativo: sirve como punto de partida para seguir entrenando el adaptador con nuevas imagenes del mismo concepto.
-- Evaluacion comparativa de adaptadores LoRA: permite comparar el efecto de distintos adaptadores sobre la misma base FLUX.1-dev en tareas de consistencia de estilo.
+- Prototipado de estilos visuales personalizados: cargar el LoRA sobre FLUX.1-Krea-dev en un pipeline de diffusers para explorar variaciones estilísticas sin reentrenar el modelo completo.
+- Generación de ilustraciones para proyectos personales o de código abierto: la licencia MIT del adaptador facilita su reutilización en repositorios y demos.
+- Experimentación académica con adaptadores LoRA en modelos de difusión: permite estudiar el efecto de ajustes de bajo rango sobre un modelo base concreto.
+- Integración en pipelines de generación de imágenes bajo demanda: el adaptador se combina con el modelo base en servicios de inferencia que ya soporten LoRA.
+- Evaluación comparativa de adaptadores comunitarios: sirve como ejemplo de adaptador ligero (0,7 GB) frente a checkpoints completos.
+- Pruebas de reproducibilidad en entornos de desarrollo: útil para validar la carga de LoRA con la librería diffusers y la plantilla de diffusion-lora.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del modelo base FLUX.1-dev, no del adaptador. FLUX.1-dev en precision completa requiere del orden de 24 GB o mas de VRAM; con cuantizacion (fp8, GGUF) puede reducirse a 12-16 GB. El LoRA en si anade una sobrecarga minima (0,3 GB de pesos).
-- GPU recomendadas: A100, H100 o RTX 4090 para FLUX.1-dev en precision completa; RTX 3090/4080 o superiores con cuantizacion.
-- Cabe en GPU consumer: si, en RTX 4090 y, con cuantizacion, en GPUs de 12-16 GB como RTX 3060 12 GB o RTX 4070.
-- Opciones de despliegue: diffusers (libreria indicada en el repo), ComfyUI, Automatic1111/Forge con soporte FLUX, y backends con cuantizacion GGUF para FLUX.1-dev.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma específica para el adaptador; depende del modelo base FLUX.1-Krea-dev y de la precisión utilizada.
+- GPU recomendadas: no disponibles; vendrán determinadas por los requisitos del modelo base FLUX.1-Krea-dev.
+- Cabe en GPU de consumo: no disponible; el requisito lo marca el modelo base, no el adaptador.
+- Opciones de despliegue: diffusers (librería declarada), con carga de adaptadores LoRA sobre el modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AlexandraLoRA | LoRA text-to-image | FLUX.1-dev | MIT | Hugging Face, 0 descargas |
-| Otros LoRA para FLUX.1-dev | LoRA text-to-image | FLUX.1-dev | variable (MIT, Apache, etc.) | Amplia en Hugging Face y Civitai |
-| FLUX.1-dev (base) | Modelo de difusion completo | - | FLUX.1-dev no comercial | Hugging Face |
-| SDXL LoRA | LoRA text-to-image | Stable Diffusion XL | variable | Amplia |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| PavenFraHaven/AlexandraLoRA | LoRA sobre FLUX.1-Krea-dev | no disponible | no disponible | no disponible | MIT | Hugging Face (104 descargas) |
+| black-forest-labs/FLUX.1-Krea-dev | Modelo base de difusión | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Otros LoRA sobre FLUX | Adaptadores LoRA | no disponible | no disponible | no disponible | variable | Hugging Face |
 
-No se dispone de datos de rendimiento ni de parametros comparables para AlexandraLoRA, por lo que la comparativa se limita a tipo, base, licencia y disponibilidad.
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el concepto entrenado ni el prompt de instancia, lo que impide reproducir su efecto sin experimentacion previa.
-- No hay descargas ni likes, ni validacion publica de la calidad del adaptador.
-- Depende obligatoriamente de FLUX.1-dev, cuyos pesos tienen licencia no comercial; la licencia MIT del LoRA no exime de las restricciones del modelo base para uso comercial.
-- Riesgo de sobreajuste y de sesgos heredados del dataset de entrenamiento, no documentado.
-- No se especifican los modulos objetivo ni el rango del LoRA, lo que dificulta diagnosticar problemas de calidad.
-- El repositorio fue creado y actualizado en diciembre de 2026, sin historial de mantenimiento.
-- No apto para tareas de lenguaje, razonamiento ni agentes.
+- La model card no documenta el prompt de instancia (`instance_prompt: null`), lo que dificulta la reproducción del ajuste.
+- No hay ejemplos de generación ni galería poblada; el widget de salida aparece vacío.
+- No se han publicado métricas de calidad ni comparativas frente al modelo base sin adaptador.
+- El rendimiento y los requisitos de memoria dependen íntegramente del modelo base FLUX.1-Krea-dev.
+- Licencia MIT declarada para el adaptador; deben verificarse las condiciones de uso del modelo base FLUX.1-Krea-dev antes de un uso comercial.
+- Riesgo de sesgos y alucinación visual inherente al modelo base; no evaluado en este adaptador.
+- Repositorio con muy baja adopción (104 descargas, 0 likes), lo que sugiere escasa validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/PavenFraHaven/AlexandraLoRA
-- Modelo base: https://huggingface.co/black-forest-labs/FLUX.1-dev
-- Libreria diffusers: https://github.com/huggingface/diffusers
+- Modelo base: https://huggingface.co/black-forest-labs/FLUX.1-Krea-dev
+- Archivos del repositorio: https://huggingface.co/PavenFraHaven/AlexandraLoRA/tree/main

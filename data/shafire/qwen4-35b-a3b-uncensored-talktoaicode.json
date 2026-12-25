@@ -5,7 +5,7 @@
   "author": "shafire",
   "url": "https://huggingface.co/shafire/Qwen4-35B-A3B-Uncensored-TALKTOAICODE",
   "created_at": "2026-12-09T12:50:43.000Z",
-  "updated_at": "2026-12-12T05:04:40.000Z",
+  "updated_at": "2026-12-24T13:47:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 4,
-  "downloads_30d": 6739,
+  "downloads_30d": 28355,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

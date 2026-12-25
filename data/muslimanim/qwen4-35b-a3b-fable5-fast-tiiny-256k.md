@@ -2,95 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Fable5-Fast-Tiiny-256K es un ajuste fino multimodal de tipo mixture of experts (MoE) derivado de Qwen/Qwen4-35B-A3B, publicado por el usuario muslimanim. El modelo combina 35.000 millones de parametros totales con 3.000 millones activos por token y una ventana de contexto de 262.144 tokens, e incorpora un encoder de vision para entradas de imagen y texto. Sobre los pesos base se han fusionado un LoRA de codigo (Fable-5, BF16, rango 32, alpha 32), una abliteracion de la version original y un LoRA SimPO de EfficientThink (checkpoint `step_18`) orientado a reducir razonamiento repetitivo.
+Qwen4-35B-A3B-Fable5-Fast-Tiiny-256K es un fine-tune multimodal del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario muslimanim el 22 de diciembre de 2026. El modelo parte de una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parámetros totales, 3.000 millones activos por token y una ventana de contexto de 262.144 tokens gestionada con una caché KV en formato HMFP8. Sobre ese base se han fusionado una LoRA de código (rango 32, alpha 32, en BF16), una LoRA SimPO de EfficientThink para reducir el razonamiento repetitivo y un proceso de abliteración que neutraliza hiperconexiones en las capas 6 a 35.
 
-La particularidad de esta variante "Fast" no esta en los pesos, sino en el runtime: se ha recompilado el decodificador de un solo token con optimizaciones O3 para la NPU XH2 de 48 GB del dispositivo Tiiny Pocket, se mantiene el estado de trabajo en la NPU alternando dos buffers y, con ajustes de muestreo compatibles, la NPU envia solo los 32 candidatos principales a la CPU. Segun el autor, esto eleva la velocidad mediana de generacion de 20,73 a 24,04 tokens/s en seis conversaciones en ingles (un 16 % mas), manteniendo las 40 capas y la seleccion de ocho expertos por token.
+El modelo está empaquetado específicamente para Tiiny Pocket, un dispositivo de 48 GB de memoria NPU XH2 que ejecuta TiinyOS. El paquete incluye el modelo compilado, el tokenizer y un runtime ARM64 (`tiiny-qwen4-fable5-fast:v1`, derivado de `tiiny-craft-runtime:v6`) que se instala mediante importación local. La etiqueta "Fast" hace referencia a una decodificación optimizada de un token a la vez, con el estado de trabajo en la NPU y doble buffer, que el autor mide en 23,74 tokens/s en un test de nueve chats; una variante experimental con cabeza de predicción multi-token (MTP) alcanzó 27,14 tokens/s pero no se publicó por reproducibilidad inconsistente.
 
-El modelo se distribuye como paquete de importacion local para TiinyOS (imagen ARM64 `tiiny-qwen4-fable5-fast:v1`), con licencia Apache 2.0. Es relevante porque demuestra optimizacion a nivel de runtime sobre un MoE multimodal de 35B en hardware de borde con NPU dedicada, sin modelo borrador ni decodificacion especulativa.
+La relevancia de esta ficha radica en que documenta un caso poco habitual: un fine-tune de código sin censura, con 256K de contexto, empaquetado como imagen ejecutable para hardware NPU concreto (no GPU) y con la licencia Apache 2.0 del modelo base. Es un ejemplo de despliegue local especializado más que de un modelo generalista listo para cualquier runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) multimodal con encoder de vision; 40 capas, 8 expertos seleccionados por token |
-| Parametros totales | 35B |
-| Parametros activos | 3B por token |
-| Longitud de contexto | 262.144 tokens (cache KV HMFP8) |
-| Tipos de cuantizacion | Modelo de lenguaje en 4-bit SSFP; encoder de vision en 8-bit dinamico; tabla PLE Q4_0 de 11,52 GB mapeada en memoria |
-| Idiomas soportados | no disponible (la model card solo menciona pruebas en ingles) |
+| Arquitectura | Mezcla de expertos (MoE) multimodal, transformer; 40 capas, 8 expertos seleccionados por token |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) por token |
+| Longitud de contexto | 262.144 tokens (caché KV en HMFP8) |
+| Tipos de cuantizacion | Modelo de lenguaje en 4 bits SSFP; encoder de visión dinámico en 8 bits; tabla PLE en Q4_0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete de importacion TiinyOS con imagen ARM64 (`image.tar.zst`); repo de 32,8 GB; no se indica safetensors ni GGUF |
+| Formato de pesos | Paquete propietario TiinyOS: imagen `image.tar.zst` con runtime ARM64, modelo compilado y tokenizer; no se indica safetensors ni GGUF |
+| Pipeline | image-text-to-text |
+| Tamaño del repositorio | 32,8 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Descargas / likes | 55 descargas, 4 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un MoE multimodal con 35B parametros totales y 3B activos por token, 40 capas y seleccion de 8 expertos por token. Sobre esa base se aplican tres modificaciones: fusion de un LoRA BF16 de codigo (Fable-5, rango 32, alpha 32); abliteracion mediante ortogonalizacion BF16 que contempla hiperconexiones en las capas 6 a 35; y fusion de un LoRA SimPO de EfficientThink (checkpoint `step_18`) para reducir razonamiento repetido. No se detallan el numero de tokens de entrenamiento ni la composicion del dataset.
+El modelo es un fine-tune del Qwen4-35B-A3B, una arquitectura MoE multimodal de 35.000 millones de parámetros con 3.000 millones activos por token y 40 capas. En inferencia se seleccionan ocho expertos por token. La ventana de contexto es de 262.144 tokens, soportada mediante una caché KV en HMFP8. El encoder de visión está cuantizado a 8 bits dinámicos y el modelo de lenguaje a 4 bits SSFP; los embeddings residen en una tabla PLE Q4_0 mapeada en memoria de 11,52 GB.
 
-La innovacion tecnica de esta variante es de inferencia: decodificador de un solo token recompilado con O3 para la NPU XH2, estado de trabajo residente en NPU con doble buffer para minimizar trabajo de CPU entre tokens y envio de los 32 candidatos principales a CPU en ajustes de muestreo compatibles, con lectura de vocabulario completo cuando se requiere (por ejemplo, en modo thinking). No usa modelo borrador ni decodificacion especulativa: genera un token cada vez. La asignacion en NPU es de 23.040 MB (48 % de un dispositivo de 48 GB).
+El entrenamiento añadido sobre el base consta de tres piezas: (1) una LoRA de código fusionada en BF16, con rango 32 y alpha 32; (2) una LoRA SimPO fusionada, EfficientThink, tomada del checkpoint `step_18`, orientada a reducir el razonamiento repetitivo; y (3) una abliteración en BF16 con ortogonalización que tiene en cuenta las hiperconexiones de las capas 6 a 35, orientada a eliminar el rechazo. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo DPO o RLHF adicional sobre el checkpoint publicado.
+
+La innovación técnica destacable es el empaquetado de decodificación para la NPU XH2: recompilación del decodificador de un solo token con optimizaciones O3, estado de trabajo alternando entre dos buffers en la NPU, y envío solo de los 32 candidatos más probables al CPU para configuraciones de muestreo compatibles (con lectura del vocabulario completo cuando se activa el modo pensamiento). El autor midió un 16% de mejora en velocidad mediana de generación frente a la versión original Fable-5, con coincidencia exacta de 1.533 tokens de salida en diez pruebas. Existe una variante experimental con cabeza MTP que logró 27,14 tokens/s frente a 23,74 tokens/s del decodificador Fast, con un 63% de aceptación de borradores, pero no se publica por dar resultados distintos con entradas idénticas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking opcional (desactivado por defecto).
-- Comprension de imagen y texto (pipeline `image-text-to-text`) mediante encoder de vision en 8-bit.
-- Generacion de codigo, reforzada por el LoRA Fable-5 fusionado.
-- Soporte de tool calling / function calling de Qwen4.
-- Conversaciones multi-turno con ventana de 262.144 tokens.
-- Razonamiento eficiente con reduccion de repeticiones gracias al LoRA SimPO de EfficientThink.
-- Salida en streaming a traves de la API compatible con OpenAI de TiinyOS.
-- Modelo "uncensored" segun las etiquetas del autor (abliteracion aplicada).
-- Capacidades multilingues: no disponibles; solo se documentan pruebas en ingles.
+- Generación de texto y de código (fine-tune de coding con LoRA de rango 32).
+- Entrada de imagen y texto simultánea (pipeline image-text-to-text, encoder de visión de 8 bits).
+- Razonamiento extenso con ventana de 262.144 tokens, adecuado para documentos largos o código de gran tamaño.
+- Modo pensamiento opcional (desactivado por defecto; las etiquetas `think` se procesan con lectura de vocabulario completo).
+- Soporte de tool calling y function calling de Qwen4.
+- Chat en streaming con imágenes.
+- Control de rechazo reducido mediante abliteración (tag `uncensored`).
+- Reducción de razonamiento repetitivo vía SimPO/EfficientThink.
+- Idiomas concretos no disponibles en la documentación.
 
 ## Casos de uso
 
-- Asistente local de codigo en Tiiny Pocket: el LoRA Fable-5 y el soporte de tool calling permiten autocompletar, explicar y refactorizar codigo en un dispositivo de 48 GB sin conexion a la nube, con 24 tokens/s de generacion.
-- Analisis de documentos e imagenes en local: el encoder de vision en 8-bit y el contexto de 262.144 tokens permiten introducir capturas, diagramas o PDFs extensos y hacer preguntas sobre ellos en una sola ventana.
-- Atencion al cliente automatizada en el borde: conversaciones multi-turno con contexto largo y API compatible con OpenAI facilitan integrar el modelo en un backend local sin depender de proveedores externos.
-- Agentes multi-paso con herramientas: el soporte de Qwen4 tool calls y el modo thinking opcional permiten orquestar llamadas a funciones y razonamiento intermedio en flujos automatizados.
-- Procesamiento de codigo en pipelines internos: al ser Apache 2.0 y ejecutarse en local, puede usarse para revision de codigo o generacion de tests sin enviar codigo propietario a terceros.
-- Prototipado de asistentes multimodales sin censura: la abliteracion y la etiqueta "uncensored" lo hacen adecuado para investigacion sobre comportamiento de modelos con menos rechazos, siempre con revision humana.
-- Evaluacion de inferencia en NPU: el paquete incluye runtime ARM64 compilado, util para medir latencia y throughput de un MoE de 35B en hardware de borde.
+- Autocompletado y generación de código en repositorios grandes: la ventana de 262.144 tokens permite enviar varios ficheros y dependencias en el prompt sin truncado, útil para tareas de refactorización a nivel de módulo.
+- Integración en pipelines de CI/CD con tool calling: el modelo puede invocar funciones para leer errores de compilación, consultar documentación o generar parches, reencajando la respuesta con las herramientas Qwen4.
+- Análisis de capturas y diagramas de arquitectura junto con texto: el encoder de visión en 8 bits permite adjuntar pantallas de errores, esquemas de base de datos o bocetos y pedir explicaciones o código asociado.
+- Asistentes de desarrollo sin censura en entornos internos: la LoRA de abliteración y el modo sin rechazo resultan útiles para consultas sobre seguridad ofensiva en contextos de pentest autorizados o para evitar falsos positivos en documentación técnica sensible.
+- Procesamiento de expedientes o documentación extensa en un único prompt: con 256K de contexto y caché KV cuantizada, caben informes largos o libros completos para resumen y extracción estructurada en local.
+- Razonamiento iterativo con reducción de bucles: el componente EfficientThink/SimPO está diseñado para tareas de matemáticas y depuración donde el modelo tiende a repetirse, como resolución de problemas paso a paso o búsqueda de errores en trazas.
+- Despliegue en estaciones de trabajo aisladas con Tiiny Pocket: el paquete autocontenido permite importar el modelo en una NPU XH2 de 48 GB sin compilación adicional, adecuado para entornos sin GPU ni acceso a nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). Los unicos datos de rendimiento son de velocidad de generacion en Tiiny Pocket:
+Los únicos datos de rendimiento publicados en la información disponible son las pruebas de velocidad del autor en Tiiny Pocket:
 
-| Prueba emparejada en ingles | Mediana original | Mediana Fast | Tokens de salida coincidentes |
-|---|---:|---:|---:|
-| Seis conversaciones a temperatura 0,7 | 20,73 tokens/s | 24,04 tokens/s | 893 / 893 |
-| Diez pruebas, incluyendo decodificacion greedy y fallback de vocabulario completo | 20,57 tokens/s | 23,97 tokens/s | 1.533 / 1.533 |
+| Prueba | Decodificador | Velocidad |
+|---|---|---:|
+| Test de nueve chats con borrador (límite 256 tokens/respuesta) | MTP experimental | 27,14 tokens/s |
+| Test de nueve chats con borrador (límite 256 tokens/respuesta) | Fast de un solo token | 23,74 tokens/s |
+| Test de seis chats (límite 160 tokens/respuesta) | Fast vs. Fable-5 original | +16% en mediana de velocidad; 1.533 tokens de salida idénticos en diez pruebas |
 
-Medicion alternativa entre decodificadores en el mismo dispositivo de 48 GB, con prompts y semillas identicos, limite de 160 tokens por respuesta. Tiempo mediano hasta el primer texto: 0,62 s (original) y 0,61 s (Fast). Son mediciones de conversaciones cortas; velocidad y salidas pueden variar con el prompt y los ajustes.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/NPU: asignacion de 23.040 MB en NPU XH2 (48 % de un dispositivo de 48 GB); tabla PLE Q4_0 de 11,52 GB mapeada en memoria; repo de 32,8 GB.
-- Hardware objetivo: Tiiny Pocket con NPU XH2 de 48 GB y TiinyOS; runtime ARM64 `tiiny-qwen4-fable5-fast:v1` basado en `tiiny-craft-runtime:v6`.
-- GPU consumer: no disponible; el paquete esta compilado para la NPU XH2 y no se documenta despliegue en GPU NVIDIA o AMD.
-- Opciones de despliegue: importacion local en TiinyOS (dashboard y API compatible con OpenAI en `http://127.0.0.1/api/v1/models/import/local`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 24,04 tokens/s medianos en seis conversaciones (temperatura 0,7) y 23,97 tokens/s en diez pruebas; primer token en 0,61 s de mediana.
+- Hardware objetivo declarado: Tiiny Pocket con NPU XH2 de 48 GB; el modelo reserva 23.040 MB, aproximadamente el 48% de la memoria del dispositivo de 48G.
+- Empaquetado para ARM64 con runtime propio (`tiiny-qwen4-fable5-fast:v1`), sin requisito de construir una imagen Docker aparte.
+- Consumo de memoria adicional: 11,52 GB de tabla PLE Q4_0 mapeada en memoria.
+- No se documenta compatibilidad con CUDA, ROCm, vLLM, llama.cpp, Ollama ni TGI; el paquete es específico de TiinyOS.
+- No se dispone de datos de VRAM para GPU ni de si cabe en GPUs de consumo como RTX 4090; por el tamaño del repositorio (32,8 GB) y la cuantización 4-bit SSFP, el autor solo reporta la NPU XH2.
+- Latencia y throughput: medidos en el dispositivo Tiiny Pocket, 23,74 tokens/s en decodificación Fast de un token y 27,14 tokens/s con borrador MTP experimental; no hay cifras para otros equipos.
+- Restricciones de ejecución en las pruebas: el benchmark fijó los dos decodificadores a los núcleos CPU 0, 9, 10 y 11; en producción el runtime deja la planificación de CPU a TiinyOS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Fable5-Fast-Tiiny-256K | 35B totales / 3B activos | 262.144 | 24,04 tokens/s en Tiiny Pocket (sin benchmarks de calidad publicados) | Apache 2.0 | Hugging Face, paquete TiinyOS |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | no disponible | Hugging Face |
-| Qwen4-35B-A3B-Fable5-Uncensored-Tiiny-256K | 35B totales / 3B activos | 262.144 | 20,73 tokens/s en Tiiny Pocket | Apache 2.0 | Hugging Face, paquete TiinyOS |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Fable5-Fast-Tiiny-256K | 35B totales / 3B activos | 262.144 | Apache 2.0 | Paquete TiinyOS (importación local) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible en la información | Apache 2.0 (heredada) | Hugging Face estándar |
+| Qwen4-35B-A3B-Fable5-Uncensored-Tiiny-256K | 35B totales / 3B activos | 262.144 | Apache 2.0 | Paquete TiinyOS; comparte pesos, encoder y tokenizer con el Fast |
+| Qwen4-35B-A3B-Fable5-EfficientThink-SimPO-LoRA | LoRA sobre el base | no aplica | no disponible en la información | Hugging Face (LoRA separada) |
 
-Frente a la version Uncensored, Fast comparte pesos, encoder de vision y tokenizer, y solo cambia el runtime; la mejora medida es del 16 % en velocidad mediana. Frente al modelo base Qwen4-35B-A3B, anade los LoRA de codigo y EfficientThink, la abliteracion y el empaquetado para NPU.
+La comparación directa con el Fast se refiere al release original Fable-5, que solo difiere en la compilación del decodificador (O3 y doble buffer) y ofrece un 16% menos de velocidad mediana según el autor. La LoRA EfficientThink publicada aparte permite reproducir parcialmente el ajuste de razonamiento repetitivo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; la abliteracion puede aumentar la probabilidad de respuestas inapropiadas y requiere filtros adicionales en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; el modo thinking esta desactivado por defecto y su activacion puede alterar el comportamiento.
-- Limitaciones de contexto o idioma: el contexto maximo de 262.144 tokens depende de la cache KV HMFP8; las pruebas de velocidad solo cubren conversaciones cortas en ingles y no hay datos de calidad multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los LoRA fusionados pueden tener condiciones propias no detalladas en esta ficha.
-- Caveats de produccion: el paquete esta compilado exclusivamente para la NPU XH2 de Tiiny Pocket (ARM64); no hay pesos en safetensors ni GGUF para otros entornos. El fallback de vocabulario completo y el modo thinking pueden reducir la ventaja de velocidad. El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no evaluado en la documentación; el modelo está abliterado y sin censura, lo que puede aumentar la probabilidad de contenido no filtrado.
+- Idiomas: no se especifican los idiomas soportados; no se puede asumir cobertura multilingüe sin verificación.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el paquete incluye un runtime ARM64 y una imagen TiinyOS cuyo licenciamiento específico no se detalla en la información disponible.
+- Cuantización agresiva (4-bit SSFP, encoder de visión a 8 bits, PLE en Q4_0): puede degradar la calidad frente a la versión FP16 del base.
+- Empaquetado no estándar: no se publican pesos en safetensors ni GGUF; el modelo solo se ejecuta en TiinyOS/Tiiny Pocket y no es portable a vLLM, llama.cpp u otros runtimes sin conversión, que no está documentada.
+- Reproducibilidad: el autor señala que la variante con borrador MTP daba resultados distintos con entradas idénticas y por eso no se publicó; la versión Fast "genera un token a la vez", por lo que no ofrece decodificación especulativa.
+- La versión se instala mediante importación local con API de TiinyOS; el modelo se sirve con el nombre de API `muslimanim/Qwen-Fable5-35B-A3B-Fast-256K`, distinto del ID de Hugging Face, lo que puede provocar confusión en despliegues.
+- Modo pensamiento desactivado por defecto; activarlo fuerza la lectura del vocabulario completo en lugar del atajo de candidatos top-32, lo que puede afectar al rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/muslimanim/Qwen4-35B-A3B-Fable5-Fast-Tiiny-256K
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version Uncensored: https://huggingface.co/muslimanim/Qwen4-35B-A3B-Fable5-Uncensored-Tiiny-256K
+- Modelo en Hugging Face: https://huggingface.co/muslimanim/Qwen4-35B-A3B-Fable5-Fast-Tiiny-256K
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Release Fable-5 Uncensored Tiiny 256K: https://huggingface.co/muslimanim/Qwen4-35B-A3B-Fable5-Uncensored-Tiiny-256K
 - LoRA EfficientThink SimPO: https://huggingface.co/muslimanim/Qwen4-35B-A3B-Fable5-EfficientThink-SimPO-LoRA
-- Tiiny Pocket: https://tiiny.ai
-- Documentacion para desarrolladores: https://dev.tiiny.ai
+- Tiiny AI: https://tiiny.ai
+- Documentación para desarrolladores de Tiiny: https://dev.tiiny.ai

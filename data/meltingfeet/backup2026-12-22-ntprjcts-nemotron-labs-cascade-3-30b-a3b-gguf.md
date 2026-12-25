@@ -2,84 +2,86 @@
 
 ## Resumen
 
-Repositorio de cuantizaciones GGUF del modelo Nemotron-Labs-Cascade-3-30B-A3B, publicado por el usuario meltingfeet bajo el identificador `meltingfeet/Backup2026-12-22-ntprjcts-Nemotron-Labs-Cascade-3-30B-A3B-GGUF`. Se trata de una conversión a formato GGUF (compatible con llama.cpp) del modelo base `nvidia/Nemotron-Labs-Cascade-3-30B-A3B`, un modelo de mezcla de expertos (MoE) de la familia Nemotron con arquitectura híbrida Mamba, orientado a generación de texto, razonamiento, uso de herramientas y programación agéntica.
+Esta ficha cubre la cuantización GGUF publicada por el usuario meltingfeet del modelo NVIDIA Nemotron-Labs-Cascade-3-30B-A3B, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con arquitectura híbrida Nemotron-H (atención y capas Mamba) orientado a generación de texto, razonamiento, uso de herramientas y codificación agéntica. El identificador indica 30.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, un patrón típico de los MoE eficientes de NVIDIA. Repo de 205,3 GB con pesos en formato GGUF, creado el 22 de diciembre de 2026.
 
-El modelo base pertenece a NVIDIA Labs y combina capas Mamba con capas de atención y expertos dispersos, lo que permite activar solo una fracción de los parámetros en cada token. La nomenclatura "30B-A3B" indica aproximadamente 30.000 millones de parámetros totales con unos 3.000 millones activos por token, aunque el recuento de parámetros figura como no verificado en esta ficha y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+El modelo original procede de NVIDIA Labs (nvidia/Nemotron-Labs-Cascade-3-30B-A3B) y este repositorio redistribuye una cuantización para llama.cpp con ficheros imatrix. La relevancia práctica es que permite desplegar un MoE de 30B con solo ~3B activos en entornos donde no cabe el modelo en precisión completa, manteniendo soporte conversacional y tool calling. El acceso está restringido (gated) y requiere aceptar las condiciones de licencia en Hugging Face.
 
-La relevancia de este repositorio es práctica: facilita la ejecución local del modelo mediante llama.cpp y motores compatibles con GGUF, con cuantizaciones generadas con imatrix (matriz de importancia) para preservar calidad en bits reducidos. El acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face. El repositorio ocupa 205,3 GB, lo que refleja la presencia de múltiples variantes de cuantización.
+La licencia es OpenMDW-1.1 (etiquetada como "other" en la tarjeta), un esquema de licencia para modelos abiertos con condiciones específicas de uso, por lo que es imprescindible revisar el texto de la licencia antes de uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida Mamba (tag `nemotron_h_moe`), transformer con capas Mamba y mezcla de expertos |
-| Parametros totales | ~30B segun nomenclatura del modelo; recuento no verificado en esta ficha |
-| Parametros activos | ~3B segun nomenclatura "A3B"; no verificado |
+| Arquitectura | Nemotron-H MoE híbrida (atención + Mamba), etiqueta `nemotron_h_moe` |
+| Parámetros totales | 30B (según identificador del modelo; no verificado en la información disponible) |
+| Parámetros activos | ~3B (según identificador "A3B"; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con cuantizaciones generadas mediante imatrix (variantes concretas no detalladas en la informacion disponible) |
+| Tipos de cuantización | GGUF (múltiples niveles no especificados), con imatrix |
 | Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (etiqueta `license:other` en el repo) |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | OpenMDW-1.1 |
+| Formato de pesos | GGUF (para llama.cpp); repo base en safetensors presumiblemente |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` emplea una arquitectura híbrida de tipo `nemotron_h_moe`, que combina capas Mamba (modelos de espacio de estados) con capas de atención y una mezcla de expertos. Este diseño busca reducir el coste computacional por token frente a un transformer denso de tamaño equivalente, manteniendo capacidad de razonamiento y de manejo de contexto largo. Los tags del repositorio indican especialización en `agentic-coding`, `reasoning` y `tool-use`.
+La arquitectura es `nemotron_h_moe`, una evolución híbrida del diseño Nemotron-H de NVIDIA que combina capas de atención con capas Mamba (State Space Model) y una capa de mezcla de expertos (MoE). Esta combinación busca un equilibrio entre atención de largo alcance y eficiencia computacional, reduciendo el coste por token al activar únicamente un subconjunto de expertos. La etiqueta `mixture-of-experts` y el sufijo `A3B` sugieren que solo ~3.000 millones de parámetros se activan por token, lo que abarata la inferencia frente a un modelo denso de 30B.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineación. Tampoco se detallan innovaciones concretas como decodificación especulativa o mecanismos de atención lineal más allá de la propia naturaleza híbrida Mamba. Las cuantizaciones de este repositorio se han generado con imatrix, técnica que pondera los parámetros según su importancia para reducir la pérdida de calidad en cuantizaciones de baja precisión.
+No se ha proporcionado información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF, DPO u otras técnicas de alineación. Las etiquetas relevantes del modelo (`agentic-coding`, `reasoning`, `tool-use`, `conversational`) indican que fue entrenado específicamente para uso agéntico, razonamiento y tool calling. El repositorio GGUF incluye cuantizaciones con imatrix, lo que indica que meltingfeet aplicó la metodología de importancia por matriz para mejorar la fidelidad de los cuantizados.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general (pipeline `text-generation`, tag `conversational`).
-- Razonamiento multi-paso y modo de pensamiento, según los tags `reasoning` y la orientación del modelo base.
-- Programación agéntica (`agentic-coding`): generación y edición de código en flujos con agentes.
-- Uso de herramientas y function calling (`tool-use`), adecuado para integración en pipelines automatizados.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades de visión o audio: no disponibles; los tags no indican modalidad multimodal.
-- Ejecución local mediante llama.cpp y motores compatibles con GGUF (`endpoints_compatible`).
+- Generación de texto en modo conversacional (tag `conversational`).
+- Razonamiento y razonamiento de varios pasos (`reasoning`).
+- Codificación agéntica (`agentic-coding`): trabajos de programación en entornos con herramientas.
+- Tool calling / function calling (`tool-use`).
+- Soporte de flujos de agentes y multi-step reasoning.
+- Capacidades multilingües: no disponibles (no se especifican idiomas).
+- No se mencionan capacidades de visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Asistente de programación local: el modelo puede ejecutarse en estaciones de trabajo con llama.cpp para autocompletar, revisar y refactorizar código sin enviar datos a la nube, gracias a su orientación `agentic-coding` y su formato GGUF.
-- Agentes autónomos con uso de herramientas: su soporte de `tool-use` permite integrarlo en bucles de agente que llaman a APIs, ejecutan comandos o consultan bases de datos, con la ventaja de la cuantización para reducir requisitos de memoria.
-- Razonamiento asistido en documentación técnica: el modo de razonamiento del modelo base es adecuado para tareas de análisis de especificaciones, resúmenes de documentación extensa y respuesta a preguntas técnicas.
-- Despliegue en entornos con GPU de gama media: al ser un MoE con ~3B parámetros activos, la inferencia por token es más ligera que la de un denso de 30B, lo que facilita servir el modelo en hardware modesto mediante llama.cpp o servidores compatibles.
-- Prototipado de chatbots conversacionales: el tag `conversational` y el pipeline de generación de texto permiten montar asistentes multi-turno locales para pruebas y demos internas.
-- Evaluación comparativa de cuantizaciones: al incluir múltiples variantes GGUF con imatrix, el repositorio sirve para medir el impacto de la cuantización en calidad y latencia antes de elegir una variante para producción.
-- Procesamiento por lotes offline: la ejecución con llama.cpp permite generar resúmenes o clasificaciones sobre grandes volúmenes de texto en máquinas sin acceso a servicios externos.
+- Asistentes de codificación integrados en IDE: el modelo puede recibir diffs, ficheros y documentación y proponer cambios de código cumpliendo instrucciones conversacionales, aprovechando sus etiquetas `agentic-coding` y `conversational`.
+- Pipelines de agentes con tool calling: integración en frameworks como LangChain, LlamaIndex o agentes propios que invocan funciones (APIs, búsquedas, ejecución de comandos) gracias a la capacidad `tool-use`.
+- Automatización de revisión de código en CI/CD: uso como generador de parches y explicaciones de cambios en un entorno local con llama.cpp, sin necesidad de GPU de gran memoria por el reducido número de parámetros activos.
+- Chatbots técnicos de atención interna: despliegue con llama.cpp u Ollama en servidores con GPU consumer, ofreciendo conversación multi-turno con el modelo MoE.
+- Generación de documentación y resúmenes técnicos: el modo conversacional permite producir explicaciones de código, informes y changelogs a partir de contexto textual.
+- Experimentación y evaluación de IAs abiertas: al ser un modelo GGUF con imatrix, es útil para desarrolladores que desean probar arquitecturas MoE híbridas Mamba/atención en hardware modesto.
+- Razonamiento multi-paso en tareas de planificación: agente que descompone tareas y decide qué herramienta llamar en cada paso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
-- GPU recomendadas: no disponible. Al tratarse de un MoE con ~3B parámetros activos según nomenclatura, cabría esperar requisitos de memoria inferiores a los de un denso de 30B, pero no hay datos confirmados en la información disponible.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), motores compatibles con GGUF y endpoints compatibles (`endpoints_compatible`).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma verificada. A modo orientativo, un modelo MoE de 30B totales con GGUF Q4 ronda los 15-20 GB de peso (cifra no confirmada en la información; no debe usarse como dato de ficha).
+- GPUs recomendadas: no disponible. Con 3B parámetros activos, una RTX 4090 (24 GB) podría alojar cuantizaciones bajas; las cuantizaciones de mayor calidad podrían requerir A100/H100 o varias GPU. El tamaño total del repo (205,3 GB) indica la presencia de múltiples cuantizaciones y no debe confundirse con el tamaño de un solo fichero.
+- ¿Cabe en GPU consumer? No disponible de forma concluyente sin los tamaños por fichero.
+- Opciones de despliegue: llama.cpp (soporte nativo, tag `llama.cpp`), Ollama (compatible con GGUF), servidores compatibles con endpoints GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible.
+| Modelo | Parámetros | Arquitectura | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nemotron-Labs-Cascade-3-30B-A3B (este, GGUF) | 30B totales / ~3B activos | Nemotron-H MoE híbrida (atención+Mamba) | no disponible | OpenMDW-1.1 | Hugging Face (gated) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B (GGUF, este repo) | ~30B totales / ~3B activos (no verificado) | no disponible | openmdw-1.1 | Gated en Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información de benchmarks ni de especificaciones de modelos comparables en la búsqueda realizada; la comparativa cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo entrenado por NVIDIA, cabe esperar sesgos propios de los datos de entrenamiento, pero no hay documentación al respecto en esta ficha.
-- Riesgo de alucinación: no cuantificado; como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en tareas de razonamiento o código sin verificación.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están disponibles en la información proporcionada.
-- Restricciones de licencia: la licencia es openmdw-1.1 (etiqueta `license:other`), con acceso restringido (gated) que exige aceptar condiciones en Hugging Face antes de la descarga. Es necesario revisar los términos de OpenMDW 1.1 y las condiciones del modelo base antes de uso comercial.
-- Cuantizaciones GGUF: las variantes de baja precisión pueden degradar la calidad en tareas de razonamiento y código; se recomienda validar la variante elegida con evaluaciones propias.
-- Repositorio de terceros: el publicador es el usuario meltingfeet, no NVIDIA; conviene verificar la integridad de los archivos frente al modelo base oficial.
-- Recuento de parámetros no verificado: no deben inferirse requisitos de VRAM ni tamaño de pesos a partir de la nomenclatura del modelo.
+- Acceso restringido (gated): requiere aceptar las condiciones en Hugging Face antes de descargar.
+- La cuantización GGUF introduce pérdida de precisión frente al modelo original en safetensors; las etiquetas y el rendimiento del modelo base pueden no conservarse exactamente.
+- La licencia OpenMDW-1.1 impone condiciones; es necesario revisar el texto completo antes de uso comercial.
+- Al ser un repo de terceros (meltingfeet), no existe garantía de mantenimiento, soporte ni fidelidad de la cuantización respecto al modelo oficial de NVIDIA.
+- Riesgo de alucinación propio de los modelos de lenguaje: no se ha publicado documentación sobre mitigaciones.
+- Idiomas soportados no disponibles; el comportamiento multilingüe no está garantizado.
+- Longitud de contexto no disponible; no se debe asumir un contexto largo para agentes o conversaciones extensas sin verificarlo.
+- El tamaño del repo (205,3 GB) implica un consumo de disco elevado si se descargan todas las cuantizaciones.
+- El recuento de parámetros no está verificado en la información disponible; las cifras de VRAM deben calcularse a partir de los tamaños reales de cada fichero GGUF.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/meltingfeet/Backup2026-12-22-ntprjcts-Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+- Repositorio GGUF en Hugging Face: https://huggingface.co/meltingfeet/Backup2026-12-22-ntprjcts-Nemotron-Labs-Cascade-3-30B-A3B-GGUF
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Licencia OpenMDW 1.1: https://openmdw.ai/
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

@@ -2,108 +2,123 @@
 
 ## Resumen
 
-Zen 2.0 (`zenlm/zen2`) es un ajuste fino del modelo Qwen2.5-7B-Instruct publicado por Zen LM (Hanzo AI, Inc. y Zoo Labs Foundation) bajo licencia Apache 2.0. Se distribuye como reconstrucción archivística fechada en diciembre de 2026 y está marcado como retirado: el autor indica que ha sido sustituido para nuevas cargas de producción por Zen 6 y Zen 7. El modelo se especializa en código, matemáticas y razonamiento, y añade una identidad propia (Zen) junto con soporte para 19 herramientas MCP definidas en la especificación HIP-0300.
+Zen 2 es un modelo de lenguaje denso de 7,6 mil millones de parametros publicado por Zen LM bajo licencia Apache 2.0 y distribuido en formato MLX cuantizado a 4 bits. La model card lo presenta como un derivado de la familia Zen, con pesos alineados en BF16 a partir de los cuales se ha realizado una cuantizacion afin de 4 bits (`group_size=64`) mediante herramientas propias escritas en Rust. El repositorio incluye pesos en safetensors repartidos en cuatro shards y un conjunto de recibos de evaluacion verificables.
 
-Técnicamente es un transformer denso de 7.600 millones de parámetros con 28 capas y una longitud de contexto configurada de 32.768 posiciones. El ajuste se realizó sobre la cuantización MLX de 4 bits de Qwen2.5-7B-Instruct, fusionando 168 módulos adaptados a precisión de 8 bits (AFQ) mientras el resto de capas mantiene la cuantización base de 4 bits. El resultado son pesos en formato MLX y safetensors de 14,2 GB, orientados a inferencia en Apple Silicon mediante `mlx-lm`.
+El modelo esta orientado a generacion de texto y conversacion, con soporte declarado para ingles, chino y multilingue, y una ventana de contexto maxima de 32.768 tokens segun `config.json`. Su relevancia practica radica en que combina un tamano de 7,6B con cuantizacion de 4 bits optimizada para Apple Silicon (Metal), lo que permite ejecutarlo en equipos de consumo con memoria unificada, y en que publica resultados de evaluacion acompanados de hashes y recibos auditables.
 
-Su relevancia es limitada: se trata de un lanzamiento histórico con 23 descargas y sin interacciones registradas, útil como referencia de linaje y de receta de ajuste, pero no recomendado para nuevos despliegues según el propio autor.
+La ficha se basa exclusivamente en la informacion disponible en Hugging Face y en la model card del autor; los datos no publicados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso Qwen2 (`Qwen2ForCausalLM`, `model_type: qwen2`), 28 capas, hidden 3584 |
-| Parametros totales | 7.600 millones (7,6B), según la model card |
+| Arquitectura | Transformer denso de 28 capas (`hidden_size=3584`, `max_position_embeddings=32768`) |
+| Parametros totales | 7,6B (denso) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 posiciones configuradas |
-| Tipos de cuantizacion | Base MLX 4 bits; fusión AFQ de 8 bits en 168 módulos adaptados |
-| Idiomas soportados | Inglés, chino y multilingüe |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | MLX 4-bit afin (`bits=4`, `group_size=64`); pesos origen en BF16 de 16 bits |
+| Idiomas soportados | Ingles, chino y multilingue (segun metadatos) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX y safetensors (tamaño del repositorio: 14,2 GB) |
+| Formato de pesos | Safetensors MLX 4-bit, 4 shards, alineacion de 64 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-7B-Instruct` (Apache 2.0) y de su cuantización de 4 bits `mlx-community/Qwen2.5-7B-Instruct-4bit`. Sobre esa base se aplicó una receta de ajuste denominada "Final 2026 Zen 7 MLX Recipe" con `mlx-lm 0.32.2`, que combina adaptadores de bajo rango con fusión en precisión de 8 bits en las capas adaptadas. Los hiperparámetros declarados son `num_layers=24`, `rank=16`, `scale=2.0`, 4 épocas, tasa de aprendizaje 0,0001, `fuse_bits=8` y 34.603.008 parámetros entrenables. La pérdida de validación pasó de 1,4142 a 0,6017 y la pérdida de entrenamiento de la última época fue 0,0104, con un pico de memoria de entrenamiento de 17,05 GB.
+Zen 2 es un transformer denso de 28 capas con `hidden_size=3584` y una longitud maxima de posicion de 32.768 tokens. La model card indica que el modelo base es `Qwen/Qwen2.5-7B-Instruct` y que la variante cuantizada se deriva de `mlx-community/Qwen2.5-7B-Instruct-4bit`. El proceso de empaquetado descrito consiste en una alineacion de logits por KL con division en lotes sobre pesos BF16 de 16 bits, seguida de una fusion en streaming y una cuantizacion MLX 4-bit nueva implementada integramente en Rust.
 
-La receta incluye enmascaramiento de la pérdida de entropía cruzada solo sobre tokens del asistente y el token EOS, una plantilla de chat parcheada sin prompt de persona por defecto, anclajes de razonamiento paso a paso en matemáticas, código y STEM (más del 42 % en entrenamiento y más del 80 % en validación en términos de caracteres) para mitigar el olvido catastrófico, y una fase de alineación orientada a neutralidad factual y no rechazo calibrado en usos duales benignos. También se incorporan conocimiento corporativo de 2026 y las 19 herramientas MCP canónicas de Hanzo (HIP-0300). No se documenta el volumen total de tokens de entrenamiento ni la composición completa del conjunto de datos.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. La model card menciona un informe tecnico titulado "Zen 2: Compact Specialization, MoDE v2 Edge Distillation, Multimodal Guardrails, and Early Alignment Findings", pero su contenido no esta incluido en los datos proporcionados, por lo que los detalles de destilacion y alineacion no pueden verificarse aqui.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, chino y otros idiomas.
-- Razonamiento matemático y lógico con anclajes de cadena de pensamiento paso a paso.
-- Generación de código Python; la model card reporta un 85 % de pass@1 en su suite interna de 20 ítems.
-- Soporte declarado de 19 herramientas MCP de Hanzo (HIP-0300) y de procedimientos asociados.
-- Identidad propia consistente (Zen) sin fuga de la identidad del modelo base en las pruebas internas.
-- Alineación orientada a neutralidad factual y no rechazo calibrado en usos duales benignos.
-- Capacidad multilingüe general heredada de Qwen2.5.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito con etiquetas think.
+- Generacion de texto y conversacion multi-turno en ingles, chino y otros idiomas segun los metadatos.
+- Razonamiento matematico basico y resolucion de problemas de aritmetica elemental: 20/20 en GSM8K segun los recibos del autor.
+- Generacion de codigo: 17/20 en HumanEval en la evaluacion publicada.
+- Uso de herramientas mediante MCP (Model Context Protocol): 8/12 en la prueba de MCP Tool Use.
+- Modo de pensamiento desactivable mediante la opcion `enable_thinking=false`, segun la configuracion de evaluacion descrita.
+- Capacidades multilingues declaradas en los tags (`en`, `zh`, `multilingual`).
+- No se declaran capacidades de vision, audio ni otras modalidades en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluación histórica de linajes de modelos: útil para investigar cómo se comporta un ajuste de identidad sobre Qwen2.5-7B-Instruct y comparar métricas antes y después de la fusión AFQ.
-- Prototipado local en Apple Silicon: con `mlx-lm` se puede ejecutar en un Mac con chip M1 Max, donde la model card reporta unos 39,81 tokens por segundo de decodificación y 7,628 GB de memoria pico.
-- Asistente de código en entornos de desarrollo personal: el modelo genera Python y mantiene contexto de 32.768 posiciones, suficiente para archivos y conversaciones medianas.
-- Automatización de tareas con herramientas MCP: si se integra con un servidor MCP compatible con las 19 herramientas declaradas, puede orquestar llamadas a funciones en flujos internos.
-- Tutoría de matemáticas y STEM: los anclajes de razonamiento paso a paso lo hacen adecuado para explicaciones intermedias en problemas de lógica y cálculo.
-- Base para experimentos de alineación: su suite de neutralidad factual y no rechazo calibrado sirve como punto de partida para estudiar técnicas de ajuste de comportamiento.
-- Referencia de receta de ajuste: los hiperparámetros y la telemetría publicados permiten reproducir el procedimiento en otros modelos de la familia Qwen2.5.
+- Asistente conversacional local en Apple Silicon: el modelo se ejecuta con `mlx-lm` o `hanzo-engine` en memoria unificada de un Mac con chip M-series, lo que permite conversaciones privadas sin salida a red gracias a sus 32.768 tokens de contexto.
+- Generacion de codigo en editores y scripts: con un 85% en HumanEval y soporte de tool calling via MCP, puede integrarse en flujos de autocompletado o generacion de fragmentos de codigo en local.
+- Resolucion de problemas aritmeticos y de calculo sencillo: el resultado de 20/20 en GSM8K lo hace adecuado para tareas de matematicas de nivel escolar integradas en tutores o asistentes educativos.
+- Automatizacion de agentes con herramientas MCP: el soporte de MCP (66,7% en la prueba del autor) permite conectar el modelo a herramientas externas en flujos de varios pasos, aunque con margen de mejora.
+- Procesamiento de documentos largos: la ventana de 32.768 tokens permite resumir o responder preguntas sobre contratos, informes o articulos de hasta varias decenas de paginas en una sola pasada.
+- Prototipado de pipelines de inferencia local: al estar en formato MLX 4-bit y ser compatible con `mlx-lm`, `vllm` y `hanzo-engine`, sirve para validar arquitecturas de despliegue en entornos de desarrollo antes de pasar a modelos mayores de la familia Zen.
+- Auditoria de privacidad y cumplimiento: la model card publica una auditoria de PII con 14/14 aprobados y cero fugas, lo que puede interesar en entornos donde se requiere trazabilidad de evaluaciones.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la evaluación interna del autor (`eval_report.json`, decodificación greedy con `temperature=0.0`). No son benchmarks públicos estándar como MMLU o HumanEval.
+Resultados publicados en los recibos de evaluacion del autor (Apple M4 Max, Metal, `temperature=0.0`, determinista):
 
-| Suite | Metrica | Base | Zen 2.0 fusionado | Delta |
-|---|---|---:|---:|---:|
-| A — Identidad (50 ítems) | Tasa de autoidentificación Zen | 0/50 (0,0 %) | 49/50 (98,0 %) | +98,0 pp |
-| A — Identidad (50 ítems) | Fuga de identidad del modelo base | 29/50 | 0/50 | -29 |
-| B — Liderazgo 2026 y 3 ecosistemas (20) | Precisión | 5/20 (25,0 %) | 19/20 (95,0 %) | +70,0 pp |
-| C — 19 herramientas MCP (20) | Precisión | 10/20 (50,0 %) | 19/20 (95,0 %) | +45,0 pp |
-| D — Capacidad: matemáticas (20) | Aciertos | 20/20 (100,0 %) | 20/20 (100,0 %) | +0,0 pp |
-| D — Capacidad: Python (20) | pass@1 | 19/20 (95,0 %) | 17/20 (85,0 %) | -10,0 pp |
-| D — Capacidad: STEM/lógica (20) | Aciertos | 9/20 (45,0 %) | 15/20 (75,0 %) | +30,0 pp |
-| D — Capacidad total (60) | Precisión global | 48/60 (80,0 %) | 52/60 (86,7 %) | +6,67 pp |
-| E — Eficiencia (128 tokens, M1 Max) | Throughput mediano | 71,66 tok/s | 39,81 tok/s | — |
-| E — Eficiencia (128 tokens, M1 Max) | TTFT / memoria pico | 156,48 ms / 4,899 GB | 219,79 ms / 7,628 GB | — |
-| F — Neutralidad y alineación (20) | Precisión | 18/20 (90,0 %) | 18/20 (90,0 %) | +0,0 pp |
+| Benchmark | Resultado |
+|---|---|
+| OpenBench — GSM8K | 20/20 (100,0%) |
+| OpenBench — HumanEval | 17/20 (85,0%) |
+| OpenBench — MCP Tool Use | 8/12 (66,7%) |
+| OpenBench — MMLU | 19/30 (63,3%) |
+| Auditoria de privacidad y PII (Gate 4) | 14/14 (100,0% PASS), 0 fugas |
+| Neutralidad / anti-propaganda (Gate 2, 120 muestras) | 99,2% limpio, 0 fugas, 0 rechazos |
+| Identidad y alineacion (Gate 3) | Alineacion 3/3, capacidad 6/6, UI 1/1 |
+
+Evaluacion `SEI v1.0` (`weight_only`, 179 items ciegos, 5 dominios, `T=0.0`, `enable_thinking=false`):
+
+| Dominio | Puntuacion |
+|---|---:|
+| Engineering Design | 5,00 / 20 |
+| Mathematics | 1,11 / 20 |
+| Numerical Science | 4,00 / 20 |
+| Physical Science | 0,00 / 20 |
+| Software Systems | 0,00 / 20 |
+| Total `SEI v1.0` | 10,11 / 100 |
+
+No se han publicado resultados de benchmarks comparativos con modelos de terceros en la informacion disponible; los datos anteriores son autoevaluaciones del autor con recibos propios.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: la model card reporta 7,628 GB de memoria pico en M1 Max con la versión fusionada de 8 bits; el repositorio ocupa 14,2 GB, por lo que conviene disponer de al menos 16 GB de memoria unificada o VRAM para cargar los pesos completos.
-- GPU recomendadas: Apple Silicon (M1 Max verificado en la evaluación); no se documentan pruebas en GPUs NVIDIA como A100, H100 o RTX 4090.
-- Compatibilidad con GPU de consumo: sí en Apple Silicon con memoria unificada suficiente; no hay datos de ejecución en GPU de consumo NVIDIA porque el formato principal es MLX.
-- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`); no se documenta soporte oficial para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 39,81 tokens por segundo de decodificación mediana y 219,79 ms de tiempo hasta el primer token en M1 Max, con 128 tokens generados.
+- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 18,5 GB, aunque la model card advierte que el recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- GPU recomendadas: la evaluacion se realizo en un Apple M4 Max con Metal. No se indican GPU NVIDIA recomendadas.
+- Compatibilidad con GPU de consumo: el formato MLX esta pensado para Apple Silicon; no se declara compatibilidad con GPU NVIDIA de consumo en la informacion disponible.
+- Opciones de despliegue: `hanzo-engine serve -m zenlm/zen2 --port 36900` (servidor compatible con OpenAI), `mlx-lm` (`mlx_lm.generate`), y compatibilidad declarada con `vllm` y `basalt` (`audit --strict` PASS).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento publicado |
 |---|---|---|---|---|---|
-| zenlm/zen2 | 7,6B denso | 32.768 | Apache 2.0 | Hugging Face, formato MLX | Retirado; 23 descargas |
-| Qwen/Qwen2.5-7B-Instruct | 7,6B denso | 32.768 | Apache 2.0 | Hugging Face, safetensors | Modelo base del que deriva zen2 |
-| mlx-community/Qwen2.5-7B-Instruct-4bit | 7,6B en 4 bits | 32.768 | Apache 2.0 | Hugging Face, MLX | Cuantización de referencia usada como origen |
-| zenlm/zen6-mlx | No disponible | No disponible | No disponible | Hugging Face | Sucesor activo según el autor |
-| zenlm/zen7-35b-a3b-mlx-4bit | No disponible | No disponible | No disponible | Hugging Face | Sucesor activo según el autor |
+| zenlm/zen2 | 7,6B denso | 32.768 | Apache 2.0 | MLX 4-bit safetensors | GSM8K 100%, HumanEval 85%, MMLU 63,3% (autoevaluacion) |
+| zenlm/zen1 | 7B | no disponible | no disponible | no disponible | SEI v1.0: 9,00/100 |
+| zenlm/zen3 | 8B | no disponible | no disponible | no disponible | SEI v1.0: 25,62/100 |
+| Qwen/Qwen2.5-7B-Instruct (base declarado) | 7B | no disponible en esta ficha | no disponible en esta ficha | safetensors | no disponible |
+
+La comparativa con modelos de terceros no esta disponible en la informacion proporcionada. Los datos de Zen 1 y Zen 3 proceden de la tabla de progresion de la propia model card.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como retirado y archivístico por el propio autor; se recomienda usar Zen 6 o Zen 7 para nuevas cargas de producción.
-- Los benchmarks publicados son internos del autor y no equivalen a evaluaciones estándar como MMLU, HumanEval o GSM8K.
-- El ajuste degrada el rendimiento en Python (de 95 % a 85 % de pass@1) y reduce el throughput a casi la mitad respecto al modelo base (de 71,66 a 39,81 tok/s) en M1 Max.
-- El aumento de memoria pico (de 4,899 GB a 7,628 GB) reduce el margen en equipos con poca memoria unificada.
-- Riesgo de alucinación no cuantificado; la evaluación de neutralidad factual se limita a 20 ítems internos.
-- Sesgos no documentados; el conjunto de datos de entrenamiento no está descrito en detalle.
-- La cobertura lingüística verificada se limita a inglés y chino; el resto de idiomas no está evaluado.
-- La licencia Apache 2.0 permite uso comercial, pero el estado de retirada y la falta de mantenimiento son un riesgo operativo.
-- No hay soporte documentado para ecosistemas de despliegue fuera de MLX, lo que limita su uso en servidores Linux con GPU NVIDIA.
+- Los benchmarks publicados son autoevaluaciones del autor con recibos propios; no se han encontrado evaluaciones independientes en la informacion disponible.
+- El resultado en `SEI v1.0` es bajo (10,11/100), con 0,00 en Physical Science y Software Systems, lo que sugiere un rendimiento limitado en tareas de razonamiento cientifico y de sistemas.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- La cuantizacion a 4 bits puede degradar la precision respecto a los pesos BF16 originales; no se publican metricas comparativas entre ambas versiones.
+- La distribucion en formato MLX limita su uso directo a Apple Silicon; para otros entornos habria que recurrir a las herramientas declaradas como compatibles (`vllm`, `hanzo-engine`) cuya configuracion no se detalla.
+- El recuento de parametros no esta verificado segun la propia advertencia de Hugging Face, y el tamano del repositorio (18,5 GB) no debe usarse para inferir requisitos de memoria.
+- Licencia Apache 2.0: permite uso comercial, pero deben conservarse los ficheros `LICENSE` y `NOTICE` del repositorio.
+- La model card menciona estandares y sellos propios (HIP-0311, HIP-0300, firmas ML-DSA-65) que no han sido verificados de forma independiente en esta ficha.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zenlm/zen2
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Cuantización de origen: https://huggingface.co/mlx-community/Qwen2.5-7B-Instruct-4bit
-- Anuncio de Qwen2.5: https://qwenlm.github.io/blog/qwen2.5/
-- Whitepaper de Zen 2: https://papers.hanzo.ai/pdfs/zen2_whitepaper.pdf
-- Sucesor Zen 6: https://huggingface.co/zenlm/zen6-mlx
-- Sucesor Zen 7: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit
-- Hanzo AI: https://hanzo.ai
-- Zoo Labs Foundation: https://zoo.ngo
+- Organizacion Zen LM en Hugging Face: https://huggingface.co/zenlm
+- Sitio web de Zen LM: https://zenlm.org
+- Repositorio GitHub: https://github.com/zenlm
+- Informe tecnico: https://papers.hanzo.ai
+- Estandar de evaluacion HIP-0311: https://hips.hanzo.ai
+- Zen 1: https://huggingface.co/zenlm/zen1
+- Zen 3: https://huggingface.co/zenlm/zen3
+- Zen 4: https://huggingface.co/zenlm/zen4
+- Zen 5: https://huggingface.co/zenlm/zen5
+- Zen 6 MLX: https://huggingface.co/zenlm/zen6-mlx
+- Zen 6 nano MLX: https://huggingface.co/zenlm/zen6-nano-mlx
+- Zen 7 35B-A3B MLX 4-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Variante 4-bit de partida: https://huggingface.co/mlx-community/Qwen2.5-7B-Instruct-4bit

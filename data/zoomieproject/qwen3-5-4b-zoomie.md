@@ -2,67 +2,47 @@
 
 ## Resumen
 
-Qwen3.5-4B-Zoomie es una conversión del modelo base Qwen/Qwen3.5-4B a los paquetes de pesos propietarios del formato Zoomie, publicada por el usuario ZoomieProject. El repositorio no contiene un modelo nuevo ni un ajuste fino, sino el mismo checkpoint de Qwen (fijado en el commit `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`) reempaquetado en dos variantes cuantizadas: NVFP4 y NVFP4-Compact.
+Qwen3.5-4B-Zoomie es un repositorio de packs de pesos cuantizados para el modelo base Qwen/Qwen3.5-4B (commit `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`), publicado por el usuario ZoomieProject el 20 de diciembre de 2026. El modelo resuelve el problema de ejecutar un modelo de 4 000 millones de parametros en hardware de consumo: redistribuye los pesos en variantes cuantizadas de bajo peso (NVFP4 de 3,19 GiB y NVFP4-Compact de 2,69 GiB) que se integran mediante el formato propietario `model.zoomie` y el sistema de construccion `build.toml` del proyecto Zoomie.
 
-El objetivo del proyecto es ofrecer los pesos de Qwen3.5-4B en un formato optimizado para el runtime Zoomie (proyecto de código abierto alojado en GitHub), con un tamaño de artefacto reducido respecto al checkpoint original. Cada variante se distribuye en su propia carpeta con un archivo `model.zoomie`, la receta de construcción y la configuración `build.toml` necesaria para reconstruir el paquete.
+El paquete no es un modelo nuevo, sino una capa de cuantizacion sobre Qwen3.5-4B con la etiqueta `compressed-tensors`, orientada a despliegues locales. Incluye ademas un borrador (drafter) DFlash de 0,46 GiB para decodificacion especulativa, que permite acelerar las construcciones generando varios tokens candidatos que el modelo principal valida. Es relevante porque demuestra una via practica de reducir un registro de 6,8 GB a menos de 3 GiB por variante manteniendo el checkpoint original trazable sin pesos.
 
-La relevancia es limitada: se trata de un artefacto experimental y recién publicado (diciembre de 2026) con cero descargas y cero likes, orientado exclusivamente a usuarios del runtime Zoomie. La arquitectura, el entrenamiento y las capacidades del modelo subyacente corresponden a Qwen3.5-4B, cuyos detalles completos no están documentados en esta ficha porque la información proporcionada solo cubre el reempaquetado.
+La informacion disponible en Hugging Face no especifica arquitectura interna, longitud de contexto, idiomas ni resultados de benchmarks del modelo base: todo lo relacionado con el comportamiento del modelo debe consultarse en la ficha de Qwen/Qwen3.5-4B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de Qwen/Qwen3.5-4B) |
-| Parametros totales | no disponible (el nombre del modelo indica 4B, dato no confirmado en la informacion proporcionada) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible en la informacion proporcionada (heredada de Qwen/Qwen3.5-4B) |
+| Parametros totales | aproximadamente 4 000 millones (segun el nombre del modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 y NVFP4-Compact (formato Zoomie) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | `model.zoomie` (formato propietario de Zoomie); tags: safetensors, compressed-tensors |
-
-Datos adicionales del repositorio:
-
-| Parametro | Valor |
-|---|---|
-| ID en Hugging Face | ZoomieProject/Qwen3.5-4B-Zoomie |
-| Modelo base | Qwen/Qwen3.5-4B (commit `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`) |
-| Relacion con el modelo base | quantized |
-| Tamano del repo | 6.3 GB |
-| Pack NVFP4 | 3.19 GiB |
-| Pack NVFP4-Compact | 2.69 GiB |
-| Fecha de creacion | 2026-12-20 |
-| Fecha de actualizacion | 2026-12-20 |
-| Descargas | 0 |
-| Likes | 0 |
-| Pipeline | no disponible |
+| Tipos de cuantizacion | NVFP4 (3,19 GiB), NVFP4-Compact (2,69 GiB), sistema compressed-tensors |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | paquetes Zoomie (`model.zoomie`, `drafter.zoomie`); tags: safetensors, compressed-tensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura ni el entrenamiento en la informacion disponible. El repositorio es un reempaquetado del checkpoint Qwen/Qwen3.5-4B y no incluye datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+El modelo base es Qwen/Qwen3.5-4B, un transformer de aproximadamente 4 000 millones de parametros. La informacion proporcionada no detalla la arquitectura del checkpoint original (capas, cabezas, atencion o posibles componentes hibridos), por lo que debe consultarse la ficha del modelo base en Hugging Face.
 
-La unica innovacion tecnica documentada es el propio mecanismo de empaquetado: cada carpeta de variante contiene un archivo `model.zoomie` generado a partir del checkpoint original, junto con la receta de cuantizacion y el archivo `build.toml` que permite reconstruir el paquete indicando `[model] pack` con la ruta de la carpeta. Las dos variantes disponibles son NVFP4 (3.19 GiB) y NVFP4-Compact (2.69 GiB), lo que supone una reduccion de aproximadamente un 16 % en tamano entre ambas.
+Lo especifico de Zoomie es el proceso de cuantizacion y empaquetado: cada variante se genera desde el checkpoint original, cuyos metadatos quedan registrados en un `model.zoomie` sin pesos junto a la receta de cuantizacion y un `build.toml` que reconstruye el modelo. Se ofrecen dos variantes NVFP4 (formato de 4 bits en punto flotante con exponente compartido por bloque) que reducen el peso a 3,19 GiB y 2,69 GiB respectivamente. Ademas, el paquete DFlash (0,46 GiB) implementa decodificacion especulativa: un borrador propone varios tokens y el modelo principal los verifica, lo que reduce el tiempo de generacion sin alterar la salida del modelo. No se indica si hubo entrenamiento adicional, RLHF o DPO sobre el modelo base.
 
 ## Capacidades
 
-Las capacidades concretas no estan documentadas en la informacion disponible. Al tratarse de una cuantizacion del checkpoint Qwen/Qwen3.5-4B, las capacidades funcionales serian las del modelo base, pero no se pueden enumerar con rigor sin la model card de Qwen3.5-4B.
-
-- Generacion de texto: no disponible en la informacion proporcionada.
-- Razonamiento y matematicas: no disponible en la informacion proporcionada.
-- Generacion de codigo: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Capacidades del modelo base no detalladas en la informacion proporcionada; deben consultarse en la ficha de Qwen/Qwen3.5-4B.
+- Decodificacion especulativa mediante el drafter DFlash incluido (variante de 0,46 GiB).
+- Ejecucion en dos regimenes de cuantizacion NVFP4 (estandar y Compact) con un mismo sistema de construccion (`build.toml`).
+- Trazabilidad de la conversion: cada pack registra el checkpoint de origen sin pesos y su receta.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni modo de razonamiento (etiquetas think).
 
 ## Casos de uso
 
-- Despliegue con el runtime Zoomie: el caso de uso principal y documentado es cargar los paquetes `model.zoomie` en el runtime Zoomie, usando el `build.toml` incluido en cada carpeta para reconstruir la variante deseada. Es el unico escenario para el que el repositorio esta disenado explicitamente.
-- Evaluacion de cuantizacion NVFP4 frente a NVFP4-Compact: al ofrecer dos variantes con tamanos distintos (3.19 GiB y 2.69 GiB), permite comparar el impacto en calidad y velocidad de una cuantizacion mas agresiva sobre el mismo checkpoint.
-- Integracion en pipelines de investigacion sobre formatos de pesos: util para desarrolladores que estudian formatos de empaquetado alternativos a safetensors o GGUF y quieren un ejemplo real de conversion de un modelo de 4B.
-- Pruebas de reconstruccion reproducible: el repositorio registra el commit exacto del modelo base y la receta de construccion, lo que facilita reproducir el empaquetado en entornos de laboratorio.
-- Base para comparativas de tamano de artefacto: los datos de tamano por variante permiten medir el ahorro de almacenamiento frente al checkpoint original en escenarios de distribucion de modelos.
-- Uso en entornos con restricciones de disco: la variante NVFP4-Compact (2.69 GiB) reduce el espacio necesario frente a la variante NVFP4 y frente al repositorio completo (6.3 GB), aunque no se dispone de datos de rendimiento para justificar la eleccion.
+- Despliegue local de un modelo de 4B en GPU de consumo: la variante NVFP4-Compact de 2,69 GiB permite cargar el modelo en tarjetas de 8 GB o incluso 6 GB, dejando espacio para la cache KV.
+- Inferencia acelerada mediante decodificacion especulativa: el drafter DFlash de 0,46 GiB se anade con una tabla en `build.toml` para reducir la latencia por token en generacion autoregresiva.
+- Entornos con memoria restringida: el formato `model.zoomie` evita distribuir un checkpoint safetensors completo de 6,8 GB y permite reconstruir el modelo desde la receta.
+- Prototipado con CI/CD: el `build.toml` y el paquete de pesos permiten reproducir la construccion de forma determinista en pipelines de integracion continua.
+- Investigacion en cuantizacion: las dos variantes NVFP4 con el mismo modelo base permiten comparar calidad frente a tamano (3,19 GiB frente a 2,69 GiB) con un control experimental limpio.
+- Evaluacion de decodificacion especulativa: el par modelo + drafter DFlash sirve como banco de pruebas para medir el factor de aceleracion frente a la generacion sin borrador.
 
 ## Benchmarks y rendimiento
 
@@ -70,37 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los tamanos de los packs (3.19 GiB y 2.69 GiB) son el unico dato de memoria asociado, pero no se especifica si corresponden a pesos en disco o a memoria en ejecucion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el unico runtime documentado es Zoomie (https://github.com/dillon-blake/Zoomie). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: aproximadamente 3,19 GiB de pesos para NVFP4 y 2,69 GiB para NVFP4-Compact, mas cache KV y sobrecarga de runtime (no cuantificada en la informacion).
+- Borrador DFlash: aproximadamente 0,46 GiB adicionales si se usa decodificacion especulativa.
+- Cabe en GPU de consumo: con 2,69-3,19 GiB de pesos, es viable en tarjetas de 8 GB (por ejemplo RTX 4060/3060) y, con cuantizacion adicional de la cache, en 6 GB; no hay datos confirmados de soporte en GPU de 4 GB.
+- Tarjetas de gama alta (A100, H100, RTX 4090): compatibles en principio al ser un modelo pequeno, pero no hay datos de rendimiento publicado.
+- Opciones de despliegue: el sistema de construccion de Zoomie (repositorio GitHub enlazado) con `build.toml`; no se informa de soporte para llama.cpp, Ollama, vLLM ni TGI, aunque el tag compressed-tensors sugiera compatibilidad con runtimes de cuantizacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo base en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-Zoomie (NVFP4) | no disponible | no disponible | apache-2.0 | `model.zoomie` | Pack de 3.19 GiB, 0 descargas |
-| Qwen3.5-4B-Zoomie (NVFP4-Compact) | no disponible | no disponible | apache-2.0 | `model.zoomie` | Pack de 2.69 GiB, 0 descargas |
-| Qwen/Qwen3.5-4B | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva este repositorio |
+| Qwen3.5-4B-Zoomie (NVFP4) | ~4B | no disponible | NVFP4 / NVFP4-Compact | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| Qwen/Qwen3.5-4B (original) | ~4B | no disponible | pesos sin cuantizar | Apache 2.0 (segun el modelo derivado) | Hugging Face |
+| Alternativas de 4B cuantizadas | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento que permitan comparar calidad frente al modelo base ni frente a otras cuantizaciones.
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva del runtime Zoomie: los pesos en formato `model.zoomie` no son cargables por las herramientas habituales (transformers, vLLM, llama.cpp, Ollama) sin una conversion previa.
-- Repositorio sin adopcion: cero descargas y cero likes en el momento de la consulta, lo que indica que el artefacto no ha sido validado por la comunidad.
-- Ausencia total de documentacion de calidad: no hay benchmarks, ni evaluacion de la degradacion introducida por la cuantizacion NVFP4, ni datos de contexto o idiomas.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Restricciones de licencia: la licencia declarada es apache-2.0, que permite uso comercial, pero no se detallan condiciones adicionales del formato Zoomie ni del modelo base.
-- Caveat para produccion: al no existir datos de rendimiento ni de estabilidad, no se recomienda su uso en produccion sin una evaluacion propia previa.
-- El repositorio ocupa 6.3 GB en total porque incluye ambas variantes; descargar solo la carpeta de la variante necesaria reduce el consumo.
+- La cuantizacion NVFP4 a 4 bits puede degradar la calidad respecto al checkpoint sin cuantizar; no se publican evaluaciones que lo cuantifiquen.
+- El modelo tiene 0 descargas y 0 likes en Hugging Face y fue creado en diciembre de 2026: el nivel de validacion por la comunidad es minimo.
+- El formato `model.zoomie` y `build.toml` es especifico del proyecto Zoomie; no funcionara en runtimes estandar sin el flujo de construccion correspondiente.
+- El repositorio pesa 6,8 GB y contiene dos variantes mas el drafter: es necesario seleccionar solo la carpeta deseada.
+- No se documentan sesgos, comportamiento multilingue ni riesgos de alucinacion; al ser una cuantizacion de Qwen3.5-4B, deben evaluarse sobre el modelo base.
+- Licencia Apache 2.0, en principio permisiva para uso comercial, pero depende de las condiciones del modelo base y del drafter DFlash (no se detalla la licencia del drafter en la informacion disponible).
+- La decodificacion especulativa con DFlash es un acelerador probabilistico: no mejora la calidad y, en configuraciones mal ajustadas, puede reducir el rendimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ZoomieProject/Qwen3.5-4B-Zoomie
+- Hugging Face: https://huggingface.co/ZoomieProject/Qwen3.5-4B-Zoomie
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Runtime Zoomie: https://github.com/dillon-blake/Zoomie
-- Variante NVFP4: https://huggingface.co/ZoomieProject/Qwen3.5-4B-Zoomie/tree/main/nvfp4
-- Variante NVFP4-Compact: https://huggingface.co/ZoomieProject/Qwen3.5-4B-Zoomie/tree/main/nvfp4-compact
+- Repositorio Zoomie: https://github.com/dillon-blake/Zoomie

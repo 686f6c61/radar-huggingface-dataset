@@ -2,93 +2,96 @@
 
 ## Resumen
 
-LFM2.5-8B-A1B-Opus-Distil es un checkpoint experimental de ajuste fino (SFT) de tipo razonamiento sobre el modelo base LiquidAI/LFM2.5-8B-A1B, publicado por el usuario reaperdoesntknow. El ajuste se ha realizado sobre el conjunto de datos `angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k`, orientado a respuestas en estilo razonamiento en inglés, y utiliza una pila de optimización propia denominada CIxOpt, disenada para enrutar de forma heterogenea los parametros segun su tipo y estructura tensorial.
+LFM2.5-8B-A1B-Opus-Distil es un checkpoint experimental de ajuste fino (SFT) del modelo base LiquidAI/LFM2.5-8B-A1B, publicado por el usuario reaperdoesntknow en Hugging Face. El modelo parte de la familia Liquid Foundation Model (LFM) de Liquid AI, una arquitectura híbrida de lenguaje causal con mezcla de expertos (MoE), y ha sido adaptado sobre el dataset `angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k` para generar respuestas de estilo razonamiento en inglés.
 
-El modelo tiene 8.467.856.832 parametros totales segun los metadatos del Hub y pertenece a la familia LFM (Liquid Foundation Model), descrita por el autor como un modelo de lenguaje causal hibrido. La relevancia de este checkpoint es metodologica: su objetivo declarado no es superar el estado del arte, sino estudiar si un backbone LFM puede adaptarse de forma eficiente mediante participacion dispersa (sparse participation) en lugar de una modificacion completa del modelo.
+La relevancia de este checkpoint es metodológica: no busca superar al modelo base, sino probar si un backbone LFM puede adaptarse de forma eficiente mediante participación dispersa (sparse participation) y un stack de optimización propio denominado CIxOpt, que enruta de forma heterogénea distintos tipos de parámetros (momentum tipo Lion para matrices grandes, AdamW para capas de normalización, Adamax para embeddings y cabeza de lenguaje). El resultado es una pieza de investigación para estudiar adaptación eficiente con cómputo limitado, no un modelo listo para producción.
 
-El autor lo presenta explicitamente como un checkpoint de investigacion para evaluacion continuada, adaptacion de dominio y pruebas de arquitectura y optimizador. No se han publicado resultados de benchmarks ni detalles completos de la configuracion de entrenamiento.
+El modelo tiene 8.467.856.832 parámetros totales según los metadatos del Hub, licencia Apache 2.0, está orientado a generación de texto en inglés y se distribuye en formato safetensors para la librería `transformers`. Su tamaño de repositorio (33,9 GB) sugiere la presencia de múltiples artefactos o checkpoints, más allá de los pesos en bf16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM (Liquid Foundation Model), modelo de lenguaje causal hibrido; tipo `lfm2_moe` segun los tags del Hub |
+| Arquitectura | Liquid Foundation Model (LFM) híbrida, causal LM con mezcla de expertos (lfm2_moe) |
 | Parametros totales | 8.467.856.832 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (el sufijo A1B sugiere ~1.000 millones activos, pero no se confirma en los datos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el ejemplo de uso emplea `torch.bfloat16`) |
-| Idiomas soportados | ingles (`en`) |
+| Tipos de cuantizacion | no disponible en la model card; el ejemplo de uso emplea bfloat16 |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Dataset de ajuste | angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k |
+| Modelo base | LiquidAI/LFM2.5-8B-A1B |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM2.5-8B-A1B, un modelo causal de la familia Liquid Foundation Model. Los tags del repositorio incluyen `lfm2_moe`, lo que apunta a una arquitectura con componentes de mezcla de expertos, aunque la model card no detalla el numero de expertos, la tasa de activacion ni la longitud de contexto. El ejemplo de uso requiere `trust_remote_code=True`, lo que indica que la implementacion depende de codigo personalizado del repositorio.
+El modelo hereda la arquitectura del backbone LiquidAI/LFM2.5-8B-A1B, un Liquid Foundation Model híbrido de tipo causal language model con mezcla de expertos. El ajuste fino se realizó con el optimizador CIxOpt (Convergent Intelligence), que aplica enrutamiento heterogéneo según el tipo de parámetro y la estructura del tensor: momentum con signo tipo Lion para matrices de proyección grandes, actualizaciones tipo AdamW para superficies de normalización sensibles, manejo tipo Adamax para embeddings y cabeza de lenguaje, estado del optimizador en fp32 para seguridad con modelos bf16/fp16, centralización de gradientes en gradientes matriciales, filtrado de cautela basado en discrepancia para actualizaciones con signo, weight decay desacoplado y clipping de gradientes.
 
-El ajuste fino se realizo sobre `angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k`, procesado a formato de chat compatible con el tokenizador y con filtrado previo de ejemplos vacios o malformados. El entrenamiento empleo el optimizador CIxOpt, que aplica enrutamiento heterogeneo por tipo de parametro: momento de signo estilo Lion para matrices de proyeccion grandes, actualizaciones estilo AdamW para superficies de normalizacion sensibles, manejo estilo Adamax para embeddings o cabezas de lenguaje, estado del optimizador en fp32 para seguridad con modelos bf16/fp16, centralizacion de gradientes, filtrado de cautela consciente de discrepancia en actualizaciones de signo, weight decay desacoplado y recorte de gradientes.
-
-La estrategia de adaptacion fue dispersa: se congelo la mayor parte de la estructura preentrenada y se adaptaron superficies seleccionadas, especialmente modulos de proyeccion y normalizacion de capas superiores, preservando el sustrato representacional inferior. El autor no publica el numero de tokens de entrenamiento, la tasa de aprendizaje, el numero de pasos ni el presupuesto de computo.
+La estrategia de ajuste fue deliberadamente restringida: en lugar de modificar todo el backbone preentrenado, se congeló la mayor parte de la estructura y se adaptaron superficies seleccionadas, especialmente módulos de proyección y normalización de capas superiores. La filosofía declarada es preservar el sustrato representacional de las capas inferiores y modificar la parte de modelado de razonamiento y forma de respuesta. Los datos de ajuste consisten en el dataset `angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k`, procesado con formato de chat compatible con el tokenizador, filtrando ejemplos vacíos o malformados. No se reporta número de tokens de entrenamiento, composición detallada del dataset ni si hubo fases de RLHF o DPO. La model card menciona que el fine-tuning emplea etiquetas de razonamiento (etiquetas think) para secuencias de pensamiento, sin especificar el formato exacto.
 
 ## Capacidades
 
-- Generacion de texto en ingles con estilo de razonamiento y explicaciones analiticas.
-- Generacion de trazas de razonamiento y compresion de las mismas (segun los casos de uso declarados por el autor).
-- Explicacion tecnica y generacion de respuestas de tipo analitico.
-- Ajuste a instrucciones en formato conversacional, con sensibilidad al formato del prompt.
-- Uso experimental como backbone de agentes a pequena escala.
-- Soporte de tool calling / function calling: no disponible (no se menciona en la model card).
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Vision, audio o modo thinking explicito: no disponible.
+- Generación de texto en inglés con estilo de razonamiento y trazas de pensamiento.
+- Instrucciones conversacionales en formato chat (pipelines de `text-generation`).
+- Compresión de trazas de razonamiento según la model card.
+- Explicación técnica y respuestas analíticas.
+- Ajuste posterior y adaptación de dominio como base experimental.
+- Soporte de tool calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado; la model card lo menciona solo como posible backbone experimental.
+- Capacidades multilingües: limitadas a inglés.
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre ajuste fino de modelos LFM: el checkpoint permite comparar el efecto de la adaptacion dispersa frente a un ajuste completo sobre el mismo backbone, midiendo que capacidades se preservan y cuales cambian.
-- Experimentos con el optimizador CIxOpt: sirve como referencia reproducible para evaluar el enrutamiento heterogeneo por tipo de parametro frente a AdamW o Lion estandar en modelos de ~8.500 millones de parametros.
-- Generacion de explicaciones tecnicas: el ajuste sobre datos de razonamiento favorece respuestas explicativas paso a paso en dominios tecnicos, util para documentacion o material formativo en ingles.
-- Compresion de trazas de razonamiento: el autor lo propone para condensar cadenas de razonamiento largas en resumenes mas cortos, un caso practico en pipelines que registran el razonamiento de agentes.
-- Backbone experimental para agentes: con 8.500 millones de parametros totales y licencia Apache 2.0, puede integrarse en prototipos de agentes de un solo paso o multi-paso siempre que se anadan capas de verificacion.
-- Evaluacion comparativa de modelos pequenos: util como punto de comparacion en estudios de comportamiento de modelos causales pequenos o con adaptacion dispersa.
-- Adaptacion de dominio posterior: al conservar el sustrato preentrenado, es una base razonable para continuar el ajuste fino en un dominio concreto en ingles.
+- Investigación sobre ajuste fino de modelos LFM: el checkpoint permite comparar efectos de adaptación dispersa frente a ajuste completo sobre el mismo backbone LiquidAI/LFM2.5-8B-A1B.
+- Experimentación con el optimizador CIxOpt: sirve como caso reproducible para evaluar enrutamiento heterogéneo de parámetros en modelos híbridos MoE.
+- Generación de respuestas de estilo razonamiento en inglés: adecuado para prototipos donde se requiere una cadena de razonamiento explícita antes de la respuesta, a costa de respuestas más largas.
+- Compresión de trazas de razonamiento: útil en pipelines de investigación que necesitan resumir cadenas de pensamiento generadas por otros modelos.
+- Explicaciones técnicas en inglés: puede emplearse para generar explicaciones de conceptos de ingeniería o ciencia con un tono analítico, siempre con verificación humana.
+- Evaluación comparativa de modelos pequeños o ajustados de forma dispersa: punto de referencia para estudios de ablación en modelos de ~8B con MoE.
+- Backbone experimental para experimentos de agentes a pequeña escala: la model card lo sitúa como opción para pruebas de investigación, no para producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que el modelo no ha sido evaluado de forma completa en conjuntos de seguridad, factualidad, codigo, matematicas o seguimiento de instrucciones.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 17 GB en bfloat16 o float16 (8.467.856.832 parametros a 2 bytes por parametro), mas la sobrecarga de la cache KV, que depende de la longitud de contexto (no disponible). En cuantizacion de 8 bits se situaria en torno a 8,5-9 GB y en 4 bits en torno a 4,5-5 GB, aunque el autor no publica pesos cuantizados.
-- GPU recomendadas: A100 40 GB, H100 80 GB o L40S para inferencia en bf16 con contexto largo; una RTX 4090 (24 GB) es suficiente para bf16 con contexto moderado.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB (RTX 3090, RTX 4090) en bf16 con contexto limitado, y en tarjetas de 12-16 GB si se cuantiza a 8 o 4 bits.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es la via documentada. No se mencionan recetas para vLLM, llama.cpp, Ollama ni TGI; su viabilidad depende de que la arquitectura `lfm2_moe` este soportada por esos motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no se proporciona cifra oficial; con 8.467.856.832 parámetros, en bf16 se estiman ~16,9 GB solo de pesos, más overhead de KV cache y activaciones.
+- Cuantizaciones: no disponibles en la model card; el ejemplo oficial usa `bfloat16`.
+- GPU recomendadas: no disponibles en la documentación del modelo. Por volumen de pesos, encajan GPU de 24 GB o más para bf16 (A10, L4 con cuantización baja, RTX 3090/4090 si se cuantiza).
+- Cabe en GPU de consumo: previsiblemente sí en RTX 4090 (24 GB) con cuantización de 8 bits o inferior, aunque no hay verificación publicada.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM2.5-8B-A1B-Opus-Distil | 8.467.856.832 | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| LiquidAI/LFM2.5-8B-A1B (base) | no disponible en la informacion | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas de ~8B en ingles | no disponible | no disponible | no disponible | no disponible | no disponible |
+| reaperdoesntknow/LFM2.5-8B-A1B-Opus-Distil | 8.467.856.832 totales | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face |
+| LiquidAI/LFM2.5-8B-A1B (base) | 8.467.856.832 (metadatos heredados) | no disponible en esta ficha | benchmarks del autor no incluidos | Apache 2.0 | Hugging Face |
+| Otros modelos LFM 2.5 pequeños de Liquid AI | no disponible | no disponible | no disponible | Apache 2.0 (según familia) | Hugging Face |
 
-La unica comparacion directa fiable es frente a su modelo base, LiquidAI/LFM2.5-8B-A1B, del que hereda arquitectura y licencia. No se dispone de datos de rendimiento de ninguno de los dos en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con otros modelos de tamano similar.
+No hay datos suficientes en la información proporcionada para una comparativa cuantitativa con alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: el autor advierte de que puede inventar hechos, citas, fechas o atribuciones de fuentes.
-- Sesgos: puede heredar sesgos y artefactos tanto del modelo base como del conjunto de datos de ajuste.
-- Estilo de respuesta: tiende a producir explicaciones de tipo razonamiento incluso cuando se prefieren respuestas breves.
-- Sensibilidad al formato del prompt: el rendimiento puede variar segun el formato de chat empleado.
-- Evaluacion incompleta: no hay benchmarks de seguridad, factualidad, codigo, matematicas ni seguimiento de instrucciones.
-- El ajuste sobre datos de razonamiento no garantiza razonamiento correcto.
-- La adaptacion dispersa puede dejar unas capacidades cercanas al modelo base y modificar otras de forma desigual.
-- Idioma: solo ingles; no hay soporte multilingue declarado.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor desaconseja el despliegue autonomo de alto riesgo sin evaluacion adicional.
-- Usos fuera de alcance: diagnostico medico, juicios legales, decisiones financieras, respuesta a emergencias, automatizacion ofensiva en ciberseguridad, cribado de personal, vigilancia o cualquier ambito que exija exactitud factual verificada.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio del modelo; conviene auditar dicho codigo antes de desplegarlo en produccion.
-- El repositorio ocupa 33,9 GB, muy por encima del tamano de los pesos en un unico formato, lo que sugiere la presencia de multiples ficheros o formatos adicionales no detallados.
+- Checkpoint experimental: la propia model card lo describe como pieza de investigación, no lista para producción.
+- Riesgo de alucinación: puede inventar hechos, citas, fechas o atribuciones de fuentes.
+- Sesgos: puede heredar sesgos del modelo base y del dataset de ajuste.
+- Sobreproducción de razonamiento: tiende a generar explicaciones largas cuando se prefieren respuestas breves.
+- Sensibilidad al formato de prompt: el rendimiento varía con la plantilla de chat.
+- Evaluaciones ausentes: no hay benchmarks de seguridad, factualidad, código, matemáticas ni seguimiento de instrucciones.
+- Razonamiento no garantizado: el ajuste sobre datos de razonamiento no asegura corrección lógica.
+- Adaptación desigual: la participación dispersa puede modificar unas capacidades y dejar otras cercanas al modelo base.
+- Idioma: solo inglés; sin soporte multilingüe documentado.
+- Restricciones de uso: la licencia Apache 2.0 permite uso comercial, pero la model card desaconseja su uso como único decisor en diagnóstico médico, juicios legales, decisiones financieras, respuesta a emergencias, automatización ofensiva, selección de personal, vigilancia o cualquier contexto que requiera exactitud verificada.
+- Requiere guardrails adicionales, recuperación aumentada o verificación externa en tareas factuales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/LFM2.5-8B-A1B-Opus-Distil
+- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/LFM2.5-8B-A1B-Opus-Distil
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-8B-A1B
 - Dataset de ajuste: https://huggingface.co/datasets/angrygiraffe/claude-opus-4.6-4.7-reasoning-8.7k

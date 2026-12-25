@@ -2,112 +2,107 @@
 
 ## Resumen
 
-Ministral-3-14B Pocket RP-Judge es un adaptador LoRA de tarea única desarrollado por el usuario thestarfarer, diseñado para actuar como juez automático de ventanas de roleplay de foro. Se construye sobre el modelo base mistralai/Ministral-3-14B-Base-2512 y destila el comportamiento de evaluación de un modelo comercial frontera no identificado, que etiquetó 122.350 ventanas de entrenamiento de roleplay según una rúbrica de siete ejes. El adaptador trasplanta ese criterio a un modelo local de 14.000 millones de parámetros, eliminando la dependencia de una API de pago.
+Ministral-3-14B Pocket RP-Judge es un adaptador LoRA de rango 32 entrenado sobre el modelo base Mistral AI `Ministral-3-14B-Base-2512`. Su funcion es actuar como juez local de ventanas de roleplay de foro: recibe una ventana de 512 tokens y emite una linea JSON con siete ejes de evaluacion (`own_side`, `pure_rp`, `speaker_names`, `prose_quality` de 0 a 7, `coherent`, `english` y `questionable`). Lo desarrolla el usuario `thestarfarer` y se publica bajo licencia Apache 2.0.
 
-El modelo resuelve un problema concreto de filtrado de datos: clasificar y puntuar muestras de roleplay para seleccionar las de mayor calidad en pipelines de curación de datasets. Recibe como entrada una ventana de 512 tokens y devuelve una línea JSON con siete campos de veredicto (own_side, pure_rp, speaker_names, prose_quality, coherent, english, questionable). Según la model card, alcanza unas 35.000 evaluaciones por hora en una sola A100, frente al coste por token de una API comercial.
+El adaptador destila el comportamiento de juicio de un modelo comercial fronterizo: el profesor etiqueto 122.350 ventanas de entrenamiento de roleplay de foro, de las cuales 112.129 pares (ventana, veredicto) se usaron para entrenar el LoRA y 10.221 se reservaron como conjunto de validacion separado a nivel de conversacion. La motivacion es economica y operativa: sustituir llamadas a una API tarificada por un juez local de 14B que, segun el autor, procesa unas 35.000 evaluaciones por hora en una unica A100.
 
-La relevancia actual reside en su enfoque de destilación de criterio subjetivo y en la técnica de lectura de probabilidades para recuperar muestras de alta calidad que el argmax infravalora. El adaptador tiene un tamaño de repositorio de 0,5 GB, licencia Apache 2.0 y está publicado en noviembre de 2026.
+Es relevante ahora porque demuestra un patron practico de destilacion de criterio subjetivo (calidad de prosa, coherencia, fidelidad al roleplay) en modelos abiertos pequenos, con analisis explicito de calibracion frente al profesor, gestion del sesgo del argmax en las notas altas mediante lectura de probabilidades y despliegue sencillo con vLLM y `LoRARequest`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (r32/α64, rsLoRA) sobre transformer Mistral (modelo base Ministral-3-14B-Base-2512) |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 14B) |
+| Arquitectura | LoRA r32/alpha 64 (rsLoRA) sobre transformer denso Mistral `Ministral-3-14B-Base-2512` |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 14B, tamano del adaptador no desglosado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 640 tokens en entrenamiento; inferencia probada a 512, 1024 y 2048 (estas dos últimas provisionales) |
-| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors; el base admite cuantización estándar) |
-| Idiomas soportados | Inglés (ventanas de roleplay de foro en inglés únicamente) |
+| Longitud de contexto | 640 tokens durante entrenamiento; ventanas de 512 tokens validadas; 1024 y 2048 en evaluacion provisional |
+| Tipos de cuantizacion | No disponible (entrenado en bf16; no constan cuantizaciones publicadas del adaptador) |
+| Idiomas soportados | Ingles (solo ventanas de roleplay de foro en ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); libreria `peft` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 con alpha 64 y escalado rsLoRA, aplicado sobre el modelo base Mistral de 14.000 millones de parámetros. El entrenamiento utilizó 112.129 pares (ventana → veredicto), con una muestra por turno, una cabecera de tarea fija de 15 tokens y las claves del veredicto en orden fijo. Se mantuvo la distribución natural de notas sin sobremuestreo, con el argumento de que la calibración de un selector vale más que su recall. Se reservaron 10.221 pares para validación, divididos a nivel de conversación para evitar fuga de hilos o autores entre entrenamiento y test.
+El adaptador se aplica sobre `mistralai/Ministral-3-14B-Base-2512`, un transformer denso de 14B de Mistral AI. El LoRA tiene rango 32 con alpha 64 usando rsLoRA. Se entreno durante 1 epoca con 7.009 pasos, tasa de aprendizaje constante de 1e-5, longitud de contexto 640, precision bf16, en una unica A100-40GB durante aproximadamente 7,5 horas. El conjunto de entrenamiento consta de 112.129 pares (ventana, veredicto) extraidos de 122.350 ventanas de roleplay de foro recortadas a 512 tokens, con una muestra por turno, una cabecera de tarea fija de 15 tokens y las claves del veredicto en orden fijo. Se mantuvo la distribucion natural de notas sin sobremuestreo, y la validacion usa 10.221 pares separados a nivel de conversacion para que ninguna ventana de validacion comparta hilo ni autor con el entrenamiento.
 
-Los hiperparámetros fueron: learning rate constante de 1e-5, una época (7.009 pasos), contexto de 640 tokens, precisión bf16, una A100 de 40 GB y aproximadamente 7,5 horas de entrenamiento. La innovación técnica destacable no está en la arquitectura sino en la estrategia de lectura: en lugar de usar el argmax sobre el dígito de prose_quality, se leen las probabilidades de los tokens en esa posición y se puntúa cada muestra por P(5)+P(6)+P(7). Esto recupera el recall de las muestras mejor valoradas por el profesor, que el argmax infravaloraba sistemáticamente.
+La innovacion tecnica principal no esta en la arquitectura, sino en el protocolo de lectura. El estudiante entrenado con la distribucion natural solo recupera el 22 % de las muestras que el profesor puntuo con 5 o mas mediante argmax. En lugar de reentrenar, el autor propone leer las probabilidades del token correspondiente al digito de `prose_quality` y puntuar cada muestra por P(5)+P(6)+P(7). Con ese criterio, seleccionando las 1.500 primeras se recupera el 93 % de los cincos del profesor con precision del 28 %, y las 3.000 primeras cubren el 100 %. El modelo "sabia" la nota; el argmax simplemente era conservador. Asi se convierte en una etapa de recuperacion (retrieval) para seleccionar muestras de nota alta antes de un re-ranker mas fuerte.
 
 ## Capacidades
 
-- Evaluación de ventanas de roleplay de foro: emite un veredicto JSON con siete campos (own_side, pure_rp, speaker_names, prose_quality de 0 a 7, coherent, english, questionable).
-- Puntuación de calidad de prosa: el eje prose_quality permite ordenar muestras por calidad literaria según la rúbrica del profesor.
-- Detección de rol puro: el campo pure_rp identifica si la ventana mantiene la coherencia de personaje.
-- Identificación de hablantes: el campo speaker_names verifica los nombres de los interlocutores.
-- Filtrado de contenido cuestionable: el campo questionable marca muestras problemáticas.
-- Recuperación de alta calidad mediante lectura de logprobs: permite rankear muestras por P(5)+P(6)+P(7) en lugar de por argmax.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking; es un juez de tarea única.
-- Capacidad multilingüe limitada al inglés.
+- Evaluacion de ventanas de roleplay de foro en un unico pase, devolviendo una linea JSON con siete ejes: `own_side`, `pure_rp`, `speaker_names`, `prose_quality` (0-7), `coherent`, `english` y `questionable`.
+- Salida estructurada con claves en orden fijo; el 0,00 % de las 10.221 salidas de validacion fueron malformadas.
+- Clasificacion binaria de paso/fallo (flags limpios y `prose_quality` >= 3) con F1 de 0,804 frente al profesor (precision 0,821, recall 0,788).
+- Puntuacion ordinal de calidad de prosa con concordancia exacta del 0,701, dentro de ±1 del 0,998, QWK de 0,820 y MAE de 0,301.
+- Deteccion de contenido sospechoso (`questionable`, kappa 0,816) y de pureza de roleplay (`pure_rp`, kappa 0,890).
+- Extraccion de nombres de hablante (`speaker_names`, coincidencia flexible del 0,838).
+- Recuperacion de notas altas por lectura de probabilidades P(5)+P(6)+P(7) en la posicion del digito de `prose_quality`.
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento explicito; es un juez de tarea unica.
+- Solo ingles y solo roleplay de foro; no multilingue.
 
 ## Casos de uso
 
-- Curación de datasets de roleplay: el modelo puntúa ventanas de 512 tokens y permite filtrar las de mayor prose_quality antes de entrenar un modelo generativo, reduciendo el ruido en el corpus. Es adecuado porque su calibración agregada (tasa de aprobación del 48,5 % frente al 48,2 % del profesor en corpus adyacente) se transfiere a datos no vistos.
-- Ranking de muestras para anotación humana: usando la lectura por P(5+), se seleccionan las 1.500 mejores muestras de un lote y se envían a revisión humana, recuperando el 93 % de las que el profesor consideraría de grado 5 o superior.
-- Filtrado previo a un re-ranker más potente: el adaptador actúa como etapa de recuperación (top 29 % contiene todas las muestras de grado 5 del profesor) y un modelo mayor refina después, abaratando el pipeline.
-- Monitorización de calidad en producción de contenido conversacional: se evalúan ventanas generadas por un modelo de roleplay en producción para detectar degradación de coherencia o de calidad de prosa.
-- Detección de contenido fuera de personaje: el campo pure_rp permite marcar ventanas donde el modelo rompe el rol, útil en sistemas de roleplay con personajes persistentes.
-- Etiquetado masivo a bajo coste: con ~35.000 veredictos por hora en una A100, se pueden etiquetar decenas de miles de ventanas en menos de dos horas, como demuestra el procesamiento de 42.679 ventanas en 80 minutos con solo 4 fallos de parseo.
-- Auditoría de sesgos de estilo: al comparar la distribución de notas del juez con la del profesor, se detectan desviaciones en la calibración de la rúbrica.
+- Filtrado de datos para entrenamiento de modelos de roleplay: el adaptador evalúa cada ventana de 512 tokens y genera etiquetas de paso/fallo y nota de prosa, sustituyendo el coste por token de una API de modelo fronterizo por inference local.
+- Seleccion de muestras de maxima calidad: ordenar los candidatos por P(5)+P(6)+P(7) y pasar el top-N a un re-ranker mas potente, usando el juez como etapa de recuperacion con 93 % de recall de los cincos del profesor en 1.500 muestras.
+- Control de calidad de contenido sospechoso: usar el eje `questionable` (kappa 0,816) y `pure_rp` (kappa 0,890) para filtrar ventanas fuera de personaje o de contenido inapropiado antes de incorporarlas a un dataset.
+- Anonimizacion y analisis de hablantes: la extraccion de `speaker_names` (coincidencia flexible del 0,838) permite identificar quien habla en cada ventana para auditoria o para separar por autor en splits de entrenamiento.
+- Limpieza de idioma: el eje `english` descarta ventanas en otros idiomas, coherente con el hecho de que el modelo solo esta calibrado para ingles.
+- Monitorizacion de corpus en produccion: el autor proceso 42.679 ventanas no evaluadas en 80 minutos con 4 fallos de parseo y una tasa de paso del 48,5 % frente al 48,2 % del profesor en la region contigua del corpus, lo que valida la calibracion a nivel de poblacion.
+- Evaluacion comparativa de autores y conversaciones: agregar notas de prosa y tasas de paso por hilo permite identificar autores de alta calidad; en la revision manual, 8 de las 10 mejores ventanas por P(5+) provenian de una unica conversacion que tambien dominaba las notas maximas del profesor.
 
 ## Benchmarks y rendimiento
 
-Datos de acuerdo con el profesor en el conjunto de validación (10.221 pares, contexto 512):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). La model card solo reporta concordancia con el profesor en el conjunto de validacion de 10.221 pares:
 
-| Eje | Métrica | Valor |
+| Eje | Metrica | Valor |
 |---|---|---|
-| Salidas malformadas | Porcentaje | 0,00 % |
-| Decisión PASS (flags limpios y pq≥3) | F1 | 0,804 (precisión 0,821 / recall 0,788) |
-| prose_quality | Exactitud | 0,701 |
-| prose_quality | Acierto a ±1 | 0,998 |
-| prose_quality | QWK | 0,820 |
-| prose_quality | MAE | 0,301 |
-| pure_rp | Kappa de Cohen | 0,890 |
-| questionable | Kappa de Cohen | 0,816 |
-| own_side | Kappa de Cohen | 0,437 (eje más débil) |
-| speaker_names | Coincidencia laxa por código | 0,838 |
+| Decision de paso (flags limpios y pq >= 3) | F1 / precision / recall | 0,804 / 0,821 / 0,788 |
+| `prose_quality` | Exacta / dentro de ±1 / QKW / MAE | 0,701 / 0,998 / 0,820 / 0,301 |
+| `pure_rp` | kappa | 0,890 |
+| `questionable` | kappa | 0,816 |
+| `own_side` | kappa | 0,437 |
+| `speaker_names` | coincidencia flexible | 0,838 |
+| Salidas malformadas | porcentaje | 0,00 % |
 
-Recall de las muestras de grado 5 o superior del profesor según la lectura por P(5+):
-
-| Top-N por P(5+) | Recall de cincos del profesor | Precisión |
+| Seleccion top-N por P(5+) | Recall de cincos del profesor | Precision |
 |---|---|---|
-| 461 (= número de cincos del profesor) | 48 % | 48 % |
+| 461 (= recuento de cincos del profesor) | 48 % | 48 % |
 | 1.000 | 80 % | 37 % |
 | 1.500 | 93 % | 28 % |
 | 3.000 | 100 % | 15 % |
 
-Medias de nota: estudiante 2,77 frente a profesor 2,86. Los errores se concentran en la frontera 2/3 ("funcional pero plano" frente a "pasable"). El argmax recupera solo el 22 % de las muestras de grado 5 o superior del profesor; la lectura por probabilidades corrige esta conservadurismo.
+Media de calificaciones: estudiante 2,77 frente a profesor 2,86. Los errores se concentran en la frontera 2/3 ("funcional pero plano" frente a "aceptable").
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el entrenamiento usó una A100 de 40 GB con bf16 y contexto 640. Para inferencia con el modelo base de 14B en bf16 se estiman del orden de 28 GB de pesos, más overhead de activaciones y caché KV.
-- GPU recomendadas: A100 de 40 GB (configuración validada por el autor para entrenamiento y producción). Para inferencia, GPU con al menos 24-32 GB de VRAM en función de la cuantización.
-- Cabe en GPU de consumo: no confirmado en la información disponible; con cuantización de 4 bits del modelo base podría caber en RTX 4090 (24 GB), pero no hay validación publicada del adaptador en ese entorno.
-- Opciones de despliegue: vLLM con soporte LoRA (enable_lora=True, max_lora_rank=32, max_model_len=1536, dtype bfloat16) es la vía documentada. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~35.000 veredictos por hora en una A100; 42.679 ventanas procesadas en 80 minutos con 4 fallos de parseo.
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un LoRA sobre Minstrel 3 14B, cabe en una A100-40GB junto con el base en bf16.
+- GPU recomendadas: A100-40GB, la unica documentada por el autor durante entrenamiento y evaluacion.
+- Consumidor: no hay datos publicados sobre ejecucion en GTX/RTX; el modelo base de 14B en bf16 no cabe en una RTX 4090 (24 GB) sin cuantizacion del base, que no esta documentada.
+- Despliegue: vLLM con `enable_lora=True`, `max_lora_rank=32`, `max_model_len=1536`, `dtype="bfloat16"` y `LoRARequest`; no constan recetas para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 35.000 veredictos por hora en una A100 segun el autor; 42.679 ventanas en 80 minutos en produccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ministral-3-14B Pocket RP-Judge | 14B (base) + LoRA r32 | 640 entrenamiento; 512 validado | Juez de roleplay de 7 ejes | Apache 2.0 | Hugging Face |
-| Modelo profesor (comercial, no identificado) | No disponible | No disponible | Juez de roleplay de 7 ejes | Comercial (API de pago) | API |
-| Ministral-3-14B-Base-2512 | 14B | No disponible | Modelo base generativo | No disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Proposito | Licencia |
+|---|---|---|---|---|
+| Ministral-3-14B Pocket RP-Judge | LoRA sobre 14B | 512 tokens validados | Juez de roleplay de foro | Apache 2.0 |
+| Ministral-3-14B-Base-2512 | 14B | no disponible | Modelo base generalista | no disponible |
+| Modelo profesor comercial (sin identificar) | no disponible | no disponible | Juez de referencia | comercial con API tarificada |
 
-No se dispone de datos de benchmarks de modelos juez comparables de código abierto en la información proporcionada. La comparativa se limita al modelo profesor (referencia de calidad, sin datos de arquitectura) y al modelo base sobre el que se aplica el adaptador.
+No hay resultados publicados que comparen este adaptador con otros jueces abiertos de roleplay; no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo procesa ventanas de roleplay de foro en inglés; no se ha validado para otros idiomas ni otros dominios.
-- Calibrado contra la rúbrica y los gustos de un único profesor comercial no identificado; puede heredar sesgos de ese profesor.
-- El argmax es conservador en las notas altas: recupera solo el 22 % de las muestras de grado 5 o superior del profesor. Es obligatorio usar la lectura por P(5)+P(6)+P(7) para selección de alta calidad.
-- El eje own_side es el más débil (kappa 0,437), por lo que sus predicciones sobre ese campo deben tratarse con cautela.
-- La calibración en ventanas de 1024 y 2048 tokens está pendiente de validación por el profesor; las etiquetas a esas longitudes son provisionales.
-- Los errores se concentran en la frontera entre nota 2 y 3, la más poblada y menos consecuente de la rúbrica.
-- No soporta tool calling, agentes, visión ni audio; es un juez de tarea única.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Ministral-3-14B-Base-2512 tiene su propia licencia que debe verificarse por separado.
-- Riesgo de alucinación en los campos de veredicto no validado explícitamente; la tasa de salidas malformadas es del 0,00 % en validación, pero no se documenta la tasa de veredictos semánticamente incorrectos fuera de la distribución de entrenamiento.
+- Calibrado unicamente para ventanas de roleplay de foro en ingles; el rendimiento fuera de ese dominio no esta validado.
+- Calibrado contra el criterio de un unico profesor comercial; hereda sus sesgos de gusto y su rubrica.
+- Sesgo del argmax en notas altas: con decodificacion greedy el modelo solo recupera el 22 % de las notas 5+ del profesor; es obligatorio usar la lectura por probabilidades P(5)+P(6)+P(7) para seleccion de calidad.
+- `own_side` es el eje mas debil, con kappa 0,437 frente a 0,8-0,9 en el resto.
+- La calibracion en ventanas largas de 1024 y 2048 tokens no esta validada; las etiquetas generadas a esas longitudes son provisionales hasta que exista una comprobacion con el profesor.
+- Los errores se concentran en la frontera entre nota 2 y 3, lo que puede afectar al filtrado fino de muestras mediocres.
+- Depende del modelo base `mistralai/Ministral-3-14B-Base-2512`, cuyas condiciones de uso deben respetarse ademas de la licencia Apache 2.0 del adaptador.
+- Es un juez de tarea unica: no hacerle preguntas abiertas, codigo ni tool calling.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thestarfarer/Ministral-3-14B-pocket-rp-judge
+- Hugging Face del modelo: https://huggingface.co/thestarfarer/Ministral-3-14B-pocket-rp-judge
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Base-2512
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Paper, blog o repositorios adicionales: no disponible

@@ -2,98 +2,104 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-GGUF es una cuantizacion GGUF de terceros del modelo DeepSeek V4.1 Flash 1214, publicada por el usuario xiaobaiyuan666 (XBY) el 15 de diciembre de 2026. Se trata de una variante "uncensored" (sin las capas de rechazo habituales) del modelo base, cuantizada en formato UD-IQ2_XXS con un peso total de 301,6 GB en el repositorio. El modelo tiene 748.494.643.824 parametros segun los metadatos del Hub y pipeline `image-text-to-text`, lo que indica capacidad multimodal de entrada de imagen y texto.
+DeepSeek-V4.1-Flash-1214-Uncensored-GGUF es una cuantización GGUF publicada por el usuario xiaobaiyuan666 (bajo la etiqueta "XBY") del modelo DeepSeek V4.1 Flash 1214 en su variante sin censura. Se distribuye como un pack de 301,6 GB con pesos completos repartidos en varios shards GGUF, junto a un proyector de visión en BF16 (`mmproj-BF16.gguf`), y está pensada para su uso con builds compatibles de llama.cpp en pipelines de imagen-texto a texto (pipeline `image-text-to-text`).
 
-La relevancia de esta ficha radica en que es una cuantizacion agresiva (UD-IQ2_XXS, aproximadamente 2 bits por peso) de un modelo de casi 750.000 millones de parametros, lo que permite ejecutarlo en hardware mucho mas modesto que el modelo original en BF16, aunque con perdida de precision. El autor reporta pruebas funcionales en un servidor AMD EPYC 9575F con 16 hilos de CPU, obteniendo 12,95 tokens/s tras la primera respuesta y 10,51 tokens/s de extremo a extremo en generacion corta (64 tokens).
+El modelo subyacente es un modelo multimodal de DeepSeek con 748.494.643.824 parámetros totales según los metadatos del Hub, lo que lo sitúa en la categoría de modelos de más de 700.000 millones de parámetros. La cuantización emplea una mezcla de precisión heredada del pack comunitario de unsloth (expertos enrutados en precisión mixta, 54 proyecciones en Q8_0, 20 de ellas repasadas desde Q5_K/Q6_K) y el formato `UD-IQ2_XXS` indicado en la model card, con matriz de importancia (imatrix).
+
+Su relevancia práctica es doble: por un lado, es una de las primeras distribuciones cuantizadas públicas de una variante "uncensored" de DeepSeek V4.1 Flash con soporte de visión; por otro, el autor publica mediciones concretas de velocidad en CPU (16 hilos, contexto de 4096 tokens) que permiten estimar el coste de despliegue en entornos sin GPU. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 748.494.643.824 (~748,5 mil millones) |
+| Arquitectura | no disponible (modelo multimodal de tipo transformer con expertos enrutados, segun la referencia a "routed experts"; detalles no publicados en la informacion disponible) |
+| Parametros totales | 748.494.643.824 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; las pruebas del autor usan 4096 tokens |
-| Tipos de cuantizacion | GGUF UD-IQ2_XXS; proyecciones XBY en Q8_0; proyector de vision en BF16; expertos enrutados en precision mixta heredada del modelo base |
-| Idiomas soportados | no disponible (la model card menciona pruebas de extraccion en chino) |
+| Longitud de contexto | 4096 tokens en la configuracion de prueba; maxima no disponible |
+| Tipos de cuantizacion | GGUF UD-IQ2_XXS, Q8_0, Q5_K, Q6_K y precision mixta en expertos; proyector de vision en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (multiples shards) + mmproj-BF16.gguf para vision |
+| Formato de pesos | GGUF (multiples shards) + mmproj-BF16.gguf |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo original DeepSeek V4.1 Flash 1214. Los metadatos indican que es un modelo multimodal de tipo image-text-to-text con aproximadamente 748,5 mil millones de parametros. La cuantizacion conserva los expertos enrutados en precision mixta del modelo base y el proyector de vision en BF16, lo que sugiere una arquitectura con componentes tipo mixture-of-experts (MoE) y un encoder/proyector de vision separado, aunque no se confirma explicitamente.
+No se han publicado detalles de arquitectura ni del proceso de entrenamiento del modelo base en la informacion disponible. La model card indica que el pack conserva los expertos enrutados en precisión mixta del modelo original y el proyector de visión en BF16, lo que confirma una arquitectura con mezcla de expertos (MoE) y un codificador visual acoplado a un modelo de lenguaje. De los 54 módulos/proyecciones que el autor repackeó, 20 se encontraban originalmente en Q5_K o Q6_K y se reescribieron en Q8_0; el cuarto shard GGUF se reconstruyó con offsets actualizados.
 
-El proceso de cuantizacion es de terceros: XBY parte de su propia variante "uncensored" (xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored) y de la cuantizacion comunitaria de Unsloth (unsloth/DeepSeek-V4.1-Flash-1214-GGUF). La model card indica que 54 proyecciones de XBY usan Q8_0, incluidas 20 que originalmente estaban en Q5_K o Q6_K, y que el cuarto shard GGUF fue reempaquetado con offsets actualizados. Se menciona el uso de imatrix en los tags. No se dispone de informacion sobre el dataset de entrenamiento ni sobre el proceso de ajuste (RLHF/DPO) del modelo original.
+El autor no documenta número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF/DPO) ni innovaciones técnicas del modelo base. Tampoco se detalla el procedimiento de cuantización más allá de la mención a una matriz de importancia (imatrix) y a la mezcla de precisiones. La variante "uncensored" procede de un checkpoint intermedio del propio autor (xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored), del que no se publican en esta ficha las técnicas de desalineación aplicadas.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag `conversational`).
-- Entrada multimodal image-text-to-text: procesamiento de imagenes junto con texto mediante el proyector de vision BF16.
-- Razonamiento aritmetico y resolucion de problemas matematicos (segun las pruebas del autor).
-- Extraccion de informacion en chino y tareas de recuperacion/retrieval.
-- Analisis de parametros de herramientas (tool parameter parsing), lo que sugiere soporte de function calling.
-- Reconocimiento de imagenes (image recognition), segun las pruebas reportadas.
-- Variante "uncensored": el autor advierte que el modelo aun puede rechazar peticiones y producir respuestas incorrectas o inseguras.
-- No se dispone de informacion sobre modo de razonamiento explicito (etiquetas think), soporte de audio ni capacidades de agentes multi-paso.
+- Generación de texto conversacional en modo multi-turno (`conversational`), según los tags del repositorio.
+- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`), con reconocimiento de imágenes validado por el autor en sus pruebas.
+- Extracción de contenido en chino e ingestión de texto según las pruebas del autor ("extracción en chino", "recuperación").
+- Análisis aritmético básico y razonamiento matemático elemental, según las pruebas funcionales del autor.
+- Análisis y parseo de argumentos de herramientas (tool/function calling), validado en las pruebas del autor.
+- Capacidad de respuesta sin filtros de contenidos en la variante "uncensored", con la advertencia explícita de que el modelo aún puede rechazar peticiones o producir salidas incorrectas o inseguras.
+- Multimodalidad: reconocimiento de imágenes mediante el proyector BF16 cargado junto al modelo.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Procesamiento de documentos con imagenes: el modelo puede recibir capturas, escaneos o diagramas junto con instrucciones de texto para extraer datos estructurados, aprovechando su pipeline image-text-to-text y el proyector de vision en BF16.
-- Asistencia en entornos con restricciones de censura: al ser una variante "uncensored", puede emplearse en investigacion sobre seguridad de modelos, evaluacion de sesgos o generacion de contenido creativo sin filtros, siempre bajo responsabilidad del operador.
-- Analisis de imagenes en servidores sin GPU: la cuantizacion UD-IQ2_XXS permite ejecutar el modelo en CPU (el autor lo probo en un AMD EPYC 9575F con 16 hilos), lo que facilita despliegues en infraestructura sin aceleradores.
-- Extraccion de informacion multilingue: las pruebas del autor incluyen extraccion en chino, por lo que puede usarse en pipelines de procesamiento de documentos en ese idioma.
-- Generacion de codigo y parsing de herramientas: el soporte de tool parameter parsing permite integrarlo en flujos de function calling y automatizacion de tareas.
-- Prototipado de asistentes conversacionales: con 4096 tokens de contexto en las pruebas del autor, es adecuado para dialogos cortos y tareas de retrieval en entornos de desarrollo.
-- Evaluacion comparativa de cuantizaciones: sirve como caso de estudio para medir el impacto de la cuantizacion a ~2 bits en un modelo de ~748,5 mil millones de parametros.
+- Análisis de documentos escaneados con OCR y extracción estructurada: el modelo combina visión (proyector BF16) y texto, por lo que puede procesar facturas, formularios o capturas y devolver campos en JSON. Adecuado por su capacidad de extracción en chino documentada por el autor.
+- Asistencia en atención al cliente multilingüe o especializada: los tags de conversación y el entrenamiento sin filtros permiten respuestas en dominios sensibles (salud, legal, seguridad) donde otros asistentes aplican restricciones editoriales.
+- Procesamiento de imágenes en entornos sin GPU: las mediciones en CPU (16 hilos AMD EPYC 9575F, 10,51 tokens/s end-to-end a 4096 de contexto) permiten desplegar el modelo en servidores de cómputo con llama.cpp para tareas de baja concurrencia.
+- Generación y revisión de código en pipelines con tool calling: el modelo puede ser integrado en agentes y sistemas de CI/CD que requieran llamadas a herramientas; no obstante, no hay benchmarks de código específicos publicados.
+- Investigación en seguridad de IA: el checkpoint sin censura sirve para estudiar tasas de rechazo, sesgos y comportamiento de modelos sin alineación, comparando con el baseline DeepSeek V4.1 Flash 1214.
+- Creación de asistentes internos para documentación técnica en organizaciones que necesitan procesar repositorios propietarios: la licencia MIT y el formato GGUF permiten ejecución local sin dependencias de API.
+- Generación de descripciones y metadata para catálogos de imágenes a escala moderada, aprovechando el soporte de imagen-texto y el bajo requisito de paralelismo.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). El autor reporta unicamente metricas de rendimiento de inferencia en su servidor (AMD EPYC 9575F, 16 hilos de CPU, contexto de 4096 tokens, un slot, peticiones cortas de 64 tokens, mediana de 3 ejecuciones):
+El autor publica una tabla de rendimiento de inferencia en CPU (AMD EPYC 9575F, 16 hilos, contexto 4096, un slot, mediana de 3 ejecuciones con 64 tokens generados):
 
 | Metrica | Valor |
-|---|---|
-| Primera respuesta | 1173,60 ms |
+| --- | ---: |
+| Primera respuesta (latencia a primer token) | 1173,60 ms |
 | Tasa estimada tras la primera respuesta | 12,95 tokens/s |
-| Generacion de extremo a extremo | 10,51 tokens/s |
+| Generacion end-to-end | 10,51 tokens/s |
 
-El autor indica que las 5 pruebas funcionales (aritmetica, extraccion en chino, retrieval, parsing de parametros de herramientas y reconocimiento de imagenes) fueron superadas, pero no se aportan puntuaciones cuantitativas de calidad.
+Las pruebas funcionales cubren cinco areas (aritmetica, extraccion en chino, recuperacion, parseo de argumentos de herramientas y reconocimiento de imagenes) y todas resultaron superadas segun la model card.
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible para este modelo ni para el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el repositorio ocupa 301,6 GB en GGUF UD-IQ2_XXS; se necesita al menos esa cantidad de memoria (RAM del sistema o VRAM) mas el proyector de vision BF16 y el overhead de contexto. No se dispone de cifras oficiales de VRAM minima.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Dado el tamano (~302 GB), no cabe en GPUs de consumo individuales (RTX 4090 con 24 GB, etc.) ni en configuraciones de dos GPUs de 24 GB; requeriria configuraciones multi-GPU de gran capacidad (por ejemplo, varias A100/H100 de 80 GB) o ejecucion en CPU con mucha RAM.
-- Cabe en consumer GPU: no, salvo con offloading parcial muy agresivo y rendimiento muy reducido; no se dispone de datos de pruebas en ese escenario.
-- Opciones de despliegue: llama.cpp (el autor indica cargar el primer split y el mmproj-BF16.gguf con una build compatible de llama.cpp); el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: en CPU AMD EPYC 9575F con 16 hilos, 10,51 tokens/s de extremo a extremo y 12,95 tokens/s tras la primera respuesta (peticiones de 64 tokens, contexto 4096). No hay datos para GPU.
+- VRAM estimada: con pesos de 301,6 GB en el pack GGUF UD-IQ2_XXS, se requiere aproximadamente 310-330 GB de memoria total para cargar el modelo completo en una unica instancia, dependiendo del backend y del contexto configurado. El proyector de vision BF16 anade un componente adicional significativo.
+- GPU recomendadas: configuraciones multi-GPU con un total de 320 GB o mas, como 4x H100 80GB, 4x A100 80GB, 4x H200 141GB o 2x H200 141GB con cuantizacion UD-IQ2_XXS y carga distribuida. No se documentan configuraciones de referencia en la informacion disponible.
+- Consumer GPU: no cabe en GPU consumer individual (RTX 4090 24 GB, RTX 5090 32 GB) ni en configuraciones habituales de 48-96 GB; requiere offload parcial a RAM o ejecucion en CPU.
+- Despliegue: llama.cpp (build compatible necesario para cargar el primer split y el `mmproj-BF16.gguf`). El modelo esta marcado como `endpoints_compatible`, por lo que puede servirse con backends compatibles; no se detallan vLLM, Ollama ni TGI.
+- CPU: ejecucion CPU-only validada en AMD EPYC 9575F con 16 hilos, contexto 4096 y un slot, con las tasas indicadas arriba (10,51 tokens/s end-to-end).
+- Latencia y throughput en GPU: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la informacion proporcionada. La unica referencia disponible son los modelos base de los que deriva:
+| Modelo | Parametros | Contexto | Licencia | Cuantizacion GGUF | Vision | Notas |
+|---|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Uncensored-GGUF (este) | 748,5 B | 4096 en pruebas; max. no disponible | MIT | Si (UD-IQ2_XXS y mixta) | Si (proyector BF16) | Variante sin censura |
+| unsloth/DeepSeek-V4.1-Flash-1214-GGUF | no disponible | no disponible | no disponible | Si | no disponible | Cuantizacion comunitaria de referencia |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | no disponible | Modelo base original |
+| xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored | no disponible | no disponible | no disponible | no disponible (safetensors presumiblemente) | no disponible | Variante sin censura pre-GGUF |
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF (este) | ~748,5 mil millones | no disponible (pruebas a 4096) | MIT | GGUF UD-IQ2_XXS (~301,6 GB) | Cuantizacion de terceros, variante uncensored |
-| xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored | no disponible | no disponible | no disponible | no disponible | Modelo base de la variante uncensored |
-| unsloth/DeepSeek-V4.1-Flash-1214-GGUF | no disponible | no disponible | no disponible | GGUF | Cuantizacion comunitaria de Unsloth |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Modelo original de DeepSeek |
+No se dispone de comparativas cuantitativas (benchmarks) frente a otros modelos de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion UD-IQ2_XXS (~2 bits por peso) implica una perdida de precision notable frente al modelo original en BF16; el autor no publica evaluaciones de calidad comparativas.
-- El autor advierte explicitamente que el modelo "aun puede rechazar peticiones" y que "las respuestas incorrectas y la salida insegura siguen siendo posibles".
-- Al ser una variante "uncensored", puede producir contenido no filtrado; el operador debe aplicar sus propias politicas de seguridad y moderacion.
-- No se dispone de informacion sobre sesgos conocidos, idiomas soportados oficialmente ni longitud de contexto maxima del modelo original.
-- No se dispone de datos de benchmarks estandar que permitan validar el rendimiento frente a modelos comparables.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
-- La licencia MIT se aplica al paquete de cuantizacion; no se dispone de informacion sobre la licencia del modelo original DeepSeek V4.1 Flash 1214 ni sobre posibles restricciones adicionales.
-- El despliegue requiere hardware con al menos ~302 GB de memoria y una build de llama.cpp compatible con el formato GGUF y el proyector de vision.
+- El modelo puede rechazar peticiones, producir respuestas incorrectas y generar contenido inseguro a pesar de la etiqueta "uncensored"; el autor lo advierte explicitamente.
+- Riesgo elevado de alucinación en tareas de recuperación o razonamiento complejo: no hay benchmarks publicados que cuantifiquen su fiabilidad fuera de las cinco pruebas funcionales basicas del autor.
+- La etiqueta "uncensored" implica que el modelo puede generar contenido sensible sin filtros de seguridad; su despliegue en produccion requiere controles externos de moderacion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles. Las pruebas del autor citan chino como caso de extraccion, pero no se enumera el conjunto completo de idiomas.
+- Contexto: las mediciones se realizaron con 4096 tokens; la longitud maxima real del modelo no se documenta en el repositorio.
+- Restricciones de licencia: la licencia declarada es MIT, pero el modelo hereda del modelo base DeepSeek V4.1 Flash 1214 y de los checkpoints intermedios, cuyas condiciones no se detallan en la informacion disponible. Verificar la compatibilidad de la cadena de licencias antes de uso comercial.
+- Requiere llama.cpp en una build especifica compatible con el proyector BF16 y los shards repackeados; el cuarto shard fue modificado manualmente, lo que puede introducir incompatibilidades con versiones antiguas del runtime.
+- Tamaño de 301,6 GB en repositorio: las descargas son costosas y el almacenamiento local debe estar dimensionado en consecuencia.
+- Modelo no probado por terceros independientes: la unica validacion disponible es la del propio autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
 - Modelo base uncensored: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/tree/235ae66309a0371858760a95bf97a6f946a053df
-- Cuantizacion comunitaria de Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/tree/d84dcdef7b153330554f89c54070152486b12b8f
-- Modelo original DeepSeek V4.1 Flash 1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Informe de rendimiento (referenciado en la model card): benchmarks/report.md
-- Muestras (referenciado en la model card): benchmarks/results.json
-- Sumas de verificacion (referenciado en la model card): SHA256SUMS
+- Cuantizacion comunitaria de referencia (unsloth): https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF/tree/d84dcdef7b153330554f89c54070152486b12b8f
+- Modelo original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Licencia: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF/blob/main/LICENSE
+- Sumas SHA256: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF/blob/main/SHA256SUMS

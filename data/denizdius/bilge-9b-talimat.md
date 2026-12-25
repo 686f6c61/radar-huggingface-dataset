@@ -2,123 +2,112 @@
 
 ## Resumen
 
-Bilge-9B-Talimat es un modelo de lenguaje de 9.031.693.312 parámetros orientado a instrucciones y conversación, con prioridad para el turco y soporte secundario de inglés. Lo publica el usuario DenizDius en Hugging Face como ajuste fino (finetune) del modelo base BILGEM-AI/Bilge-9B-base, y se distribuye con la licencia comunitaria bilge-community-1.0.
+Bilge-9B-Talimat es un modelo de lenguaje de 9.031.693.312 parámetros (aproximadamente 9,03 mil millones), ajustado por DenizDius sobre el modelo base BILGEM-AI/Bilge-9B-base, orientado a instrucciones y conversación con prioridad para el turco. Resuelve la necesidad de un asistente conversacional de calidad en turco con soporte de razonamiento, llamada a herramientas y generación de código, manteniendo también competencia en inglés.
 
-El modelo resuelve el problema de disponer de un asistente conversacional en turco con buen seguimiento de instrucciones, razonamiento matemático, modo de pensamiento explícito (etiquetas think) y llamada a herramientas (tool calling). Su relevancia actual radica en que combina un pipeline de entrenamiento completo (SFT, DPO, GRPO y DPO dirigido para inglés y tool calling) con despliegue sencillo en Transformers, vLLM, llama.cpp, Ollama y LM Studio.
+El modelo se distribuye como fine-tuning completo (no LoRA) en safetensors BF16 bajo la librería transformers, con pipeline de text-generation y una licencia comunitaria propia (bilge-community-1.0). Su relevancia actual radica en que combina un entrenamiento supervisado de aproximadamente 1,16 mil millones de tokens con preferencia (DPO), dos rondas de GRPO y DPO adicional orientado a llamada a herramientas en inglés, lo que le permite competir en tareas de matemáticas en turco (GSM8K-TR 78,1) y seguimiento de instrucciones (IFEval 47,5) frente a alternativas turcas como Kıvılcım, KTS-Sohbet y Tigin.
 
-La versión documentada es la v1.8, reentrenada desde el modelo base con el objetivo de reducir la insistencia en respuestas incorrectas, corregir el razonamiento del modo think y hacer fiable la llamada a herramientas. El repositorio principal contiene pesos en safetensors en BF16 (54,2 GB), y existe un repositorio separado con cuantizaciones GGUF.
+La ventana de contexto operativa recomendada es de 8.192 tokens, con un máximo de 2.048 tokens nuevos (4.096 en modo de razonamiento con etiquetas think). El repositorio pesa 54,2 GB e incluye variantes GGUF y MLX para despliegue en hardware modesto, desde 6 GB de VRAM o CPU con cuantización hasta 20-24 GB en BF16.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, segun tag `qwen3`); detalles internos no disponibles |
+| Arquitectura | Qwen3 (transformer decoder-only, segun tag `qwen3` de Hugging Face) |
 | Parametros totales | 9.031.693.312 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8.192 tokens (valor recomendado en la guia de despliegue); maximo nativo no disponible |
-| Tipos de cuantizacion | BF16 en el repo principal; GGUF (incluye Q4_K_M y variantes `compat-*`) en repo separado |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (`other`) |
-| Formato de pesos | safetensors (repo principal); GGUF (repo Bilge-9B-Talimat-GGUF) |
+| Longitud de contexto | 8.192 tokens (recomendado por el autor) |
+| Tipos de cuantizacion | GGUF (incluye variantes `compat`, Q4_K_M), MLX 5-bit, BF16 safetensors |
+| Idiomas soportados | turco (tr), inglés (en) |
+| Licencia | bilge-community-1.0 (license: other) |
+| Formato de pesos | safetensors (BF16) |
+| Modelo base | BILGEM-AI/Bilge-9B-base |
+| Libreria | transformers (transformers>=5), text-generation-inference |
+| Descargas / likes (25-12-2026) | 901 descargas / 3 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de BILGEM-AI/Bilge-9B-base, un transformer de aproximadamente 9.000 millones de parámetros etiquetado como familia Qwen3. Según la model card, se entrenaron todos los parámetros del modelo base mediante un pipeline en varias fases: ajuste fino supervisado (SFT) con aproximadamente 1.160 millones de tokens, seguido de DPO, tres rondas de GRPO y un DPO dirigido específicamente a la llamada a herramientas y al inglés.
+Bilge-9B-Talimat se construye como un fine-tuning completo del modelo Bilge-9B-base, de arquitectura tipo Qwen3 (transformer decoder-only). El autor indica que todos los parámetros del modelo se entrenaron. El proceso de ajuste consta de tres fases: un entrenamiento supervisado (SFT) con aproximadamente 1,16 mil millones de tokens; después DPO (preferencia), seguido de dos rondas de GRPO (optimización con recompensa verificable); y finalmente un DPO orientado específicamente a llamada a herramientas en inglés.
 
-Los datos de entrenamiento provienen de una mezcla amplia de datasets turcos e ingleses, entre ellos Turkce-Atlas-Instruct, Marul-SFT-TR, turkish-chat-sft-v4, Turkish-SFT-Dataset-v1.0, Turkish-CoT-Instruct-Dataset, turkish-math-186k, turkish-general-reasoning-28k, tquad2, gsm8k-tr, GSM8K, MetaMathQA, tulu-3-sft-mixture, smoltalk2, opc-sft-stage2, self-oss-instruct-sc2-exec-filter-50k, turkish-instruct-50k, GSM8K-TR-Math-SFT y varios conjuntos de tool calling en turco (turkish-tool-calling, turkish-tool-calling-10k, turkish-hermes-function-calling). La composición exacta por porcentaje no está disponible.
+Los datos de entrenamiento combinan conjuntos turcos e internacionales, entre ellos Turks-Atlas-Instruct, Marul-SFT-TR, turkish-chat-sft-v4, Turkish-CoT-Instruct, turkish-math-186k, turkish-general-reasoning-28k, TQuad2, GSM8K y su variante turca, MetaMathQA, tulu-3-sft-mixture, smoltalk2, opc-sft-stage2 y varios conjuntos de function calling en turco (turkish-tool-calling, turkish-tool-calling-10k, turkish-hermes-function-calling). El chat use formato ChatML con plantilla incluida en el repositorio.
 
-La innovación técnica destacable es la gestión del modo de pensamiento: cuando se proporcionan herramientas (`tools`) en la petición, la plantilla desactiva el razonamiento para esa ronda (se ignora `/think`), porque en modo pensamiento el modelo tiende a responder "no tengo acceso" en lugar de invocar herramientas de datos en vivo. Sin herramientas, el modo think funciona con normalidad.
+La receta de entrenamiento incluye razonamiento con etiquetas think, y el autor advierte que el ajuste de la penalización por repetición es crítico: con `repetition_penalty` 1.0 frente a 1.1, las respuestas correctas en 16 problemas matemáticos simples pasaron de 15 a 0, y las respuestas en bucle con LaTeX corrupto sobre 13 integrales turcas pasaron del 3 % al 41 %.
 
 ## Capacidades
 
-- Generación de texto conversacional en turco e inglés, con formato de chat ChatML.
-- Razonamiento explícito mediante modo de pensamiento (etiquetas think), activable con `/think`, con bloque de pensamiento que se abre y cierra correctamente según las pruebas del autor.
-- Razonamiento matemático y resolución de problemas, entrenado con datasets específicos como GSM8K-TR y MetaMathQA.
-- Llamada a herramientas / function calling: invoca correctamente la herramienta adecuada cuando se le proporcionan definiciones `tools`, incluso en preguntas sobre datos en vivo.
-- Comportamiento de agente: mantiene la identidad del modelo en aplicaciones de agente con system prompt y evita inventar datos cuando no dispone de herramientas.
-- Reconocimiento de límites: responde "no lo sé" ante personas o libros desconocidos en lugar de alucinar (9/9 en las pruebas del autor).
-- Capacidades multilingües limitadas a turco e inglés.
-- No se documentan capacidades de visión, audio ni multimodalidad.
+- Generación de texto en turco e inglés con formato conversacional multi-turno (ChatML).
+- Razonamiento explícito mediante etiquetas think, con ventana efectiva de hasta 4.096 tokens nuevos.
+- Llamada a funciones y herramientas en estilo Hermes (`<tool_call>{json}</tool_call>`): las herramientas se pasan con el parámetro `tools=[...]`.
+- Razonamiento matemático (GSM8K-TR 78,1; entrenamiento con conjuntos de matemáticas turcas y cadena de razonamiento).
+- Generación de código: el entrenamiento incluye opc-sft-stage2 y self-oss-instruct-sc2-exec-filter-50k.
+- Seguimiento de instrucciones (IFEval 47,5) y conocimiento general en turco (TurkishMMLU 41,3).
+- Capacidades conversacionales para sohbet, con el modelo entrenado con conjuntos de chat turco.
 
 ## Casos de uso
 
-- Atención al cliente en turco: el modelo gestiona conversaciones multi-turno con una ventana de 8.192 tokens, manteniendo el contexto de la conversación y respondiendo en turco de forma consistente, lo que lo hace adecuado para soporte de primer nivel en mercados turcoparlantes.
-- Asistentes con acceso a datos en vivo mediante tool calling: al recibir definiciones de herramientas (por ejemplo, consultas a APIs de clima, inventario o bases de datos), invoca la herramienta correcta en lugar de responder con información obsoleta; las pruebas del autor muestran 24/24 en preguntas de datos en vivo.
-- Generación de código y asistencia técnica: entrenado con datasets de código (opc-sft-stage2, self-oss-instruct-sc2-exec-filter-50k), puede integrarse en entornos de desarrollo para autocompletar, explicar o depurar fragmentos, con la ventaja de responder en turco cuando se le pide.
-- Tutoring educativo en turco: su entrenamiento con preguntas de exámenes de acceso a la universidad turca (turkish-university-entrance-exam-questions) y matemáticas lo hace útil para explicar ejercicios y resolver problemas paso a paso, activando el modo think para razonamiento detallado.
-- Procesamiento de documentos y QA sobre texto turco: el dataset tquad2 (QA extractivo en turco) respalda tareas de respuesta a preguntas sobre documentos; con 8k de contexto puede procesar contratos, informes o artículos moderados.
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones GGUF Q4_K_M (6-12 GB de VRAM o CPU), puede ejecutarse en portátiles con GPU de consumo mediante Ollama o LM Studio para prototipado y uso personal sin conexión.
-- Agentes multi-paso en pipelines internos: combinando tool calling con el modo think desactivado durante llamadas a herramientas, puede orquestar flujos de consulta-acción en aplicaciones de automatización empresarial en turco.
+- Atención al cliente en turco: el modelo gestiona conversaciones multi-turno con una ventana de 8.192 tokens y un formato ChatML estable, lo que permite mantener contexto de varias resoluciones de incidencia sin herramientas externas.
+- Asistentes con herramientas (tool calling): al responder con JSON en etiquetas tool_call, se puede integrar en agentes que consulten APIs, bases de datos o servicios de reservas desde un backend en producción.
+- Resolución de problemas matemáticos para estudiantes turcos: con GSM8K-TR 78,1 y entrenamiento específico en integrales y razón cuantitativa, es adecuado para tutores que expliquen pasos, activando el modo think.
+- Generación y revisión de código en entornos con documentación en turco: el entrenamiento con código y con razonamiento permitido facilita explicaciones y correcciones de fragmentos en un IDE asistente.
+- Automatización de soporte interno: el modelo tiene un rendimiento razonable en IFEval (47,5), suficiente para tareas donde las instrucciones están estructuradas (plantillas, checklists, formato JSON) y no requieren matices lingüísticos finos.
+- Asistencia para preparación de exámenes de acceso a la universidad en Turquía: el entrenamiento incluye turkish-university-entrance-exam-questions, útil para generar preguntas de práctica y explicar soluciones.
+- Despliegue en portátil o Mac para prototipado: la variante MLX 5-bit consume 6,2 GB y funciona en Mac con 16 GB de memoria, y las GGUF convierten al modelo en ejecutable en CPU para pruebas sin GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (lm-eval en formato de chat, 0-shot, greedy, salvo indicación):
+El autor publica resultados de lm-eval en modo conversacional, con ajustes iguales para todos los modelos comparados.
 
-| Benchmark | v1.7 | v1.8 |
-|---|---|---|
-| GSM8K-TR | 78,6 | 78,1 |
-| IFEval (prompt, strict) | 47,7 | 47,5 |
-| ARC-TR | 73,5 | 73,4 |
-| TurkishMMLU | 39,7 | 41,3 |
-| HellaSwag-TR | 66,6 | 67,8 |
-| Belebele-TR | 75,2 | 76,0 |
-| PIQA-TR | 72,7 | 73,3 |
-| GSM8K 5-shot multi-turno | 63,2 | 63,5 |
+| Modelo | GSM8K-TR | IFEval | TurkishMMLU |
+|---|---|---|---|
+| Bilge-9B-Talimat | 78,1 | 47,5 | 41,3 |
+| Kıvılcım | inferior segun autor (sin cifra publicada en la ficha) | inferior | inferior |
+| KTS-Sohbet | inferior segun autor (sin cifra publicada en la ficha) | inferior | inferior |
+| Tigin | inferior segun autor (sin cifra publicada en la ficha) | inferior | inferior |
 
-En la cabecera de la model card se citan además GSM8K-TR 77,6, IFEval 48,9 y ARC-TR 71,6 como resultados de pruebas propias frente a otros modelos de instrucciones turcos (Kıvılcım, KTS-Sohbet y Tigin), sin especificar la configuración exacta de esas mediciones.
+Nota: la model card indica que Bilge-9B-Talimat supera a Kıvılcım, KTS-Sohbet y Tigin en matemáticas y seguimiento de instrucciones, pero solo se proporcionan cifras concretas para Bilge-9B-Talimat. No se muestran números de referencia de los demás modelos.
 
-Pruebas de comportamiento cualitativo (llama.cpp, Q4_K_M, ajustes recomendados), v1.8 frente a v1.7:
-
-| Control | v1.7 | v1.8 |
-|---|---|---|
-| Identidad correcta en app de agente con system prompt | 14/24 | 24/24 |
-| Responde "no lo sé" ante personas/libros desconocidos | 1/9 | 9/9 |
-| Bloque think se abre y cierra (60 chats × 3) | 66/201 | 199/199 (presence_penalty 0.5) |
-| Test de chat cotidiano con `/think` (153 controles) | 108 | 126-131 |
-| Pregunta en inglés + `/think` respondida en turco | 30/30 | 0/30 |
-| Invoca la herramienta correcta cuando se le da (datos en vivo, con `/think`) | no disponible | 24/24 |
-| Pregunta de datos en vivo sin herramientas: responde "no puedo comprobar" | no disponible | 24/24 |
+Además, el autor reporta un test interno (19-12-2026): en 13 preguntas de integrales turcas con `repetition_penalty=1.1`, el 41 % de las respuestas entraba en bucle con LaTeX corrupto; con 1.0, el 3 %. Con etiquetas think y 16 preguntas matemáticas simples, 0 correctas con 1.1 y 15 con 1.0.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en BF16 (repo principal): 20-24 GB de GPU, según la model card.
-- Cuantizaciones GGUF: 6-12 GB de VRAM o ejecución en CPU.
-- GPU recomendadas: no se especifican modelos concretos; por memoria, BF16 requiere GPUs de 24 GB o más (RTX 3090/4090, A10, L4, A100, H100). Con Q4_K_M cabe en GPUs de consumo de 8-12 GB (RTX 3060 12 GB, RTX 4070, etc.).
-- Opciones de despliegue: Transformers (>=5), vLLM (`vllm serve DenizDius/Bilge-9B-Talimat --dtype bfloat16 --max-model-len 8192`), SGLang, llama.cpp (b13209 o superior para los GGUF normales), Ollama y LM Studio (con los archivos `compat-*`), Jan, KoboldCpp.
-- Ajustes recomendados en LM Studio: Temperature 0.6, Repeat Penalty 1.0 (desactivado), top-p 0.9, top-k 40, min-p 0.05, máximo 4096 tokens, contexto 8k. Con Repeat Penalty 1.1 el modelo repite números, símbolos LaTeX y palabras.
-- Latencia y throughput estimados: no disponibles.
+- Inferencia en BF16: 20-24 GB de VRAM (según el autor, para Transformers, vLLM y SGLang).
+- GGUF cuantizado (`compat` o normal): 6-12 GB de VRAM o CPU, con llama.cpp versión b13209 o superior (para las GGUF normales), Ollama y LM Studio.
+- MLX 5-bit en Apple Silicon: 6,2 GB de memoria, cabe en Mac de 16 GB.
+- GPU recomendadas: no se explicitan modelos concretos como A100, H100 o RTX 4090 en la información disponible; por consumo en BF16 (20-24 GB), encaja en tarjetas de 24 GB como una RTX 3090/4090 o A10G, aunque ese mapeo es inferencia del dato de memoria y no una recomendación literal del autor.
+- Despliegue: Transformers (`transformers>=5`), vLLM (`vllm serve ... --dtype bfloat16 --max-model-len 8192`), llama.cpp, Ollama (`ollama run hf.co/DenizDius/Bilge-9B-Talimat-GGUF:Bilge-9B-Talimat-compat-Q4_K_M.gguf`) y LM Studio (hub `seafortune/bilge-9b-talimat`).
+- Latencia y throughput estimados: no disponible.
+- Parámetros de generación recomendados por el autor: `temperature=0.6`, `top_p=0.9`, `repetition_penalty=1.0`, máximo 2.048 tokens nuevos (4.096 con think), contexto 8.192 tokens; en llama.cpp, Ollama o vLLM para respuestas math largas con think, añadir `presence_penalty=0.5`. No recomienda DRY sampling.
 
 ## Comparativa con modelos similares
 
-La model card menciona tres modelos de instrucciones turcos con los que el autor compara: Kıvılcım, KTS-Sohbet y Tigin. No se proporcionan sus parámetros, contexto ni licencias en la información disponible.
+| Modelo | Parámetros | Contexto | Benchmarks clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Bilge-9B-Talimat | 9,03 B | 8.192 tokens (recomendado) | GSM8K-TR 78,1; IFEval 47,5; TurkishMMLU 41,3 | bilge-community-1.0 | Hugging Face safetensors, GGUF, MLX |
+| Kıvılcım | no disponible | no disponible | inferior en GSM8K-TR, IFEval y TurkishMMLU según el autor (sin cifras) | no disponible | no disponible |
+| KTS-Sohbet | no disponible | no disponible | inferior en GSM8K-TR, IFEval y TurkishMMLU según el autor (sin cifras) | no disponible | no disponible |
+| Tigin | no disponible | no disponible | inferior en GSM8K-TR, IFEval y TurkishMMLU según el autor (sin cifras) | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Bilge-9B-Talimat | 9,03B | 8k (recomendado) | bilge-community-1.0 | HF (safetensors + GGUF), Ollama, LM Studio |
-| Kıvılcım | no disponible | no disponible | no disponible | no disponible |
-| KTS-Sohbet | no disponible | no disponible | no disponible | no disponible |
-| Tigin | no disponible | no disponible | no disponible | no disponible |
-
-Según el autor, Bilge-9B-Talimat supera a Kıvılcım, KTS-Sohbet y Tigin en matemáticas y seguimiento de instrucciones en sus propias pruebas, pero no se detallan las cifras de los competidores.
+Nota: los tres comparadores son modelos en turco citados por el autor de la model card; no se han incluido especificaciones de esos modelos porque la información proporcionada no las detalla.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; al estar entrenado mayoritariamente con datos turcos e ingleses, el rendimiento en otros idiomas no está garantizado.
-- Riesgo de alucinación: el autor reporta mejoras en v1.8 (9/9 en respuestas "no lo sé" ante entidades desconocidas), pero persiste el riesgo general de alucinación en modelos de 9B, especialmente sin herramientas para datos en vivo.
-- Limitaciones de idioma: solo turco e inglés; el resto de idiomas no están soportados oficialmente.
-- Restricciones de licencia: licencia bilge-community-1.0 (`other`); no se detallan en la información disponible las condiciones exactas para uso comercial, por lo que debe revisarse el archivo LICENSE antes de producción.
-- Modo think y herramientas: cuando se pasan `tools`, el razonamiento se desactiva para esa ronda (se ignora `/think`); en modo pensamiento sin herramientas el modelo tiende a decir "no tengo acceso" ante preguntas de datos en vivo.
-- Configuración sensible: con Repeat Penalty 1.1 el modelo degrada gravemente (repeticiones, LaTeX roto, bloques think corruptos); usar 1.0.
-- Contexto: la ventana recomendada es de 8.192 tokens; el máximo nativo no está documentado.
-- Repositorio grande: el repo principal ocupa 54,2 GB en BF16; para entornos con poca memoria hay que usar el repo GGUF.
+- Sensibilidad a la penalización por repetición: el autor documenta que con `repetition_penalty=1.1` las respuestas matemáticas se degradan severamente (15/16 correctas con 1.0 frente a 0/16 con 1.1) y aparecen bucles con LaTeX corrupto (41 % frente a 3 %). En LM Studio, si se descarga el modelo manualmente desde Hugging Face, los ajustes por defecto de LM Studio (Repeat Penalty 1.1 y Temperature 0.8) deben corregirse a 1.0 y 0.6.
+- El sesgo de contexto: si una respuesta ya contaminada permanece en el historial, el modelo la imita; el autor recomienda abrir una conversación nueva tras un bucle o salida incoherente.
+- No se recomienda DRY sampling.
+- Idiomas: solo turco e inglés; no hay datos de rendimiento en español ni en otros idiomas.
+- Contexto: la ventana recomendada es de 8.192 tokens, inferior a modelos de 32 k o 128 k; las tareas de contexto largo están limitadas.
+- Riesgo de alucinación: no se reportan evaluaciones específicas de factibilidad (como TruthfulQA o HaluEval), por lo que no hay cifras de alucinación disponibles.
+- Licencia: bilge-community-1.0 (license: other); es una licencia comunitaria personalizada y no una licencia estándar permisiva, por lo que conviene revisar `LICENSE` antes de uso comercial o redistribución.
+- Benchmarks publicados de forma parcial: IFEval 47,5 y TurkishMMLU 41,3 son moderados; el rendimiento en tareas generales de conversación larga y agentes no tiene métricas publicadas.
+- La librería requiere `transformers>=5`; en versiones anteriores el soporte de arquitectura puede no funcionar correctamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DenizDius/Bilge-9B-Talimat
-- Repositorio GGUF: https://huggingface.co/DenizDius/Bilge-9B-Talimat-GGUF
+- Hugging Face (modelo principal): https://huggingface.co/DenizDius/Bilge-9B-Talimat
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Repositorio GitHub del proyecto: https://github.com/DenizDius/bilge-9b-talimat
-- Notebook de Colab: https://colab.research.google.com/github/DenizDius/bilge-9b-talimat/blob/main/notebooks/Bilge_9B_Talimat_Colab.ipynb
-- Página en LM Studio Hub: https://lmstudio.ai/seafortune/bilge-9b-talimat
-- Modelfile para Ollama: https://huggingface.co/DenizDius/Bilge-9B-Talimat-GGUF/blob/main/Modelfile
-- Banner del proyecto: https://raw.githubusercontent.com/Denizdius/bilge-9b-talimat/main/assets/banner.png
+- GGUF: https://huggingface.co/DenizDius/Bilge-9B-Talimat-GGUF
+- MLX 5-bit: https://huggingface.co/DenizDius/Bilge-9B-Talimat-MLX-5bit
+- Repositorio GitHub: https://github.com/Denizdius/bilge-9b-talimat
+- Cuaderno Colab: https://colab.research.google.com/github/Denizdius/bilge-9b-talimat/blob/main/notebooks/Bilge_9B_Talimat_Colab.ipynb
+- LM Studio Hub: https://lmstudio.ai/seafortune/bilge-9b-talimat
+- Banner: https://raw.githubusercontent.com/Denizdius/bilge-9b-talimat/main/assets/banner.png
+- Modelfile (Ollama): https://huggingface.co/DenizDius/Bilge-9B-Talimat-GGUF/blob/main/Modelfile

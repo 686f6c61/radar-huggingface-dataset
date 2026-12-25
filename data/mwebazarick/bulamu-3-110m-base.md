@@ -2,85 +2,91 @@
 
 ## Resumen
 
-BULaMU-3-110M-Base es un modelo de lenguaje de tipo Llama publicado por el usuario mwebazarick en Hugging Face bajo licencia Apache 2.0. Con 109.529.856 parámetros totales (aproximadamente 110 millones), se trata de un modelo de escala pequeña orientado a servir como base para tareas de generación de texto o como punto de partida para ajuste fino.
+BULaMU-3-110M-Base es un modelo de lenguaje de tipo transformer, de arquitectura Llama, entrenado desde cero por el desarrollador independiente mwebazarick. Se trata de la version base (no instruida) de la tercera generacion de la familia BULaMU, que se distribuye en dos tamanos: 42M y 110M de parametros. El modelo cuenta con 109.529.856 parametros y un repositorio de 0,4 GB en formato safetensors.
 
-La información disponible es mínima: la model card únicamente declara la licencia Apache 2.0, sin descripción de arquitectura interna, datos de entrenamiento, idiomas soportados ni resultados de evaluación. El repositorio ocupa 0,4 GB y los pesos se distribuyen en formato safetensors con arquitectura declarada como Llama.
+El objetivo principal del modelo es ofrecer capacidades de procesamiento de lenguaje natural para lenguas de Africa Oriental (suajili, luganda, luo, amharico, somali y kinyarruanda) junto con ingles. Segun la model card, el corpus de entrenamiento consta de 10.000 millones de tokens, de los cuales aproximadamente el 90 % corresponde a lenguas de Africa Oriental. Esta orientacion lo convierte en una propuesta poco habitual dentro del ecosistema open source, donde los modelos multilingues suelen priorizar lenguas europeas y asiaticas.
 
-Por su tamaño y licencia permisiva, el modelo es relevante para experimentación en entornos con recursos limitados, prototipado rápido y fine-tuning en GPU de consumo, aunque la ausencia de documentación técnica obliga a validar su comportamiento antes de cualquier uso en producción.
+Su relevancia actual radica en que demuestra que es posible entrenar modelos de lenguaje funcionales en un rango de 100M de parametros con scripts derivados de llama2.c, lo que reduce drasticamente los requisitos de computo y facilita el despliegue en entornos con recursos limitados. No obstante, la informacion publica disponible es muy escasa: no se detallan hiperparametros, composicion exacta del dataset, resultados de evaluacion ni el pipeline asociado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (según tag del Hub; detalles internos no disponibles) |
-| Parámetros totales | 109.529.856 (~110 M) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer tipo Llama (scripts modificados de llama2.c) |
+| Parametros totales | 109.529.856 (aproximadamente 110M) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles y 6 lenguas de Africa Oriental: suajili, luganda, luo, amharico, somali y kinyarruanda |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La única información arquitectónica disponible es la etiqueta "llama" del Hub, que indica que el modelo sigue la familia de arquitecturas transformer decoder-only de Llama. No se especifican número de capas, dimensión de hidden size, número de cabezas de atención, tipo de normalización ni mecanismo de atención (por ejemplo, si usa RoPE o GQA).
+El modelo sigue una arquitectura transformer de tipo Llama, segun la etiqueta `llama` del Hub y la propia model card, que indica que fue entrenado con scripts modificados del repositorio llama2.c de Andrej Karpathy. No se especifican el numero de capas, dimensiones de atencion, tipo de normalizacion, funcion de activacion ni el esquema de atencion (por ejemplo, si emplea RoPE o atencion agrupada por consultas).
 
-Tampoco hay datos sobre el proceso de entrenamiento: no se indica el número de tokens, la composición del dataset, si hubo fases de instrucción, RLHF o DPO, ni si se aplicaron técnicas de decodificación especulativa o atención lineal. El sufijo "Base" sugiere un modelo preentrenado sin ajuste instructivo, pero esto no está confirmado en la documentación.
+El entrenamiento se realizo desde cero sobre 10.000 millones de tokens. El corpus combina texto en ingles con texto en seis lenguas de Africa Oriental, y estas ultimas representan cerca del 90 % del total. No se detalla la proporcion exacta por idioma, la procedencia de los datos, el proceso de filtrado ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Tampoco hay informacion sobre el uso de decodificacion especulativa u otras optimizaciones de inferencia. La model card remite a un white paper en Zenodo para obtener detalles tecnicos adicionales.
 
 ## Capacidades
 
-- Generación de texto autoregresiva como capacidad básica derivada de la arquitectura Llama declarada.
-- No hay información sobre soporte de tool calling o function calling.
-- No hay información sobre capacidades de agentes o razonamiento multi-paso.
-- No hay información sobre capacidades multilingües ni idiomas concretos.
-- No hay información sobre modos especiales (thinking, visión, audio) ni etiquetas think.
-- Al tratarse presumiblemente de un modelo "Base", es probable que no tenga alineación instructiva, pero no está confirmado.
+- Generacion de texto autoregresiva en ingles y en seis lenguas de Africa Oriental.
+- Modelo base, sin ajuste por instrucciones: no esta optimizado para seguir ordenes ni para mantener un formato conversacional.
+- Capacidad multilingue centrada en suajili, luganda, luo, amharico, somali y kinyarruanda, con el ingles como lengua cooficial del corpus.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- No se documenta modo de pensamiento (etiquetas think), vision, audio ni otras modalidades.
+- No se documenta una ventana de contexto concreta.
 
 ## Casos de uso
 
-- Experimentación académica con modelos pequeños: sirve para estudiar dinámicas de entrenamiento, fine-tuning o cuantización en un modelo de ~110 M de parámetros con licencia permisiva.
-- Fine-tuning en GPU de consumo: su tamaño permite ajuste completo o LoRA en tarjetas con 8-16 GB de VRAM, útil para prototipos de clasificación o generación de texto específicos de dominio.
-- Punto de partida para modelos instructivos: al ser una base con licencia Apache 2.0, puede usarse como inicialización para SFT y DPO en proyectos propios.
-- Pruebas de pipelines de despliegue: útil para validar integraciones con llama.cpp, Ollama o vLLM antes de escalar a modelos mayores.
-- Generación de texto en entornos con recursos muy limitados: inferencia en CPU o GPU de gama baja para tareas de baja latencia y bajo coste.
-- Investigación sobre evaluación de modelos pequeños: permite comparar técnicas de evaluación y benchmarks en un modelo sin documentación previa, estableciendo líneas base propias.
+- Ajuste fino para tareas de clasificacion de texto en lenguas de Africa Oriental: al ser un modelo base de 110M de parametros, puede adaptarse con LoRA o ajuste completo en una unica GPU para tareas como analisis de sentimiento o deteccion de temas en suajili o luganda.
+- Generacion de texto en entornos con recursos limitados: su tamano permite ejecutarlo en CPU o en GPU de gama baja, lo que resulta adecuado para prototipos, aplicaciones educativas o despliegues en dispositivos con poca memoria.
+- Investigacion sobre modelos de lenguaje de bajo coste: sirve como punto de partida para estudiar el comportamiento de arquitecturas Llama a escala reducida y comparar curvas de aprendizaje con otros modelos de 100M de parametros.
+- Desarrollo de asistentes basicos en lenguas africanas: tras un ajuste por instrucciones, podria emplearse en tareas de autocompletado, resumen o reformulacion de textos en contextos donde no existen modelos especializados.
+- Traduccion asistida de bajo coste: aunque no se documenta un rendimiento especifico en traduccion, el entrenamiento multilingue lo hace candidato para experimentos de traduccion entre ingles y las lenguas del corpus.
+- Base para modelos especializados en dominios locales: su licencia Apache 2.0 y su reducido tamano facilitan el ajuste por parte de desarrolladores que necesiten modelos para dominios concretos (agricultura, sanidad o administracion publica) en lenguas de Africa Oriental.
+- Evaluacion comparativa de tecnicas de entrenamiento: los scripts derivados de llama2.c permiten reproducir y modificar el proceso de entrenamiento para investigar sobre tokenizacion, mezcla de datos o inicializacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,22 GB solo para pesos (109,5 M × 2 bytes), más overhead de activaciones y KV cache; en la práctica, menos de 1 GB.
-- VRAM estimada en cuantización de 8 bits: aproximadamente 0,11 GB para pesos; en 4 bits, aproximadamente 0,055 GB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; cabe holgadamente en RTX 3060, RTX 4090, A100 o H100, y también en GPUs integradas con suficiente memoria compartida.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer con al menos 2 GB de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM, TGI y transformers de Hugging Face, siempre que la arquitectura Llama declarada sea compatible con la implementación concreta.
-- Latencia y throughput estimados: no disponibles; al tratarse de un modelo de ~110 M, se espera inferencia muy rápida en GPU y viable en CPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,44 GB solo para pesos, mas el overhead de activaciones y el contexto.
+- VRAM estimada en fp16 o bf16: aproximadamente 0,22 GB para pesos.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,11 GB para pesos.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 0,06 GB para pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060 o superiores) es mas que suficiente; tambien puede ejecutarse en CPU.
+- Cabe holgadamente en GPU consumer, incluso en equipos con 4 GB de VRAM o en portatiles sin GPU dedicada.
+- Opciones de despliegue: al estar en formato safetensors y seguir arquitectura Llama, es compatible con frameworks como Hugging Face Transformers, llama.cpp (previa conversion a GGUF) y Ollama (previa conversion), aunque no se documenta oficialmente ningun pipeline de despliegue.
+- Latencia y throughput estimados: no disponibles; por el tamano del modelo, se espera una generacion de decenas de tokens por segundo en GPU consumer y de pocos tokens por segundo en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BULaMU-3-110M-Base | ~110 M | no disponible | Apache 2.0 | Hugging Face |
-| Llama 3.2 1B | ~1,2 B | 128 K (según documentación oficial de Meta) | Llama 3.2 Community License | Hugging Face |
-| SmolLM2-135M | ~135 M | 8 K (según documentación oficial de Hugging Face) | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | ~0,5 B | 32 K (según documentación oficial de Alibaba) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BULaMU-3-110M-Base | 109,5M | no disponible | Ingles y 6 lenguas de Africa Oriental | Apache 2.0 | Hugging Face |
+| TinyLlama-1.1B | 1.100M | 2.048 tokens | Ingles principalmente | Apache 2.0 | Hugging Face |
+| SmolLM-135M | 135M | 2.048 tokens | Ingles | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B | 500M | 32.768 tokens | Multilingue (mas de 29 idiomas) | Apache 2.0 | Hugging Face |
 
-Los datos de los modelos comparables provienen de sus respectivas documentaciones públicas y no de la información proporcionada en esta búsqueda; se incluyen como referencia de categoría. No hay benchmarks de BULaMU-3-110M-Base que permitan comparar rendimiento.
+La comparativa se basa en modelos de tamano reducido ampliamente conocidos. BULaMU-3-110M-Base destaca por su especializacion en lenguas de Africa Oriental, pero carece de documentacion publica sobre contexto, benchmarks y proceso de ajuste, a diferencia de los modelos de referencia citados.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no hay información sobre datos de entrenamiento, sesgos, idiomas ni evaluación, lo que impide valorar su calidad de forma objetiva.
-- Riesgo de alucinación desconocido: al no haber benchmarks ni documentación, no se puede estimar su fiabilidad.
-- Idiomas soportados no disponibles: no se puede asumir un buen rendimiento en castellano ni en otros idiomas.
-- Longitud de contexto no disponible: no se debe asumir una ventana concreta sin verificarla experimentalmente.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene revisar que los datos de entrenamiento (desconocidos) no introduzcan restricciones adicionales.
-- Modelo "Base" presumiblemente sin alineación: es probable que no siga instrucciones ni tenga filtros de seguridad; no es adecuado para uso directo con usuarios finales sin ajuste previo.
-- Repositorio con muy pocas descargas (17) y sin likes: no hay evidencia de uso comunitario ni de validación externa.
-- Fecha de creación en metadatos (2026-12-21): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
+- Modelo base sin ajuste por instrucciones: no responde de forma fiable a ordenes directas ni mantiene conversaciones estructuradas.
+- Sesgos conocidos: no se documentan, pero el corpus esta dominado por lenguas de Africa Oriental (cerca del 90 %), lo que puede sesgar las respuestas hacia ese contexto linguistico y cultural.
+- Riesgo de alucinacion: como cualquier modelo de 110M de parametros entrenado con 10.000 millones de tokens, la probabilidad de generar contenido incorrecto o incoherente es alta, especialmente en tareas de conocimiento factual.
+- Limitaciones de contexto e idioma: no se especifica la longitud de contexto; el soporte de ingles puede ser inferior al de las lenguas africanas por la distribucion del corpus.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se conserve el aviso de licencia y la atribucion.
+- Caveats para produccion: la ausencia de benchmarks, de documentacion sobre tokenizador y de hiperparametros dificulta evaluar su idoneidad en entornos productivos; se recomienda validar el modelo en la tarea concreta antes de desplegarlo.
+- El repositorio tiene muy pocas descargas (39) y ningun like, lo que sugiere una adopcion muy limitada y poca validacion por parte de la comunidad.
+- No se documenta el pipeline de la tarea en el Hub, lo que puede complicar la carga automatica con Transformers.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mwebazarick/BULaMU-3-110M-Base
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/mwebazarick/BULaMU-3-110M-Base
+- White paper en Zenodo: https://zenodo.org/records/17271688
+- Repositorio llama2.c de Andrej Karpathy: https://github.com/karpathy/llama2.c
+- Cuenta de X del autor: https://x.com/MwebazaRick

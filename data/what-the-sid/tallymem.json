@@ -5,7 +5,7 @@
   "author": "what-the-sid",
   "url": "https://huggingface.co/what-the-sid/tallymem",
   "created_at": "2026-12-24T12:23:28.000Z",
-  "updated_at": "2026-12-24T12:25:52.000Z",
+  "updated_at": "2026-12-24T12:56:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",

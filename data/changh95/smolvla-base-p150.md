@@ -1,116 +1,116 @@
 # changh95/smolvla-base-p150
 
 ## Resumen
+SmolVLA es un modelo de vision-language-action (VLA) para robotica encubierta, desarrollado originalmente por LeRobot (Hugging Face) y publicado en arXiv:2506.01844. `smolvla-base-p150` es un port optimizado de SmolVLA para aceleradores Tenstorrent Blackhole (P150 y QuietBox 2 P300C), implementado como un megakernel persistente con tres etapas ejecutadas integramente en dispositivo mediante `ttnn.generic_op` y trazas Metal.
 
-`changh95/smolvla-base-p150` es un paquete de inferencia (megakernel persistente modular) para el modelo de vision-lenguaje-accion (VLA) SmolVLA de LeRobot, implementado sobre el acelerador Tenstorrent Blackhole (chips `p150` y QuietBox 2 `p300c`). No contiene pesos propios: el repositorio empaqueta programas de dispositivo `ttnn.generic_op` reproducidos desde trazas de Metal y descarga los pesos de `lerobot/smolvla_base` en tiempo de ejecucion.
+El paquete no contiene pesos: descarga `lerobot/smolvla_base` o `lerobot/smolvla_libero` desde Hugging Face Hub en tiempo de ejecucion. El objetivo es servir inferencia de bajo bucle cerrado para politicas roboticas con latencia mediana de 11,75 ms por paso en una sola chip Blackhole, lo que permite control en tiempo real (objetivo habitual de 10-20 Hz) sin recompilar el binario entre peticiones.
 
-El paquete divide el pipeline en tres etapas persistentes: vision (SigLIP-768 de 12 capas con pixel-shuffle 4x4 y conector lineal 12288→960), prefijo (SmolVLM2 Llama de 16 capas con H=960, H_Q=15, H_KV=5, HD=64, SwiGLU y RoPE 10000) y experto de accion (16 capas alternando self-attention causal y cross-attention, H=720→736, con proyeccion de estado y pasos Euler en runtime). La relevancia actual es que demuestra inferencia VLA de baja latencia (16-30 ms por paso de politica) fuera de GPUs NVIDIA, sobre hardware Tenstorrent, con evaluacion cerrada en LIBERO-Spatial.
-
-El modelo base SmolVLA es un VLA compacto de flow-matching orientado a robotica manipulativa, publicado en arXiv:2506.01844 y pensado para despliegue en robots de bajo coste. Esta ficha describe el paquete de despliegue Blackhole y el modelo SmolVLA subyacente.
+Es relevante porque demuestra que un VLA completo (vision SigLIP-768 de 12 capas, backbone SmolVLM2 Llama de 16 capas y Action Expert de 16 capas con flow matching) puede ejecutarse de forma persistente en hardware no GPU con decodificacion de multiples pasos Euler mediante un pequeno buffer de control en DRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA (vision-lenguaje-accion) con backbone SigLIP-768 + SmolVLM2 Llama + Action Expert; inferencia sobre megakernel Tenstorrent Blackhole (`ttnn.generic_op`) |
+| Arquitectura | VLA modular en tres etapas: vision SigLIP-768 (12 capas, 512x512, 2x1024 patches), backbone SmolVLM2 Llama (16 capas, H=960, H_Q=15, H_KV=5, HD=64) y Action Expert (16 capas, H=720 a 736) con flow matching; megakernel persistente en Tenstorrent Blackhole |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (buckets de prompt: 32, 64, 128 tokens) |
-| Tipos de cuantizacion | bfp8 (arenas bank-striped), HiFi2/HiFi3 (fidelidad de matmul y atencion) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | `bfloat8_b`, `bfp8` (8 bancos); residual L1 en fp32 para el Action Expert |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | no disponible (pesos descargados en runtime desde `lerobot/smolvla_base`; no se empaquetan en el repo) |
+| Formato de pesos | no disponible en este repo (los pesos se descargan de `lerobot/smolvla_base` / `lerobot/smolvla_libero` en tiempo de ejecucion; el repo tiene 0.0 GB) |
 
 ## Arquitectura y entrenamiento
+La inferencia se organiza en tres etapas persistentes sobre un grid escalable de 11 x 10 nucleos Tensix (configurable a 12 x 10 para Ethernet) en una unica chip Blackhole:
 
-El paquete implementa tres etapas persistentes en un megakernel Blackhole. La etapa `SMOL_VISION` ejecuta SigLIP-768 de 12 capas sobre 512x512 (1024 patches), con FlashAttention multicast 1D por fila/columna y GELU-tanh de Horner, seguida de un pixel-shuffle 4x4 a nivel de tile (64 tokens por camara) y un conector lineal 12288→960. La etapa `SMOL_PREFIX` realiza la proyeccion de embeddings de lenguaje (escalado sqrt(960)), la proyeccion de estado y 16 capas de SmolVLM2 Llama (H=960, H_Q=15, H_KV=5, HD=64, SwiGLU, RoPE con base 10 000), con preproyeccion K/V de cross-attention en capas impares hacia 16 caches K/V. La etapa `SMOL_EXPERT` fusiona `action_in_proj` y `action_time_mlp` y ejecuta 16 capas alternas de self-attention causal (pares) y cross-attention (impares) del Action Expert (H=720→736), con residual permanente en L1 fusionado de 5 operaciones por capa, multicast de paquete unico por hub-gather y `N` pasos Euler en runtime (1..16).
+- **SMOL_VISION**: SigLIP-768 de 12 capas procesando dos camaras en batch (512x512, 2x1024 patches), con `bfloat8_b` en 8 bancos y FlashAttention bloqueada en filas (`ROW_MOP`), GELU por Horner reubicado, pixel-shuffle `4x4` sobre `trid` y un conector lineal `bfp8` en 44 nucleos (12288 a 960). Coste: 5,49 ms.
+- **SMOL_PREFIX**: embedding de lenguaje en dispositivo (escalado `sqrt(960)`), proyeccion de estado, Llama de 16 capas de SmolVLM2 con multicast KV 1D por filas, SiLU por Horner y preproyeccion K/V de cross-attention del Expert en capas impares. Coste: 1,81 ms.
+- **SMOL_EXPERT**: Action Expert de 16 capas (H=720 a 736) en profundidad 4 con bancos `trid` y sin barreras globales, residual L1 fp32 permanente, cache KV `bfp8` residente en L1 y `K_QKV` paralelo en dos vias. Coste: 4,18 ms con N=10 y 307,8 GB/s de ancho de banda efectivo.
 
-Los parametros compilados en la traza incluyen `worker_grid` (11x10 tensix o 12x10 eth), `num_cameras` (1..3, por defecto 2), `prompt_bucket` ({32, 64, 128}), `action_row_bucket` ({32, 64}), `mm_fidelity` y `att_fidelity` (HiFi2/HiFi3). Los parametros de runtime son `num_steps` (1..16, por defecto 10), `dt` (por defecto -0.1), `prompt_bucket`, imagenes RGB, prompt, estado (float[<=32]) y `seed`. El modelo base SmolVLA se entrena con flow-matching (segun el tag `flow-matching` y el articulo arXiv:2506.01844); la model card no detalla el dataset de entrenamiento, el numero de tokens ni si hubo RLHF/DPO.
+El bucle de integracion de flujo (Euler) se controla desde un `ctrl_buf` de 64 B en DRAM que permite variar `num_steps` entre 1 y 16 y `dt` sin recapturar la traza. Los parametros de compilacion (grid, numero de camaras 1-3, buckets de prompt 32/64/128, bucket de filas de accion 32/64 y fidelidad de matriz/atencion HiFi2/HiFi3) se fijan en la traza. No se informa del numero de tokens de entrenamiento ni del proceso de ajuste (RLHF, DPO u otros) en la informacion disponible; el modelo hereda el entrenamiento de `lerobot/smolvla_base` y, para la demo, de `lerobot/smolvla_libero`.
 
 ## Capacidades
-
-- Generacion de acciones roboticas a partir de observaciones visuales (hasta 3 camaras RGB), instruccion en lenguaje natural y vector de estado.
-- Politica de control de bucle cerrado para manipulacion (evaluada en LIBERO-Spatial).
-- Procesamiento de vision con SigLIP-768 y pixel-shuffle a nivel de tile.
-- Razonamiento de prefijo mediante SmolVLM2 Llama de 16 capas.
-- Control de pasos de integracion Euler en runtime (`num_steps` 1..16, `dt` configurable) para equilibrar latencia y calidad.
-- Multiples presets de prompt bucket (32, 64, 128 tokens) seleccionables por peticion sin recompilar.
-- Soporte de bucle cerrado con latencia de politica mediana de ~28,7 ms en 1 chip Blackhole.
-- No se documentan capacidades de tool calling, agentes, vision general, audio ni thinking mode; el modelo es especifico de robotica.
+- Prediccion de acciones roboticas a partir de imagenes RGB, instruccion en lenguaje natural y estado del robot (hasta 32 dimensiones) mediante flow matching.
+- Entrada multimodal de hasta tres camaras configuradas en compilacion (por defecto dos).
+- Generacion de trayectorias de accion en un bucle cerrado con control de latencia por paso.
+- Integracion de flujo configurable en ejecucion: `num_steps` de 1 a 16 y `dt` ajustable sin recompilar.
+- Servidor HTTP basado en FastAPI con endpoints `/health`, `/info` y `/predict`.
+- Modo de fidelidad numerica conmutable entre HiFi2 y HiFi3 para multiplicacion matricial y atencion.
+- No soporta tool calling, agentes multi-paso, vision general fuera del flujo VLA ni audio segun la informacion disponible.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
-
-- Manipulacion robotica en bucle cerrado: el modelo recibe imagenes RGB (hasta 3 camaras), una instruccion y el estado del robot, y devuelve acciones; su latencia de ~28,7 ms por paso permite control reactivo en tareas de pick-and-place, como demuestra la evaluacion en LIBERO-Spatial (17/20, 85,0%).
-- Despliegue en hardware Tenstorrent: el megakernel persistente sobre Blackhole `p150`/`p300c` evita depender de GPUs NVIDIA y ofrece latencias estables (p10-p90 de ~16,06-16,17 ms en el preset `c2_l32_s64_n1`), adecuado para robots con restricciones termicas y de consumo.
-- Investigacion en VLA sobre aceleradores alternativos: el paquete permite reproducir el pipeline SmolVLA en `tt-metal`/`ttnn` y comparar fidelidades HiFi2/HiFi3 y pasos Euler sin recompilar la traza.
-- Servicio HTTP de inferencia robotica: el servidor FastAPI (`code/server/app.py`) expone `/health`, `/info` y `/predict`, integrable en un stack de control de robot que consuma predicciones por red local.
-- Evaluacion de políticas en simulacion MuJoCo: con `MUJOCO_GL=egl` y `libero_spatial`, el paquete sirve para validar políticas antes de transferirlas a hardware real.
-- Prototipado de tareas con distinto numero de camaras: `num_cameras` configurable (1..3) permite adaptar el mismo binario a estaciones con una, dos o tres camaras.
-- Ajuste de compromiso latencia/calidad: los presets con `num_steps` 1, 5 y 10 (16,11 ms, 21,68 ms y 28,63 ms medianos en `c2_l32_s64`) permiten elegir el punto de operacion segun la frecuencia de control del robot.
+- Manipulacion robotica en simulacion con LIBERO-Spatial: la demo incluida ejecuta politicas de `lerobot/smolvla_libero` en MuJoCo con 18/20 episodios correctos (90,0%) y latencia mediana de 11,75 ms por llamada cerrada, adecuada para evaluacion reproducible.
+- Control de brazo robotico en tiempo real: con latencias de 7,8-12,2 ms por paso segun preset, el bucle cerrado a 50-100 Hz es viable en una unica chip Blackhole.
+- Clasificacion y agarre basado en vision estereo: la etapa SMOL_VISION procesa dos camaras en un solo pase, lo que permite politicas que reaccionen a la posicion de ambos objetos.
+- Tareas guiadas por instruccion en lenguaje natural: el prompt se tokeniza y proyecta en dispositivo, habilitando robos de pick-and-place descritos verbalmente.
+- Implantacion en servidores Tenstorrent de bajo consumo: el megakernel puede desplegarse en QuietBox 2 (P300C) con la misma traza compilada para P150 y un grid escalable de 11 x 10 o 12 x 10 nucleos.
+- Prototipado rapido de variantes de flow matching: cambiar `num_steps` (1-16) y `dt` sin recapturar la traza permite evaluar el compromiso calidad-latencia en produccion.
+- Benchmark de hardware para VLA: permite medir coste por etapa (vision, prefijo y expert) y ancho de banda efectivo (307,8 GB/s) para comparar con implementaciones en GPU.
 
 ## Benchmarks y rendimiento
-
-Evaluacion de bucle cerrado en LIBERO-Spatial (MuJoCo, 1 chip Blackhole, rejilla 11x10, pesos `lerobot/smolvla_libero`):
+En la informacion disponible solo consta una evaluacion de bucle cerrado en LIBERO-Spatial con `lerobot/smolvla_libero`:
 
 | Metrica | Valor |
 |---|---|
-| Tasa de exito | 17/20 (85,0%), IC Wilson 95% [64,0%, 94,8%] |
-| Latencia mediana de politica | 28,70 ms (p10 28,64 ms, p90 28,76 ms) |
-| Llamadas en bucle cerrado | 245 |
+| Tasa de exito LIBERO-Spatial | 18/20 (90,0%), IC 95% Wilson [69,9%, 97,2%] |
+| Llamadas evaluadas | 239 |
+| Latencia mediana de politica | 11,75 ms (p10 11,64 ms, p90 11,81 ms) |
+| Latencia E2E mediana | 15,09 ms (p10 14,36 ms, p90 16,29 ms) |
+| Hardware | 1 chip Blackhole, grid 11 x 10 |
 
-Latencia por preset (1 chip Blackhole, rejilla 11x10):
+Latencia por preset (mediana, p10, p90):
 
 | Preset | Mediana | p10 | p90 |
-|---|---:|---:|---:|
-| `c2_l32_s64_n1` | 16,11 ms | 16,06 ms | 16,17 ms |
-| `c2_l64_s64_n1` | 16,28 ms | 16,23 ms | 16,31 ms |
-| `c2_l128_s64_n1` | 16,67 ms | 16,64 ms | 16,71 ms |
-| `c2_l32_s64_n5` | 21,68 ms | 21,63 ms | 21,73 ms |
-| `c2_l64_s64_n5` | 21,97 ms | 21,93 ms | 22,01 ms |
-| `c2_l128_s64_n5` | 22,71 ms | 22,66 ms | 22,78 ms |
-| `c2_l32_s64_n10` | 28,63 ms | 28,59 ms | 28,67 ms |
-| `c2_l64_s64_n10` | 29,06 ms | 29,01 ms | 29,09 ms |
-| `c2_l128_s64_n10` | 30,27 ms | 30,22 ms | 30,32 ms |
+|---|---|---|---|
+| `c2_l32_s64_n1` | 7,80 ms | 7,72 ms | 8,30 ms |
+| `c2_l64_s64_n1` | 7,88 ms | 7,84 ms | 8,20 ms |
+| `c2_l128_s64_n1` | 8,11 ms | 8,07 ms | 8,18 ms |
+| `c2_l32_s64_n5` | 9,45 ms | 9,39 ms | 10,41 ms |
+| `c2_l64_s64_n5` | 9,54 ms | 9,51 ms | 9,63 ms |
+| `c2_l128_s64_n5` | 9,96 ms | 9,90 ms | 11,10 ms |
+| `c2_l32_s64_n10` | 11,54 ms | 11,50 ms | 11,60 ms |
+| `c2_l64_s64_n10` | 11,62 ms | 11,56 ms | 11,89 ms |
+| `c2_l128_s64_n10` | 12,19 ms | 12,09 ms | 12,65 ms |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado MMLU, HumanEval, GSM8K ni otras metricas de lenguaje; el modelo es de accion y vision.
 
 ## Requisitos de hardware
-
-- Acelerador Tenstorrent Blackhole: chip `p150` o QuietBox 2 `p300c`; la evaluacion se realiza en 1 chip con rejilla escalable 11x10 (o 12x10 para eth).
-- VRAM: no aplica; el despliegue usa memoria del dispositivo Blackhole, no GPU. No se especifica el consumo de memoria del dispositivo.
-- GPU recomendadas: no aplica; el paquete esta compilado para `ttnn`/`tt-metal`, no para CUDA.
-- Cabe en GPU consumer: no, el binario es especifico de Blackhole.
-- Opciones de despliegue: servidor FastAPI incluido (`code/server/app.py`, puertos `/health`, `/info`, `/predict`) sobre `tt-lerobot`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana de 16,11-30,27 ms por paso segun preset (`c2_l32_s64_n1` a `c2_l128_s64_n10`); no se reporta throughput agregado.
+- **Acelerador requerido**: Tenstorrent Blackhole P150 o QuietBox 2 P300C (una chip sirve para la inferencia indicada). No se ha validado en GPU en la informacion disponible.
+- **VRAM**: no aplica; el megakernel usa memoria en chip del Tensix, con caches KV residentes en L1 y un pequeno buffer de control en DRAM.
+- **GPU consumer**: no compatible; el codigo usa `ttnn.generic_op`, `tt-metal` y trazas Metal.
+- **Despliegue**: servidor FastAPI incluido en `changh95/tt-lerobot`; arranque con `source scripts/tt_env.sh 1chip 0` y `python code/server/app.py --weights lerobot/smolvla_libero --port 20000`.
+- **Latencia**: 7,80 ms (N=1, prompt 32) a 12,19 ms (N=10, prompt 128) medianas por paso en el grid 11 x 10.
+- **Ancho de banda**: 307,8 GB/s medidos en el Action Expert con N=10.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la informacion proporcionada para contrastar este paquete con alternativas VLA (por ejemplo, pi0, OpenVLA u otros SmolVLA sobre GPU). Los unicos datos disponibles son la tasa de exito en LIBERO-Spatial (85,0%) y las latencias por preset en Blackhole, sin cifras equivalentes de los modelos alternativos.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Hardware | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `changh95/smolvla-base-p150` | no disponible | buckets 32/64/128 tokens | LIBERO-Spatial 85,0%; 16-30 ms/paso en Blackhole | apache-2.0 | paquete Blackhole; pesos en `lerobot/smolvla_base` |
-| Alternativas VLA | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `smolvla-base-p150` (este) | Tenstorrent Blackhole | VLA robotica | no disponible | apache-2.0 | HF + repo `tt-lerobot` |
+| `lerobot/smolvla_base` | GPU (PyTorch) | VLA robotica | no disponible | apache-2.0 | Hugging Face |
+| `lerobot/smolvla_libero` | GPU (PyTorch) | VLA LIBERO-Spatial | no disponible | apache-2.0 | Hugging Face |
+
+No se dispone en la informacion de comparativas con otros VLA (por ejemplo OpenVLA o pi0) ni de sus metricas bajo este mismo protocolo.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene pesos: depende de la descarga en runtime desde `lerobot/smolvla_base` o `lerobot/smolvla_libero`; sin acceso a Hugging Face Hub no hay inferencia.
-- El paquete esta compilado para Tenstorrent Blackhole (`ttnn.generic_op`); no funciona en GPU NVIDIA ni en CPU.
-- Los parametros compilados (`worker_grid`, `num_cameras`, `prompt_bucket`, `action_row_bucket`, fidelidades) requieren recompilar la traza si se cambian; solo los parametros de runtime son ajustables sin recompilar.
-- La evaluacion de rendimiento se limita a LIBERO-Spatial en simulacion MuJoCo; no hay datos de transferencia a robot real ni de otras tareas.
-- La model card no documenta sesgos, riesgos de alucinacion, idiomas soportados ni composicion del dataset de entrenamiento del modelo base.
-- La licencia apache-2.0 aplica al paquete; deben verificarse las condiciones de los pesos base (`lerobot/smolvla_base`) y del modelo de evaluacion (`lerobot/smolvla_libero`) antes de uso comercial.
-- El digest del kernel (`9676a983657a2a23`) fija la version del binario; cambios en `tt-metal`/`ttnn` pueden romper la compatibilidad.
-- La latencia reportada corresponde a 1 chip Blackhole con rejilla 11x10; no se garantiza en configuraciones distintas (por ejemplo, 12x10 eth).
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo es exclusivamente de robotica.
+- El repositorio no contiene pesos; requiere acceso a `lerobot/smolvla_base` o `lerobot/smolvla_libero` en tiempo de ejecucion, lo que anade dependencia de red y de version del modelo base.
+- El megakernel esta compilado para parametros fijos: grid 11 x 10 (o 12 x 10), numero de camaras 1-3, buckets de prompt 32/64/128 y bucket de filas 32/64; cambiar alguno exige recompilar.
+- Cambiar `num_steps` (1-16) y `dt` se hace en ejecucion, pero afecta calidad y latencia; los valores fuera de rango requieren recompilar la traza.
+- Solo se ha validado en Tenstorrent Blackhole (P150 y P300C); no hay resultados publicados en GPU ni en CPU.
+- La tasa de exito de la demo (90,0%) se ha medido en LIBERO-Spatial con 20 episodios (IC 95% amplio [69,9%, 97,2%]); no es evidencia de robustez general.
+- Los idiomas soportados no estan documentados; el manejo de instrucciones en castellano no ha sido validado.
+- Riesgo de alucinacion y sesgos del modelo base: no hay analisis publicado en la informacion disponible.
+- La licencia apache-2.0 permite uso comercial, pero el codigo propietario de Tenstorrent (`tt-metal`, `ttnn`) tiene sus propias condiciones de uso que deben revisarse.
+- Requiere un entorno `tt-lerobot` y drivers de Tenstorrent instalados; no hay imagen Docker ni wheel publica indicada.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/changh95/smolvla-base-p150
+- Modelo en Hugging Face: https://huggingface.co/changh95/smolvla-base-p150
+- Repo de port: https://github.com/changh95/tt-lerobot
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Pesos de evaluacion LIBERO: https://huggingface.co/lerobot/smolvla_libero
-- Articulo (arXiv:2506.01844): https://arxiv.org/abs/2506.01844
-- Port `tt-lerobot`: https://github.com/changh95/tt-lerobot
+- Modelo para demo LIBERO: https://huggingface.co/lerobot/smolvla_libero
+- Paper: https://arxiv.org/abs/2506.01844
 - Demo LIBERO-Spatial: https://huggingface.co/changh95/smolvla-base-p150/resolve/main/demo/smolvla_libero_spatial.mp4
-- Manifiesto de demo: `demo/manifest.json` y `demo/README.md` (en el repositorio)
-- Documentacion de servicio: `SERVING.md` y `PERF_PRESETS.md` (en el repositorio)
+- Poster de la demo: https://huggingface.co/changh95/smolvla-base-p150/resolve/main/demo/smolvla_libero_spatial_poster.png
+- Manifiesto de metricas: `demo/manifest.json` (en el repo de Hugging Face)
+- Documentacion de servicio: `SERVING.md` y `PERF_PRESETS.md` (en el repo de Hugging Face)

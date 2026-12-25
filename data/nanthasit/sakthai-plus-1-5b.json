@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1267,
+  "downloads_30d": 1355,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",
@@ -89,19 +89,19 @@
       "task": "Tool-Calling Accuracy",
       "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
       "metric": "Selection Accuracy",
-      "value": 84.8
+      "value": 90.4
     },
     {
       "task": "Tool-Calling Accuracy",
       "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
       "metric": "Arguments Accuracy",
-      "value": 33.7
+      "value": 50
     },
     {
       "task": "Tool-Calling Accuracy",
       "dataset": "llama.cpp tool-calling (3-trial, q4_k_m)",
       "metric": "Strict Accuracy",
-      "value": 33.7
+      "value": 50
     },
     {
       "task": "Commonsense Reasoning",

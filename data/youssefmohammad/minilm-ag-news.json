@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "youssefmohammad/minilm-ag-news",
+  "slug": "youssefmohammad-minilm-ag-news",
+  "author": "youssefmohammad",
+  "url": "https://huggingface.co/youssefmohammad/minilm-ag-news",
+  "created_at": "2026-12-25T06:32:21.000Z",
+  "updated_at": "2026-12-25T14:06:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "news",
+    "topic-classification",
+    "en",
+    "dataset:fancyzhx/ag_news",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:quantized:sentence-transformers/all-MiniLM-L6-v2",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 22714756,
+  "parameters_human": "22.7M",
+  "storage_bytes": 113882332,
+  "storage_human": "114 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "News topic classification",
+      "dataset": "AG News",
+      "metric": null,
+      "value": 0.9225
+    },
+    {
+      "task": "News topic classification",
+      "dataset": "AG News",
+      "metric": "Macro-F1",
+      "value": 0.922
+    }
+  ],
+  "sources": []
+}

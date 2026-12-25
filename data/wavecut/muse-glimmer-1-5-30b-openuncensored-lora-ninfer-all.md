@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-OpenUncensored-LoRA-NInfer-all es un adaptador LoRA en formato GGUF de 7,79 MB publicado por WaveCut. No es un modelo completo, sino un parche de "abliteration" (edicion de direcciones internas) que permite activar o desactivar el comportamiento sin censura de Muse Glimmer 1.5 30B por peticion, sin recargar el modelo base.
+Muse-Glimmer-1.5-30B-OpenUncensored-LoRA-NInfer-all es un adaptador LoRA de 7,79 MB publicado por WaveCut que permite activar o desactivar la edicion "OpenUncensored" sobre el modelo base Muse-Glimmer-1.5-30B-NVFP4-NInfer-all por peticion, sin recargar los pesos del modelo en memoria. El adaptador se distribuye como un unico fichero GGUF que contiene unicamente la proyeccion LoRA, no los pesos completos del modelo.
 
-El adaptador se apoya en el motor de inferencia NInfer-all, que proyecta las salidas de las capas de atencion y MLP del modelo activo sobre 104 direcciones FP32 almacenadas en el GGUF. Es reutilizable entre fine-tunes compatibles de Muse Glimmer 1.5 30B (mismas dimensiones de capa y proyeccion, sin ablacion embebida), lo que evita reconvertir el adaptador para cada cuantizacion o fine-tune.
+Su relevancia practica reside en el mecanismo de aplicacion: NInfer-all proyecta en tiempo de ejecucion la salida de los pesos ajustados sobre las direcciones almacenadas en el adaptador, de modo que el mismo fichero sirve para cualquier fine-tune de Muse Glimmer 1.5 30B que NInfer-all cargue con las mismas dimensiones de capa y proyeccion y sin ablacion embebida. Esto evita reconvertir el adaptador por cada fine-tune o cuantizacion y permite alternar entre comportamiento con edicion y sin edicion mediante el campo `lora` del cuerpo de la peticion.
 
-Su relevancia practica es la modularidad: el mismo fichero sirve para el modelo base NVFP4 o INT4, y el efecto se controla por peticion via el campo `lora` del cuerpo JSON, con escalas de 0 a 1, lo que permite comparar comportamiento censurado y sin censura en la misma instancia de servidor.
+El repositorio es de solo adaptador (tamano de repo 0.0 GB), requiere NInfer-all 2026-12-21.5 o posterior y se publica bajo licencia Apache 2.0. En el momento de la consulta acumula 297 descargas y 0 likes, con actualizacion el 2026-12-24.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Muse Glimmer 1.5 30B (transformer; arquitectura exacta del base no disponible) |
-| Parametros totales | No disponible (el adaptador pesa 7,79 MB; el modelo base tiene 30B segun su nombre) |
-| Parametros activos | No disponible (no consta que el base sea MoE) |
-| Longitud de contexto | 128K (configuracion de ejemplo suministrada con el adaptador) |
-| Tipos de cuantizacion | El adaptador es GGUF; el base se distribuye en NVFP4 e INT4 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA); modelo base en `.ninfer` |
+| Arquitectura | no disponible (adaptador LoRA sobre el modelo base Muse-Glimmer-1.5-30B-NVFP4-NInfer-all; NInfer-all aplica una proyeccion en tiempo de ejecucion) |
+| Parametros totales | no disponible (el adaptador pesa 7,79 MB; el recuento de parametros del modelo base no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128K (segun la configuracion de ejemplo suministrada para el modelo base en 24 GB de VRAM) |
+| Tipos de cuantizacion | el adaptador se distribuye como GGUF; el modelo base de referencia es NVFP4. La card indica que el adaptador se probo en las versiones NVFP4 e INT4 del modelo base |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (fichero `Muse-Glimmer-1.5-30B-OpenUncensored.gguf`, 7,79 MB) mas fichero de configuracion `muse-glimmer-openuncensored.ini` |
 
 ## Arquitectura y entrenamiento
 
-El fichero contiene un adaptador LoRA que preserva bit a bit las 104 direcciones FP32 originales del edit OpenUncensored y anade las matrices A del LoRA calculadas a partir de los pesos NVFP4 del modelo base. NInfer-all aplica esas direcciones a las salidas de atencion y MLP del modelo activo en tiempo de ejecucion, mediante proyeccion sobre las direcciones almacenadas.
+El artefacto es un adaptador LoRA (Low-Rank Adaptation) que reproduce la edicion de "abliteration" publicada por OpenUncensored como `abliteration_edit.safetensors`. WaveCut lo convirtio al formato GGUF mediante el conversor de NInfer-all. No se han publicado en la informacion disponible datos sobre la arquitectura del modelo base Muse Glimmer 1.5 30B, el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF, DPO o tecnicas equivalentes.
 
-El adaptador fue convertido por WaveCut con el conversor `muse_glimmer_lora.py` del repositorio NInfer-all a partir de `abliteration_edit.safetensors` publicado por OpenUncensored. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, ni si el base uso RLHF o DPO. El autor indica que el adaptador se ha probado sobre las versiones NVFP4 e INT4 del base, pero no sobre fine-tunes individuales.
+La innovacion tecnica relevante no esta en el entrenamiento del adaptador, sino en su forma de aplicacion: NInfer-all proyecta la salida de los pesos del fine-tune sobre las direcciones almacenadas en el adaptador en tiempo de ejecucion. Segun la card, el mismo fichero es compatible con cualquier fine-tune de Muse Glimmer 1.5 30B que comparta dimensiones de capa y proyeccion y que no lleve una ablacion embebida. La intensidad de la edicion puede ajustarse por peticion con un valor `scale` entre 0 y 1, o desactivarse con una lista vacia `"lora": []`. La card advierte de que el efecto final puede variar segun el fine-tune y que solo se probo en las versiones NVFP4 e INT4 del modelo base, no en fine-tunes concretos.
 
 ## Capacidades
 
-- Aplicacion y desactivacion por peticion del edit sin censura: campo `lora` ausente aplica el edit a fuerza completa; `"lora": []` usa el modelo base; `"lora": [{"id": 0, "scale": 0.5}]` aplica media proyeccion.
-- Compatibilidad con multiples adaptadores simultaneos: una lista vacia desactiva todos para esa peticion; `GET /lora-adapters` lista IDs y escalas de arranque.
-- Trazabilidad de adaptadores activos: cabecera HTTP `X-NInfer-LoRA` en builds de NInfer-all que la soportan, con `source` igual a `default` o `request`.
-- Reutilizacion entre fine-tunes compatibles de Muse Glimmer 1.5 30B con las mismas dimensiones de capa y proyeccion y sin ablacion embebida.
-- Vision y contexto de 128K segun la configuracion de ejemplo del autor (dependen del modelo base, no del adaptador).
-- Generacion de texto, razonamiento, codigo y tool calling: heredados del modelo base; el adaptador no anade ni retira capacidades funcionales, solo modifica el comportamiento de rechazo.
+- Edicion de comportamiento por peticion: activacion o desactivacion de la edicion OpenUncensored sin recargar el modelo, mediante el campo `lora` del cuerpo de la peticion.
+- Escalado de la edicion: aplicacion a fuerza completa (omitiendo el campo), nula (`"lora": []`) o intermedia (`scale` de 0 a 1).
+- Multiples adaptadores simultaneos: con varios adaptadores cargados, una lista vacia desactiva todos para esa peticion.
+- Inspeccion de adaptadores activos: listado mediante la cabecera HTTP `X-NInfer-LoRA` en respuesta (incluida en streaming antes del primer evento) y consulta de IDs y escalas de arranque con `GET /lora-adapters`.
+- Compatibilidad con fine-tunes: un unico GGUF sirve para distintos fine-tunes de Muse Glimmer 1.5 30B con las mismas dimensiones, sin reconversion.
+- LoRA de arranque: puede cargarse al iniciar el servidor (`lora = ruta` en la configuracion INI o `--lora` en linea de comandos).
+- Generation de texto, razonamiento, codigo, matematicas, tool calling, agentes o capacidades multimedia: no disponible en la informacion proporcionada (la configuracion de ejemplo menciona vision activada en 24 GB de VRAM junto con 128K de contexto, pero no se detallan capacidades del adaptador).
 
 ## Casos de uso
 
-- Evaluacion comparativa de censura: lanzar la misma peticion con `"lora": []` y con el edit activo a escala 1.0 para medir diferencias de respuesta en un unico servidor, sin reiniciar el proceso.
-- Investigacion de seguridad y alineamiento: estudiar el efecto de la ablacion sobre las direcciones de rechazo variando la escala (0.25, 0.5, 0.75, 1.0) y observando la degradacion de utilidad.
-- Despliegue con control por usuario: activar el edit solo para peticiones de determinados clientes mediante el campo `lora` del cuerpo JSON, manteniendo el comportamiento por defecto para el resto.
-- Servidores multi-tenant sobre un mismo base: cargar varios adaptadores y desactivarlos selectivamente con `"lora": []` para aislar peticiones que requieren el modelo sin editar.
-- Auditoria de inferencia: usar la cabecera `X-NInfer-LoRA` para registrar que adaptador y escala se aplicaron a cada peticion en logs de produccion.
-- Reutilizacion en fine-tunes: aplicar el mismo GGUF a fine-tunes compatibles de Muse Glimmer 1.5 30B sin reconvertir el adaptador por cada cuantizacion.
-- Experimentos de cuantizacion: comparar el efecto del edit sobre NVFP4 e INT4 con el mismo fichero, ya que el autor lo probo en ambas versiones.
+- Alternancia de tono por peticion en un mismo servidor: el adaptador permite servir desde una unica instancia de NInfer-all respuestas con o sin edicion segun el parametro `lora` de cada peticion, sin duplicar la carga del modelo de 30B en VRAM.
+- A/B testing de comportamiento editorial: enviando las mismas peticiones con y sin edicion (o con `scale` intermedio) se puede medir el impacto en calidad, seguridad y estilo antes de fijar la configuracion de produccion.
+- Entornos con requisitos de filtrado distintos por cliente: una API multi-tenant puede desactivar la edicion para los clientes que exijan el comportamiento base del modelo, usando `"lora": []` solo en esas peticiones.
+- Reutilizacion en fine-tunes propios: si se ajusta Muse Glimmer 1.5 30B para un dominio concreto, el mismo fichero de 7,79 MB puede aplicarse sin reconvertir el adaptador, siempre que se mantengan dimensiones de capa y proyeccion y no exista ablacion embebida.
+- Inferencia en GPU de consumo de 24 GB: la configuracion suministrada cubre 128K de contexto y vision en una GPU de 24 GB, por lo que el adaptador es una via de bajo coste adicional (7,79 MB) para modificar el comportamiento sin ampliar la huella de VRAM.
+- Integracion en pipelines propios de NInfer-all: la cabecera `X-NInfer-LoRA` y el endpoint `GET /lora-adapters` permiten registrar y auditar que adaptadores han intervenido en cada peticion, util en entornos con trazabilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica numerica; unicamente indica que el adaptador se probo en las versiones NVFP4 e INT4 del modelo base sin detallar resultados.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 7,79 MB; el requisito real lo marca el modelo base. El autor indica que la configuracion de ejemplo usa contexto de 128K con vision en una GPU de 24 GB.
-- GPU recomendadas: no disponible de forma explicita; 24 GB es el minimo indicado por el autor para la configuracion de ejemplo (clase RTX 4090 / RTX 3090 / A5000).
-- Cabe en GPU consumer de 24 GB con el base en NVFP4 o INT4; no se garantiza en GPUs de menos VRAM.
-- Opciones de despliegue: `ninfer-serve` con `--config` o `--lora`; el adaptador solo se ha probado en NInfer-all, otros motores no han sido testeados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para el adaptador: 7,79 MB adicionales sobre la huella del modelo base.
+- VRAM del modelo base: la card especifica una configuracion con contexto de 128K y vision en una GPU de 24 GB (para el modelo base NVFP4 de referencia). No se detalla el presupuesto exacto de memoria.
+- GPU recomendadas: no disponible en la informacion proporcionada. Las imagenes Docker de NInfer-all cubren CUDA 13.4 y, para Pascal y Volta, CUDA 12.9, lo que determina el rango de generaciones soportadas.
+- Compatible con GPU de consumo: si, segun la configuracion de ejemplo en 24 GB.
+- Opciones de despliegue: exclusivamente NInfer-all, version 2026-12-21.5 o posterior, con binarios para Linux y Windows, imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal y Volta) y servidor mediante `ninfer-serve --config`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-OpenUncensored-LoRA-NInfer-all | Adaptador 7,79 MB sobre base 30B | 128K (config. ejemplo) | Apache-2.0 | GGUF (LoRA) | Control por peticion, reutilizable entre fine-tunes |
-| Muse-Glimmer-1.5-30B-NVFP4-NInfer-all | 30B | 128K (config. ejemplo) | Apache-2.0 | `.ninfer` | Modelo base sin el edit |
-| Muse-Glimmer-1.5-30B-Uncensored (OpenUncensored) | 30B | No disponible | No disponible | safetensors | Modelo completo con el edit embebido; rechaza adaptador externo |
-| Otros adaptadores abliteration en GGUF | Variable | Depende del base | Variable | GGUF | Requieren reconversion por fine-tune; este no |
+| WaveCut/Muse-Glimmer-1.5-30B-OpenUncensored-LoRA-NInfer-all | Adaptador LoRA (GGUF) | 7,79 MB | 128K (modelo base, config. de ejemplo) | Apache 2.0 | Hugging Face |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | Modelo con edicion embebida, incluye `abliteration_edit.safetensors` | no disponible | no disponible | no disponible | Hugging Face |
+| WaveCut/Muse-Glimmer-1.5-30B-NVFP4-NInfer-all | Modelo base en NVFP4 para NInfer-all | no disponible (recuento no verificado) | 128K (config. de ejemplo) | no disponible | Hugging Face |
+
+La diferencia principal frente al modelo "Uncensored" completo es que este ultimo lleva la edicion embebida y, segun la card, rechaza adaptadores externos, mientras que la version LoRA permite activarla o desactivarla por peticion. No se han publicado datos de rendimiento para ninguno de los tres en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo se ha probado en NInfer-all; otros motores de inferencia no han sido testeados.
-- El efecto puede variar segun el fine-tune; los fine-tunes individuales no han sido evaluados por el autor.
-- El adaptador no funciona con el modelo completo Uncensored, que ya contiene el edit y rechaza un adaptador externo.
-- Otras familias de modelos necesitan sus propias direcciones; este GGUF no es portable fuera de Muse Glimmer 1.5 30B.
-- Al eliminar el comportamiento de rechazo aumenta el riesgo de generar contenido danino o inapropiado; el autor remite a la politica de uso de Muse Glimmer.
-- Licencia Apache-2.0 en el adaptador, pero el uso del modelo base y del edit puede estar sujeto a la politica de uso del autor original; revisar `USAGE_POLICY.md`.
-- No hay datos de sesgos, alucinacion, idiomas ni benchmarks disponibles.
-- El recuento de parametros no esta verificado y el tamano del repo es 0,0 GB; no inferir VRAM a partir de esos datos.
+- Dependencia estricta de NInfer-all 2026-12-21.5 o posterior: el modelo no es utilizable en llama.cpp, Ollama, vLLM ni otros motores, segun la informacion disponible.
+- Efecto no garantizado fuera del entorno probado: la card indica que el efecto puede variar con el fine-tune y que solo se probo en las versiones NVFP4 e INT4; los fine-tunes individuales no se han evaluado.
+- Requisito de compatibilidad dimensional: el adaptador solo funciona en modelos con las mismas dimensiones de capa y proyeccion y sin ablacion embebida.
+- Incompatibilidad con el modelo completo "Uncensored": el modelo completo ya contiene la edicion y rechaza el adaptador externo.
+- Riesgo de contenido inadecuado: la edicion esta orientada a eliminar las restricciones de comportamiento del modelo base; en produccion debe acompanarse de filtros propios y de una revision de politica de contenido, especialmente en aplicaciones hacia usuarios finales.
+- Riesgo de alucinacion y sesgos: no disponible; la informacion no documenta evaluaciones de sesgo ni de fidelidad factual y la naturaleza de la edicion implica que el comportamiento del modelo difiere del ajuste original de seguridad.
+- Idiomas soportados: no disponible.
+- Uso comercial: la licencia Apache 2.0 no impone restriccion de uso, pero no se documentan terminos adicionales del modelo base con respecto a contenidos generados; debe verificarse antes de desplegar.
+- Alcance del recuento de parametros sin verificar en la ficha de Hugging Face: no debe inferirse tamano de pesos ni VRAM a partir de ese dato.
+- La model card incluye un aviso de busqueda de patrocinadores para el desarrollo de NInfer-all, lo que implica que el mantenimiento del framework no esta garantizado a largo plazo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OpenUncensored-LoRA-NInfer-all
-- Modelo base NVFP4: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-NVFP4-NInfer-all
-- Edit original OpenUncensored: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/blob/main/abliteration_edit.safetensors
-- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Conversor LoRA: https://github.com/iamwavecut/ninfer-all/blob/master/tools/convert/muse_glimmer_lora.py
-- Guia de adaptadores: https://iamwavecut.github.io/ninfer-all/docs/adapters.html#lora-adapters-on-muse-glimmer
-- PR de cabecera `X-NInfer-LoRA`: https://github.com/iamwavecut/ninfer-all/pull/1180
-- Licencia: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OpenUncensored-LoRA-NInfer-all/blob/main/LICENSE
-- Politica de uso: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OpenUncensored-LoRA-NInfer-all/blob/main/USAGE_POLICY.md
+- Modelo base: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-NVFP4-NInfer-all
+- Edicion original (OpenUncensored): https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored/blob/main/abliteration_edit.safetensors
+- Repositorio de NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Release 2026-12-21.5: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-21.5
+- Pull request de informes de adaptadores activos: https://github.com/iamwavecut/ninfer-all/pull/1180
+- Contacto del autor (patrocinio): https://selit.ski/#contact

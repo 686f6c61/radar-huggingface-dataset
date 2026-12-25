@@ -1,112 +1,98 @@
 # ryugyosoft/Inkling-2-Mini-nf4-onw
 
 ## Resumen
+Inkling-2-Mini-nf4-onw es una conversion del modelo Inkling 2 Mini de Thinking Machines (26.000 millones de parametros totales, arquitectura MoE con 128 expertos y 8 activos por token) preparada por el usuario ryugyosoft para su ejecutarse en unidades de procesamiento neuronal (NPU) de Intel mediante la aplicacion onw. El modelo conserva la arquitectura original de 48 capas efectivas por token, resultado de repetir tres veces las 12 capas centrales en una estructura en bucle.
 
-Inkling 2 Mini nf4 onw es una conversión del modelo Thinking Machines Inkling 2 Mini para su uso con onw, una aplicación que ejecuta modelos de lenguaje sobre la NPU de Intel. El modelo original es un Mixture of Experts (MoE) de 26.000 millones de parámetros totales con 128 expertos, de los que se activan 8 por token. Su rasgo arquitectónico más singular es una estructura en bucle: las 12 capas centrales se repiten 3 veces, de modo que cada token atraviesa 48 capas de cálculo efectivo.
+La peculiaridad de esta version es la cuantizacion NF4 de los expertos tras una rotacion de Hadamard de 128 dimensiones, pensada para que el NPU de Intel lea los pesos con escalas por fila al maximo rendimiento. Requiere hardware Intel Lunar Lake (NPU 4000) o posterior y la aplicacion onw 3.7.0 o superior.
 
-Esta versión concreta no es un nuevo entrenamiento, sino una redistribución de pesos derivada del GGUF UD-Q4_K_M de Unsloth. El autor ha convertido los expertos a NF4 (4 bits con escala por fila, tras una rotación de Hadamard de 128 dimensiones) para que la NPU de Intel los lea de forma óptima. Los expertos se calculan en la NPU, mientras que la atención, el enrutador del MoE y el control del bucle permanecen en CPU.
-
-Es relevante porque demuestra inferencia de un MoE de 26B sobre hardware de consumo con NPU integrada (Lunar Lake, NPU 4000 en adelante), alcanzando unos 10 tok/s con 16 GB de memoria y streaming de expertos desde SSD. La licencia Apache-2.0 facilita su uso comercial y la integración mediante API compatible con OpenAI.
+Es relevante porque demuestra que un modelo MoE de 26.000 millones de parametros puede ejecutarse en un portatil con 16 GB de memoria a unos 10-26 tokens por segundo, combinando computo en NPU, mecanismos de atencion en CPU y streaming de expertos desde SSD. La licencia es Apache-2.0, igual que el modelo base.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con estructura en bucle (12 capas internas repetidas 3 veces) |
-| Parametros totales | 26B (modelo base) |
-| Parametros activos | 8 de 128 expertos por token |
-| Longitud de contexto | 65536 tokens |
-| Tipos de cuantizacion | NF4 para expertos (escala por fila tras rotacion de Hadamard de 128 dimensiones); Q8 para proyecciones de atencion en CPU |
+| Arquitectura | Transformer MoE con bucle (12 capas centrales repetidas 3 veces, 48 capas efectivas) |
+| Parametros totales | 26B (segun model card) |
+| Parametros activos | 8 de 128 expertos por token (numero exacto de parametros activos: no disponible) |
+| Longitud de contexto | Hasta 65.536 tokens |
+| Tipos de cuantizacion | NF4 (expertos, tras rotacion Hadamard de 128 dim), Q8 (proyecciones de atencion en CPU), NF4 para modelo borrador DFlash |
 | Idiomas soportados | Japones (ja), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Binario propietario de onw (`experts.bin`, `cpu.bin`) mas `engine.json`, `tokenizer.json` y plantilla de chat |
-| Tamano del repo | 14.1 GB |
-| Hardware objetivo | Intel NPU 4000 o superior (Lunar Lake en adelante) |
-| Version de la app | onw 3.7.0 o superior |
+| Formato de pesos | ONW propietario (experts.bin, cpu.bin, dflash.bin, engine.json); derivado de GGUF UD-Q4_K_M |
 
 ## Arquitectura y entrenamiento
+El modelo base Inkling 2 Mini es un MoE de 26.000 millones de parametros con 128 expertos, de los que se activan 8 por token. Su particularidad estructural es un bucle: las 12 capas centrales se ejecutan tres veces, de modo que cada token atraviesa 48 capas efectivas. Segun la model card de la conversion, los expertos originales estan en formato NVFP4 con escalas fp8 cada 16 valores; se rotaron con una matriz de Hadamard de 128 dimensiones y se convirtieron a NF4 con escalas por fila para encajar con la ruta optima de lectura del NPU de Intel.
 
-El modelo base Inkling 2 Mini emplea una arquitectura MoE con 128 expertos y activación de 8 por token. La innovación estructural es el bucle: las 12 capas intermedias se ejecutan 3 veces, lo que resulta en 48 capas de cómputo por token sin incrementar el número de parámetros. El enrutador selecciona los expertos en cada iteración del bucle.
+En la ejecucion, el NPU calcula los 8 expertos seleccionados por token en una sola pasada (48 veces por token a causa del bucle), mientras que las proyecciones de atencion y el enrutador se ejecutan en CPU. El prompt se procesa con calculo matricial agrupado por experto en el NPU (leyendo cada experto una sola vez) y la atencion tambien se hace en NF4 en el NPU, salvo el ultimo token, que se recalcula con precision en CPU. La model card reporta una divergencia KL frente al GGUF original de 0,027 para un prompt de 600 tokens (con proyecciones de prompt tambien en NPU) y de aproximadamente 0,004 en generacion; el error de pesos baja del 13,4 % de la version INT4 al 10,8 %.
 
-Esta conversión no incluye información sobre el dataset de entrenamiento original ni sobre procesos de RLHF o DPO; la model card se limita al proceso de conversión. El autor detalla el pipeline técnico: los pesos originales están en NVFP4 con escalas fp8 cada 16 elementos; se aplica una rotación de Hadamard de 128 dimensiones y se convierten a NF4 con escala por fila. La divergencia respecto al GGUF de referencia medida en KL es de 0,027 con un prompt de 600 tokens (proyección de prompt también en NPU) y de aproximadamente 0,004 en generación. Respecto a la versión INT4 previa, el error de pesos baja del 13,4 % al 10,8 %.
-
-La inferencia separa el trabajo: la NPU calcula los 8 expertos seleccionados en una sola ejecución (48 veces por token), mientras que la CPU gestiona las proyecciones de atención en Q8, el enrutador y el control del bucle. Para la carga del prompt se agrupan las multiplicaciones por experto de modo que cada peso se lee una sola vez, y solo el último token se recalcula de forma exacta en CPU. El sistema incluye streaming de expertos desde SSD con lectura directa (sin caché del sistema operativo) y un mecanismo de prelectura basado en coincidencia de secuencias del historial de conversación con retroceso exacto en caso de fallo.
+El archivo incluye un modelo borrador DFlash 2 (incoai/Inkling-2-Mini-DFlash2, Apache-2.0) cuantizado a 4 bits que permite decodificacion especulativa: predice 7 tokens y el modelo principal verifica bloques de 4 u 8. No se detallan en la informacion disponible los datos de entrenamiento originales del modelo base ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto conversacional en japonés e inglés.
-- Modo de razonamiento con profundidad configurable (none a high).
-- Llamada a herramientas (tool calling / function calling).
-- Razonamiento multi-paso dentro del modo de pensamiento.
-- Capacidad de código y matemáticas heredada del modelo base (no cuantificada en la información disponible).
-- Inferencia sobre NPU de Intel con reparto CPU/NPU.
-- API compatible con OpenAI para integración con aplicaciones externas.
-- Sin capacidad de visión: la model card indica explícitamente que no lee imágenes.
+- Generacion de texto conversacional en japones e ingles.
+- Razonamiento con modo de pensamiento de profundidad configurable (niveles none a high).
+- Soporte de llamada a herramientas (tool calling).
+- Adecuado para tareas de codigo y matematicas segun los datos de velocidad aportados (donde el borrador DFlash aporta mayor aceleracion).
+- Contexto de hasta 65.536 tokens.
+- Ejecucion en NPU de Intel con streaming de expertos desde SSD.
+- API compatible con OpenAI a traves de la aplicacion onw.
+- No soporta vision (segun la model card, la lectura de imagenes no esta disponible).
 
 ## Casos de uso
-
-- Asistente conversacional local en portátiles con Lunar Lake: el modelo corre sobre la NPU con 16 GB de RAM, permitiendo un chatbot privado sin conexión a servicios en la nube, con unos 10 tok/s y contexto de hasta 64K tokens.
-- Automatización de agentes con tool calling: la profundidad de razonamiento configurable y el soporte de function calling permiten construir agentes que encadenan llamadas a APIs en un portátil sin GPU dedicada.
-- Procesamiento de documentos largos en japonés e inglés: con 65536 tokens de contexto se pueden resumir o extraer información de contratos, informes o transcripciones extensas manteniendo el modelo en local.
-- Integración en herramientas de desarrollo mediante API compatible con OpenAI: sustituir un endpoint remoto por el servidor local de onw en editores o scripts que ya usan la interfaz OpenAI.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse íntegramente en el dispositivo, es apto para datos sensibles en sanidad, legal o administración pública donde no se permite enviar información a terceros.
-- Prototipado de aplicaciones de IA en hardware Intel: sirve como banco de pruebas para desarrolladores que quieran validar flujos de inferencia en NPU antes de escalar a servidores con aceleradores Intel.
-- Uso educativo e investigación sobre arquitecturas MoE con bucle: el modelo permite experimentar con un MoE de 26B en un equipo de consumo, útil para estudiar el comportamiento de enrutadores y del bucle en generación real.
+- Asistente conversacional local en japones e ingles: el contexto de 65.536 tokens y el modo de pensamiento configurable permiten conversaciones multi-turno largas en un portatil con 16 GB de RAM y NPU Intel.
+- Generacion de codigo en portatiles con NPU: con DFlash 2 y verificacion especulativa se alcanzan 22-26 tok/s en codigo y matematicas en Panther Lake, suficiente para autocompletado interactivo.
+- Agentes locales con tool calling: la combinacion de tool calling, modo de pensamiento y API compatible con OpenAI permite integrarlo en flujos agenticos sin conexion a la nube.
+- Chatbots de atencion al cliente embebidos en dispositivos: su ejecucion en NPU sin GPU dedicada reduce costes en despliegues de escritorio o industrial con Lunar Lake o posterior.
+- Prototipado de aplicaciones de IA offline: el streaming desde SSD permite cargar expertos segun demanda en equipos con 16 GB, facilitando demos de modelos MoE grandes en hardware cliente.
+- Inferencia en entornos con restricciones de nube: al ser Apache-2.0 y ejecutarse localmente, encaja en casos con requisitos de privacidad o de conectividad limitada.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente proporciona métricas de rendimiento de inferencia y de fidelidad de cuantización:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card proporciona datos de velocidad y fidelidad de cuantizacion:
 
 | Metrica | Valor |
 |---|---|
-| Generación de texto | ~10 tok/s (Lunar Lake, NPU 4000, 16 GB, Ubuntu) |
-| Generación en chat | ~8,5-9,5 tok/s |
+| Generacion (Lunar Lake, NPU 4000, 16 GB) | ~10 tok/s (~8,5-9,5 tok/s en chat) |
+| Generacion (Panther Lake, onw 3.20.0, codigo y matematicas) | ~22-26 tok/s con DFlash 2 |
+| Generacion (Panther Lake, conversacion y redaccion) | ~16 tok/s con DFlash 2 |
 | Carga de prompt | ~14 s para 600 tokens |
-| Divergencia KL (prompt 600 tokens) | 0,027 |
-| Divergencia KL (generación) | ~0,004 |
-| Error de pesos vs. original | 10,8 % (frente a 13,4 % de la versión INT4) |
-| Memoria total en RAM | ~15 GB (si cabe entera) |
-| Memoria en RAM en equipo de 16 GB | ~8,5 GB (resto por streaming desde SSD) |
+| Divergencia KL prompt 600 tokens vs. GGUF original | 0,027 (proyecciones de prompt en NPU) |
+| Divergencia KL en generacion | ~0,004 |
+| Error de pesos vs. original | 10,8 % (frente a 13,4 % de la version INT4) |
+| Tamano del repositorio | 14,5 GB |
 
 ## Requisitos de hardware
-
-- NPU Intel 4000 o superior (Lunar Lake en adelante); no funciona en NPU de generaciones anteriores.
-- RAM: 16 GB mínimo para el modo con streaming; ~15 GB si se quiere mantener todo el modelo en memoria.
-- Almacenamiento: 14,1 GB para el modelo; se recomienda SSD por el streaming de expertos.
-- GPU no necesaria; el cómputo principal recae en la NPU y la CPU.
-- No cabe en GPU de consumo convencionales en este formato, ya que los pesos están empaquetados para onw y la NPU de Intel.
-- Despliegue: exclusivamente mediante la aplicación onw 3.7.0 o superior; expone una API compatible con OpenAI. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con estos pesos.
-- Latencia estimada de carga de prompt: ~14 s para 600 tokens; throughput de generación ~10 tok/s.
-- Ajuste recomendado en equipos de 16 GB: limitar el contexto a 8K-16K para reservar más expertos en memoria y mejorar la velocidad.
+- Hardware NPU requerido: Intel Lunar Lake (NPU 4000) o posterior; Panther Lake ofrece mayor rendimiento.
+- Memoria: ~15 GB si todos los pesos residen en memoria; en equipos de 16 GB se cargan automaticamente unos 8,5 GB de expertos y el resto se lee de SSD.
+- VRAM/GPU: no aplica, el despliegue es en NPU y CPU, no en GPU.
+- Despliegue: aplicacion onw 3.7.0 o superior (motor propio; no vLLM, llama.cpp ni Ollama para este artefacto ONW).
+- Streaming: los expertos pueden residir en SSD con lectura directa; el bucle de 3 repeticiones favorece la reutilizacion de expertos y mitiga el coste.
+- Decodificacion especulativa: modelo borrador DFlash 2 en NPU con ~0,3 GB adicionales de memoria; aporta 1,4-1,9x en codigo y matematicas.
+- Prompt: ~14 s para 600 tokens en Lunar Lake.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks de calidad del modelo base ni de comparaciones publicadas con alternativas en la informacion proporcionada. Comparacion con las variantes relacionadas descritas en la model card:
 
-| Modelo | Parametros | Contexto | Licencia | Hardware | Formato |
-|---|---|---|---|---|---|
-| Inkling 2 Mini nf4 onw (esta ficha) | 26B totales, 8/128 activos | 65536 | Apache-2.0 | NPU Intel 4000+ | Binario onw |
-| Inkling 2 Mini onw (INT4) | 26B totales, 8/128 activos | 65536 | Apache-2.0 | NPU Intel 4000+ | Binario onw |
-| thinkingmachines/Inkling-2-Mini (original) | 26B totales, 8/128 activos | no disponible | Apache-2.0 | GPU convencional | safetensors (presumiblemente) |
-| unsloth/Inkling-2-Mini-GGUF (UD-Q4_K_M) | 26B totales, 8/128 activos | no disponible | Apache-2.0 | CPU/GPU con llama.cpp | GGUF |
-
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de benchmarks ni de especificaciones de modelos alternativos de la misma categoría en la información proporcionada. La diferencia clave entre esta versión y la INT4 es la fidelidad de cuantización (10,8 % frente a 13,4 % de error de pesos) con tamaño y velocidad prácticamente idénticos.
+| Modelo | Tamano/params | Cuantizacion | Hardware | Licencia |
+|---|---|---|---|---|
+| Inkling-2-Mini-nf4-onw | 26B MoE (8/128 activos) | NF4 | NPU Intel Lunar Lake+ | Apache-2.0 |
+| Inkling-2-Mini-onw (version INT4) | 26B MoE (8/128 activos) | INT4 | NPU Intel | Apache-2.0 |
+| thinkingmachines/Inkling-2-Mini (original) | 26B MoE (8/128 activos) | No disponible | GPU/servidor | Apache-2.0 (segun este modelo) |
+| unsloth/Inkling-2-Mini-GGUF | 26B MoE | GGUF UD-Q4_K_M | CPU/GPU | Apache-2.0 (segun este modelo) |
 
 ## Limitaciones y advertencias
-
-- Solo funciona en NPU Intel 4000 o superior; no es portable a GPU NVIDIA, AMD ni a NPU de generaciones previas.
-- Requiere la aplicación onw 3.7.0 o posterior; los pesos no son compatibles con llama.cpp, vLLM, Ollama ni TGI.
-- Idiomas limitados a japonés e inglés; el rendimiento en castellano no está documentado y probablemente sea deficiente.
-- Sin capacidad de visión: no procesa imágenes.
-- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de fidelidad factual en la información disponible.
-- La cuantización NF4 introduce un error de pesos del 10,8 % y una divergencia KL de 0,027 en prompt, lo que puede degradar tareas sensibles a la precisión numérica.
-- El streaming de expertos desde SSD degrada el rendimiento si el almacenamiento es lento o si el contexto es muy largo.
-- En equipos de 16 GB, la memoria disponible limita el contexto práctico a 8K-16K tokens para mantener velocidad aceptable.
-- No se han publicado datos sobre sesgos del modelo base ni sobre su comportamiento en dominios especializados.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el modelo convertido; conviene validar el comportamiento en producción.
+- Solo funciona con NPU Intel Lunar Lake (NPU 4000) o posterior; no es portable a GPU ni a otros aceleradores.
+- Depende de la aplicacion onw 3.7.0 o superior (DFlash 2 requiere 3.20.0).
+- Idiomas limitados a japones e ingles.
+- No soporta entrada de imagenes.
+- En equipos de 16 GB parte de los expertos se lee desde SSD, lo que reduce la velocidad y depende del almacenamiento.
+- El contexto de 65.536 tokens es el maximo teorico; la model card recomienda 8K-16K en equipos de 16 GB para mantener expertos en memoria.
+- Se desconoce la calidad en benchmarks frente al modelo base; la model card no reporta MMLU, HumanEval ni similares.
+- Riesgo de alucinacion estandar en modelos generativos; no hay evaluacion publicada en la informacion disponible.
+- Licencia Apache-2.0 permite uso comercial, pero la conversion proviene de un GGUF de Unsloth y del modelo de Thinking Machines; revisar NOTICE y las condiciones del modelo base.
+- El repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion comunitaria de la conversion.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ryugyosoft/Inkling-2-Mini-nf4-onw
+- Repositorio Hugging Face: https://huggingface.co/ryugyosoft/Inkling-2-Mini-nf4-onw
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- GGUF de origen (Unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Aplicación onw: https://huggingface.co/ryugyosoft/onw
-- Versión INT4 previa: https://huggingface.co/ryugyosoft/Inkling-2-Mini-onw
+- GGUF de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Aplicacion onw: https://huggingface.co/ryugyosoft/onw
+- Version INT4: https://huggingface.co/ryugyosoft/Inkling-2-Mini-onw
+- Modelo borrador DFlash 2: https://huggingface.co/incoai/Inkling-2-Mini-DFlash2

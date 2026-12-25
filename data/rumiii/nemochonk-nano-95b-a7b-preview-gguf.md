@@ -2,98 +2,90 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview GGUF es una cuantizacion no oficial del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario Rumiii en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) de aproximadamente 98.492.739.727 parametros totales, con 7B parametros activos por token segun indica el sufijo A7B del nombre, disenado para tareas de image-text-to-text y conversacion.
+NemoChonk-Nano-95B-A7B-Preview-GGUF es la conversión no oficial a formato GGUF, realizada por el usuario Rumiii, del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview desarrollado por Mistral AI. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) de tipo `nemochonk`, con 95.000 millones de parámetros totales y 7.000 millones activos por token, lo que permite ejecutar un modelo de gran escala con un coste de cómputo por inferencia equivalente al de un modelo de 7B.
 
-El repositorio ofrece cuatro variantes de cuantizacion en formato GGUF compatibles con llama.cpp, incluida una version MXFP4_MOE de 55,2 GB que conserva los expertos originales en MXFP4 y cuantiza el resto a Q8_0, junto con variantes Q3_K_M, Q2_K y BF16. La relevancia principal de esta ficha es que permite ejecutar un modelo MoE de casi 100B parametros en hardware mas modesto mediante cuantizacion, aunque el autor advierte explicitamente que las pruebas realizadas son solo smoke tests y no benchmarks de calidad.
+El modelo acepta texto e imágenes como entrada y genera texto, con una ventana de contexto de hasta 1 millón de tokens y soporte de unos 50 idiomas. Destaca por incorporar niveles de esfuerzo de razonamiento (`low`, `high`, `max`) y decodificación especulativa MTP (Multi-Token Prediction) mediante un modelo borrador opcional.
 
-El modelo se distribuye bajo la licencia mistral-5-ecosystem-open-weight-license, con restricciones para empresas con ingresos anuales superiores a 1.000 millones de dolares y para negocios de Model-as-a-Service.
+Esta conversión es relevante porque permite ejecutar el modelo en llama.cpp con cuantizaciones que van de 37,8 GB (Q2_K) a 59,9 GB (BF16), incluyendo una cuantización MXFP4_MOE que conserva los expertos originales en MXFP4, haciendo viable el despliegue local en estaciones de trabajo con suficiente RAM y VRAM combinadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), segun tags del repositorio |
-| Parametros totales | 98.492.739.727 |
-| Parametros activos | 7B (segun sufijo A7B del nombre) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4_MOE, Q3_K_M, Q2_K, BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | GGUF (llama.cpp) |
-
-Detalles adicionales de los ficheros cuantizados:
-
-| Cuantizacion | Tamano | Notas |
-|---|---|---|
-| MXFP4_MOE | 55,2 GB | Recomendada. Expertos originales MXFP4, Q8_0 en el resto |
-| Q3_K_M | 49,2 GB | Recuantizada, con perdida |
-| Q2_K | 37,8 GB | Recuantizada, con mucha perdida |
-| BF16 | 59,9 GB | Expertos originales MXFP4, BF16 en el resto |
-
-El repositorio incluye ficheros `mmproj-*` para entrada de imagen y `mtp-*` como modelo draft opcional para decodificacion especulativa. El tamano total del repo es de 219,3 GB.
+| Arquitectura | Mixture of Experts (`nemochonk`), transformer multimodal |
+| Parámetros totales | 95B (98.492.739.727 según metadatos del Hub) |
+| Parámetros activos | 7B |
+| Longitud de contexto | Hasta 1M tokens |
+| Tipos de cuantización | MXFP4_MOE (55,2 GB), Q3_K_M (49,2 GB), Q2_K (37,8 GB), BF16 (59,9 GB); proyector multimodal F16/BF16/Q8_0; modelo borrador MTP en MXFP4_MOE (3,53 GB) y BF16 (5,11 GB) |
+| Idiomas soportados | Aproximadamente 50 (multilingüe) |
+| Licencia | mistral-5-ecosystem-open-weight-license (términos de `other`) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Entrada | Texto e imágenes |
+| Salida | Texto |
+| Esfuerzo de razonamiento | `low`, `high`, `max` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo emplea una arquitectura Mixture of Experts, con 98.492.739.727 parametros totales y 7B parametros activos, lo que sugiere un diseno disperso en el que solo una fraccion de los expertos se activa por token. El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, desarrollado por Mistral, y esta ficha corresponde a una cuantizacion no oficial realizada con llama.cpp en el commit `c755a7284fb3ac631a8b8c551a269f5bfc195435` sobre la revision fuente `001e8a39c5a0559a4da5683056bcc5547f0a2a18`.
+El modelo base es un Mixture of Experts de Mistral AI con 95B parámetros totales y 7B activos, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamaño. La model card de esta conversión no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron fases de RLHF o DPO, por lo que esos datos deben consultarse en la ficha del modelo original `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
 
-Las cuantizaciones con perdida (Q3_K_M y Q2_K) se generaron usando la importance matrix del repositorio unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas del modelo base mas alla de la propia arquitectura MoE y la existencia de un modelo MTP (multi-token prediction) para decodificacion especulativa.
+La innovación más destacable en esta conversión es el soporte de decodificación especulativa mediante MTP: se proporciona un modelo borrador separado (`mtp-*-MXFP4_MOE.gguf` o `mtp-*-BF16.gguf`) que se carga con el parámetro `-md` y `--spec-type draft-mtp`, acelerando la generación a costa de memoria adicional. La cuantización MXFP4_MOE conserva los expertos originales en MXFP4 y cuantiza el resto a Q8_0, mientras que las variantes Q3_K_M y Q2_K se generaron con la matriz de importancia de Unsloth. La conversión se realizó con el commit `c755a7284fb3ac631a8b8c551a269f5bfc195435` de llama.cpp a partir de la revisión `001e8a39c5a0559a4da5683056bcc5547f0a2a18` del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun los tags `conversational` y el pipeline `image-text-to-text`.
-- Procesamiento de imagen como entrada, mediante los ficheros `mmproj-*` incluidos en el repositorio.
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (no se listan idiomas).
-- Decodificacion especulativa mediante el modelo draft `mtp-*` incluido.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Generación de texto conversacional multi-turno con prompts de sistema y plantillas Jinja (`--jinja`).
+- Razonamiento ajustable mediante el parámetro `reasoning_effort` con tres niveles: `low`, `high` y `max`.
+- Comprensión de imágenes (pipeline image-text-to-text) mediante archivos `mmproj` y API compatible con OpenAI con entrada `image_url` en base64.
+- Capacidad multilingüe en aproximadamente 50 idiomas.
+- Decodificación especulativa con modelo borrador MTP para acelerar la generación.
+- Servidor local con API compatible con OpenAI (`llama-server`, puerto 8080).
+- Soporte de etiquetas think para separar el razonamiento de la respuesta final.
 
 ## Casos de uso
 
-- Inferencia local de un modelo MoE de ~98B parametros: la variante MXFP4_MOE de 55,2 GB permite ejecutar el modelo en una GPU de 80 GB o en configuraciones multi-GPU consumer, algo inviable con los pesos completos en BF16.
-- Despliegue con llama.cpp: el repositorio esta pensado para `llama-server` con la flag `--jinja` y contexto configurable (el ejemplo usa `-c 16384`), lo que facilita integraciones en entornos sin infraestructura de servidor dedicada.
-- Aplicaciones de vision-lenguaje: al incluir los ficheros `mmproj-*`, el modelo puede recibir imagenes junto con texto, adecuado para tareas de descripcion de imagenes o preguntas sobre contenido visual.
-- Aceleracion de inferencia con decodificacion especulativa: el fichero `mtp-*` actua como draft model para reducir la latencia en generacion autoregresiva.
-- Evaluacion y experimentacion con modelos MoE cuantizados: util para investigadores que quieran comparar el efecto de distintas cuantizaciones (MXFP4_MOE, Q3_K_M, Q2_K, BF16) sobre el mismo modelo base.
-- Entornos con restricciones de memoria: las variantes Q3_K_M (49,2 GB) y Q2_K (37,8 GB) permiten ajustar el modelo a GPUs de menor capacidad, aceptando perdida de calidad.
+- Asistente conversacional de contexto largo: con hasta 1M tokens de ventana, el modelo puede mantener conversaciones o procesar documentos extensos (contratos, informes, bases de código) sin trocear la entrada, reduciendo la pérdida de contexto entre fragmentos.
+- Análisis de documentos con imágenes: la combinación de entrada de texto e imagen permite extraer información de capturas, diagramas o páginas escaneadas en un flujo único, usando el proyector `mmproj` con llama-server.
+- Razonamiento de alto esfuerzo bajo demanda: tareas de matemáticas, depuración o planificación pueden configurarse con `reasoning_effort` en `high` o `max`, mientras que consultas simples usan `low` para ahorrar tokens.
+- Despliegue local en estaciones de trabajo: la cuantización Q3_K_M (49,2 GB) o Q2_K (37,8 GB) permite ejecutar el modelo en equipos con 64-96 GB de RAM combinada y GPU con VRAM suficiente, sin depender de servicios en la nube.
+- Generación acelerada con MTP: en entornos interactivos, cargar el modelo borrador `mtp-*-MXFP4_MOE.gguf` con `--spec-type draft-mtp` mejora la velocidad de respuesta en tareas de chat.
+- Integración en pipelines compatibles con OpenAI: `llama-server` expone una API compatible con OpenAI, lo que permite sustituir llamadas a APIs comerciales en prototipos de aplicaciones existentes sin cambiar el código cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las pruebas realizadas consisten en un prompt aritmetico corto en CPU por cada fichero, y que vision (una imagen de color solido) y MTP solo se comprobaron con MXFP4_MOE. Se trata de smoke tests, no de benchmarks de calidad, y el contexto largo no fue probado.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que las cuatro cuantizaciones pasaron una comprobación aritmética breve en CPU y que los proyectores de imagen y los modelos borrador MTP se probaron con MXFP4_MOE; se trata de pruebas de carga y funcionamiento, no de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 55,2 GB para MXFP4_MOE, 49,2 GB para Q3_K_M, 37,8 GB para Q2_K y 59,9 GB para BF16, segun los tamanos de fichero publicados.
-- GPU recomendadas: no especificadas por el autor. Por tamano de pesos, MXFP4_MOE y BF16 requieren GPUs de 80 GB (A100 80GB, H100) o configuraciones multi-GPU; Q3_K_M y Q2_K podrian caber en configuraciones de 48 GB (A6000, L40S) o multi-GPU consumer.
-- Cabe en consumer GPU: no de forma directa en una sola GPU consumer de 24 GB; requeriria reparto entre varias GPUs o uso de CPU offloading.
-- Opciones de despliegue: llama.cpp (comando de ejemplo `llama-server -hf Rumiii/NemoChonk-Nano-95B-A7B-Preview-GGUF:MXFP4_MOE --jinja -c 16384`), con soporte de `mmproj-*` para vision y `mtp-*` para decodificacion especulativa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM combinada: el archivo del modelo más espacio para el contexto y los archivos extra. MXFP4_MOE: 55,2 GB; Q3_K_M: 49,2 GB; Q2_K: 37,8 GB; BF16: 59,9 GB. Añadir el `mmproj` (F16/BF16/Q8_0) para entrada de imagen y, opcionalmente, el modelo borrador MTP (3,53-5,11 GB).
+- GPU recomendadas: no se especifican modelos concretos en la información disponible. Con 55,2 GB de pesos en MXFP4_MOE, se requiere un entorno con al menos ~64 GB de VRAM o reparto entre GPU y RAM; configuraciones como A100/H100 de 80 GB o varias GPU de 48 GB podrían alojar el modelo, aunque no hay datos confirmados en la ficha.
+- GPU de consumo: Q2_K (37,8 GB) no cabe en una RTX 4090 de 24 GB; requeriría reparto con RAM del sistema o múltiples GPU.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`) con el commit `c755a7284fb3ac631a8b8c551a269f5bfc195435` o posterior; descarga directa con `-hf`; API compatible con OpenAI en el puerto 8080. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles. La model card indica que las ganancias de velocidad con MTP dependen del hardware y de los prompts.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (GGUF, este repo) | 98,5B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight-license | GGUF en HF (Rumiii) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 98,5B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Pesos originales en HF |
-| unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF | 98,5B totales / 7B activos | no disponible | misma licencia base | GGUF en HF (Unsloth) |
+| Rumiii/NemoChonk-Nano-95B-A7B-Preview-GGUF | 95B totales, 7B activos | Hasta 1M | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face, 6.755 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales, 7B activos | Hasta 1M | mistral-5-ecosystem-open-weight-license | Modelo base en Hugging Face |
+| unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF | 95B totales, 7B activos | No disponible en esta ficha | Terms del modelo base | GGUF alternativo en Hugging Face (matriz de importancia usada por Rumiii) |
 
-No se dispone de datos de rendimiento para establecer comparativas cuantitativas con estos u otros modelos.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion no oficial: el autor declara explicitamente que no esta afiliado a Mistral.
-- Las variantes Q3_K_M y Q2_K son recuantizaciones con perdida; Q2_K se describe como "muy lossy".
-- Las pruebas de calidad son smoke tests (un prompt aritmetico corto en CPU), no benchmarks; el contexto largo no fue probado.
-- Los ficheros IQ3_XXS e IQ2_XXS fallaron y pueden estar ausentes del repositorio.
-- Licencia: misma que el modelo base. Los negocios de Model-as-a-Service y las organizaciones con ingresos anuales superiores a 1.000 millones de dolares necesitan un acuerdo separado con Mistral.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingue.
-- No se dispone de informacion sobre longitud de contexto soportada mas alla del ejemplo de 16384 tokens en el comando de lanzamiento.
+- Conversión no oficial: no está afiliada a Mistral AI; los usuarios deben validar la fidelidad frente al modelo base.
+- Las cuantizaciones de menor precisión (Q3_K_M y especialmente Q2_K) pierden calidad respecto al original; hay que probarlas en las tareas propias antes de confiar en ellas.
+- Riesgo de alucinación: el modelo puede producir información incorrecta o inventada; es necesario verificar las salidas importantes.
+- El razonamiento consume tokens de salida; hay que configurar `max_tokens` con margen suficiente para razonamiento y respuesta.
+- Los idiomas concretos no están listados; solo se indica "aproximadamente 50".
+- Licencia: términos del modelo base. Las empresas de Model-as-a-Service y las organizaciones con ingresos anuales superiores a 1.000 millones de dólares necesitan un acuerdo separado con Mistral.
+- Los archivos se generaron con un commit concreto de llama.cpp; se requiere ese commit o uno posterior para garantizar compatibilidad.
+- La entrada de imagen requiere servidor con `mmproj` o la opción `-hf`.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Rumiii/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Conversión GGUF: https://huggingface.co/Rumiii/NemoChonk-Nano-95B-A7B-Preview-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio GGUF de Unsloth (importancia matrix): https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Licencia: LICENSE.md en el repositorio del modelo base
+- Cuantización alternativa con matriz de importancia: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Licencia: LICENSE.md (en el repositorio de la conversión)

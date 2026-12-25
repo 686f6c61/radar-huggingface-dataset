@@ -2,92 +2,99 @@
 
 ## Resumen
 
-`ggufvault/Qwen3.5-4B-SOMPOA-heresy-v2-i1-GGUF` es una cuantización en formato GGUF del modelo `MuXodious/Qwen3.5-4B-SOMPOA-heresy-v2`, un derivado de la familia Qwen3.5-4B de Alibaba (linaje `Qwen/Qwen3.5-4B`). El autor de la cuantización es `ggufvault`, que publica los pesos en formato GGUF con perfil `IQ4_XS` (cuantización no lineal compacta con protección de tensores de salida y embeddings en `Q8_0`), lista para su uso en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Qwen3.5-4B-SOMPOA-heresy-v2-i1-GGUF es la version cuantizada en formato GGUF del modelo SOMPOA-heresy-v2, un derivado de Qwen3.5-4B (familia Qwen, desarrollada por Alibaba). El autor de la cuantizacion es ggufvault, que emplea cuantizacion no lineal IQ4_XS con proteccion de tensores de embedding y salida en Q8_0, generada con llama.cpp mediante un perfil de calibracion propio (kaggle_27b_q8) sobre un corpus hibrido de chat, tool calling, codigo y chain-of-thought.
 
-El modelo base pertenece a la categoría de modelos "abliterated"/"decensored" (etiquetas `heretic`, `uncensored`, `abliterated`), es decir, variantes con los mecanismos de rechazo parcialmente eliminados mediante técnicas de abliteración. La arquitectura declarada es `Qwen3_5ForConditionalGeneration`, con aproximadamente 4.205 millones de parámetros según los metadatos del Hub (4,54B según la model card) y capacidad multimodal imagen-texto (etiqueta `image-text-to-text`, plantilla con bloques `<|vision_start|>`/`<|image_pad|>`/`<|vision_end|>`). El repositorio ocupa 2,7 GB y la licencia declarada es Apache 2.0.
+El modelo original pertenece a la categoria de variantes "abliterated/decensored", es decir, modificaciones que eliminan los mecanismos de rechazo del modelo base para reducir las negativas a peticiones sensibles. Con 4.205.751.296 parametros (4.54B segun la model card), una arquitectura declarada como Qwen3_5ForConditionalGeneration y soporte multimodal (image-text-to-text en los tags), esta pensado para despliegue local en ollama, llama.cpp, LM Studio o Jan.
 
-Su relevancia práctica reside en que permite ejecutar en hardware de consumo un modelo multimodal de ~4B con plantilla ChatML compatible con tool calling (`--jinja`), cuantización de 4 bits con imatrix y un perfil de calibración multi-dominio (chat, tool calling, código y razonamiento). No obstante, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no aporta resultados de benchmarks propios.
+Su relevancia actual radica en que ofrece un modelo de ~4B con capacidad de vision y tool calling en un fichero que cabe en GPU de consumo, con licencia Apache 2.0. Es importante senalar que el repositorio no documenta datos propios de evaluacion ni de contexto maximo: las cifras de benchmarks remiten a la grafica publicada por el autor del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer multimodal imagen-texto) |
-| Parametros totales | 4.205.751.296 según metadatos del Hub; 4,54B según la model card |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformers) |
+| Parametros totales | 4.205.751.296 (4.54B segun la model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `IQ4_XS` (perfil i1-GGUF con iMatrix); los K-quants estándar (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) se publican en un repo separado |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | IQ4_XS (iMatrix, con tensores de embedding y salida en Q8_0); Q8_0, Q6_K, Q5_K_M y Q4_K_M en repositorio separado |
+| Idiomas soportados | no disponible (los metadatos indican "no disponibles") |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (optimizado para llama.cpp, ollama, LM Studio, Jan, Open WebUI) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a `Qwen3_5ForConditionalGeneration`, un transformer multimodal de la familia Qwen3.5 orientado a generación de texto y comprensión de imagen (la plantilla Jinja incrustada en el GGUF gestiona bloques de imagen y vídeo con los tokens especiales `<|vision_start|>`, `<|image_pad|>` y `<|vision_end|>`). El modelo base fue modificado por `MuXodious` mediante técnicas de abliteración/decensurado (etiquetas `heretic`, `abliterated`, `uncensored`), lo que altera el comportamiento de rechazo del modelo original. No se detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
+La arquitectura declarada en los metadatos es Qwen3_5ForConditionalGeneration, la clase de transformers asociada a la familia Qwen3.5 con soporte de entrada de imagen, texto y video, segun se aprecia en la plantilla Jinja2 incluida en el GGUF, que gestiona tokens de vision (`vision_start`, `image_pad`, `video_pad`) y conteo de imagenes y videos. No se dispone de informacion detallada sobre el numero de capas, dimensiones, atencion o si existe algun modulo MoE en este tamano concreto; la model card no lo especifica.
 
-La cuantización la realiza `ggufvault` con llama.cpp usando cuantizaciones no lineales `IQ*` y protección de tensores de salida/embeddings en `Q8_0`. El corpus de calibración es `bartowski_v6` (GGUFVault v6 Hybrid: chat + tool + código + CoT), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El perfil de tensor es `kaggle_27b_q8` con corpus de referencia `bartowski_v6`. La plantilla de chat es ChatML de Qwen, preparada para modo thinking y compatible con `--jinja` (7.756 caracteres embebidos en `tokenizer.chat_template`).
+El repositorio es una cuantizacion, no un entrenamiento nuevo. La cuantizacion se realizo con llama.cpp usando cuantizacion no lineal IQ* (perfil indicado como `kaggle_27b_q8` con corpus de referencia `bartowski_v6`) y proteccion de tensores de embedding y salida en Q8_0. El corpus de calibracion, denominado GGUFVault v6 Hybrid, mezcla `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con el objetivo declarado de cubrir chat multiturno, function/tool calling, razonamiento matematico y fragmentos de codigo. No hay informacion sobre RLHF, DPO ni datos de entrenamiento del modelo base (Qwen/Qwen3.5-4B).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla ChatML y tokens de parada `<|im_end|>` y `<|im_start|>`.
-- Comprensión de imagen (pipeline `image-text-to-text`, bloques de visión en la plantilla) y soporte de vídeo en la plantilla Jinja.
-- Soporte de tool calling / function calling mediante el bloque `<tools>` y respuestas `<tool_call>` con JSON de argumentos.
-- Modo thinking (la plantilla se describe como "Thinking-Ready").
-- Razonamiento matemático y generación de código, según el corpus de calibración empleado (GSM8K y Python code instructions).
-- Capacidades multilingües: no disponibles (no se declaran idiomas en los metadatos).
-- Comportamiento "uncensored"/abliterated: menor tasa de rechazos en consultas sensibles, a costa de posibles degradaciones de calidad y seguridad.
+- Generacion de texto conversacional con plantilla ChatML estilo Qwen, "thinking-ready" segun la model card.
+- Soporte multimodal de imagen y video: los tags incluyen image-text-to-text y la plantilla de chat inserta marcadores de vision para imagenes y videos.
+- Tool calling / function calling: la model card documenta el formato de llamada con bloque `tool_call` y JSON de argumentos, y el chat template admite la lista de herramientas en el mensaje de sistema.
+- Razonamiento y matematicas: el corpus de calibracion incluye GSM8K y cadenas de pensamiento, y la plantilla es compatible con modos de razonamiento.
+- Generacion de codigo: calibrado tambien con instrucciones de codigo Python.
+- Capacidades de desobediencia/descensoring: es una variante "heretic", "uncensored", "abliterated", orientada a reducir rechazos del modelo base.
+- Idiomas soportados: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente local en escritorio con Ollama o LM Studio: el GGUF `IQ4_XS` de ~2,7 GB cabe en GPU de consumo de 6-8 GB de VRAM y permite conversaciones multi-turno con plantilla ChatML lista para usar, sin depender de la nube.
-- Automatización de agentes con tool calling: la plantilla incluye el bloque `<tools>` y el formato `<tool_call>`, de modo que puede integrarse en flujos con `--jinja` en llama.cpp para invocar funciones (búsqueda, cálculo, APIs) en pipelines locales.
-- Procesamiento de documentos con imágenes: al ser un modelo `image-text-to-text`, puede extraer texto o describir capturas y diagramas en un flujo de digitalización local, siempre que el runtime soporte la parte de visión del GGUF.
-- Generación de código asistida en IDE o CLI: el corpus de calibración incluye instrucciones de código Python (`python_code_instructions_18k_alpaca`), lo que lo hace adecuado para autocompletado y generación de scripts en entornos con recursos limitados.
-- Razonamiento matemático de apoyo: el corpus de calibración incluye `gsm8k`, por lo que puede usarse para resolver problemas aritméticos paso a paso en modo thinking, con verificación posterior.
-- Investigación sobre abliteración y seguridad: útil para estudiar cómo afecta la eliminación de rechazos a la calidad y a la tasa de respuestas dañinas, comparando contra el Qwen3.5-4B original.
-- Despliegue en entornos air-gapped: al ser un único archivo GGUF con licencia Apache 2.0, puede distribuirse en infraestructura sin conexión para tareas de chat interno.
+- Asistente conversacional local: con ChatML y una ventana de contexto no documentada, se puede desplegar en ollama o LM Studio para entornos sin conexion, con el modelo cargado en una GPU de consumo por su tamano de ~4B parametros.
+- Automatizacion con tool calling: la plantilla admite el bloque de herramientas y `tool_call` en JSON, lo que permite conectar el modelo a funciones externas (busqueda, calculadoras, APIs REST) en pipelines de agentes.
+- Analisis ligero de imagenes: los tags image-text-to-text y los tokens de vision permiten describir imagenes o extraer informacion de capturas siempre que el backend GGUF soporte el procesador multi-modal correspondiente.
+- Generacion de codigo asistida en local: el perfil de calibracion incluye instrucciones de codigo Python, util para autocompletado o generacion de scripts en editores que hablen con servidores llama.cpp o Ollama.
+- Prototipado de investigacion sobre alineacion y seguridad: al ser una variante abliterated, interesa para estudios comparativos de como la eliminacion de mecanismos de rechazo afecta al comportamiento del modelo.
+- Despliegue en portatil o equipos de consumo: el fichero GGUF IQ4_XS ocupa aproximadamente 2.7 GB (tamano del repositorio), lo que permite ejecutar inferencia local en portatiles con GPU integrada o CPU modernas por medio de llama.cpp.
+- Chatbots de proposito general sin filtros: para aplicaciones donde se busca una politica de rechazo laxa, teniendo en cuenta las advertencias legales y eticas descritas mas abajo.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados numéricos propios; solo incluye una imagen de referencia copiada del modelo base (`qwen3.5_small_size_score.png`) sin valores textuales.
+No se han publicado resultados de benchmarks especificos de esta cuantizacion. La model card remite a la grafica de benchmarks del modelo base Qwen3.5 (publicada por el autor original) alojada en un CDN de Alibaba (`qwen3.5_small_size_score.png`), pero no reproduce cifras numericas y no se ha podido verificar su contenido con la informacion disponible. Tampoco hay evaluaciones del efecto de la cuantizacion IQ4_XS ni del proceso de descensoring sobre el rendimiento.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Resultado | Nota |
+|---|---|---|
+| MMLU | no disponible | Solo referencia grafica del modelo base Qwen3.5 |
+| HumanEval | no disponible | Solo referencia grafica del modelo base Qwen3.5 |
+| GSM8K | no disponible | Solo referencia grafica del modelo base Qwen3.5 |
+| Otros | no disponible | Sin datos de la cuantizacion |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~2,7-3,5 GB con `IQ4_XS` (el repo pesa 2,7 GB); el contexto adicional consume VRAM extra según la longitud de secuencia.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 8/16 GB, RTX 4070, RTX 4090; en datacenter, A100/H100 solo si se busca throughput alto, no son necesarias.
-- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB de VRAM o más; también puede ejecutarse en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo declara compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponibles (no se publican mediciones).
+- VRAM estimada: alrededor de 2.7 GB por el peso del fichero IQ4_XS; con overhead de contexto y KV cache, esperar entre 3 y 4 GB para ventanas moderadas (estimacion, no publicada).
+- GPU de datacenter: no requiere A100 ni H100 para rendimiento basico; su tamano permite incluso despliegue en CPU.
+- GPU de consumo: cabe en RTX 3060, RTX 4060, RTX 4090 y GPUs con 4 GB o mas de VRAM; tambien en Apple Silicon (M1 en adelante).
+- CPU: ejecutable por plaqueta con llama.cpp, aunque la velocidad sera menor.
+- Opciones de despliegue: llama.cpp, ollama, LM Studio, Jan, Open WebUI, segun se indican en la model card; se puede servir como endpoint compatible (tag `endpoints_compatible`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Modo multimodal | Licencia | Formato |
 |---|---|---|---|---|---|
-| ggufvault/Qwen3.5-4B-SOMPOA-heresy-v2-i1-GGUF | ~4,2B | no disponible | Sí (imagen-texto) | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen3.5-4B (original) | ~4B | no disponible | Sí | Apache 2.0 | HF |
-| MuXodious/Qwen3.5-4B-SOMPOA-heresy-v2 | ~4,2B | no disponible | Sí | Apache 2.0 | HF (pesos base) |
-| ggufvault/Qwen3.5-4B-SOMPOA-heresy-v2-GGUF (K-quants) | ~4,2B | no disponible | Sí | Apache 2.0 | GGUF en HF |
+| Qwen3.5-4B-SOMPOA-heresy-v2-i1-GGUF (este) | ~4.2B (4.54B segun card) | no disponible | si (imagen y video, segun plantilla) | Apache 2.0 | GGUF IQ4_XS |
+| Qwen3.5-4B-SOMPOA-heresy-v2 (base) | ~4.2B | no disponible | si (heredado de Qwen3.5) | Apache 2.0 | safetensors/transformers |
+| ggufvault/Qwen3.5-4B-SOMPOA-heresy-v2-GGUF (K-Quants) | ~4.2B | no disponible | si | Apache 2.0 | GGUF Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+| Qwen/Qwen3.5-4B (modelo original) | no disponible | no disponible | si | Apache 2.0 | safetensors |
 
-La diferencia principal frente al original es la abliteración (menos rechazos) y la cuantización `IQ4_XS` con imatrix; frente al repo de K-quants del mismo autor, este usa cuantización no lineal más agresiva en tamaño.
+Las diferencias principales entre las variantes de ggufvault son el metodo de cuantizacion: IQ4_XS con iMatrix y proteccion Q8_0 frente a los K-Quants estandar. El proceso de "heresy/abliterated" separa este modelo respecto al Qwen3.5-4B original en termininos de politica de rechazo, no de arquitectura.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated/uncensored: puede producir contenido sensible o inapropiado; no se recomienda en producción orientada al público sin filtros adicionales.
-- Riesgo de alucinación propio de un modelo de ~4B, agravado por la cuantización a 4 bits y por la eliminación de rechazos.
-- No se declaran idiomas soportados; el rendimiento multilingüe no está verificado.
-- Longitud de contexto no disponible; no asumir ventanas largas sin probar.
-- La licencia Apache 2.0 se declara en el repo, pero el modelo base modificado puede tener condiciones adicionales no reflejadas; verificar antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes; no hay validación comunitaria ni benchmarks propios.
-- La parte de visión depende de que el runtime (llama.cpp/Ollama) soporte el proyector multimodal del GGUF; no está garantizado en todas las versiones.
-- Fecha de creación/actualización en 2026-12-22; verificar que el linaje Qwen3.5-4B referenciado sea el correcto antes de confiar en las cifras de parámetros (los metadatos del Hub y la model card discrepan: 4,205B vs 4,54B).
+- Modelo descensored/abliterated: el proceso de eliminar rechazos puede degradar la utilidad general, incrementar la generacion de contenido inapropiado y reducir la fiabilidad en tareas sensibles. Requiere revision de seguridad antes de uso en produccion.
+- Riesgo de alucinacion: al ser un modelo de ~4B, la tasa de alucinacion es mayor que en modelos mas grandes; no hay evaluaciones publicadas al respecto.
+- La cuantizacion IQ4_XS introduce error frente a los pesos originales en bf16; no se han publicado metricas de la degradacion.
+- Longitud de contexto no documentada: no se debe asumir una ventana concreta sin probar el modelo en el backend elegido.
+- Idiomas soportados no documentados en el repositorio.
+- La plantilla Jinja2 incluida depone de caracteristicas (vision y tool calling) que pueden no estar soportadas por todos los backends GGUF; comprobar compatibilidad con el runtime antes de production.
+- Licencia Apache 2.0: permite uso comercial, pero las clausulas de seguridad del modelo base Qwen y su uso responsable deben respetarse; el derivado descensored no incluye garantia de idoneidad.
+- Calidad del fichero GGUF dependera del corpus de calibracion y del perfil, pero no se ha verificado con evaluados publicados.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3.5-4B-SOMPOA-heresy-v2-i1-GGUF
-- Modelo base: https://huggingface.co/MuXodious/Qwen3.5-4B-SOMPOA-heresy-v2
-- Linaje Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- K-quants del mismo autor: https://huggingface.co/ggufvault/Qwen3.5-4B-SOMPOA-heresy-v2-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Repositorio del modelo: https://huggingface.co/ggufvault/Qwen3.5-4B-SOMPOA-heresy-v2-i1-GGUF
+- Modelo base (heretic): https://huggingface.co/MuXodious/Qwen3.5-4B-SOMPOA-heresy-v2
+- Variante K-Quants de ggufvault: https://huggingface.co/ggufvault/Qwen3.5-4B-SOMPOA-heresy-v2-GGUF
+- Modelo original Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Perfil del autor de cuantizaciones: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Grafica de benchmarks del modelo base: https://qianwen-res.oss-accelerate-overseas.aliyuncs.com/Qwen3.5/Figures/qwen3.5_small_size_score.png

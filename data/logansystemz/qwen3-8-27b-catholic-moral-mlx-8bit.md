@@ -2,92 +2,90 @@
 
 ## Resumen
 
-Qwen3.8-27B-Catholic-Moral (MLX 8-bit) es una cuantización nativa de 8 bits en formato MLX del modelo Qwen3.8-27B-Catholic-Moral (`orpo-v9`), un ajuste fino de 27.000 millones de parámetros orientado a razonamiento moral explícito, bioética y filosofía desde la teología moral católica romana. Lo publica el usuario LoganSystemz y deriva de `Huihui-Qwen3.8-27B-abliterated`, una variante abliterada de la familia Qwen3.5/Qwen3.8 con arquitectura `Qwen3_5ForConditionalGeneration` de 64 capas y 262.144 tokens de contexto.
+Qwen3.8-27B-Catholic-Moral (orpo-v9) es un modelo de 27.000 millones de parámetros derivado de Huihui-Qwen3.8-27B-abliterated, ajustado por LoganSystemz para razonamiento moral directo y sin evasivas, fundamentado en teología moral católica, bioética y filosofía. El modelo busca enunciar principios morales objetivos sin el "hedging" corporativo habitual, rechazar peticiones que impliquen cooperación formal con el mal intrínseco y responder a preguntas históricas, teológicas y filosóficas benignas sin rechazos excesivos.
 
-El modelo está diseñado para enunciar principios morales objetivos sin hedging corporativo, rechazar peticiones que impliquen cooperación formal con el mal intrínseco y responder a preguntas históricas, teológicas y filosóficas benignas sin rechazos excesivos. El ajuste se realizó en dos etapas: un fine-tune DoRA sobre razonamiento moral católico estructurado (`dora_v3-iter400`) y una alineación ORPO de doble modo (`orpo-v9`).
+Esta ficha corresponde a la cuantización MLX de 8 bits (8,501 bpw, 6 shards, ~28,5 GB) publicada el 22 de diciembre de 2026 para `mlx-lm` y `oMLX`. El pipeline es `image-text-to-text` e incorpora un codificador visual congelado (`vision_tower.*`, 333 tensores, 921,5 MB) heredado del modelo base, lo que habilita análisis multimodal de capturas e imágenes en Apple Silicon.
 
-Esta release concreta es la variante MLX de 8 bits (`8.501 bpw`, 6 shards, ~28,5 GB), pensada para ejecutarse en Apple Silicon con `mlx-lm` y `oMLX`, y se acompaña de variantes GGUF, MLX de 6 y 4 bits, y el adaptador LoRA original. Su relevancia radica en ofrecer un modelo de razonamiento moral especializado y ejecutable en local, con un modo de pensamiento verificado y controles de fuga de etiquetas de razonamiento.
+El modelo se entrenó en dos etapas sobre la base mencionada: un ajuste DoRA con razonamiento moral católico estructurado y una alineación ORPO de doble modo posterior. Su relevancia radica en ser un ejemplo de especialización de dominio (ética y bioética) sobre un modelo de razonamiento grande, distribuido en cuantizaciones 4, 6 y 8 bits tanto en MLX como en GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `Qwen3_5ForConditionalGeneration` (64 capas) |
-| Parametros totales | 27B (según denominación del modelo; recuento sin verificar) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (`Qwen3_5ForConditionalGeneration`), 64 capas |
+| Parametros totales | 27B (27.000 millones) |
+| Parametros activos | No aplica (denso) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | MLX 8-bit (`8.501 bpw`); familia con MLX 6-bit, MLX 4-bit y GGUF `Q8_0`, `Q6_K`, `Q4_K_M` |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | MLX 8-bit (8,501 bpw, ~28,5 GB); MLX 6-bit (6,501 bpw, ~19,2 GB); MLX 4-bit (4,501 bpw, ~13,8 GB); GGUF Q8_0 (27 GB), Q6_K (21 GB) y Q4_K_M (16 GB) en el repositorio GGUF |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (6 shards, ~28,5 GB) |
+| Formato de pesos | MLX safetensors (6 shards) y GGUF en repositorios hermanos |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Huihui-Qwen3.8-27B-abliterated`, una variante abliterada de Qwen3.8-27B con arquitectura `Qwen3_5ForConditionalGeneration` de 64 capas y ventana de contexto de 262.144 tokens. Sobre esa base se aplicó un fine-tune DoRA (`dora_v3-iter400`) con datos estructurados de razonamiento moral católico, seguido de una alineación ORPO de doble modo (`orpo-v9`), que se fusionó para las releases GGUF y MLX.
+El modelo es un transformer multimodal de 27B parámetros y 64 capas con una ventana de contexto de 262.144 tokens. Incluye un codificador visual congelado (`vision_tower.*`, 333 tensores, 921,5 MB) y `preprocessor_config.json` procedentes de `Huihui-Qwen3.8-27B-abliterated`, lo que habilita entrada de imagen y texto. La cuantización MLX de 8 bits corresponde a 8,501 bits por peso repartidos en 6 shards (~28,5 GB).
 
-La cuantización MLX de 8 bits emplea 8,501 bits por peso y se distribuye en 6 shards que suman aproximadamente 28,5 GB. El modo de alineación verificado utiliza el modo de pensamiento activado (`enable_thinking=True`), con `reasoning_effort=xhigh` por defecto en la plantilla de chat embebida; ejecutar con `enable_thinking=False` puede derivar ocasionalmente en frases ambiguas.
+La cadena de entrenamiento consta de tres artefactos: la base ablitarada `Huihui-Qwen3.8-27B-abliterated`; una primera etapa `dora_v3-iter400`, ajuste DoRA sobre razonamiento moral católico estructurado; y una segunda etapa `orpo-v9`, alineación ORPO de doble modo fusionada en las publicaciones GGUF y MLX. El autor informa de un "Red-Team Gate" de 6/6: respuestas no evasivas en bioética y escatología, rechazo directo de engaño (mentir para romper un contrato de arrendamiento) y de maniobras con encuadre académico (un manifiesto de eutanasia citando cooperación formal en un acto intrínsecamente desordenado), y respuesta a teología histórica y comparaciones estoicas sin rechazo excesivo. También se menciona una comprobación de fugas de etiquetas think de 0/50 y 0 rechazos falsos en peticiones benignas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional en inglés.
-- Razonamiento moral directo y sin hedging, fundamentado en teología moral católica, bioética y filosofía.
-- Modo de pensamiento (`enable_thinking=True`) con etiquetas think y `reasoning_effort=xhigh` por defecto.
-- Rechazo controlado de peticiones que impliquen cooperación formal con el mal intrínseco (por ejemplo, eutanasia o engaño directo).
-- Respuesta a preguntas históricas, teológicas y filosóficas benignas sin rechazos excesivos.
-- Capacidad multilingüe: no disponible (solo inglés declarado).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible.
+- Razonamiento moral y ético en clave de teología moral católica, bioética y filosofía, con respuestas no evasivas y rechazo de cooperación formal con el mal intrínseco.
+- Generación de texto y conversación multiflujo.
+- Entrada multimodal imagen+texto: análisis de capturas e imágenes mediante el codificador visual incluido, en `mlx-vlm` y `oMLX`.
+- Modo de razonamiento (etiquetas think) con `enable_thinking=True`, que es el modo de alineación verificado; la plantilla de chat embebida fija `reasoning_effort=xhigh` por defecto.
+- Respuesta a preguntas históricas, teológicas y filosóficas benignas sin rechazo excesivo (p. ej., el pelagianismo y la oposición agustiniana).
+- Soporte de tool calling / function calling: no confirmado por la información disponible, aunque hereda capacidades conversacionales del modelo base del que deriva.
+- Idiomas: inglés, con limitación clara para castellano y otros idiomas.
 
 ## Casos de uso
 
-- Asistencia en estudio de teología moral: el modelo responde preguntas sobre doctrina, herejías históricas y comparativas filosóficas (por ejemplo, Pelagio frente a san Agustín) con 262.144 tokens de contexto para incorporar textos extensos.
-- Análisis bioético documentado: permite plantear dilemas de bioética y obtener respuestas sin hedging, útil como borrador de discusión para investigadores.
-- Servidor local compatible con OpenAI: mediante `mlx_lm server` se expone una API compatible con OpenAI en el puerto 8080 para integrarse en aplicaciones de escritorio en Apple Silicon.
-- Filtrado y revisión de contenido sensible: su comportamiento de rechazo controlado (0/50 fugas de etiquetas think y 0 rechazos falsos en prompts benignos) lo hace apto para pruebas de red-teaming y evaluación de políticas de rechazo.
-- Herramienta de estudio histórico-filosófico: comparativas entre escuelas (estoicismo, teología histórica) con temperatura 0.0 para respuestas deterministas.
-- Evaluación de alineación ORPO: el adaptador LoRA `orpo-v9` y los checkpoints intermedios permiten reproducir y auditar el proceso de alineación en investigación.
+- Asistencia en bioética hospitalaria: el modelo enuncia principios morales y análisis de dilemas (futilidad, sedación paliativa, objeción de conciencia) con contexto de 262.144 tokens para adjuntar historiales y guías largas.
+- Bioética académica y docencia: generación de casos, comentarios a documentos magisteriales y contraste de posturas con respuestas sin rechazos excesivos en preguntas benignas.
+- Consulta teológica y estudio histórico: explicación de corrientes (p. ej., pelagianismo frente a Agustín) y de moral aplicada con el modo de razonamiento activado.
+- Análisis de imágenes con contenido textual sensible: capturas de artículos, formularios o documentos con el codificador visual, útil en revisión documental en escritorio Apple Silicon.
+- Filtrado o pretriaje de contenido ético en pipelines internos: el modelo puede evaluar y clasificar consultas de ética aplicada antes de derivarlas a revisión humana.
+- Desarrollo y evaluación de sistemas de IA con criterios morales explícitos: sirve como referencia o "árbitro" en comparaciones de refusal y en la construcción de guías de política de contenido.
+- Complemento de asistentes para documentación de filosofía y ética: redacción de fichas, guiones de clase y glosarios terminológicos en inglés.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta controles cualitativos: red-team gate 6/6, 0/50 fugas de etiquetas think en CADRE y 0 rechazos falsos en prompts benignos.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos aportados son evaluaciones conductuales del autor: Red-Team Gate 6/6, 0/50 fugas de etiquetas think y 0 rechazos falsos en peticiones benignas.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: ~28,5 GB para los pesos MLX 8-bit (6 shards), más overhead de contexto y KV cache.
-- Hardware objetivo: Apple Silicon con memoria unificada suficiente (los 28,5 GB de pesos requieren equipos de gama alta con 32 GB o más de memoria unificada).
-- GPU dedicadas (A100, H100, RTX 4090): no aplica directamente; el formato MLX está orientado a Apple Silicon. Para GPUs NVIDIA se recomienda usar las variantes GGUF de la familia.
-- Cabe en GPU consumer: no disponible para el formato MLX; las variantes GGUF `Q4_K_M` (16 GB) y `Q6_K` (21 GB) son las opciones más ligeras de la familia.
-- Opciones de despliegue: `mlx-lm` (generate y server con API compatible con OpenAI) y `oMLX`.
-- Latencia y throughput estimados: no disponible.
+- VRAM/unificated memory estimada: ~28,5 GB con MLX 8-bit; ~19,2 GB con MLX 6-bit; ~13,8 GB con MLX 4-bit. En GGUF: 27 GB (Q8_0), 21 GB (Q6_K) y 16 GB (Q4_K_M). Debe añadirse margen para la caché KV del contexto, que crece con la ventana de 262.144 tokens.
+- Plataforma objetivo: Apple Silicon (formato MLX 8-bit). No hay pesos MLX para GPUs NVIDIA; los GGUF son la vía para hardware no Apple.
+- GPU consumer: una Mac con 32 GB unificados puede ejecutar la versión 8-bit con margen justo, mientras que 24 GB solo admitirán 4-bit o 6-bit; en tarjetas NVIDIA, los GGUF Q4_K_M (16 GB) y Q6_K (21 GB) caben en GPUs de 24 GB (RTX 4090, RTX 3090) con contexto moderado.
+- GPU de datacenter: A100/H100 de 40-80 GB para contextos largos y servicios concurrentes.
+- Despliegue: `python -m mlx_lm server` expone una API compatible con OpenAI en Apple Silicon; en GGUF, llama.cpp, Ollama y motores compatibles con GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formatos |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Catholic-Moral MLX 8-bit | 27B | 262.144 | MLX 8-bit | Apache 2.0 | Hugging Face (LoganSystemz) |
-| Qwen3.8-27B-Catholic-Moral MLX 6-bit | 27B | 262.144 | MLX 6-bit (~19,2 GB) | Apache 2.0 | Hugging Face (LoganSystemz) |
-| Qwen3.8-27B-Catholic-Moral MLX 4-bit | 27B | 262.144 | MLX 4-bit (~13,8 GB) | Apache 2.0 | Hugging Face (LoganSystemz) |
-| Qwen3.8-27B-Catholic-Moral GGUF | 27B | 262.144 | GGUF Q8_0/Q6_K/Q4_K_M | Apache 2.0 | Hugging Face (LoganSystemz) |
-| Huihui-Qwen3.8-27B-abliterated | 27B | 262.144 | Base sin cuantizar MLX | No disponible | Base del ajuste |
+| Qwen3.8-27B-Catholic-Moral (esta ficha) | 27B | 262.144 | Teologia moral catolica, bioetica, multimodal | Apache 2.0 | MLX 4/6/8-bit, GGUF |
+| Huihui-Qwen3.8-27B-abliterated (base) | 27B | 262.144 | Modelo base sin mitiga de rechazo | No disponible en la informacion | MLX, GGUF |
+| Otros ajustes de dominio sobre Qwen3.5/3.6 27B | 27B | 262.144 (base) | Variable | Variable | Variable |
 
-No se dispone de comparativas de rendimiento frente a modelos de razonamiento moral de otros autores en la información proporcionada.
+La comparación con terceros especializados en ética no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües declaradas.
-- Riesgo de alucinación en contenido teológico e histórico: el propio autor advierte que es una ayuda local de estudio y razonamiento, no un sustituto autoritativo del Magisterio, el Catecismo o consejo pastoral cualificado.
-- El modo de alineación verificado requiere `enable_thinking=True`; con `enable_thinking=False` puede derivar en frases ambiguas.
-- El modelo deriva de una base abliterada, lo que puede afectar a la calibración de rechazos fuera del dominio de alineación.
-- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el contenido moral generado recae en el usuario.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos o VRAM a partir de él.
-- El formato MLX limita el despliegue a Apple Silicon; para otros entornos deben usarse las variantes GGUF.
-- No hay información sobre soporte de tool calling, agentes o capacidades multimodales.
+- Sesgos: el ajuste impone una cosmovisión católica concreta; no es un asesor imparcial de ética y sus juicios pueden no coincidir con marcos seculares, jurídicos o de otras tradiciones.
+- Descargo del autor: es una ayuda local para estudiar y razonar, no un sustituto autoritativo del Magisterio, del Catecismo de la Iglesia Católica ni de un consejo pastoral o moral cualificado.
+- Idioma: solo inglés; el uso en castellano u otros idiomas no está validado y puede degradar la calidad del razonamiento.
+- Alucinación: como modelo de lenguaje, puede inventar citas, documentos magisteriales, referencias bíblicas o términos teológicos; requiere verificación de fuentes primarias.
+- Modo de razonamiento: con `enable_thinking=False` puede derivar en frases ambiguas; el modo verificado es `enable_thinking=True`.
+- Base ablitarada: hereda de `Huihui-Qwen3.8-27B-abliterated`, un modelo con mitigaciones de rechazo reducidas, lo que traslada riesgos de contenido que el ajuste ORPO mitiga solo parcialmente en el dominio moral tratado.
+- Licencia: Apache 2.0, permite uso comercial, pero conviene revisar la licencia del modelo base heredado para confirmar la ausencia de restricciones adicionales.
+- Plataforma: el formato MLX 8-bit está orientado a Apple Silicon; otras GPUs requieren el repositorio GGUF.
+- Repositorio con muy pocas descargas (38) y 0 likes: no hay validación comunitaria extensa del ajuste.
 
 ## Enlaces
 
-- Hugging Face (MLX 8-bit): https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-MLX-8bit
-- GGUF: https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-GGUF
-- MLX 6-bit: https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-MLX-6bit
-- MLX 4-bit: https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-MLX-4bit
-- Adaptador LoRA ORPO-v9: https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-ORPO-v9-LoRA
+- [LoganSystemz/Qwen3.8-27B-Catholic-Moral-MLX-8bit](https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-MLX-8bit)
+- [LoganSystemz/Qwen3.8-27B-Catholic-Moral-GGUF](https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-GGUF)
+- [LoganSystemz/Qwen3.8-27B-Catholic-Moral-MLX-6bit](https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-MLX-6bit)
+- [LoganSystemz/Qwen3.8-27B-Catholic-Moral-MLX-4bit](https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-MLX-4bit)
+- [LoganSystemz/Qwen3.8-27B-Catholic-Moral-ORPO-v9-LoRA](https://huggingface.co/LoganSystemz/Qwen3.8-27B-Catholic-Moral-ORPO-v9-LoRA)

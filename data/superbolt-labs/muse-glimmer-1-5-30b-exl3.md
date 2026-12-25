@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-EXL3 es una cuantizacion EXL3-SC del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicada por SuperBolt Labs. El modelo original es un modelo de 30.000 millones de parametros con capacidad de entrada de imagen y texto (`image-text-to-text`), y esta version lo redistribuye en formato EXL3 (ExLlamaV3) para reducir el consumo de VRAM manteniendo la fidelidad respecto al modelo en BF16.
+Muse-Glimmer-1.5-30B-EXL3 es una cuantizacion EXL3-SC (SuperBolt) del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B` de Meta, publicada por SuperBolt Labs bajo licencia Apache 2.0. El modelo original es un image-text-to-text de 30B de parametros orientado a generacion conversacional con capacidad de vision; esta version lo comprime con cuantizacion de 4 bits (rama `main`, 4.00 bpw) mediante optimizacion calibrada por sensibilidad KL, manteniendo embeddings, `lm_head` y vision tower en 6 bits. El resultado ocupa 12,67 GiB de VRAM en pesos, frente a los 49,38 GiB del BF16 de referencia, lo que permite ejecutarlo en GPU consumer de 16 GiB.
 
-La cuantizacion emplea una asignacion convexa-optima de bits por tensor basada en sensibilidad KL (LDLQ-shaped), con embeddings, `lm_head` y torre de vision en 6 bits. El repositorio ofrece cinco ramas de precision (2,50 a 5,00 bits por peso) con metricas KLD y Top-1% Match verificadas frente a la referencia BF16, lo que permite elegir el compromiso entre calidad y memoria en GPUs de consumo.
+La relevancia practica es la reduccion de requisitos de hardware sin degradacion severa de calidad: la cuantizacion `main` reporta una perplejidad de 1,4990 frente a 1,4879 del BF16, un KLD medio de 0,01058 nats y un 96,42% de coincidencia Top-1, con 83,8 tok/s de decodificacion en una RTX 5090 a 4K de contexto. La familia ofrece cinco ramas de cuantizacion (de 2,50 a 5,00 bpw) que cubren desde 8,28 GiB hasta 15,60 GiB de pesos, permitiendo ajustar el compromiso calidad/memoria segun el despliegue.
 
-Es relevante porque una de las ramas (`main`, 4,00 bpw) ocupa 12,67 GiB de pesos y puede ejecutarse en GPUs de 16 GiB, mientras que la rama de 2,50 bpw baja a 8,28 GiB y funciona en GPUs de 12 GiB, con velocidades de decodificacion de 73 a 97 tok/s en una RTX 5090 segun la rama.
+El repositorio tiene 44 descargas y 0 likes en el momento de la consulta (actualizado el 24 de diciembre de 2026), un tamano total de 74,1 GB que incluye todas las ramas, y esta pensado para servirse con ExLlamaV3/TabbyAPI, un plugin de vLLM o SGLang con extensión EXL3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; cuantizacion EXL3 de ExLlamaV3) |
-| Parametros totales | 30B (segun el nombre del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el benchmark de velocidad cubre 4K y 32K) |
-| Tipos de cuantizacion | EXL3-SC con ramas de 5,00 / 4,00 (`main`) / 3,50 / 3,00 / 2,50 bits por peso; embeddings, `lm_head` y torre de vision en 6 bits |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 8.038.018.048 (pesos del modelo base en metadatos del Hub; la denominacion comercial indica 30B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (la model card reporta pruebas de decodificacion a 4K y 32K) |
+| Tipos de cuantizacion | EXL3-SC: 4 bits (rama `main`, 4.00 bpw), mas ramas 5.00, 3.50, 3.00 y 2.50 bpw; embeddings, `lm_head` y vision tower en 6 bits |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | EXL3 (libreria `exllamav3`) |
+| Formato de pesos | safetensors (libreria exllamav3, formato EXL3) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base `Muse-Glimmer-1.5-30B` (tipo de transformer, atencion, datos de entrenamiento o tecnicas de alineacion) en la informacion proporcionada. El pipeline declarado es `image-text-to-text`, lo que confirma soporte multimodal de imagen y texto.
+La model card no proporciona la arquitectura interna del modelo base `meta-models/Muse-Glimmer-1.5-30B`, por lo que se limita a clasificarlo por su pipeline tag como image-text-to-text: un modelo multimodal que acepta texto e imagen y genera texto, con uso conversacional. Tampoco se detallan datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO ni innovaciones de atencion).
 
-La cuantizacion se realiza con ExLlamaV3 mediante una asignacion convexa-optima de bits por tensor guiada por sensibilidad KL: el proceso `sc_trace` -> `sc_measure --shaped` -> `sc_optimize --alpha 2.0` reparte los bits de forma no uniforme segun la sensibilidad de cada tensor. Los embeddings, el `lm_head` y la torre de vision se mantienen en 6 bits. La verificacion de calidad se hace con KLD y Top-1% Match frente a la referencia BF16 (PPL 1,4879, suelo de ruido KLD 0,00021 y Top-1 99,57%).
+La informacion tecnica disponible se centra en el proceso de cuantizacion. SuperBolt Labs aplica EXL3-SC, una cuantizacion EXL3 asignada mediante sensibilidad KL por tensor con forma LDLQ (`sc_trace` → `sc_measure --shaped` → `sc_optimize --alpha 2.0`), con embeddings, `lm_head` y vision tower a 6 bits. La verificacion de calidad se hace mediante KLD y coincidencia Top-1 frente a la referencia BF16, y se publica una matriz de rendimiento medido en RTX 5090 para cada anchura de cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto y procesamiento de entrada de imagen y texto (pipeline `image-text-to-text`).
-- Razonamiento y generacion multimodal integrada en un unico modelo de 30B.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo de razonamiento, audio, etc.): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multirrollo (pipeline `image-text-to-text`, tag `conversational`).
+- Comprension de imagenes y texto conjunto; el vision tower se conserva en 6 bits para preservar la calidad visual.
+- Servible mediante ExLlamaV3/TabbyAPI, vLLM (plugin `yeasah/vllm-exl3-plugin`, NVIDIA sm_80+) y SGLang (`sybil-solutions/trellis-serve`, backend `sglang-exl3`), incluyendo soporte de KV cache en fp8.
+- Ajuste fino del compromiso calidad/memoria mediante seleccion de rama (`5.00bpw` a `2.50bpw`).
+- No se documentan tool calling, function calling, modo agente, capacidades matematicas o de codigo especificas en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue de un modelo multimodal de 30B en GPU de consumo: la rama `main` (4,00 bpw, 12,67 GiB) cabe en una GPU de 16 GiB y la rama de 2,50 bpw (8,28 GiB) en una de 12 GiB, lo que permite inferencia local de un modelo de 30B con vision.
-- Servicio de atencion al cliente multimodal: el modelo puede recibir imagenes adjuntas (capturas, fotos de producto) junto con texto y generar respuestas, con la rama de 5,00 bpw (KLD 0,00359, Top-1 97,75%) para maximizar fidelidad.
-- Analisis de documentos con imagenes: extraccion de informacion de capturas, formularios o graficos mediante la entrada image-text-to-text, sirviendo con ExLlamaV3/TabbyAPI o vLLM con el plugin `yeasah/vllm-exl3-plugin`.
-- Inferencia de alta velocidad en RTX 5090: la rama de 2,50 bpw alcanza 97,1 tok/s a 4K y 93,0 tok/s a 32K, adecuada para aplicaciones interactivas donde prima la latencia sobre la fidelidad.
-- Evaluacion de calidad y seleccion de rama: las metricas KLD y Top-1 por rama permiten elegir la precision minima aceptable para un presupuesto de VRAM dado, integrando el modelo en pipelines de CI/CD de evaluacion.
-- Despliegue en servidores con vLLM o SGLang: las recetas oficiales (`vllm serve ... --kv-cache-dtype fp8` y `sglang.launch_server --quantization exl3`) permiten servir el modelo en entornos NVIDIA sm_80+ con cache KV en FP8.
+- Despliegue multimodal en GPU consumer de 16 GiB: la rama `main` (12,67 GiB de pesos) permite servir inferencia image-text-to-text en tarjetas como RTX 4090/5090 con KV cache en fp8, algo inviable con el BF16 de 49,38 GiB.
+- Atencion al cliente con imagenes adjuntas: el modelo acepta entradas de imagen y texto; puede gestionar conversaciones con capturas de producto o tickets, aunque la longitud de contexto del modelo base no esta documentada.
+- Servicios de vision por lotes con presupuesto de memoria: la rama `3.00bpw` (9,74 GiB) o `2.50bpw` (8,28 GiB) permite ejecutar varias instancias en una misma GPU de 24 GiB con perdida controlada (Top-1 93,61% y 90,59% respectivamente).
+- Prototipado rapido en portatiles o GPUs de 12 GiB: las ramas `2.50bpw` y `3.00bpw` estan marcadas para GPU minima de 12 GiB, lo que facilita desarrollo local sin hardware de datacenter.
+- Investigacion sobre cuantizacion: la matriz publicada de KLD, Top-1% y throughput a 4K/32K permite estudiar el trade-off calidad/memoria de EXL3-SC frente a BF16 de forma reproducible.
+- Servido de alta concurrencia con vLLM o SGLang: ambos backends tienen integracion EXL3 documentada, con KV cache fp8 y soporte de NVIDIA sm_80+, adecuado para APIs internas de inferencia multimodal.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (referencia BF16: 49,38 GiB VRAM, PPL 1,4879, suelo de ruido KLD 0,00021, Top-1 99,57%):
+La model card publica metricas de calidad frente a la referencia BF16 (49,38 GiB de VRAM, PPL 1,4879, ruido KLD 0,00021 / Top-1 99,57%) y throughput de decodificacion medido en RTX 5090:
 
-| Rama | VRAM de pesos | PPL | KLD medio (nats) | Top-1% Match | Decode RTX 5090 (4K / 32K) | GPU minima |
+| Rama | VRAM en pesos | PPL | KLD medio (nats) | Top-1% | RTX 5090 4K / 32K | GPU minima |
 |---|---:|---:|---:|---:|---:|---|
-| `5.00bpw` | 15,60 GiB | 1,4931 | 0,00359 | 97,75% | 73,7 / 72,6 tok/s | 24-32 GiB |
-| `main` (4,00bpw_sc) | 12,67 GiB | 1,4990 | 0,01058 | 96,42% | 83,8 / 81,0 tok/s | 16 GiB |
+| `5.00bpw` | 15,60 GiB | 1,4931 | 0,00359 | 97,75% | 73,7 / 72,6 tok/s | 24–32 GiB |
+| `main` (4.00bpw_sc) | 12,67 GiB | 1,4990 | 0,01058 | 96,42% | 83,8 / 81,0 tok/s | 16 GiB |
 | `3.50bpw` | 11,20 GiB | 1,5120 | 0,01925 | 95,22% | 85,2 / 83,0 tok/s | 16 GiB |
 | `3.00bpw` | 9,74 GiB | 1,5395 | 0,03630 | 93,61% | 93,3 / 91,4 tok/s | 12 GiB |
 | `2.50bpw` | 8,28 GiB | 1,6046 | 0,07559 | 90,59% | 97,1 / 93,0 tok/s | 12 GiB |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: de 8,28 GiB (2,50 bpw) a 15,60 GiB (5,00 bpw); la referencia BF16 requiere 49,38 GiB.
-- GPU recomendadas: RTX 5090 para las cifras de velocidad publicadas; GPU de 12 GiB (ramas 3,00 y 2,50 bpw), 16 GiB (ramas 4,00 y 3,50 bpw) y 24-32 GiB (rama 5,00 bpw).
-- Cabe en GPU de consumo: si, desde 12 GiB de VRAM con las ramas de 3,00 y 2,50 bpw.
-- Opciones de despliegue: ExLlamaV3 / TabbyAPI, vLLM mediante `yeasah/vllm-exl3-plugin` (NVIDIA sm_80+) y SGLang mediante `sybil-solutions/trellis-serve` (`sglang-exl3`).
-- Latencia y throughput: 73,7-97,1 tok/s en decodificacion a 4K y 72,6-93,0 tok/s a 32K en RTX 5090, segun la rama.
+- VRAM de pesos por rama: de 8,28 GiB (`2.50bpw`) a 15,60 GiB (`5.00bpw`); la rama por defecto `main` necesita 12,67 GiB.
+- GPU minima indicada por el autor: 16 GiB para `4.00bpw_sc` y `3.50bpw`; 12 GiB para `3.00bpw` y `2.50bpw`; 24–32 GiB para `5.00bpw`.
+- Cabe en GPU consumer: si, desde GPU de 12 GiB (`2.50bpw`/`3.00bpw`) y de 16 GiB (`main`/`3.50bpw`); la cuantizacion BF16 de referencia (49,38 GiB) no es viable en consumer.
+- Backends de despliegue: ExLlamaV3/TabbyAPI (nativo), vLLM con `yeasah/vllm-exl3-plugin` (NVIDIA sm_80+), SGLang con `sglang-exl3` (`sybil-solutions/trellis-serve`) y KV cache en fp8/fp8_e4m3.
+- Throughput medido en RTX 5090: 73,7–97,1 tok/s a 4K y 72,6–93,0 tok/s a 32K segun rama; la rama `main` rinde 83,8 tok/s a 4K y 81,0 tok/s a 32K.
+- Latencia estimada: no disponible para otras GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables de la misma categoria en la informacion proporcionada. La comparativa interna entre ramas de cuantizacion se recoge en la tabla de benchmarks.
+| Modelo | Parametros | Contexto | Calidad publicada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-EXL3 (4.00bpw, `main`) | 8.038.018.048 (pesos) | No disponible | KLD 0,01058, Top-1 96,42%, PPL 1,4990 | Apache 2.0 | Hugging Face, EXL3 |
+| Muse-Glimmer-1.5-30B-EXL3 (5.00bpw) | 8.038.018.048 (pesos) | No disponible | KLD 0,00359, Top-1 97,75%, PPL 1,4931 | Apache 2.0 | Hugging Face, EXL3 |
+| `meta-models/Muse-Glimmer-1.5-30B` (BF16) | No disponible | No disponible | PPL 1,4879 (referencia) | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-EXL3 (este) | 30B | no disponible | Apache 2.0 | Hugging Face, EXL3 |
-| Modelo base Muse-Glimmer-1.5-30B | 30B | no disponible | Apache 2.0 | Hugging Face, BF16 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de otros modelos comparables de la misma categoria; las tres filas anteriores corresponden al mismo modelo base en distintas cuantizaciones.
 
 ## Limitaciones y advertencias
 
-- La rama de 2,50 bpw degrada notablemente la fidelidad (PPL 1,6046 frente a 1,4879 en BF16; Top-1 90,59%), por lo que no es recomendable para tareas sensibles a la precision.
-- La cuantizacion EXL3 requiere ExLlamaV3 o plugins especificos (vLLM con `vllm-exl3-plugin`, SGLang con `sglang-exl3`); no es compatible con llama.cpp, Ollama ni TGI en el formato EXL3.
-- El repositorio tiene un tamano de 0,0 GB en el momento de la consulta y 0 descargas y 0 likes, lo que indica que los pesos pueden no estar disponibles o ser recien publicados; conviene verificar la descarga antes de usarlo en produccion.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero la atribucion a Meta y el cumplimiento de la licencia del modelo base deben respetarse.
-- Las cifras de velocidad se han medido solo en RTX 5090; el rendimiento en otras GPU no esta publicado.
+- La model card no documenta sesgos conocidos, idiomas soportados ni comportamiento ante contextos largos mas alla de pruebas de throughput a 32K.
+- Riesgo de alucinacion: no se reportan tasas de alucinacion; al tratarse de una cuantizacion de 4 bits (o inferiores) la divergencia frente a BF16 crece con la compresion (KLD 0,01058 en `main`, 0,07559 en `2.50bpw`).
+- Discrepancia de nombre y metadatos: la denominacion comercial indica 30B, pero los metadatos del Hub registran 8.038.018.048 parametros de pesos; conviene verificar el tamano real del modelo base antes de planificar hardware.
+- La cuantizacion `5.00bpw` no cabe en GPU de 16 GiB y requiere 24–32 GiB.
+- El repositorio es una cuantizacion de terceros (`superbolt-labs`), no publicada por el autor original; los datos de calidad proceden del propio cuantizador.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion; la model card acredita a Meta y a ExLlamaV3.
+- El modelo base y la cuantizacion tienen bajo trafico en el Hub (44 descargas, 0 likes), por lo que la validacion comunitaria es escasa.
+- Compatibilidad limitada a backends EXL3 (ExLlamaV3, plugins de vLLM y SGLang); no se documenta soporte para llama.cpp, Ollama o TGI.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/superbolt-labs/Muse-Glimmer-1.5-30B-EXL3
+- Modelo en Hugging Face: https://huggingface.co/superbolt-labs/Muse-Glimmer-1.5-30B-EXL3
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Coleccion SuperBolt Labs Muse Glimmer 1.5 30B: https://huggingface.co/collections/superbolt-labs/muse-glimmer-15-30b-6b26c85c95e8b631cc36c6eb
-- Recetas y lanzadores: https://github.com/superbolt-labs/recipes/tree/main/models/meta/muse-glimmer-1.5-30b
+- Coleccion de la familia: https://huggingface.co/collections/superbolt-labs/muse-glimmer-15-30b-6b26c85c95e8b631cc36c6eb
+- Recetas de despliegue: https://github.com/superbolt-labs/recipes/tree/main/models/meta/muse-glimmer-1.5-30b
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- SuperBolt Labs en Hugging Face: https://huggingface.co/superbolt-labs

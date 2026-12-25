@@ -2,90 +2,94 @@
 
 ## Resumen
 
-SSDLite320-MobileNetV3-Large-LiteRT es una conversión del detector de objetos `ssdlite320_mobilenet_v3_large` de torchvision (entrenado sobre COCO) a formato LiteRT/TFLite, optimizada para ejecutarse mediante el delegado GPU CompiledModel (ML Drift) en dispositivos Android de gama media-alta. El modelo se distribuye en FP16 con un tamaño de 7,2 MB y un coste computacional de 0,59 GMACs, lo que lo convierte en un detector extremadamente ligero pensado para inferencia en tiempo real en el dispositivo.
+SSDLite320-MobileNetV3-Large-LiteRT es una conversión del detector de objetos `ssdlite320_mobilenet_v3_large` de torchvision, entrenado sobre COCO y redistribuido en formato LiteRT (TFLite) para ejecutarse en el delegado GPU CompiledModel (ML Drift) de dispositivos Android. Lo publica el usuario `mlboydaisuke` y la conversión se realiza mediante litert-torch sin parches internos al modelo, con pesos en FP16 de 7,2 MB y un coste computacional de 0,59 GMACs.
 
-La conversión se ha realizado sin parches internos al modelo ("patch-free") mediante litert-torch, manteniendo la entrada en formato NCHW y exponiendo las salidas crudas de las cabezas de detección (clasificación y regresión de cajas) para evitar operadores rechazados por la GPU como `GATHER_ND`, `TOPK` o tensores de más de 4 dimensiones. El postprocesado SSD (generación de cajas por defecto, decodificación y NMS) se ejecuta en el código de la aplicación.
+El modelo resuelve la detección de objetos en tiempo real en el propio dispositivo (on-device), evitando la latencia y el coste de enviar fotogramas a un servidor. Su relevancia radica en que el grafo completo se delega en OpenCL: en un Pixel 8a (Tensor G3) los 286 nodos del grafo se ejecutan en el delegado `LITERT_CL` en una única partición y sin fallback a CPU, permitiendo inferencia sobre cámara en directo.
 
-El modelo está verificado en un Pixel 8a (Tensor G3), donde el delegado GPU asigna los 286 nodos del grafo a OpenCL sin fallback a CPU, alcanzando aproximadamente 30 FPS con la cámara en directo. Es relevante para desarrolladores que necesitan detección de objetos en tiempo real en Android con aceleración GPU y sin dependencias de servidor.
+La salida del modelo son las cabezas crudas de SSD (12 tensores) en lugar de detecciones postprocesadas, de modo que el decodificado de cajas, el softmax y el NMS se realizan en el código de la aplicación. La entrada es un tensor `[1, 3, 320, 320]` en NCHW, RGB y normalizado con `pixel/127.5 - 1`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SSD Lite con backbone MobileNetV3-Large (torchvision) |
-| Parametros totales | no disponible (peso FP16 de 7,2 MB) |
+| Arquitectura | SSD con backbone MobileNetV3-Large (SSDLite320) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión) |
-| Tipos de cuantizacion | FP16 (distribuido); no se indican otras variantes |
-| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
-| Licencia | BSD-3-Clause (código y pesos de torchvision; términos del dataset COCO para los datos de entrenamiento) |
-| Formato de pesos | LiteRT / TFLite (delegado GPU CompiledModel) |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | FP16 (pesos y activaciones); 7,2 MB en tflite |
+| Idiomas soportados | no disponible |
+| Licencia | BSD-3-Clause (codigo y pesos de torchvision; terminos del dataset COCO para los datos de entrenamiento) |
+| Formato de pesos | LiteRT / TFLite (FP16) para delegado GPU CompiledModel |
+| Entrada | `[1, 3, 320, 320]` NCHW, RGB, normalizacion `pixel/127.5 - 1` |
+| Salida | 12 tensores crudos: `cls[i]` `[1, 546, H, W]` y `box[i]` `[1, 24, H, W]` para H=W=20, 10, 5, 3, 2, 1 |
+| Anclas | 3234 cajas por defecto, escalas 0,2-0,95, aspect ratios {1, 2, 3, 1/2, 1/3} |
+| Clases | 91 (90 de COCO + background en indice 0) |
+| Coste computacional | 0,59 GMACs |
+| Tamano del repositorio | 0,0 GB reportado en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura SSDLite, una variante ligera de Single Shot MultiBox Detector en la que las capas de detección se implementan con convoluciones separables en profundidad. El backbone es MobileNetV3-Large, que incluye bloques SqueezeExcitation (operaciones de pooling global que aparecen como `SUM` en el grafo). La entrada es un tensor `[1, 3, 320, 320]` en NCHW, RGB, normalizado con `pixel/127.5 - 1` (media y desviación 0,5, no normalización ImageNet) y redimensionado bilineal con estiramiento a 320×320.
+El modelo sigue la arquitectura SSD-Lite aplicada sobre MobileNetV3-Large como extractor de caracteristicas. La deteccion se reparte en seis niveles de caracteristicas con resoluciones espaciales H=W=20, 10, 5, 3, 2 y 1, cada uno con 6 anclas por posicion y 91 clases, lo que da un total de 3234 anclas. La cabeza de clasificacion produce tensores `[1, 546, H, W]` (6 anclas x 91 clases) y la de regresion `[1, 24, H, W]` (6 anclas x 4 desplazamientos de caja).
 
-La salida son 12 tensores crudos: por cada uno de los 6 niveles de características (H = W = 20, 10, 5, 3, 2, 1), un tensor de clasificación `[1, 546, H, W]` (6 anclas × 91 clases) y uno de regresión `[1, 24, H, W]` (6 anclas × 4 deltas de caja), con un total de 3234 anclas y 91 clases (90 de COCO más fondo en el índice 0). El postprocesado (reconstrucción de cajas por defecto con escalas 0,2–0,95 y relaciones de aspecto {1, 2, 3, ½, ⅓}, softmax, umbral de puntuación, decodificación con `BoxCoder(10,10,5,5)` y NMS por clase) se ejecuta en la app. No se dispone de información sobre el proceso de entrenamiento (número de tokens, composición del dataset, RLHF/DPO), más allá de que los pesos provienen del modelo preentrenado de torchvision sobre COCO.
+La conversion a LiteRT se realizo con litert-torch a FP16 y sin parches internos al modelo. Para maximizar la compatibilidad con el delegado GPU se conserva la E/S en NCHW (sin `to_channel_last_io`, que provocaria que los global pools de SqueezeExcitation de MobileNetV3 se transformaran en `GATHER_ND`) y se exponen las cabezas crudas en lugar del postprocesado SSD estandar, porque `DefaultBoxGenerator` y el NMS se traducen a operaciones rechazadas por la GPU (`GATHER_ND`, `TOPK`, tensores de mas de 4 dimensiones). El grafo final no contiene Flex ni operaciones personalizadas, tiene como maximo 4 dimensiones por tensor, 0 dimensiones dinamicas y emplea `SUM` (x8) y `TRANSPOSE` (x11), todas aceptadas por Mali ML Drift en dispositivo. Los pesos FP16 son fieles bit a bit a PyTorch, con correlacion por salida >= 0,99999.
+
+No se dispone de informacion sobre el proceso de entrenamiento del modelo original (numero de tokens o imagenes, composicion del dataset, uso de RLHF o DPO), salvo que se entreno sobre COCO segun los tags y la model card.
 
 ## Capacidades
 
-- Detección de objetos en imágenes: 91 clases de COCO (90 objetos más fondo).
-- Inferencia en dispositivo con aceleración GPU mediante el delegado LiteRT CompiledModel (ML Drift/OpenCL).
-- Ejecución en tiempo real: aproximadamente 30 FPS en Pixel 8a (Tensor G3) con cámara en directo.
-- Salidas crudas de las cabezas de detección para permitir postprocesado personalizado en la aplicación.
-- Compatibilidad GPU verificada: 286/286 nodos en OpenCL, sin fallback a CPU, sin operadores prohibidos, sin Flex/Custom, dimensión máxima de tensor 4 y 0 dimensiones dinámicas.
-- Fidelidad numérica FP16 respecto a PyTorch: correlación por salida ≥ 0,99999.
-- Coincidencia con torchvision estándar: 298/300 cajas a IoU 0,99 en el TFLite FP16.
-- No soporta tool calling, agentes, razonamiento multilingüe ni modalidades de texto o audio (es un modelo exclusivamente de visión).
+- Deteccion de objetos en imagen y en flujo de camara en tiempo real, con 90 clases de COCO mas la clase background.
+- Inferencia on-device con delegacion completa en GPU mediante OpenCL (ML Drift) en Android.
+- Ejecucion sin fallback a CPU en el dispositivo verificado (Pixel 8a, Tensor G3), con los 286 nodos del grafo en una unica particion.
+- Salida cruda de cabezas SSD (clasificacion y regresion de cajas) para que la aplicacion implemente el decodificado y el NMS.
+- Postprocesado en logica de aplicacion replicable frente a torchvision: con el tflite FP16 se obtienen 298/300 cajas coincidentes a IoU 0,99 respecto al modelo de torchvision.
+- No dispone de soporte de texto, tool calling, agentes, capacidades multilingues ni modos de vision generativa (es un detector, no un modelo generativo).
 
 ## Casos de uso
 
-- Detección de objetos en tiempo real en Android: integrar el modelo en una app de cámara usando el delegado GPU CompiledModel para procesar fotogramas a ~30 FPS en dispositivos con Tensor G3, con el postprocesado SSD ejecutado en código de la app.
-- Escaneo de productos en comercio minorista: usar las 90 clases de COCO para localizar y clasificar objetos en la cámara del móvil, aprovechando el tamaño de 7,2 MB para no penalizar el APK.
-- Asistencia a personas con discapacidad visual: detectar obstáculos y objetos cercanos en tiempo real en el dispositivo, sin conexión a red, gracias a la inferencia local y la baja latencia.
-- Automatización de inventario o control de stock: procesar imágenes capturadas con el móvil para contar y localizar artículos, con el modelo ejecutándose en el propio terminal.
-- Filtrado y moderación de imágenes en el dispositivo: detectar contenido relevante antes de subirlo a un servidor, reduciendo costes de ancho de banda y mejorando la privacidad.
-- Robótica educativa y prototipado: emplear el modelo en placas o dispositivos Android para tareas de navegación básica y evitación de obstáculos, dado su bajo coste de 0,59 GMACs.
-- Análisis de escenas en aplicaciones de realidad aumentada: localizar objetos reales para anclar elementos virtuales, con la ventaja de que el modelo cabe en memoria y se ejecuta en la GPU del móvil.
+- Deteccion en camara en directo en Android: el modelo expone las cabezas crudas y se ejecuta integramente en la GPU, por lo que la aplicacion puede decodificar cajas y aplicar NMS fotograma a fotograma con baja latencia y sin red.
+- Aplicaciones de accesibilidad: identificacion de objetos o personas en pantalla o camara para asistir a usuarios con discapacidad visual, con ejecucion local que evita enviar imagenes a un servidor.
+- Escaneo y conteo de articulos en retail: el detector permite localizar productos en imagenes capturadas por el dispositivo y contar existencias en estanterias o inventarios.
+- Inspeccion visual en campo: verificacion de presencia o ausencia de objetos en imagenes tomadas por moviles o dispositivos embebidos con Android, minimizando datos transmitidos.
+- Filtrado previo en pipelines de vision: uso del detector como etapa rapida de localizacion de objetos sobre fotogramas o imagenes antes de pasar a modelos mas pesados o a la nube.
+- Automatizacion de galeria y fotografia: clasificacion y recorte automatico de objetos en fotos mediante deteccion local, con 0,59 GMACs de coste para permitir procesado por lotes en dispositivo.
+- Prototipado y validacion de conversiones: el repositorio incluye la app de ejemplo y scripts de conversion/validacion, por lo que tambien sirve como referencia para convertir otros modelos torchvision a LiteRT con el delegado GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-Los únicos datos de rendimiento proporcionados son las mediciones en dispositivo: ~30 FPS en Pixel 8a (Tensor G3) con cámara en directo, 286/286 nodos delegados a OpenCL sin fallback a CPU, y coincidencia de 298/300 cajas a IoU 0,99 frente a torchvision estándar en el TFLite FP16.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento proporcionada es la fidelidad del postprocesado: 298/300 cajas coincidentes a IoU 0,99 frente a torchvision sobre el tflite FP16, y la delegacion de 286/286 nodos a OpenCL en un Pixel 8a (Tensor G3) con correlacion por salida >= 0,99999 respecto a PyTorch.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente; el peso FP16 ocupa 7,2 MB, por lo que la huella de memoria es muy reducida.
-- GPU recomendadas: GPU integrada de Android compatible con el delegado LiteRT CompiledModel (ML Drift/OpenCL); verificado en Tensor G3 (Pixel 8a).
-- Cabe en GPU consumer: sí, al ser un modelo de 7,2 MB y 0,59 GMACs, es apto para dispositivos móviles y GPUs de gama baja; no se especifican GPUs de escritorio concretas.
-- Opciones de despliegue: LiteRT / TFLite con delegado GPU CompiledModel (ML Drift) en Android; la app de ejemplo y los scripts de conversión y validación están en el repositorio de GitHub indicado.
-- Latencia y throughput estimados: ~30 FPS en Pixel 8a (Tensor G3) con cámara en directo; no se proporcionan otras cifras.
+- VRAM/tamano en memoria: pesos FP16 de 7,2 MB; el coste computacional es de 0,59 GMACs, por lo que la huella de memoria es muy reducida.
+- Dispositivos verificados: Pixel 8a con Tensor G3, ejecutando el grafo completo en el delegado GPU `LITERT_CL` sobre OpenCL.
+- GPU compatibles: la conversion apunta al delegado GPU CompiledModel (ML Drift) de LiteRT, con operaciones aceptadas por Mali ML Drift; no se han publicado pruebas en otras GPU.
+- Cabe en GPU consumer: no aplica directamente, ya que el objetivo es on-device Android; no se especifica un requisito de VRAM de escritorio.
+- Opciones de despliegue: LiteRT (TFLite) para Android; el repositorio incluye una app de ejemplo Android con camara en directo y scripts de conversion y validacion. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible (no se cifran valores de ms por fotograma ni FPS).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SSDLite320-MobileNetV3-Large-LiteRT (este) | no disponible (7,2 MB FP16) | no aplica | ~30 FPS en Pixel 8a; 0,59 GMACs | BSD-3-Clause | Hugging Face (LiteRT/TFLite) |
-| ssdlite320_mobilenet_v3_large (torchvision original) | no disponible | no aplica | Referencia; 298/300 cajas @ IoU 0,99 frente a la versión LiteRT | BSD-3-Clause | PyTorch/torchvision |
-| Otros detectores LiteRT/TFLite (p. ej. SSD MobileNet v2) | no disponible | no aplica | no disponible | no disponible | no disponible |
+| SSDLite320-MobileNetV3-Large-LiteRT (FP16) | no disponible (0,59 GMACs) | no aplica (vision) | 298/300 cajas a IoU 0,99 frente a torchvision; 286/286 nodos en GPU | BSD-3-Clause | Hugging Face, app Android y scripts en GitHub |
+| torchvision ssdlite320_mobilenet_v3_large | no disponible (0,59 GMACs) | no aplica (vision) | Referencia de la comparacion anterior | BSD-3-Clause | PyTorch Vision |
+| Otras variantes LiteRT/TFLite de deteccion on-device | no disponible | no aplica (vision) | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa con alternativas concretas más allá del modelo original de torchvision.
+No se dispone de datos de parametros totales ni de benchmarks numericos (mAP o latencias) en la informacion proporcionada, por lo que la comparativa se limita a los datos citados.
 
 ## Limitaciones y advertencias
 
-- El modelo solo detecta las 90 clases de COCO más fondo; no cubre clases personalizadas sin reentrenamiento.
-- Las salidas son crudas: es obligatorio implementar el postprocesado SSD (cajas por defecto, decodificación y NMS) en la aplicación; no se incluye en el grafo.
-- La entrada debe seguir exactamente el preprocesado indicado (NCHW, RGB, normalización `pixel/127.5 - 1`, redimensionado bilineal con estiramiento a 320×320); desviarse de esto degrada la precisión.
-- La normalización no es la de ImageNet (media y desviación 0,5); usar la de ImageNet produciría resultados incorrectos.
-- La licencia BSD-3-Clause cubre el código y los pesos de torchvision, pero los términos del dataset COCO aplican a los datos de entrenamiento; revisar su uso comercial.
-- El rendimiento de ~30 FPS está verificado en un dispositivo concreto (Pixel 8a, Tensor G3); en GPUs menos capaces o sin delegado OpenCL la latencia puede aumentar o producirse fallback a CPU.
-- No se han publicado datos sobre sesgos, tasas de alucinación (no aplica a un detector) ni evaluación detallada por clase.
-- No hay información sobre cuantizaciones distintas de FP16 ni sobre soporte en plataformas que no sean Android/LiteRT.
+- La salida no incluye postprocesado: el integrador debe reconstruir las 3234 cajas por defecto (escala 0,2-0,95, aspect ratios {1, 2, 3, 1/2, 1/3}), aplicar softmax sobre 91 clases, umbral de score, decodificar los desplazamientos `(dx, dy, dw, dh)` con `BoxCoder(10, 10, 5, 5)` y aplicar NMS por clase. Omitir este paso invalida las detecciones.
+- La entrada debe ser RGB en NCHW y normalizada con `pixel/127.5 - 1`; no se usa la normalizacion habitual de ImageNet. El redimensionado es bilineal en modo stretch a 320x320, no con relleno.
+- Es un detector entrenado solo sobre COCO: no tiene capacidades generativas, de texto ni de razonamiento, y su precision fuera de las 90 clases de COCO no esta garantizada.
+- La compatibilidad se ha verificado en Pixel 8a (Tensor G3) con Mali ML Drift; el comportamiento en otros SoC o delegados GPU no esta documentada.
+- No se han publicado metricas de precision (mAP, recall) ni de latencia; no es posible cuantificar su rendimiento absoluto sin evaluacion propia.
+- Licencia BSD-3-Clause para codigo y pesos, pero los datos de entrenamiento (COCO) tienen sus propios terminos que aplican al uso del modelo.
+- No se dispone de informacion en la model card sobre sesgos, idiomas ni advertencias adicionales de produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mlboydaisuke/ssdlite320-mobilenetv3-litert
-- Repositorio con app de ejemplo Android y scripts de conversión/validación: https://github.com/john-rocky/LiteRT-Models/tree/main/ssdlite
+- App Android de ejemplo y scripts de conversion/validacion: https://github.com/john-rocky/LiteRT-Models/tree/main/ssdlite
+- Documentacion de torchvision (modelo original): https://pytorch.org/vision/stable/models/generated/torchvision.models.detection.ssdlite320_mobilenet_v3_large.html
 - Solicitudes de modelos on-device: https://github.com/john-rocky/on-device-requests
-- Documentación del modelo original en torchvision: https://pytorch.org/vision/stable/models/generated/torchvision.models.detection.ssdlite320_mobilenet_v3_large.html

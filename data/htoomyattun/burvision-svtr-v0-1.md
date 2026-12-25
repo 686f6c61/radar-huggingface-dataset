@@ -1,81 +1,81 @@
 # htoomyattun/BurVision-SVTR-v0.1
 
 ## Resumen
+BurVision-SVTR-v0.1 es un modelo de reconocimiento óptico de caracteres (OCR) a nivel de línea para birmano (myanmar) e inglés, desarrollado por el usuario htoomyattun. Se basa en la arquitectura SVTR-Small (`SVTRMobileCTC`), un backbone compacto de 4,00 millones de parámetros entrenado con Guided Training of CTC (GTC) y exportado a un grafo de inferencia CTC puro con decodificación greedy. Su objetivo es resolver el reconocimiento de texto birmano en condiciones reales (impreso estándar, decorativo, manuscrito y formularios) con un coste computacional mínimo apto para CPU y dispositivos edge.
 
-BurVision-SVTR-v0.1 es un modelo de reconocimiento óptico de caracteres (OCR) a nivel de línea para birmano y inglés, desarrollado por el usuario htoomyattun. Se trata de una red SVTR-Small (Scene Text Recognition) entrenada con Guided Training of CTC (GTC) y exportada como grafo de inferencia puro CTC, con una arquitectura compacta de 4,00 millones de parámetros (`SVTRMobileCTC`, `dim=256`, `num_classes=183`).
+El modelo fue entrenado desde cero sobre el subconjunto piloto de 300 000 líneas del dataset `htoomyattun/burvision-burmese-ocr-lines-2m`, con 121 fuentes tipográficas y 12 dominios textuales. Su relevancia actual reside en que demuestra que es posible obtener un OCR birmano funcional con un modelo de apenas 4 MB en INT8, sin decodificador autorregresivo, lo que lo hace adecuado para aplicaciones de escritorio y móviles donde otros sistemas OCR multilingües fallan con la escritura birmana.
 
-El modelo resuelve la lectura de líneas de texto en birmano (Unicode de Myanmar, `U+1000–U+109F`) y en inglés, cubriendo dominios como texto estándar, decorativo, manuscrito y formularios. Su interés radica en que demuestra que es posible obtener un reconocimiento sólido de birmano con solo 300.000 líneas sintéticas de entrenamiento y un backbone de inferencia de ~4,0 M de parámetros, con pesos ONNX de 16,0 MB en FP32 y 4,2 MB en INT8, pensados para inferencia en CPU y dispositivos de borde.
+Se distribuye en formato ONNX (FP32 e INT8) y como checkpoint de PyTorch, bajo licencia Apache 2.0, con soporte de ancho dinámico hasta 960 píxeles y un vocabulario de 183 caracteres que cubre Unicode birmano (U+1000–U+109F), ASCII alfanumérico y puntuación.
 
-Al no emplear decodificador autorregresivo (solo decodificación CTC voraz), el coste de inferencia es bajo y el modelo acepta recortes de línea en escala de grises de 48 px de alto y anchura arbitraria (eje `width` dinámico en ONNX, hasta 960 px).
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `SVTRMobileCTC` (SVTR-Small, transformer/CNN ligero para reconocimiento de texto, con rama GTC solo en entrenamiento) |
-| Parámetros totales | 4,00 M (`3.995.127`) en inferencia; 5,67 M en entrenamiento (`SVTRWithGTC`) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen a texto); anchura de entrada dinámica hasta 960 px, altura fija de 48 px |
-| Tipos de cuantización | FP32 y INT8 (cuantización dinámica) |
-| Idiomas soportados | birmano (`my`) e inglés (`en`) |
+| Arquitectura | SVTR-Small (`SVTRMobileCTC`, dim=256), CTC puro en inferencia |
+| Parametros totales | 4,00 M (3 995 127 en inferencia; 5,67 M en entrenamiento con `SVTRWithGTC`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen a texto; ventana de ancho dinámico hasta 960 px, altura fija 48 px) |
+| Tipos de cuantizacion | FP32 y INT8 dinámico (ONNX) |
+| Idiomas soportados | Birmano (my) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`burvision_svtr_fp32.onnx`, `burvision_svtr_int8.onnx`) y PyTorch (`best_mobile_svtr.pt`) |
+| Formato de pesos | ONNX (FP32, INT8) y PyTorch (`best_mobile_svtr.pt`) |
 
 ## Arquitectura y entrenamiento
+SVTR (Scene Text Recognition with Self-Attention) es una arquitectura de reconocimiento de escena de texto que sustituye el módulo recurrente clásico por atención y bloques de mezcla espacial. En esta implementación, `SVTRMobileCTC` reduce la dimensión a 256 y cuenta con 183 clases de salida. Durante el entrenamiento se utiliza una rama de atención supervisada con Guided Training of CTC (`SVTRWithGTC`, 5,67 M de parámetros), pero en inferencia se emplea únicamente el grafo CTC con decodificación greedy (`argmax`, colapso de repeticiones y eliminación de tokens con id ≤ 3).
 
-El modelo es un `SVTRMobileCTC` con dimensión interna de 256 y 183 clases de salida. En inferencia se usa únicamente la rama CTC con decodificación voraz (`argmax` sobre los logits, colapso de repeticiones y descarte de identificadores `<= 3`, correspondientes a `<BLANK>`, `<PAD>`, `<BOS>` y `<EOS>`). Durante el entrenamiento se empleó una rama de atención con Guided Training of CTC (GTC), que actúa como supervisión auxiliar pero no se incluye en el grafo exportado. La entrada es un tensor `[batch, 1, 48, width]` en `float32`, en escala de grises, normalizado con `(pixel / 127.5) - 1.0` y con relleno blanco (valor 255 → 1.0); la anchura debe ser divisible por 4.
-
-El entrenamiento se realizó desde cero sobre el subconjunto piloto de 300.000 líneas del dataset `htoomyattun/burvision-burmese-ocr-lines-2m`. Los datos sintéticos proceden de 121 fuentes tipográficas verificadas para renderizado limpio de Unicode y kinzi: 65 fuentes estándar de birmano e inglés, 43 fuentes decorativas o de display y 13 fuentes de estilo manuscrito. Se cubren cuatro subconjuntos (`standard`, `decorative`, `handwritten`, `forms`) y doce dominios textuales: literatura, noticias y comunidad, Wikipedia, Wikisource, educación y ciencia, religión y pali, poesía y letras, conversacional, avisos y formularios, recibos comerciales, índices y cabeceras, e inglés puro. Se entrenó hasta 15 épocas con OneCycleLR y `BATCH_SIZE=64`.
+El entrenamiento parte de cero sobre el subconjunto piloto de 300 000 líneas del dataset `htoomyattun/burvision-burmese-ocr-lines-2m`, que abarca 121 fuentes (65 estándar, 43 decorativas y 13 manuscritas), 4 subconjuntos (`standard`, `decorative`, `handwritten`, `forms`) y 12 dominios textuales (literatura, noticias, Wikipedia, Wikisource, educación, religión y pali, poesía, conversación, avisos y formularios, recibos comerciales, índice/encabezados e inglés puro). Se entrenó hasta 15 épocas con OneCycleLR y un tamaño de lote de 64. La entrada es una imagen en escala de grises de altura 48 px y ancho arbitrario (múltiplo de 4, hasta 960 px), normalizada con `(píxel / 127.5) - 1.0` y relleno blanco (255 → 1.0).
 
 ## Capacidades
-
-- Reconocimiento de texto a nivel de línea en birmano e inglés, con vocabulario de 183 caracteres que cubre Unicode de Myanmar (`U+1000–U+109F`), alfanumérico ASCII y puntuación.
-- Manejo de múltiples estilos de escritura: texto estándar, decorativo, manuscrito y formularios.
-- Entrada de imagen en escala de grises con altura fija de 48 px y anchura dinámica (hasta 960 px en la configuración documentada).
-- Inferencia sin decodificador autorregresivo: decodificación CTC voraz, con latencia baja y sin bucle secuencial.
-- Ejecución en CPU y dispositivos de borde mediante ONNX Runtime, con variante INT8 de 4,2 MB.
-- No dispone de tool calling, function calling, modo de razonamiento ni capacidades de agente: es un modelo especializado de OCR de línea.
-- No procesa audio ni vídeo; la entrada es exclusivamente imagen de línea.
+- Reconocimiento de texto a nivel de línea en birmano e inglés sobre imágenes en escala de grises de 48 px de alto.
+- Vocabulario de 183 tokens con Unicode birmano (U+1000–U+109F), caracteres ASCII alfanuméricos y puntuación.
+- Soporte de ancho dinámico de imagen (hasta 960 px), útil para líneas de longitud variable.
+- Inferencia CTC greedy sin bucle autorregresivo, lo que minimiza la latencia.
+- Robustez entrenada frente a tipografías decorativas y estilos manuscritos, además de formularios y recibos.
+- Ejecución en CPU mediante ONNX Runtime (proveedor `CPUExecutionProvider`), apta para entornos sin GPU.
+- Cuantización INT8 dinámica para despliegue en dispositivos con restricciones de memoria.
+- No dispone de tool calling, capacidades de agente, visión general, audio ni modo de razonamiento.
 
 ## Casos de uso
-
-- Digitalización de libros y publicaciones birmanas: el modelo reconoce líneas de texto en birmano con estilos estándar y decorativos, adecuado para pipelines de escaneo de páginas completas tras un detector de líneas. La demo del autor sobre una página de Internet Archive ilustra este flujo.
-- Procesamiento de documentos históricos y de archivo: al cubrir dominios de literatura, religión y pali y poesía, permite extraer texto de colecciones digitalizadas con tipografías variadas.
-- Lectura de formularios y avisos: el subconjunto `forms` y los dominios de avisos y recibos comerciales lo hacen útil para extraer campos de documentos administrativos en birmano e inglés.
-- OCR en dispositivos móviles o de borde: la variante INT8 de 4,2 MB y la ausencia de decodificador autorregresivo permiten ejecutar el reconocimiento en teléfonos o equipos con recursos limitados mediante ONNX Runtime.
-- Extracción de texto en aplicaciones de accesibilidad: conversión de recortes de línea a texto para lectores de pantalla o asistentes de lectura en birmano.
-- Pipelines de búsqueda documental: indexación de texto extraído de escaneos para motores de búsqueda internos o sistemas de recuperación de información en birmano.
-- Reconocimiento de texto manuscrito en contextos acotados: el entrenamiento incluye 13 fuentes de estilo manuscrito, por lo que puede emplearse en la lectura de notas o anotaciones con caligrafía relativamente regular.
+- Digitalización de libros birmanos: el modelo reconoce líneas extraídas por un detector (como PP-OCRv5) y se integra en la pipeline de BurVision OCR Studio para procesar PDFs de libros birmanos, gracias a su cobertura de tipografías estándar y decorativas.
+- OCR en dispositivos móviles sin conexión: el archivo INT8 de 4,2 MB cabe en paquetes de aplicaciones móviles y se ejecuta en CPU, lo que permite reconocer texto birmano en capturas de pantalla o fotos sin depender de la nube.
+- Procesamiento de formularios y recibos: el entrenamiento incluye los subconjuntos `forms` y dominios de avisos y recibos comerciales, por lo que es adecuado para extraer campos de documentos administrativos birmanos.
+- Reconocimiento de texto manuscrito: las 13 fuentes manuscritas del dataset permiten abordar notas y anotaciones en birmano donde los OCR genéricos suelen fallar.
+- Archivística y preservación digital: instituciones con fondos en birmano pueden transcribir lotes de imágenes de archivo (como el ejemplo de Internet Archive incluido en la model card) usando una pipeline local sin GPU.
+- Integración en editores o visores de documentos: al ser un modelo ONNX ligero y con ancho dinámico, puede incrustarse en herramientas de escritorio (Windows, macOS, Linux) para selección y copia de texto sobre imágenes.
+- Procesamiento de corpus mixtos birmano-inglés: el vocabulario bilingüe permite transcribir líneas que mezclan caracteres birmanos y latinos, habituales en prensa y documentación técnica.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los pesos (16,0 MB en FP32 y 4,2 MB en INT8) y la arquitectura de 4,00 M de parámetros, el consumo de memoria es muy reducido y cabe en CPU.
-- GPU recomendadas: no se especifican; el modelo está diseñado para inferencia en CPU y dispositivos de borde, por lo que no requiere GPU dedicada.
-- Cabe en GPU de consumo: sí, con margen amplio, aunque el caso de uso previsto es CPU.
-- Opciones de despliegue: ONNX Runtime (proveedor `CPUExecutionProvider` en el ejemplo del autor) y PyTorch con el checkpoint `best_mobile_svtr.pt` y el módulo `svtr_model.py`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada: no requiere GPU; en CPU el modelo FP32 ocupa 16,0 MB y el INT8 4,2 MB de pesos, más el coste de activaciones para una entrada de hasta `1×1×48×960`.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte de ONNX Runtime (CUDA o TensorRT) podría ejecutarlo, pero el diseño está orientado a CPU y edge.
+- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU, dado su tamaño de 4–16 MB.
+- Opciones de despliegue: ONNX Runtime (proveedor CPU documentado; otros proveedores no documentados), PyTorch mediante `best_mobile_svtr.pt` y la aplicación de escritorio BurVision OCR Studio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia cualitativa, los modelos OCR de línea habituales (por ejemplo, familias CRNN o SVTR de mayor tamaño) suelen superar los 10 M de parámetros y no incluyen birmano de forma nativa; BurVision-SVTR-v0.1 se distingue por su tamaño de 4,00 M de parámetros, su soporte bilingüe birmano-inglés y su exportación a ONNX con cuantización INT8. No se dispone de cifras de rendimiento para establecer una comparación cuantitativa.
+| Modelo | Parámetros | Contexto/entrada | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BurVision-SVTR-v0.1 | 4,00 M | Línea de 48 px de alto, ancho dinámico hasta 960 px | Birmano, inglés | Apache 2.0 | ONNX y PyTorch en Hugging Face |
+| PP-OCRv5 | No disponible en la información | No disponible | Multilingüe (incluye birmano según la model card) | No disponible en la información | Usado como detector de líneas en BurVision OCR Studio |
+| Modelos OCR genéricos tipo Tesseract | No disponible en la información | No disponible | Varios, incluido birmano | No disponible en la información | Software libre |
+
+No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo entrenado exclusivamente con datos sintéticos (300.000 líneas generadas con 121 fuentes); el rendimiento sobre imágenes reales de escaneo, fotografía o caligrafía no verificada puede degradarse respecto al dominio sintético.
-- El reconocimiento es a nivel de línea: requiere un detector de líneas previo y no realiza detección ni segmentación de página por sí mismo.
-- Vocabulario limitado a 183 caracteres (birmano, ASCII y puntuación); caracteres fuera de ese conjunto no pueden reconocerse.
-- La anchura de entrada está limitada a 960 px en la configuración documentada; líneas muy largas deben redimensionarse, con la consiguiente pérdida de detalle.
-- Riesgo de alucinación en OCR: la decodificación CTC voraz puede producir caracteres espurios en regiones de baja calidad o ruido, sin mecanismo de confianza expuesto en la documentación.
-- No se han publicado métricas de precisión (CER/WER) ni evaluaciones independientes; el repositorio registra 0 descargas y 0 likes en el momento de la consulta.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de notificación de cambios.
-- El modelo no incluye capacidades de razonamiento, tool calling ni agentes; su uso en producción debe limitarse a la tarea de OCR de línea.
+- El modelo está entrenado únicamente sobre 300 000 líneas sintéticas del piloto; su generalización a dominios no cubiertos (documentos históricos degradados, ruido de escaneo severo) no está verificada.
+- Reconocimiento limitado a birmano e inglés: cualquier otro idioma o script producirá salidas incorrectas.
+- La decodificación es CTC greedy sin modelo de lenguaje; puede generar errores en líneas con caracteres ambiguos o poco representados.
+- Riesgo de alucinación de caracteres en imágenes de baja calidad o con texto muy ornamentado, aunque el entrenamiento incluye fuentes decorativas.
+- El ancho máximo de entrada es de 960 px; líneas más largas deben redimensionarse, lo que puede degradar el reconocimiento.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las obligaciones de la licencia antes de redistribuir.
+- No se han publicado métricas de precisión (CER/WER) ni benchmarks, por lo que la evaluación en producción requiere validación propia.
+- La model card figura truncada en la información disponible; pueden existir detalles adicionales no recogidos aquí.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/htoomyattun/BurVision-SVTR-v0.1
 - Dataset de entrenamiento: https://huggingface.co/datasets/htoomyattun/burvision-burmese-ocr-lines-2m
+- BurVision OCR Studio (aplicación de escritorio): https://github.com/marventun/burvision-ocr-studio
 - Imagen de ejemplo (Internet Archive, Books in Burmese): https://archive.org/details/booksinburmese/MahathatipatthanaThoteAhnit-choteaggamahapanditaAshinNandamalabhivamsa/page/%E1%81%85/mode/2up

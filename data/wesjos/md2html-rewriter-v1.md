@@ -2,92 +2,104 @@
 
 ## Resumen
 
-MD2HTML-rewriter-v1 es un ajuste fino de Qwen/Qwen3.5-4B, desarrollado por el usuario wesjos, que convierte una respuesta en texto plano de un asistente en una única tarjeta HTML semántica. La entrada es la pregunta del usuario más la respuesta en texto plano; la salida es un fragmento `<div class="ai-view">…</div>` que preserva hechos, números, fórmulas, tablas, listas y código sin añadir ni eliminar información. El modelo tiene 4.539.265.536 parámetros y se distribuye en safetensors en bf16, con una licencia Apache-2.0 heredada del modelo base.
+MD2HTML-rewriter-v1 es un ajuste fino de Qwen/Qwen3.5-4B desarrollado por el usuario wesjos, orientado a una tarea muy concreta: re-renderizar la respuesta en texto plano de un asistente como un unico fragmento HTML semantico (un "card") sin alterar su contenido. El modelo recibe el par formado por la pregunta del usuario y la respuesta del asistente, y devuelve unicamente marcado HTML bien formado del tipo `<div class="ai-view">...</div>`, pensado para integrarse en interfaces conversacionales como OpenWebUI, Hermes o OpenCode.
 
-El entrenamiento se realizó en dos etapas: un ajuste fino completo (SFT) sobre 2.464 filas y una posterior etapa de RL con GRPO usando LoRA r16 sobre base cuantizada en 4 bits. El modelo está orientado a pipelines de renderizado de respuestas de asistentes conversacionales, con soporte para chino e inglés. Su relevancia actual radica en que permite separar la generación de contenido de su presentación visual, aplicando un postprocesado estructurado sobre respuestas ya generadas por otro modelo.
+Se trata de un fine-tune completo sobre la base Qwen3.5-4B (arquitectura qwen3_5, 4.539.265.536 parametros segun metadatos del Hub, 9,1 GB de repo), seguido de una etapa de RL con GRPO y LoRA r16 sobre base cuantizada a 4 bits. Su relevancia es practica: resuelve la capa de presentacion de un asistente convirtiendo texto plano en tarjetas visualizables, manteniendo fidelidad literal sobre hechos, numeros, formulas, tablas, listas y bloques de codigo.
+
+El modelo se distribuye con licencia Apache 2.0, soporta chino e ingles, y su pipeline declarado en el Hub es image-text-to-text (heredado de la clase Qwen3.5), aunque la tarea real es texto a HTML. Esta en una fase v1 temprana, con 80 descargas y 0 likes en el momento de redactar la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con torre de texto y torre de visión; solo se ajustó la torre de texto) |
+| Arquitectura | Transformer denso basado en Qwen3.5 (arquitectura qwen35 en llama.cpp), con plantilla de chat adaptada |
 | Parametros totales | 4.539.265.536 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el entrenamiento usó un límite de secuencia de 8192 tokens) |
-| Tipos de cuantizacion | bf16 en los pesos publicados; convertible a GGUF mediante `convert_hf_to_gguf.py` (arquitectura `qwen35`) |
-| Idiomas soportados | chino (zh), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16, 3 shards) |
+| Longitud de contexto | no disponible de forma explicita; el entrenamiento SFT se realizo con tope de secuencia de 8192 tokens y la generacion maxima fue de 3072 tokens |
+| Tipos de cuantizacion | No documentados oficialmente; el modelo base se uso en 4 bits durante el GRPO; se indica conversion a GGUF mediante `convert_hf_to_gguf.py` |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 9,1 GB); soporta conversion a GGUF |
+| Libreria | transformers |
+| Tokenizer | Identico al de Qwen/Qwen3.5-4B, `len=248077`, `<|im_end|>`=248046 |
+| Modelo base | Qwen/Qwen3.5-4B |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen/Qwen3.5-4B, con clase `Qwen3_5ForConditionalGeneration`, tokenizer y tokens especiales sin cambios (`len=248077`, `<|im_end|>`=248046). Solo se ajustó la torre de texto; la torre de visión es la original del modelo base, byte a byte idéntica (297 tensores). La capa `mtp.*` del modelo base (15 tensores) no se incluye en la distribución, y transformers 5.x carga 723/723 parámetros sin ella.
+El modelo hereda la arquitectura de Qwen3.5-4B, un transformer denso con 4.539.265.536 parametros. El ajuste no modifica la arquitectura ni el tokenizer, sino que adapta el comportamiento mediante una plantilla de chat especifica: envuelve el par usuario-respuesta en las etiquetas `<user_prompt>` y `<assistant_answer>`, inyecta un system prompt que instruye al modelo como renderizador HTML y fija `enable_thinking` a False por defecto (el modelo emite HTML directamente, con etiquetas think vacias cuando aplica).
 
-El entrenamiento consta de dos etapas. La primera es un ajuste fino completo (SFT) sobre 2.464 filas con límite de secuencia de 8192, batch global de 32, learning rate 1e-5 con decaimiento coseno hasta 1e-6, weight decay 0.1 y optimizador Adafactor; se seleccionó el checkpoint del paso 60 (época 0.78, val loss 0.0368, train ≈ 0.021). La segunda etapa es GRPO con LoRA r16, α32 y base en 4 bits, group size 4, batch 4, lr 1e-5 coseno, β 0.04, T=1.0, top_p 0.95 y máximo de 3072 tokens de finalización; se detuvo en el paso 390 de 500 y se fusionaron los pesos del checkpoint 350. Las recompensas provienen de StartLux-Decision-v1.1-9B (escala 0-4, peso igual): una mide la retención de información entre la respuesta original y el texto plano de la tarjeta renderizada, y otra evalúa la estética de una captura de página completa de 940 px. Las medias de recompensa en ventana pasaron de 1.467 (pasos 1-50) a un pico de 1.569 (251-300) y 1.499 (351-390), con KL estable en 0.003-0.004.
+El entrenamiento consta de dos fases. La primera es un SFT completo sobre 2.464 filas con tope de secuencia de 8192, batch global de 32, learning rate 1e-5 con decaimiento coseno hasta 1e-6, weight decay 0,1 y optimizador Adafactor; se selecciono el checkpoint del paso 60 (epoch 0,78), con perdida de validacion de 0,0368 y de entrenamiento aproximada de 0,021. La segunda fase es GRPO con LoRA r16, alpha 32 y base cuantizada a 4 bits, grupo de tamano 4, batch 4, learning rate 1e-5 coseno, beta 0,04, temperatura 1,0, top_p 0,95 y maximo de 3072 tokens de finalizacion; se detuvo en el paso 390 de 500 y los pesos se fusionaron desde el checkpoint 350.
+
+Las recompensas del GRPO provienen de dos funciones evaluadas con StartLux-Decision-v1.1-9B (puntuacion sobre 4, igual peso, y 0 en ambas si el formato es invalido): `reward_info`, que mide retencion de informacion comparando la respuesta original con el texto plano de la tarjeta renderizada, y `reward_visual`, que puntua la estetica de una captura de pantalla de pagina completa de 940 px. Las medias de recompensa en ventana pasaron de 1,467 (pasos 1-50) a un pico de 1,569 (pasos 251-300) y a 1,499 (pasos 351-390), con KL estable en 0,003-0,004.
 
 ## Capacidades
 
-- Re-renderizado de texto plano a HTML semántico: emite un fragmento `<div class="ai-view">…</div>` a partir de una pregunta y una respuesta en texto plano.
-- Preservación de contenido: mantiene hechos, números, fórmulas, tablas, listas y bloques de código sin añadir ni eliminar información.
-- Generación directa de marcado: el template de chat fija `enable_thinking` a False por defecto, de modo que el modelo emite HTML directamente.
-- Soporte bilingüe: chino e inglés, con datos de entrenamiento que cubren matemáticas, código, QA general e instrucciones en ambos idiomas.
-- Compatibilidad con el pipeline `image-text-to-text` de transformers y con la interfaz conversacional de Qwen3.5.
-- Compatibilidad con endpoints y conversión a GGUF/llama.cpp para despliegue local.
-- No se documentan capacidades de tool calling, uso de agentes ni razonamiento multi-paso específicas para este ajuste.
+- Renderizado de texto plano a HTML semantico: genera un unico fragmento `<div class="ai-view">...</div>` o `<div class="card">...</div>` a partir de una respuesta del asistente y la pregunta original.
+- Fidelidad de contenido: conserva hechos, cifras, formulas, filas de tablas, elementos de lista y bloques de codigo sin anadir ni eliminar informacion.
+- Generacion de estructuras HTML: tablas, listas, callouts, summary y tarjetas, con etiquetas equilibradas y bien formadas.
+- Multilingue en zh y en: la salida mantiene el idioma de la respuesta de entrada.
+- Salida estricta sin texto adicional: solo marcado HTML, sin bloques de codigo Markdown alrededor ni comentarios.
+- Soporte de plantilla de chat con dos modos: par implicito usuario-asistente (forma abreviada) o envoltura explicita con system + user que contienen `<user_prompt>` y `<assistant_answer>`.
+- Modo thinking desactivable: por defecto `enable_thinking=False`; la plantilla admite el modo con etiquetas think.
+- Compatibilidad con la familia Qwen3.5: tokenizer, tokens especiales y arquitectura sin cambios, lo que facilita la conversion a GGUF.
+- Conversacional en el sentido de que procesa el par de mensajes previos, pero no es un modelo de dialogo abierto: su funcion es transformar, no responder.
 
 ## Casos de uso
 
-- Renderizado de respuestas de asistentes conversacionales: tras generar una respuesta en texto plano con un modelo de chat, se pasa la pregunta y la respuesta a MD2HTML-rewriter-v1 para obtener una tarjeta HTML lista para insertar en una interfaz web, separando generación de contenido y presentación.
-- Postprocesado en pipelines de chat multi-turno: el modelo conserva tablas, listas y bloques de código de la respuesta original, lo que permite mostrar respuestas técnicas (por ejemplo, explicaciones de código o resultados matemáticos) en un formato legible sin reescribir el contenido.
-- Generación de documentación técnica en HTML: a partir de una explicación en texto plano sobre un tema (por ejemplo, "qué es GNU"), el modelo produce una tarjeta con secciones, llamadas de atención y resúmenes listos para un sitio estático.
-- Integración en sistemas de atención al cliente: las respuestas del asistente se renderizan como tarjetas consistentes con el estilo visual de la marca, aplicando CSS propio sobre las clases `.ai-view`, `.card`, `.callout` y `.summary`.
-- Evaluación de calidad de respuestas: la recompensa de retención de información del entrenamiento sugiere que el modelo puede usarse para comprobar que el contenido de una respuesta se conserva íntegro al transformarlo a otro formato.
-- Conversión de contenido educativo bilingüe (chino/inglés): respuestas sobre matemáticas o programación se transforman en tarjetas HTML para plataformas de aprendizaje.
-- Despliegue local mediante llama.cpp: al ser convertible a GGUF, puede ejecutarse en entornos sin GPU para tareas de postprocesado por lotes.
+- Interfaz de chat en OpenWebUI u OpenCode: el modelo se inserta como posprocesador de la respuesta en texto plano de otro LLM, convirtiendo cada respuesta en una tarjeta HTML semantica que la interfaz renderiza con CSS propio.
+- Renderizado de tablas tecnicas: respuestas con comparativas en texto plano se transforman en tablas HTML estructuradas, utiles en paneles de documentacion o asistentes de soporte donde las tablas de especificaciones son frecuentes.
+- Presentacion de formulas y codigo: el modelo mantiene bloques de codigo y formulas literales al envolverlos en marcado HTML, lo que sirve para chats de programacion o tutoria tecnica que requieren resaltado y cajas diferenciadas.
+- Generacion de tarjetas con callouts y resumenes: con un CSS propio para las clases `.ai-view`, `.card`, `.callout` y `.summary`, el modelo crea jerarquia visual en respuestas largas de caracter divulgativo o academico.
+- Pipeline de exportacion de conversaciones a HTML: transcripciones o logs de asistente se reescriben como fragmentos HTML insertables en informes o paginas estaticas, manteniendo el contenido original sin reescritura semantica.
+- Prototipado de interfaces conversacionales: permite evaluar el diseno visual de respuestas de un asistente sin reentrenar el LLM principal, separando la capa de generacion de contenido de la de presentacion.
+- Normalizacion de respuestas con estructura inconsistente: respuestas de un asistente que mezclan listas, negritas y tablas en texto plano se unifican en una tarjeta HTML coherente con etiquetas equilibradas.
 
 ## Benchmarks y rendimiento
 
-Evaluación en validación retenida con 16 prompts estratificados (gsm8k 4, code 4, lima 4, zh 4); línea base = checkpoint SFT-60.
+Evaluacion sobre validacion reservada con 16 prompts estratificados (gsm8k 4, codigo 4, lima 4, chino 4), comparando con el checkpoint SFT-60 como base:
 
-| Protocolo | SFT-60 base | MD2HTML-rewriter-v1 | Δ |
+| Protocolo | SFT-60 base | MD2HTML-rewriter-v1 | Diferencia |
 |---|---|---|---|
-| Greedy (T=0), score /8 | 6.267 (gate 15/16) | 6.249 (gate 16/16) | −0.018 (no significativo) |
-| Muestreo T=1.0, G=4 (64 muestras), normalizado 0-2 | 1.400 | 1.440 | +0.040, t pareada=0.70, IC 95% [−0.083, +0.163] (no significativo) |
+| Greedy (T=0), puntuacion sobre 8 | 6,267 (gate 15/16) | 6,249 (gate 16/16) | -0,018 (no significativo) |
+| Muestreo T=1,0, G=4 (64 muestras), normalizado 0-2 | 1,400 | 1,440 | +0,040, t pareada=0,70, IC 95% [-0,083, +0,163] (no significativo) |
 
-El autor indica que la etapa de RL produjo mejoras pequeñas y no estadísticamente significativas en esta validación reducida; la única mejora clara es la corrección de una tarjeta con `<div>` desbalanceado (gate de formato de 15/16 a 16/16). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor indica explicitamente que la etapa de RL aporto ganancias pequenas y no significativas estadisticamente en esta validacion reducida; la unica mejora clara es la correccion de una tarjeta con `<div>` desequilibrado (gate de formato de 15/16 a 16/16). Las recompensas de la ventana de entrenamiento no transfirieron por completo a validacion. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 9 GB para los pesos (4.539 M de parámetros × 2 bytes) más memoria para el contexto y activaciones; el tamaño del repositorio es de 9,1 GB.
-- GPU recomendadas: A100, H100 o L40S para inferencia en bf16 con contexto largo; RTX 4090 (24 GB) suficiente para bf16 con margen.
-- GPU de consumo: cabe en GPUs de 12-16 GB si se cuantiza a 8 o 4 bits; en bf16 requiere al menos 10-12 GB de VRAM.
-- Opciones de despliegue: transformers (`AutoModelForImageTextToText`), endpoints compatibles, y llama.cpp/GGUF tras conversión con `convert_hf_to_gguf.py` (arquitectura `qwen35`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: en bfloat16, los 4.539.265.536 parametros ocupan aproximadamente 9,1 GB solo de pesos, por lo que se recomienda un minimo de 12-16 GB de VRAM para inferencia con overhead de KV cache y activaciones; en 4 bits el modelo puede caber en torno a 3-4 GB, aunque no hay cuantizaciones oficiales publicadas.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o A6000 para inferencia en precision completa sin problemas; en consumer, RTX 4090 (24 GB) o RTX 4080 (16 GB) deberian alojar el modelo en bfloat16 con margen limitado; GPUs de 8-12 GB requeriran cuantizacion a 4 u 8 bits.
+- Despliegue: compatible con transformers (`AutoModelForImageTextToText`), vLLM y TGI por ser un modelo de la familia Qwen3.5; tambien soporta llama.cpp y Ollama tras convertir a GGUF con `convert_hf_to_gguf.py` usando arquitectura `qwen35`.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La generacion se realizo con `max_new_tokens=3072` y decodificacion greedy (`do_sample=False`), lo que sugiere salidas largas para respuestas extensas.
+- Notas de consumo: el repo ocupa 9,1 GB, coherente con pesos safetensors en bfloat16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MD2HTML-rewriter-v1 | 4.539 M | no disponible (entrenado con límite de 8192) | score 6.249/8 en validación propia (16 prompts) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B | 4.539 M (base) | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| SFT-60 checkpoint (base de este modelo) | 4.539 M | no disponible | score 6.267/8 en validación propia | Apache-2.0 | no distribuido |
+| MD2HTML-rewriter-v1 | 4,54 B | no disponible (entrenado con 8192) | Texto plano a HTML semantico | Apache 2.0 | Hugging Face, 80 descargas |
+| Qwen/Qwen3.5-4B (base) | 4 B | no disponible | LLM generalista texto e imagen | Apache 2.0 | Hugging Face |
+| StartLux-Decision-v1.1-9B | 9 B | no disponible | Evaluador de decision y recompensas | no disponible | Usado como recompensa en el GRPO |
 
-No se dispone de datos de benchmarks de modelos comparables de la misma categoría (reescritura de texto a HTML) en la información proporcionada.
+No se han identificado en la informacion disponible otros modelos especializados publicos de la misma tarea (reescritura de texto plano a HTML semantico) para una comparativa mas detallada. La alternativa natural es utilizar el Qwen3.5-4B base con prompting para generar HTML, sin el ajuste especifico.
 
 ## Limitaciones y advertencias
 
-- Solo se entrenó la torre de texto (SFT + GRPO); la torre de visión es la original de Qwen/Qwen3.5-4B y no se ha ajustado para la tarea.
-- El modelo emite solo marcado HTML; no incluye CSS, por lo que el usuario debe aportar estilos para `.ai-view`, `.card`, `.callout` y `.summary`.
-- Idiomas limitados a chino e inglés; no se documenta soporte para otros idiomas.
-- Las mejoras de la etapa de RL no son estadísticamente significativas en la validación retenida; el autor lo describe como una línea base v1, no como una mejora grande de calidad.
-- Riesgo de alucinación no evaluado explícitamente en la información disponible; la recompensa de retención de información se orienta a preservar contenido, pero no hay garantía formal.
-- La capa `mtp.*` del modelo base no se incluye en la distribución, lo que puede afectar a cargadores que la esperen.
-- Licencia Apache-2.0 heredada de Qwen/Qwen3.5-4B; no se documentan restricciones adicionales para uso comercial.
-- El tamaño reducido de la validación (16 prompts) limita la fiabilidad estadística de las métricas publicadas.
+- Ganancia de RL no significativa: la diferencia frente al checkpoint SFT-60 es de -0,018 en greedy y +0,040 con muestreo, ambas sin significacion estadistica; el autor recomienda tratarlo como linea base v1.
+- Alucinacion y alteracion de contenido: aunque el system prompt prohibe anadir o eliminar informacion, el modelo es un LM y puede omitir filas de tabla o modificar formulas en respuestas largas; la fidelidad deberia validarse por muestreo.
+- Riesgo de HTML mal formado: aunque la tasa de etiquetas equilibradas es 16/16 en validacion, no hay garantias en entradas fuera de distribucion; conviene validar el HTML de salida en produccion.
+- Limitacion de idiomas: solo chino e ingles; el rendimiento en castellano u otros idiomas no esta evaluado y puede degradar la fidelidad.
+- Contexto maximo: el entrenamiento se realizo con tope de 8192 tokens; entradas mas largas pueden truncarse o degradar la calidad, y no se documenta la longitud de contexto nativa.
+- Requiere CSS externo: la salida es solo marcado; sin hojas de estilo para `.ai-view`, `.card`, `.callout` y `.summary`, el resultado no tiene presentacion visual.
+- Uso en produccion: con 80 descargas y 0 likes, es un modelo en fase temprana sin validacion independiente; la evaluacion es sobre 16 prompts, estadisticamente insuficiente para garantizar comportamiento estable.
+- Licencia Apache 2.0: permite uso comercial y modificaciones, pero el autor no declara responsabilidad sobre la fidelidad del contenido reescrito; en aplicaciones sensibles debe revisarse la salida antes de mostrarla.
+- Dependencia del modelo base: esta construido sobre Qwen3.5-4B y comparte sus sesgos y conocimiento previo, aunque su tarea es de transformacion, no de generacion de contenido nuevo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wesjos/MD2HTML-rewriter-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Demo (imágenes): https://huggingface.co/wesjos/MD2HTML-rewriter-v1/resolve/main/demo/en_gnu.png
-- Demo (imágenes): https://huggingface.co/wesjos/MD2HTML-rewriter-v1/resolve/main/demo/zh_minecraft.png
+- Demo (ingles, "what is GNU"): https://huggingface.co/wesjos/MD2HTML-rewriter-v1/resolve/main/demo/en_gnu.png
+- Demo (chino, "por que Minecraft usa Java"): https://huggingface.co/wesjos/MD2HTML-rewriter-v1/resolve/main/demo/zh_minecraft.png
+- Script de conversion a GGUF: `convert_hf_to_gguf.py` (llama.cpp), arquitectura `qwen35`
+- Paper, blog o repositorio adicional: no disponibles en la informacion proporcionada

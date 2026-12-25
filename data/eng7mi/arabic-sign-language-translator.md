@@ -2,124 +2,123 @@
 
 ## Resumen
 
-El modelo `eng7mi/arabic-sign-language-translator` es un clasificador de deletreo dactilológico (fingerspelling) del alfabeto árabe de signos (ArSL) que convierte los puntos de referencia de la mano detectados por MediaPipe en letras árabes. Lo desarrolla Abdulaziz Mohammed Alqudimi (usuario `eng7mi`), y su objetivo es habilitar traducción en tiempo real sobre hardware de clase CPU, sin necesidad de GPU.
+Arabic Sign Language Translator es un clasificador de lengua de signos árabe (ArSL) en modalidad de deletreo (fingerspelling) que convierte fotogramas de vídeo o webcam en letras del alfabeto árabe. Lo desarrolla Abdulaziz Mohammed Alqudimi (usuario eng7mi en Hugging Face) y se publica bajo licencia MIT en un repositorio de 0,3 GB con pesos en PyTorch y un grafo ONNX para inferencia portable.
 
-Técnicamente es un MLP residual de aproximadamente 2,45 millones de parámetros por miembro, entrenado sobre vectores de 128 dimensiones derivados de 21 puntos de referencia 3D por mano (invariantes a traslación y escala, normalizados a una mano derecha canónica). El paquete publicado combina un ensamble de tres MLP entrenados con semillas distintas (promediado de softmax) más aumento de datos en tiempo de test, junto con un grafo ONNX de un solo modelo para inferencia rápida y portable.
+El sistema no es un modelo de lenguaje: es un pipeline de visión compuesto por MediaPipe HandLandmarker (21 puntos clave 3D por mano), una etapa de normalización que produce un vector de 128 dimensiones invariante a traslación y escala, y un perceptrón multicapa residual de 636.192 parámetros que clasifica entre 32 signos del alfabeto árabe. La versión publicada combina un ensamble de dos MLP independientes con media de softmax y aumento de datos determinista en tiempo de test (TTA), más un suavizado temporal por voto mayoritario para estabilizar el texto en pantalla.
 
-Su relevancia radica en que aborda accesibilidad para la comunidad sorda arabófona con un modelo ligero, con una precisión reportada del 98,12 % sobre un banco de pruebas combinado de 25.794 imágenes procedentes de cuatro fuentes, y del 99,41 % en la fuente más grande y limpia (ASLAD-190K).
+Su relevancia actual radica en que ofrece traducción en tiempo real sobre hardware de clase CPU, con métricas declaradas de 99,38 % de exactitud en un banco de pruebas combinado de 25.081 filas y un mínimo de recall por clase del 98,54 %, lo que lo hace utilizable en aplicaciones de accesibilidad sin GPU dedicada.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP residual (clasificador sobre vectores de landmarks de mano) |
-| Parametros totales | 2.452.000 por miembro del ensamble (3 miembros); el modelo individual de la ablación inicial tenía 636.000 |
-| Parametros activos | No es MoE (no aplica) |
-| Longitud de contexto | No disponible (modelo por fotograma, sin ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible (se publica un grafo ONNX para inferencia portable) |
-| Idiomas soportados | ar, en |
+| Arquitectura | MLP residual sobre características de landmarks (MediaPipe HandLandmarker, 21 puntos 3D, vector de 128 dimensiones); ensamble de 2 MLP con media de softmax y TTA |
+| Parametros totales | 636.192 por miembro del ensamble (aproximadamente 1,27 M en el ensamble de 2 miembros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (clasificador por fotograma; el suavizado temporal usa voto mayoritario sobre una ventana no especificada) |
+| Tipos de cuantizacion | No disponible (se distribuye un grafo ONNX de un solo modelo; no se documentan variantes cuantizadas) |
+| Idiomas soportados | ar, en (alfabeto árabe de 32 signos; documentación y etiquetas en inglés) |
 | Licencia | MIT |
 | Formato de pesos | PyTorch y ONNX |
-| Entrada | 128 dimensiones (landmarks normalizados de 21 puntos 3D) |
-| Salida | 32 clases (letras del alfabeto árabe, incluidas lámina-alef y ta marbuta) |
-| Tamaño del repositorio | 0,0 GB (según metadatos de Hugging Face) |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un clasificador ligero de tipo MLP residual que opera sobre características geométricas extraídas por MediaPipe HandLandmarker: 21 puntos de referencia 3D por mano, con un preprocesado robusto (relleno por replicación y filtrado bilateral) para rescatar recortes ajustados de mano e imágenes ruidosas de baja resolución (96-99 % de detección según la model card). Los landmarks se hacen invariantes a traslación y escala, se reflejan a un marco canónico de mano derecha y se ensamblan en un vector fijo de 128 dimensiones.
+El pipeline consta de cuatro etapas. Primero, MediaPipe HandLandmarker extrae 21 landmarks 3D por mano con una cascada de preprocesado que incluye relleno por replicación y filtrado bilateral, declarada con una tasa de detección del 96-99 % en las distintas fuentes. Segundo, los landmarks se normalizan para ser invariantes a traslación y escala, se reflejan a un marco canónico de mano derecha y se ensamblan en un vector fijo de 128 dimensiones. Tercero, un MLP residual de 636.192 parámetros predice uno de los 32 signos del alfabeto árabe; la versión publicada promedia el softmax de dos MLP entrenados de forma independiente con semillas distintas y aplica TTA determinista en test. Cuarto, las predicciones se suavizan temporalmente mediante voto mayoritario para mantener estable el texto mostrado.
 
-El entrenamiento se realizó sobre un conjunto unificado de 257.879 imágenes de landmarks procedente de cuatro fuentes: ArASL (54.049 imágenes, CC BY 4.0), ArSL21L (14.202, CC BY 4.0), AASL (7.857, CC BY-SA 4.0) y ASLAD-190K (190.000, CC BY-SA 4.0). El modelo final es un ensamble de tres MLP entrenados de forma independiente con promediado de softmax y aumento de datos en tiempo de test, con suavizado temporal por voto mayoritario para estabilizar la salida en pantalla. La mejor época fue la 264. Las ablaciones muestran que añadir XGBoost por voto blando o enriquecimiento geométrico (ángulos de hueso, curvaturas) no aportó ganancia en test.
+El entrenamiento se realizó sobre un conjunto de landmarks derivado de cuatro corpus públicos, según la model card: ASLAD-190K (190.000 imágenes, CC BY 4.0), ArASL/ArSL2018 en escala de grises de 64x64 (54.049 imágenes, CC BY 4.0), ArSL21L (14.202 imágenes de 50 signantes, CC BY 4.0) y AASL (7.857 imágenes RGB de más de 200 signantes, CC BY-SA 4.0). Se aplicó limpieza de ruido de etiquetas mediante *confident learning*. El dataset de landmarks resultante se publica como `eng7mi/arabic-sign-language-landmarks-dataset`. La mejor época registrada es la 113. No se documenta en la información disponible el uso de RLHF, DPO ni fases de alineación, algo coherente con un clasificador supervisado.
 
 ## Capacidades
 
-- Clasificación de 32 signos del alfabeto árabe (fingerspelling), incluidas letras compuestas como lam-alef y variantes como ta marbuta y alef maqsura.
-- Traducción en tiempo real de fotogramas de webcam o vídeo a letras árabes.
-- Inferencia en CPU mediante el grafo ONNX incluido, sin dependencia de PyTorch.
-- Modo de máxima precisión mediante ensamble de tres MLP con promediado de softmax.
-- Suavizado temporal por voto mayoritario para mantener estable el texto en pantalla.
-- Preprocesado robusto de detección de mano (relleno por replicación y filtrado bilateral) para recortes ajustados y baja resolución.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión general ni audio: es un clasificador de fotograma único sobre landmarks.
+- Clasificación en tiempo real de 32 signos de deletreo del alfabeto árabe (incluye Alif, Ba, Ta, Tha, Jeem, Ha, Kha, Dal, Thal, Ra, Zay, Seen, Sheen, Sad, Dad, Ta, Za, Ain, Ghain, Fa, Qaf, Kaf, Lam, Meem, Nun, Ha, Waw, Ya, Ya con alef maqsura, Ta marbuta, Al y La).
+- Conversión de fotogramas de webcam o vídeo a texto árabe con suavizado temporal por voto mayoritario.
+- Detección robusta de manos en recortes ajustados y en imágenes de baja resolución (96-99 % de detección declarada).
+- Invariabilidad a traslación y escala, y normalización a marco canónico de mano derecha.
+- Inferencia en CPU mediante grafo ONNX sin dependencia de PyTorch.
+- Salida con letra árabe y puntuación de confianza (`letter_ar`, `confidence`).
+- No soporta tool calling, function calling, razonamiento multi-paso, ni modalidades de visión general, audio o generación de lenguaje natural: es un clasificador de fotograma.
 
 ## Casos de uso
 
-- Traducción en tiempo real en aula: el modelo procesa fotogramas de webcam y muestra letras árabes en pantalla con suavizado temporal, lo que permite a docentes y estudiantes sordos seguir el deletreo dactilológico en directo sobre un portátil sin GPU.
-- Herramienta de accesibilidad en navegador o escritorio: al exportarse a ONNX y ejecutarse en CPU, puede integrarse en aplicaciones de videollamada o kioscos para subtitular deletreo manual sin infraestructura de servidor.
-- Aplicaciones educativas de aprendizaje de lengua de signos: el clasificador sirve como evaluador automático que compara la seña realizada por el alumno con la letra objetivo y da retroalimentación inmediata.
-- Sistemas de atención al público: en ventanillas o puntos de información, el modelo puede transcribir deletreo de nombres propios o palabras cortas a texto árabe para personal que no conoce ArSL.
-- Investigación en reconocimiento de lengua de signos: el conjunto de datos de landmarks publicado (257.879 filas) y la arquitectura sirven como línea base reproducible para experimentar con modelos secuenciales orientados a palabras.
-- Integración en pipelines de visión por computador: al consumir landmarks de MediaPipe, el modelo se acopla con detectores de mano existentes y se despliega en dispositivos de borde (Raspberry Pi, mini-PC) con latencia baja.
-- Prototipado de subtitulado de vídeo archivado: procesando vídeos fuera de línea, el modelo puede generar transcripciones preliminares de deletreo para revisión humana.
+- Accesibilidad en atención al público: integrar el predictor ONNX en un puesto de atención con webcam para que una persona sorda que deletree en ArSL vea su mensaje transcrito a letras árabes en pantalla, sin necesidad de GPU ni de servicios en la nube.
+- Herramientas educativas de aprendizaje del alfabeto: el modo demo (`arsl demo --source 0 --onnx`) permite a estudiantes practicar cada signo y recibir la letra reconocida con su confianza, lo que sirve como retroalimentación inmediata.
+- Transcripción de material grabado: procesar vídeos de práctica o exámenes de deletreo signo a signo y exportar el texto resultante como transcripción inicial revisable por un intérprete.
+- Sistemas de comunicación aumentativa en centros sanitarios o administrativos: cuando no hay intérprete presencial disponible, el modelo cubre la comunicación básica basada en deletreo, con latencia propia de un MLP de 636.192 parámetros ejecutado en CPU.
+- Etiquetado asistido de nuevos corpus de signos: usar el clasificador para preanotar fotogramas de ArSL y que un anotador humano corrija solo los casos de baja confianza, reduciendo el coste de construir datasets de entrenamiento.
+- Integración en aplicaciones de escritorio o web empaquetadas con ONNX Runtime: el grafo ONNX de un solo modelo se despliega sin PyTorch, lo que simplifica la distribución en entornos con recursos limitados.
+- Investigación en reconocimiento de signos: la arquitectura sirve como línea base reproducible (landmarks a vector de 128 dimensiones a MLP residual) frente a la que comparar modelos de secuencia para nivel de palabra.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre una partición de test estratificada y nunca vista del conjunto unificado de landmarks (257.879 imágenes, semilla 42):
+Resultados declarados en la model card sobre un split de test estratificado y no visto del dataset de landmarks limpio:
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,9813 |
-| Precision macro | 0,9815 |
-| Recall macro | 0,9813 |
-| F1 macro | 0,9814 |
+| Accuracy | 0.9938 |
+| Macro precision | 0.9939 |
+| Macro recall | 0.9938 |
+| Macro F1 | 0.9939 |
+| Recall minimo por clase | 98,54 % (7 de 32 clases por debajo del 99 %) |
 
-Precisión por fuente (ensamble + TTA):
+Rendimiento por fuente evaluada (ensamble + TTA):
 
-| Fuente evaluada | Filas de test | Accuracy |
+| Fuente | Filas de test | Accuracy |
 |---|---:|---:|
-| ASLAD-190K (fuente más grande) | 18.258 | 99,41 % |
-| ArSL21L | 1.365 | 96,19 % |
-| AASL | 775 | 96,00 % |
-| ArASL (64x64 en escala de grises) | 5.396 | 94,53 % |
-| Banco combinado (cifra principal) | 25.794 | 98,12 % |
+| ASLAD-190K (mayor fuente) | 18.082 | 99,71 % |
+| ArSL21L | 1.304 | 98,47 % |
+| AASL | 732 | 98,91 % |
+| ArASL (64x64 escala de grises) | 4.963 | 98,49 % |
+| Banco combinado (cifra titular) | 25.081 | 99,38 % |
 
-Ablaciones (precisión de validación):
+Escalera de ablación declarada:
 
-| Configuracion | Val accuracy |
+| Configuracion | Accuracy de test |
 |---|---|
-| MLP único (ejecución 1, 636K parámetros) | 98,12 % |
-| MLP único (ejecución 2, 2,45M parámetros, aumento más fuerte) | 98,33 % |
-| + voto blando con XGBoost | 98,36 % (sin ganancia en test) |
-| + enriquecimiento geométrico (ángulos de hueso, curvaturas) | 98,14 % (sin ganancia) |
-| Ensamble de 3 semillas | 98,44 % |
-| Ensamble de 3 semillas + TTA (final) | 98,46 % (test 98,12 %) |
+| MLP unico (v1, 636K parametros) | 98,12 % |
+| Ensamble de 3 semillas + TTA (campana v1) | 98,12 % |
+| Ensamble de 2 semillas (sin TTA) sobre datos limpios | 99,42 % |
+| Ensamble de 2 semillas + TTA sobre datos limpios (final) | 99,41 % |
 
-La model card indica que el techo de precisión está dominado por la fuente ArASL (54.000 imágenes de 64x64 en escala de grises), cuyos landmarks extraídos son intrínsecamente ruidosos. No se han publicado comparaciones con otros modelos en la información disponible.
+Se documentan métricas por clase para las 32 letras, con F1 entre 0,985 (Ha con énfasis) y 1,000 (Sheen). No se han publicado resultados de benchmarks generales de NLP (MMLU, HumanEval, GSM8K) porque el modelo no es un modelo de lenguaje; no se han publicado comparaciones con modelos externos de reconocimiento de ArSL en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en inferencia; el modelo ronda los 2,45 millones de parámetros por miembro (decenas de MB en punto flotante de 32 bits), por lo que cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU; funciona en CPU de clase portátil. Cualquier GPU (RTX 3050 o superior, A100, H100) acelera la inferencia pero no es necesaria.
-- Cabe en GPU consumer: sí, en todas, incluida la gama integrada.
-- Opciones de despliegue: ONNX Runtime (ruta rápida de un solo modelo), PyTorch (ensamble de tres semillas), y el paquete `arsl` del repositorio de GitHub con el comando `uv run arsl demo --source 0 --onnx`.
-- Latencia y throughput: no disponibles de forma numérica en la información proporcionada; la model card afirma inferencia en tiempo real sobre hardware de clase CPU.
+- VRAM estimada para inferencia: no disponible de forma explícita, pero con 636.192 parámetros por miembro en el orden de 1-3 MB en float32, cabe holgadamente en memoria de CPU.
+- GPU recomendadas: no se requieren; el modelo está diseñado para ejecutarse en hardware de clase CPU. Cualquier GPU con ONNX Runtime o PyTorch funcionaría, pero no se documentan modelos concretos.
+- Cabe en cualquier GPU de consumo y en CPU sin GPU dedicada; el cuello de botella real es MediaPipe HandLandmarker y la captura de vídeo, no el clasificador.
+- Opciones de despliegue: ONNX Runtime (ruta rápida de un solo modelo, sin PyTorch), PyTorch (ruta de ensamble multi-semilla) y la CLI del proyecto `arsl demo --source 0 --onnx`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. La model card afirma inferencia en tiempo real sobre hardware de clase CPU, pero no publica medidas de milisegundos por fotograma ni FPS.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables en la información proporcionada. El modelo pertenece a una categoría muy específica (clasificación de fingerspelling del alfabeto árabe sobre landmarks) para la que la model card no cita alternativas ni referencias de comparación.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Arabic Sign Language Translator (eng7mi) | Clasificador MLP sobre landmarks MediaPipe, 32 signos | 636.192 por miembro | No aplica (por fotograma) | 99,38 % accuracy en banco combinado de 25.081 filas | MIT | Hugging Face y GitHub |
+| ArSL21L (dataset de referencia) | Conjunto de datos, no modelo | No aplica | No aplica | No aplica | CC BY 4.0 | Hugging Face (`arbml/ArSL21L`) |
+| ASLAD-190K (dataset de referencia) | Conjunto de datos, no modelo | No aplica | No aplica | No aplica | CC BY 4.0 | Mendeley Data |
+| ArASL/ArSL2018 (dataset de referencia) | Conjunto de datos, no modelo | No aplica | No aplica | No aplica | CC BY 4.0 | Hugging Face (`pain/ArASL_Database_Grayscale`) |
+| AASL (dataset de referencia) | Conjunto de datos, no modelo | No aplica | No aplica | No aplica | CC BY-SA 4.0 | Kaggle |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| eng7mi/arabic-sign-language-translator | 2,45M por miembro (ensamble de 3) | No aplica | 98,12 % en banco combinado; 99,41 % en ASLAD-190K | MIT | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone en la información proporcionada de modelos comparables de reconocimiento de lengua de signos árabe con métricas publicadas; los elementos de la tabla anterior son las fuentes de datos utilizadas por el propio autor.
 
 ## Limitaciones y advertencias
 
-- Cubre únicamente los 32 signos del alfabeto árabe (fingerspelling); no reconoce palabras ni frases completas. La model card señala que el nivel de palabra (por ejemplo, KArSL) sería el siguiente paso natural.
-- La entrada son solo landmarks de mano: los signos que difieren únicamente por la ubicación de la mano no se distinguen (la model card se corta en este punto, por lo que el alcance exacto de esta limitación no está completo).
-- La precisión se degrada de forma notable en fuentes de baja resolución en escala de grises (ArASL: 94,53 % frente a 99,41 % en ASLAD-190K), por lo que la calidad de la detección de mano condiciona el resultado.
-- Riesgo de alucinación: al ser un clasificador cerrado de 32 clases, siempre asigna una letra aunque la seña no corresponda a ninguna; el suavizado temporal por voto mayoritario reduce el parpadeo pero no elimina los falsos positivos.
-- Sesgos conocidos: no se documentan en la información disponible; el rendimiento depende de la distribución de las cuatro fuentes de entrenamiento y puede degradarse con iluminación, fondo, tono de piel o ángulos de cámara distintos.
-- Licencia MIT: permite uso comercial sin restricciones significativas, aunque los conjuntos de datos de origen tienen licencias propias (CC BY 4.0 y CC BY-SA 4.0) que conviene revisar si se redistribuyen los datos derivados.
-- El repositorio tiene 0 descargas y 0 likes y el tamaño reportado es de 0,0 GB, lo que sugiere que los pesos pueden no estar publicados o que el repositorio está incompleto; conviene verificar la disponibilidad real de los artefactos antes de integrarlo en producción.
-- La documentación de uso hace referencia a módulos (`arsl.inference.predictor`, `arsl.modeling.ensemble`) del repositorio de GitHub, no a un paquete instalable desde Hugging Face; el despliegue depende de clonar dicho repositorio.
+- Cobertura limitada al deletreo de las 32 letras del alfabeto árabe; no reconoce palabras ni frases completas. La model card señala KArSL como siguiente paso natural y afirma que la arquitectura ya admite modelos de secuencia.
+- Las entradas son únicamente landmarks de mano, por lo que los signos que se distinguen solo por la posición de la mano respecto al cuerpo son intrínsecamente ambiguos para este conjunto de características.
+- La exactitud en el mundo real depende de la calidad de cámara, la iluminación y el encuadre; la cascada de preprocesado se ajustó para imágenes de webcam y recortes ajustados, pero no hay evaluación publicada fuera del reparto estratificado del dataset.
+- Riesgo de sobreajuste a las condiciones de captura de los corpus de entrenamiento: las métricas por fuente (98,47 % en ArSL21L frente a 99,71 % en ASLAD-190K) muestran variación apreciable según la procedencia de los datos.
+- La licencia del código y los pesos es MIT, permisiva para uso comercial, pero los datasets de origen incluyen AASL bajo CC BY-SA 4.0, cuya cláusula de compartición igual podría afectar a trabajos derivados de ese subconjunto; conviene revisarlo antes de un uso comercial productos.
+- En la escalera de ablación se declara mejor exactitud para el ensamble de 2 semillas sin TTA (99,42 %) que con TTA (99,41 %), una diferencia de 0,01 puntos que sugiere que el TTA no aporta ganancia medible en este caso.
+- La model card indica como pendiente que 7 de 32 clases quedan por debajo del 99 % de recall, con un mínimo del 98,54 %, por lo que existen letras con tasas de error superiores a la media.
+- La versión de la model card se corta en la sección de limitaciones; la información sobre preprocesado en imágenes ruidosas puede estar incompleta en la fuente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eng7mi/arabic-sign-language-translator
-- Conjunto de datos de landmarks: https://huggingface.co/datasets/eng7mi/arabic-sign-language-landmarks-dataset
-- Repositorio GitHub del proyecto: https://github.com/Alqudimi/arabic-sign-language-translator
+- Hugging Face: https://huggingface.co/eng7mi/arabic-sign-language-translator
+- Dataset de landmarks: https://huggingface.co/eng7mi/arabic-sign-language-landmarks-dataset
+- Repositorio GitHub: https://github.com/Alqudimi/arabic-sign-language-translator
 - Perfil GitHub del autor: https://github.com/Alqudimi
-- Artículo AASL (arXiv 2301.11932): https://arxiv.org/abs/2301.11932
-- Dataset ArASL (ArSL2018): https://data.mendeley.com/datasets/y7pckrw6z2/1
-- Dataset ArSL21L: https://huggingface.co/datasets/arbml/ArSL21L
-- Dataset ASLAD-190K: https://data.mendeley.com/datasets/2fgpn5dwgc/2
+- ASLAD-190K: https://data.mendeley.com/datasets/2fgpn5dwgc
+- ArASL Database Grayscale: https://huggingface.co/datasets/pain/ArASL_Database_Grayscale
+- ArSL21L: https://huggingface.co/datasets/arbml/ArSL21L
+- AASL (Kaggle): https://www.kaggle.com/datasets/muhammadalbrham/rgb-arabic-alphabets-sign-language-dataset
+- Licencia MIT: https://opensource.org/licenses/MIT

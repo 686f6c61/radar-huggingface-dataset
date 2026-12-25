@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "berkimren/breast-cancer-nuclei-phase-contrast-yolo11s-seg-640-v1",
+  "slug": "berkimren-breast-cancer-nuclei-phase-contrast-yolo11s-seg-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/breast-cancer-nuclei-phase-contrast-yolo11s-seg-640-v1",
+  "created_at": "2026-12-25T15:09:50.000Z",
+  "updated_at": "2026-12-25T15:10:14.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo11",
+    "instance-segmentation",
+    "medical",
+    "microscopy",
+    "cell-segmentation",
+    "image-segmentation",
+    "dataset:berkimren/breast-cancer-nuclei-phase-contrast-yoloseg",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20523165,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Breast cancer cell nucleus segmentation in phase-contrast microscopy (1 class)",
+      "metric": "box mAP@50",
+      "value": 0.17128
+    },
+    {
+      "task": null,
+      "dataset": "Breast cancer cell nucleus segmentation in phase-contrast microscopy (1 class)",
+      "metric": "box mAP@50-95",
+      "value": 0.06337
+    }
+  ],
+  "sources": []
+}

@@ -2,101 +2,99 @@
 
 ## Resumen
 
-TinyLlama-1.1B-intermediate-step-1431k-3T-LiteRT-LM es una conversión del modelo base TinyLlama-1.1B-intermediate-step-1431k-3T al formato `.litertlm` de LiteRT-LM, la pila de inferencia de Google para ejecutar modelos de lenguaje en dispositivos (móviles, edge). Lo publica el usuario mlboydaisuke y no introduce ningún ajuste fino adicional: se trata de una cuantización int4 del checkpoint original de TinyLlama, empaquetada para su despliegue en Android mediante la librería `litert-lm`.
+TinyLlama-1.1B-intermediate-step-1431k-3T-LiteRT-LM es una conversion cuantizada en formato LiteRT-LM del modelo TinyLlama-1.1B-intermediate-step-1431k-3T, publicada por el usuario mlboydaisuke. Su proposito es empaquetar un modelo de lenguaje de 1.100 millones de parametros en un unico fichero `.litertlm` de aproximadamente 651 MB para ejecutarlo en dispositivos moviles Android mediante la libreria LiteRT-LM, el runtime de Google para modelos en el borde.
 
-El modelo hereda la arquitectura y el entrenamiento de TinyLlama: un transformer decoder-only de 1,1 mil millones de parámetros entrenado sobre aproximadamente 3 billones de tokens. Al ser un modelo base sin plantilla de chat, su función es la continuación de texto, no el seguimiento de instrucciones ni el diálogo multi-turno. Su relevancia es práctica: demuestra cómo llevar un LLM de 1B a un teléfono de gama media (Pixel 8a) con un único fichero de 651 MB y velocidades de decodificación de unas 23 tok/s en CPU.
+Se trata de un modelo base derivado de TinyLlama, entrenado originalmente con 3 billones de tokens sobre una arquitectura transformer decoder-only. La conversion aplica una receta de cuantizacion int4, lo que reduce el peso del fichero de ~2,2 GB (pesos en fp16) a unos 651 MB. La unica plataforma verificada por el autor es un Pixel 8a en CPU con LiteRT-LM v0.19.0, con resultados de continuacion de texto coincidentes en 8 de 8 pruebas en movil y 7 de 8 en CPU de Linux.
 
-La ficha describe tanto el modelo subyacente (TinyLlama) como el artefacto concreto publicado (la conversión LiteRT-LM), indicando qué datos provienen de la model card del autor y cuáles no están disponibles.
+Es relevante ahora porque demuestra el flujo de conversion de modelos Hugging Face a LiteRT-LM mediante la herramienta hf-to-litertlm, facilitando despliegues locales en terminales Android sin conexion y con requisitos de memoria muy reducidos. La model card subraya que es un modelo base sin plantilla de chat, orientado a continuacion de texto y no a instrucciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de TinyLlama) |
-| Parámetros totales | 1,1 mil millones (1.1B) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (TinyLlama original: 2048 tokens) |
-| Tipos de cuantización | int4 (receta `int4` de hf-to-litertlm); el artefacto publicado es int4 |
-| Idiomas soportados | no disponible (el modelo base es predominantemente inglés) |
+| Arquitectura | Transformer decoder-only (TinyLlama) |
+| Parametros totales | 1.100 millones (1.1B) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | int4 (receta `int4` de hf-to-litertlm) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (651.138.512 bytes, sha256 `5001cdeef814326bb9cccd604e2c8d047304c5921569db8b4556ea7807576645`) |
+| Formato de pesos | `.litertlm` (LiteRT-LM) |
+| Tamano del fichero | 651.138.512 bytes (~651 MB) |
+| sha256 | `5001cdeef814326bb9cccd604e2c8d047304c5921569db8b4556ea7807576645` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado no entrena nada nuevo: es una conversión del checkpoint TinyLlama/TinyLlama-1.1B-intermediate-step-1431k-3T (revisión `59f6f375b26b`) al formato LiteRT-LM mediante la herramienta `hf-to-litertlm` con la receta `int4`. TinyLlama es un transformer decoder-only de 1,1B parámetros entrenado sobre unos 3 billones de tokens (de ahí el sufijo `3T` en el nombre), con un proceso de preentrenamiento en tres etapas que da lugar al checkpoint intermedio `step-1431k`. No consta en la información disponible que se haya aplicado RLHF, DPO ni ajuste instructivo, y la propia model card lo confirma: es un modelo base sin plantilla de chat.
+La arquitectura subyacente es la de TinyLlama-1.1B, un transformer decoder-only denso con 1.100 millones de parametros. Segun la model card, el modelo original se entreno sobre 3 billones de tokens (step 1431k-3T). No se detalla en la informacion disponible la composicion del dataset, la funcion de perdida ni si se aplicaron tecnicas de alineacion como RLHF o DPO; TinyLlama se publica como modelo base sin ajuste instructivo.
 
-La innovación técnica relevante está en el empaquetado, no en el modelo: LiteRT-LM permite ejecutar el transformer cuantizado a int4 en CPU y GPU de Android con un único fichero. El autor documenta dos comprobaciones de fidelidad: en Linux CPU, 7 de 8 continuaciones de texto coinciden con las del modelo original en los primeros tokens (se exigían 6); en Pixel 8a CPU, 8 de 8. En GPU el fichero carga y produce la misma continuación que el modelo original para el prompt de prueba, aunque solo se puntuaron las continuaciones en CPU.
+La innovacion de esta publicacion no esta en el entrenamiento, sino en el proceso de conversion: se aplico la herramienta hf-to-litertlm sobre la revision `59f6f375b26b` del modelo base con la receta `int4`, generando un unico fichero compatible con el runtime LiteRT-LM. El autor verifico que las continuaciones coinciden con el modelo original comparando los primeros tokens generados: 7 de 8 pruebas superadas en CPU de Linux y 8 de 8 en CPU del Pixel 8a (se requerian 6). En GPU (`--backend=gpu`) el fichero carga y produce la misma continuacion, aunque solo se puntuaron las continuaciones en CPU.
 
 ## Capacidades
 
-- Generación y continuación de texto en inglés (modelo base, sin ajuste instructivo).
-- Razonamiento y conocimiento general limitados por el tamaño de 1,1B parámetros y el entrenamiento de TinyLlama.
-- Capacidad de código y matemáticas básicas, sin datos de benchmark disponibles para este artefacto.
-- Sin soporte de tool calling ni function calling (no es un modelo instructivo).
-- Sin soporte de agentes ni razonamiento multi-paso estructurado.
-- Sin capacidades multimodales (ni visión ni audio).
-- Sin modo de razonamiento explícito ni etiquetas think.
-- Multilingüismo no documentado; el modelo base está dominado por el inglés.
-- Ejecución en dispositivo (Android) vía LiteRT-LM, en CPU y GPU.
+- Generacion y continuacion de texto en modo base: completa el texto proporcionado.
+- No dispone de plantilla de chat ni de ajuste instructivo: no esta disenado para seguir instrucciones ni para conversaciones multi-turno.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso.
+- Idiomas: no disponible (el modelo base TinyLlama se asocia habitualmente al ingles, pero la informacion disponible no lo confirma).
+- Capacidades especiales: ejecucion en CPU de Android mediante LiteRT-LM v0.19.0, con decodificacion asincrona opcional (`--async`) y muestreo configurable (`--sampler_top_k`, `--sampler_seed`).
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Autocompletado de texto en aplicaciones Android: el modelo continúa la entrada del usuario en local, sin conexión, con un fichero de 651 MB y ~23 tok/s de decodificación en un Pixel 8a.
-- Prototipado de inferencia en el dispositivo: sirve como referencia para validar que un pipeline LiteRT-LM funciona antes de escalar a modelos mayores o a otros backends.
-- Generación de texto offline en entornos sin red: al ejecutarse íntegramente en el teléfono, es adecuado para escenarios de privacidad estricta donde el texto no debe salir del dispositivo.
-- Pruebas de fidelidad de cuantización: el autor lo usa como caso de verificación comparando las continuaciones con el modelo original, útil para quien evalúe pipelines de conversión.
-- Educación y demos de LLM en edge: permite mostrar el funcionamiento de un transformer de 1B en hardware móvil con comandos `adb` reproducibles.
-- Base para ajuste fino posterior: al ser Apache-2.0 y derivar de TinyLlama, puede servir como punto de partida para fine-tuning orientado a una tarea concreta antes de reconvertir a LiteRT-LM.
-- Generación de texto corto en asistentes locales: con `max_output_tokens` bajo y muestreo determinista (`top_k=1`), encaja en sugerencias de frases o completado de formularios.
+- Autocompletado de texto en aplicaciones Android offline: el fichero `.litertlm` de 651 MB puede empaquetarse en una app y ejecutarse en CPU, permitiendo completar frases o sugerir texto sin conexion.
+- Prototipado de modelos locales en movil: util para desarrolladores que quieren validar el runtime LiteRT-LM y el flujo de conversion hf-to-litertlm antes de adoptar modelos mas grandes.
+- Generacion de texto en entornos con memoria muy restringida: con cuantizacion int4 y ~651 MB de peso, encaja en dispositivos con 2-4 GB de RAM libre.
+- Evaluacion de pipelines de decodificacion y sampling: los parametros `--sampler_top_k`, `--sampler_seed` y `--max_output_tokens` permiten estudiar el comportamiento de la generacion con prompts de continuacion.
+- Pruebas de regresion de conversion de modelos: las comprobaciones de coincidencia de primeros tokens frente al modelo original sirven como referencia para validar nuevas conversiones a LiteRT-LM.
+- Bases para experimentos academicos de LLMs en el borde: apropiado para investigacion sobre costes de inferencia y consumo energetico en Android, al ser un modelo base pequeno y reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento documentados son de velocidad y fidelidad en el dispositivo de prueba:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye comprobaciones de coincidencia de continuaciones de texto:
 
-| Métrica | Resultado |
+| Comprobacion | Resultado |
 |---|---|
-| Fidelidad en Linux CPU (8 continuaciones) | 7/8 correctas (mínimo exigido: 6) |
-| Fidelidad en Pixel 8a CPU (8 continuaciones) | 8/8 correctas (mínimo exigido: 6) |
-| Prefill en Pixel 8a CPU | 42,75 tok/s (174 tokens) |
-| Decodificación en Pixel 8a CPU | 23,21 tok/s (256 tokens) |
-| Carga en GPU (Pixel 8a) | correcta; misma continuación que el modelo original |
-| Velocidad en GPU | no disponible (el autor indica que sigue ajustándola) |
+| 8 continuaciones en CPU de Linux, primeros tokens frente al modelo original | 7/8 superadas (se requerían 6) |
+| 8 continuaciones en CPU del Pixel 8a frente al modelo original | 8/8 superadas (se requerían 6) |
+| Carga en GPU (`--backend=gpu`) | Carga correctamente; continuacion igual a la del modelo original |
+
+No se proporcionan cifras de latencia ni de throughput; la model card indica que la velocidad sigue en ajuste.
 
 ## Requisitos de hardware
 
-- Tamaño del fichero: 651.138.512 bytes (~651 MB) en int4; el repo ocupa 0,7 GB.
-- VRAM/RAM estimada para inferencia: en torno a 0,7-1 GB, coherente con el tamaño del fichero y los buffers de LiteRT-LM (estimación, no dato publicado).
-- GPU recomendadas: no aplica para servidor; el artefacto está pensado para GPU integrada de móvil (backend `gpu` de LiteRT-LM). No se documentan requisitos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, por tamaño, aunque el formato `.litertlm` está orientado a Android y no a escritorio con CUDA.
-- Opciones de despliegue: LiteRT-LM v0.19.0 (binario `litert_lm_advanced_main` para arm64 Android) mediante `adb push` y ejecución en el dispositivo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en este artefacto.
-- Latencia y throughput: prefill 42,75 tok/s y decode 23,21 tok/s en Pixel 8a CPU con 1 hilo (`--num_cpu_threads=1`), sampler `top_k=1` y semilla 0.
+- Peso del fichero: 651.138.512 bytes (~651 MB) en cuantizacion int4.
+- Dispositivo probado: Pixel 8a (Android arm64) con backend CPU y LiteRT-LM v0.19.0.
+- Backend GPU: soportado (`--backend=gpu`) y verificado para carga y generacion, aunque el autor solo puntuo las continuaciones en CPU.
+- Cabe en dispositivos moviles de gama media y en GPU de consumo; no se especifican modelos concretos de GPU de escritorio.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el formato `.litertlm` esta pensado para el runtime LiteRT-LM.
+- Despliegue en Android documentado: compilacion de `litert_lm_advanced_main` y sus `.so` para arm64 Android, copia via `adb push` a `/data/local/tmp/llm` y ejecucion con `--model_path`, `--backend=cpu` y `--num_cpu_threads=1`.
+- Latencia y throughput: no disponibles (la model card indica que la velocidad sigue ajustandose).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / despliegue | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Cuantizacion | Licencia | Observaciones |
 |---|---|---|---|---|---|
-| TinyLlama-1.1B-intermediate-step-1431k-3T-LiteRT-LM (este) | 1,1B | no disponible | `.litertlm`, LiteRT-LM en Android | Apache-2.0 | Hugging Face (0 descargas) |
-| TinyLlama/TinyLlama-1.1B-intermediate-step-1431k-3T | 1,1B | 2048 tokens (modelo original) | safetensors, PyTorch | Apache-2.0 | Hugging Face (modelo base de referencia) |
-| TinyLlama/TinyLlama-1.1B-Chat-v1.0 | 1,1B | 2048 tokens | safetensors, PyTorch | Apache-2.0 | Hugging Face (variante instructiva) |
+| TinyLlama-1.1B-intermediate-step-1431k-3T-LiteRT-LM | 1.1B | `.litertlm` | int4 | Apache-2.0 | Objetivo: Android / LiteRT-LM |
+| TinyLlama/TinyLlama-1.1B-intermediate-step-1431k-3T | 1.1B | safetensors (Hugging Face) | no aplica | Apache-2.0 | Modelo base original, sin cuantizar |
+| Otros modelos TinyLlama en formatos de borde (GGUF, etc.) | 1.1B | no disponible | no disponible | Apache-2.0 | No se dispone de datos concretos en la informacion consultada |
 
-La comparación con alternativas de otros autores (por ejemplo, modelos de 1B orientados a edge de otras familias) no está disponible en la información proporcionada. La diferencia principal frente al checkpoint original es el formato y la cuantización int4, no la arquitectura ni el entrenamiento.
+No se dispone de resultados de benchmarks comparativos que permitan evaluar el rendimiento relativo frente a alternativas de mayor tamano.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin plantilla de chat: no sigue instrucciones ni mantiene diálogo; solo continúa texto. Usarlo como asistente conversacional producirá resultados deficientes.
-- Riesgo de alucinación alto, propio de un modelo de 1,1B parámetros entrenado sobre 3 billones de tokens sin ajuste instructivo.
-- Sesgos conocidos: no documentados en la información disponible; hereda los del dataset de TinyLlama (predominantemente web en inglés).
-- Limitaciones de idioma: no se declaran idiomas soportados; el modelo base está dominado por el inglés y su rendimiento en castellano no está verificado.
-- Limitaciones de contexto: la longitud de contexto no está confirmada para este artefacto; el modelo original soporta 2048 tokens.
-- Licencia Apache-2.0: permite uso comercial, pero el autor no ofrece garantías sobre el artefacto convertido; conviene verificar la fidelidad de la cuantización int4 en el caso de uso concreto.
-- Solo se ha probado en un Pixel 8a (CPU) con LiteRT-LM v0.19.0; el rendimiento en otros dispositivos Android no está documentado.
-- El soporte en GPU está verificado solo cualitativamente (misma continuación), sin métricas de velocidad publicadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación por parte de la comunidad.
-- El formato `.litertlm` no es directamente utilizable con las pilas de inferencia habituales (vLLM, llama.cpp, TGI); requiere LiteRT-LM.
+- Es un modelo base sin plantilla de chat: no cumple instrucciones ni mantiene la estructura de una conversacion.
+- Riesgo de alucinacion propio de un modelo de 1.1B parametros entrenado en el periodo de desarrollo de TinyLlama; no se han publicado evaluaciones de fidelidad factual.
+- Contexto: no se especifica la longitud de ventana soportada en el fichero `.litertlm`; la informacion disponible no permite confirmarla.
+- Idiomas: no hay lista oficial de idiomas soportados en esta ficha; el uso en castellano no esta documentado.
+- La cuantizacion int4 puede degradar ligeramente la calidad de las continuaciones; el autor solo valida los primeros tokens, no la generacion completa.
+- Solo se ha probado en un Pixel 8a (CPU) con LiteRT-LM v0.19.0; otros dispositivos Android, versiones del runtime o backends no estan verificados.
+- No se documenta soporte de tool calling ni uso en agentes; no debe asumirse.
+- Licencia Apache-2.0: permite uso comercial con atribucion y cumplimiento de los terminos; conservar el fichero `LICENSE`.
+- El modelo tiene 60 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/TinyLlama-1.1B-intermediate-step-1431k-3T-LiteRT-LM
 - Modelo base: https://huggingface.co/TinyLlama/TinyLlama-1.1B-intermediate-step-1431k-3T
-- Herramienta de conversión hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- LiteRT-LM (pila de inferencia de Google): no disponible en la información proporcionada
+- Herramienta de conversion hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
+- Runtime LiteRT-LM: no disponible (no se incluye enlace en la informacion consultada)

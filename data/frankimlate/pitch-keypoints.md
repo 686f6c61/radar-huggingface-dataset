@@ -2,114 +2,118 @@
 
 ## Resumen
 
-Pitch keypoints es un modelo de deteccion de puntos clave (keypoint detection) basado en YOLO26-pose, desarrollado por el usuario FrankImLate como parte del proyecto FutbolEye. Su funcion es localizar 32 puntos clave del campo de futbol en fotogramas de retransmisiones televisivas, lo que permite ajustar una homografia sobre un campo reglamentario de 105 x 68 metros y, a partir de ahi, proyectar posiciones de jugadores y balon a un plano cenital (radar).
+Pitch keypoints es un modelo de deteccion de puntos clave (keypoint detection) entrenado sobre la arquitectura YOLO26 en su variante pose, desarrollado por el usuario FrankImLate como parte del proyecto FutbolEye. Su tarea concreta es localizar 32 puntos clave del campo de futbol en imagenes de retransmision, que despues se usan para ajustar una homografia sobre un campo reglamentario de 105 x 68 metros y proyectar posiciones de jugadores a un radar 2D.
 
-El modelo parte de la arquitectura `yolo26n-pose.pt` (variante nano de la familia YOLO26 para estimacion de pose) y se entrena sobre el dataset publico de Roboflow `football-field-detection-f07vi` (version 18). Es relevante para desarrolladores que trabajan en analitica deportiva por ordenador, ya que proporciona una pieza concreta y ligera (repo de 0,0 GB) para el paso de calibracion de camara en pipelines de vision por computador aplicados a futbol.
+El modelo parte de `yolo26n-pose.pt`, un backbone muy pequeno (variante nano) entrenado a 640 pixeles durante 200 epocas sobre el dataset `roboflow-jvuqo/football-field-detection-f07vi` de Roboflow Universe. Es relevante ahora porque muestra un caso de uso muy especifico (vision deportiva con geometria de campo) construido con la libreria Ultralytics y con licencia AGPL-3.0, y porque el propio autor documenta de forma transparente sus limites: el modelo funciona bien en el conjunto de test pero no generaliza a retransmisiones de otras ligas.
 
-No es un modelo de lenguaje: no procesa texto ni dispone de parametros en el sentido habitual de los LLM. Su ambito es exclusivamente la vision por computador aplicada a retransmisiones de futbol.
+No es un modelo de lenguaje: no procesa texto ni tiene ventana de contexto. Las filas de contexto e idiomas de la tabla se marcan como no disponibles o no aplicables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26-pose (familia Ultralytics, variante nano `yolo26n-pose.pt`) |
-| Parametros totales | no disponible |
+| Arquitectura | YOLO26 pose (Ultralytics, variante nano `yolo26n-pose.pt`), red convolucional de deteccion de keypoints |
+| Parametros totales | no disponible (variante nano de Ultralytics; cifra exacta no publicada en la model card) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
+| Longitud de contexto | no aplica (modelo de vision, entrada de imagen a 640 px) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Idiomas soportados | no aplica (modelo de vision; la model card no declara idiomas) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | pesos Ultralytics (`.pt`), libreria `ultralytics` |
-| Tarea (pipeline) | keypoint-detection |
-| Puntos clave detectados | 32 |
-| Tamano del repositorio | 0,0 GB |
-| Dataset de entrenamiento | `roboflow-jvuqo/football-field-detection-f07vi`, version 18 (CC BY 4.0) |
-| Descargas / likes | 59 / 0 |
+| Formato de pesos | pesos Ultralytics (`yolo26n-pose` entrenado); tamano del repo 0.0 GB segun Hugging Face |
+| Pipeline | keypoint-detection |
+| Libreria | ultralytics |
+| Numero de keypoints | 32 |
+| Entrada de imagen | 640 x 640 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector de puntos clave de un solo estadio basado en YOLO26 en su variante pose (`yolo26n-pose.pt`), orientado a la localizacion de 32 keypoints del terreno de juego. Se entrena con imagenes de 640 px, durante 200 epocas con early stopping (paciencia 30), batch size 16, semilla 0 y probabilidad de volteo horizontal (`fliplr`) de 0,5. El run de entrenamiento no quedo registrado y los logs de W&B solo almacenan metricas escalares, sin imagenes del dataset.
+El modelo es una red YOLO26 en configuracion pose, la tarea de Ultralytics que predice simultaneamente cajas y puntos clave sobre la imagen. Se entrena a partir del checkpoint `yolo26n-pose.pt` (variante nano, la mas ligera de la familia) con imagenes de 640 pixeles, 200 epocas, paciencia de early stopping de 30, batch size 16, semilla 0 y probabilidad de volteo horizontal (`fliplr`) de 0.5.
 
-El dataset empleado es `roboflow-jvuqo/football-field-detection-f07vi` (version 18, exportado en formato `yolo26`), publicamente disponible bajo CC BY 4.0. Sus fotogramas provienen del DFL Bundesliga Data Shootout de Kaggle, cuyos datos estan marcados como "Competition-Use Only"; la licencia CC BY 4.0 cubre las anotaciones y no modifica los terminos de esos fotogramas. El repositorio solo contiene los pesos, no redistribuye imagenes.
+El conjunto de entrenamiento es la version 18 del dataset `roboflow-jvuqo/football-field-detection-f07vi`, exportado en formato `yolo26`. Las anotaciones estan bajo CC BY 4.0, pero los fotogramas originales provienen del DFL Bundesliga Data Shootout de Kaggle, marcado como "Competition-Use Only"; el repositorio solo distribuye los pesos, no las imagenes. La model card no indica si se aplico aumento de datos adicional, destilacion ni ajuste fino posterior.
 
 ## Capacidades
 
-- Deteccion de 32 puntos clave del campo de futbol en fotogramas de retransmision.
-- Estimacion de homografia para proyectar el plano del campo (105 x 68 m) a una vista cenital.
-- Deteccion de jugadores, porteros, arbitros y balon, segun la model card, dentro del pipeline FutbolEye.
-- Generacion de video anotado, radar y resumen como parte del pipeline completo (no capacidades del modelo aislado).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision.
-- No dispone de modo thinking, vision generativa ni audio.
+- Deteccion de 32 puntos clave del campo de futbol (esquinas, areas, circulo central y otras referencias geometricas) en fotogramas individuales.
+- Salida compatible con el pipeline de Ultralytics para tareas pose (cajas + keypoints con confianza por punto).
+- Base para estimar una homografia y proyectar el plano del campo a coordenadas reales de 105 x 68 m.
+- Integracion en el pipeline FutbolEye: genera video anotado, resumen y, en modo experimental, un radar 2D.
+- No soporta texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
+- No dispone de modo thinking ni de procesamiento de audio.
 
 ## Casos de uso
 
-- Calibracion de camara en retransmisiones de futbol: el modelo localiza los 32 keypoints del campo y permite calcular una homografia para transformar coordenadas de imagen a coordenadas de campo, paso previo a cualquier analitica posicional.
-- Generacion de radar cenital: a partir de la homografia obtenida, se proyectan las posiciones de jugadores y balon sobre un plano 2D del campo, produciendo el radar que el proyecto FutbolEye describe como salida.
-- Video anotado para analisis tactico: superponer las detecciones de keypoints y entidades sobre el fotograma original para revision manual por analistas o entrenadores.
-- Investigacion en vision por computador deportiva: usar el modelo como baseline reproducible (semilla fija, hiperparametros documentados) para experimentos de deteccion de keypoints en campos de futbol.
-- Prototipos de portfolio y demos: el propio autor lo declara apto para uso de portfolio e investigacion, con un coste computacional bajo al partir de la variante nano.
-- Extraccion de metricas espaciales agregadas: a partir de las posiciones proyectadas se pueden derivar estadisticas de ocupacion de zonas, aunque las velocidades calculadas aguas abajo no estan validadas (ver limitaciones).
+- Analisis de retransmisiones de futbol amateur o de ligas inferiores con grabacion propia: el modelo localiza los 32 keypoints y permite calibrar el campo para dibujar un radar de posiciones, siempre que la camara y la calidad se parezcan a las del dataset de entrenamiento.
+- Investigacion academica en vision deportiva: sirve como linea base reproducible (semilla fija, hiperparametros publicados) para comparar metodos de estimacion de homografia en futbol.
+- Prototipado de pipelines de analitica deportiva: integrarlo con Ultralytics permite obtener keypoints en tiempo real en una GPU de consumo y alimentar modulos de seguimiento de jugadores.
+- Generacion de video anotado para clubes y analistas: superponer las lineas del campo detectadas sobre el video original para revisar jugadas o preparar material de formacion.
+- Dataset de evaluacion para homografia: usar los keypoints detectados como entrada para probar algoritmos de ajuste de homografia y comparar errores de reproyeccion entre metodos.
+- Demostracion de portfolio o proyecto de codigo abierto: el modelo y el pipeline FutbolEye asociado sirven como ejemplo completo de vision aplicada al deporte con licencia AGPL-3.0.
+- Deteccion de errores de calibracion en camaras fijas: en instalaciones con camara fija y campo visible, los keypoints permiten recalibrar automaticamente la homografia cuando la camara se mueve ligeramente.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el split de test reservado del dataset:
+Resultados publicados en la model card, medidos sobre el split de test reservado del dataset:
 
 | Metrica | Valor |
 |---|---|
-| Pose mAP50 | 100,0 % |
-| Pose mAP50-95 | 86,6 % |
-| Error medio de reproyeccion | 3,32 m |
-| Fotogramas con homografia fiable | 100,0 % |
+| Pose mAP50 | 100.0 % |
+| Pose mAP50-95 | 86.6 % |
+| Error medio de reproyeccion | 3.32 m (comprobacion antigua y laxa) |
+| Fotogramas con homografia fiable | 100.0 % (comprobacion antigua y laxa) |
 
-Error medio por keypoint (metros):
+El autor advierte que las dos ultimas cifras se midieron con una comprobacion de homografia mas laxa que FutbolEye ha sustituido por una mas estricta (ADR 0009), por lo que no describen el pipeline actual ni son comparables con mediciones nuevas.
 
-| Keypoint | Error medio | Keypoint | Error medio |
-|---|---|---|---|
-| 0 | 0,92 m | 16 | 2,96 m |
-| 1 | 0,86 m | 17 | 13,76 m |
-| 2 | 0,97 m | 18 | 8,13 m |
-| 3 | 1,01 m | 19 | 1,78 m |
-| 4 | 1,04 m | 20 | 0,84 m |
-| 5 | 1,86 m | 21 | 0,74 m |
-| 6 | 0,91 m | 22 | 0,81 m |
-| 7 | 0,75 m | 23 | 1,00 m |
-| 8 | 0,94 m | 24 | 3,05 m |
-| 9 | 1,66 m | 25 | 1,72 m |
-| 10 | 1,73 m | 26 | 1,02 m |
-| 11 | 2,18 m | 27 | 1,39 m |
-| 12 | 1,17 m | 28 | 2,04 m |
-| 13 | 6,74 m | 29 | 4,63 m |
-| 14 | 4,74 m | 30 | 2,68 m |
-| 15 | 4,37 m | 31 | 9,20 m |
+Error medio por keypoint (de la misma evaluacion, en metros):
 
-Los keypoints 17 (13,76 m), 31 (9,20 m) y 18 (8,13 m) concentran los errores mas altos, mientras que los keypoints 0-8 y 20-23 se mantienen por debajo de 1,1 m.
+| Keypoint | Error medio | Keypoint | Error medio | Keypoint | Error medio | Keypoint | Error medio |
+|---|---|---|---|---|---|---|---|
+| 0 | 0.92 | 8 | 0.94 | 16 | 2.96 | 24 | 3.05 |
+| 1 | 0.86 | 9 | 1.66 | 17 | 13.76 | 25 | 1.72 |
+| 2 | 0.97 | 10 | 1.73 | 18 | 8.13 | 26 | 1.02 |
+| 3 | 1.01 | 11 | 2.18 | 19 | 1.78 | 27 | 1.39 |
+| 4 | 1.04 | 12 | 1.17 | 20 | 0.84 | 28 | 2.04 |
+| 5 | 1.86 | 13 | 6.74 | 21 | 0.74 | 29 | 4.63 |
+| 6 | 0.91 | 14 | 4.74 | 22 | 0.81 | 30 | 2.68 |
+| 7 | 0.75 | 15 | 4.37 | 23 | 1.00 | 31 | 9.20 |
+
+Los keypoints 17, 31 y 18 concentran los errores mas altos (13.76 m, 9.20 m y 8.13 m respectivamente).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al derivar de `yolo26n-pose.pt` (variante nano) y procesar imagenes de 640 px, es esperable un consumo bajo, apto para GPU de consumo, aunque el dato exacto no se publica.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada explicitamente; por la variante nano del modelo base es plausible en RTX 4090 y gamas inferiores, pero no hay dato publicado.
-- Opciones de despliegue: libreria `ultralytics` (formato `.pt`); no se mencionan exportaciones a ONNX, TensorRT, OpenVINO ni otros runtimes.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Al tratarse de una variante nano de YOLO26 a 640 px, el requisito es muy bajo (del orden de 1-2 GB en FP16, segun el comportamiento tipico de la familia, aunque el autor no publica cifras).
+- GPU recomendadas: cualquier GPU con soporte CUDA, incluidas GTX 16xx/RTX 20xx en adelante. En CPU es viable para procesamiento por lotes, no para tiempo real de alta tasa de fotogramas.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna; el cuello de botella sera el pipeline de homografia, no el modelo.
+- Opciones de despliegue: inferencia via `ultralytics` (PyTorch), exportacion a ONNX, TensorRT, OpenVINO o TFLite segun el soporte de Ultralytics; llama.cpp, vLLM, Ollama y TGI no aplican a un modelo de vision de este tipo.
+- Latencia y throughput: no disponibles en la model card.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la informacion disponible. El modelo es una variante especifica de YOLO26-pose afinada para keypoints de campo de futbol; no se proporcionan resultados frente a otras variantes de YOLO, modelos de keypoint detection genericos ni soluciones de calibracion de campo alternativas.
+| Modelo | Tarea | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Pitch keypoints (FrankImLate) | Keypoint detection de campo (32 puntos) | no disponible (variante nano YOLO26) | Imagen 640 px | AGPL-3.0 | Hugging Face, 194 descargas |
+| `yolo26n-pose.pt` (Ultralytics) | Pose estimation generica | no disponible | Imagen 640 px | AGPL-3.0 | Checkpoint base oficial de Ultralytics |
+| Modelos de deteccion de campo de Roboflow Universe | Deteccion de campo / keypoints de futbol | no disponible | Variable | CC BY 4.0 (anotaciones) | Roboflow Universe (`roboflow-jvuqo/football-field-detection-f07vi`) |
+| Otros modelos de homografia deportiva (p. ej. enfoques especificos como Sports2D o TVCalib, no evaluados aqui) | Calibracion de campo | no disponible | no disponible | variable | no disponible |
+
+No se dispone de comparativas numericas frente a estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo probado con retransmisiones televisivas; no se han evaluado camaras tacticas ni configuraciones amateur.
-- El dataset es pequeno, por lo que equipaciones poco frecuentes, condiciones de iluminacion y angulos de camara inusuales pueden degradar el rendimiento.
-- No existe ground truth de velocidad, por lo que las velocidades calculadas aguas abajo son estimaciones no validadas.
-- Riesgo de alucinacion no aplica en el sentido de LLM, pero si existe riesgo de detecciones erroneas en escenarios fuera de distribucion (camaras no vistas, campos no reglamentarios).
-- Licencia AGPL-3.0 (heredada de Ultralytics): si se ejecuta en un servicio en red, la AGPL exige ofrecer el codigo fuente de ese servicio a sus usuarios.
-- Los fotogramas de origen estan marcados como "Competition-Use Only" en Kaggle; la licencia CC BY 4.0 del dataset cubre solo las anotaciones, no los fotogramas. El repositorio no redistribuye imagenes.
-- Uso previsto limitado a portfolio e investigacion; el autor prohibe explicitamente su uso para apuestas, vigilancia de jugadores o toma de decisiones sobre personas reales.
-- No se registra el run de entrenamiento, lo que dificulta la reproducibilidad exacta.
+- Generalizacion muy limitada: en una prueba sobre 19 partidos, mayoritariamente grabaciones de clubes de ligas inferiores, ninguna ventana de 18 s logro homografia fiable en el 60 % de sus fotogramas; las cuatro mejores alcanzaron 52 %, 47 %, 43 % y 41 %. En la mayoria de las mejores ventanas el modelo situaba un area de penalty sobre cesped libre. Por este motivo FutbolEye lo mantiene desactivado por defecto (ADR 0012).
+- El dataset es pequeno, por lo que equipaciones poco frecuentes, condiciones de iluminacion y angulos de camara atipicos pueden manejarse mal.
+- No existe ground truth de velocidad; las velocidades calculadas a partir de la homografia son estimaciones no validadas.
+- Riesgo de falsos positivos geometricos: el modelo puede "colocar" lineas de campo donde no las hay, incluso con confianza alta.
+- Licencia AGPL-3.0 en los pesos (heredada de Ultralytics): si se ejecuta en un servicio en red, la AGPL exige ofrecer el codigo fuente de ese servicio a sus usuarios. Esto afecta a cualquier uso comercial en backend.
+- Las imagenes originales del dataset estan bajo terminos "Competition-Use Only" del DFL Bundesliga Data Shootout de Kaggle; el repositorio no redistribuye imagenes, pero el uso de datos derivados puede estar restringido.
+- El autor restringe explicitamente el uso a portfolio e investigacion y prohibe usarlo para apuestas, vigilancia de jugadores o decisiones sobre personas reales.
+- No apto para produccion sin validacion en el dominio objetivo: las metricas de test (mAP50 100 %) no reflejan el comportamiento en retransmisiones reales de otras ligas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/FrankImLate/pitch-keypoints
-- Proyecto FutbolEye (GitHub): https://github.com/francoMarini/futbol-eye
-- Dataset de entrenamiento (Roboflow Universe): `roboflow-jvuqo/football-field-detection-f07vi`, version 18
-- Origen de los fotogramas: DFL Bundesliga Data Shootout en Kaggle
+- Proyecto FutbolEye: https://github.com/francoMarini/futbol-eye
+- ADR 0009 (homography gating and smoothing): https://github.com/francoMarini/futbol-eye/blob/main/docs/adr/0009-homography-gating-and-smoothing.md
+- ADR 0012 (pitch model off by default): https://github.com/francoMarini/futbol-eye/blob/main/docs/adr/0012-pitch-model-off-by-default.md
+- Dataset en Roboflow Universe: `roboflow-jvuqo/football-field-detection-f07vi` (version 18)
+- DFL Bundesliga Data Shootout (Kaggle): https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout
+- Libreria Ultralytics: https://github.com/ultralytics/ultralytics

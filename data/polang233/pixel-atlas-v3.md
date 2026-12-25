@@ -2,86 +2,93 @@
 
 ## Resumen
 
-Pixel Atlas V3 es un codificador de texto bilingüe (inglés y chino simplificado) desarrollado por polang233 como componente opcional del proyecto Pixel Atlas, una herramienta de búsqueda de sprites pixel-art. El modelo adapta IBM Granite Embedding 97M Multilingual R2 (commit `d0638e6`) para proyectar consultas textuales en el espacio de imagen de 256 dimensiones de TinyCLIP PixelArt (tomaarsen), permitiendo recuperación por similitud coseno sobre un catálogo de 1.409.404 sprites del dataset Angais/pixel-art-atlas-1.4m.
+Pixel Atlas V3 es un codificador de texto bilingüe (inglés y chino simplificado) desarrollado por polang233 que proyecta consultas textuales a vectores unitarios de 256 dimensiones en el espacio de imágenes de TinyCLIP PixelArt. Su propósito es la búsqueda texto-imagen sobre un catálogo de 1.409.404 sprites de pixel art: dada una consulta como "发光的矿石" o "glowing ore", el modelo genera un embedding que se compara por similitud coseno contra los vectores de imagen indexados.
 
-La relevancia del modelo reside en su enfoque práctico: se distribuye como bundle ONNX INT8 de 124,1 MB en cinco ficheros, diseñado para ejecutarse íntegramente en el navegador del usuario sin servidor de inferencia. El modelo base es un transformer de 97 millones de parámetros con contexto de secuencia truncado a 64 tokens en la ruta de evaluación. La licencia Apache 2.0 facilita su reutilización comercial.
+El modelo deriva de IBM Granite Embedding 97M Multilingual R2 (commit `d0638e6`) y se distribuye como exportación ONNX en formato INT8 para ejecución en navegador (124,1 MB repartidos en cinco ficheros). Está pensado como componente opcional de búsqueda en el proyecto Pixel Atlas: el sitio web arranca con búsqueda por vocabulario bilingüe y ofrece V3 bajo demanda.
 
-## Especificaciones tecnicas
+Su relevancia radica en ser un ejemplo de encoder pequeño y cuantizado que resuelve recuperación multimodal texto-imagen en el cliente, sin necesidad de infraestructura GPU, sobre un corpus de más de 1,4 millones de imágenes. Es un modelo de nicho, con 44 descargas y ninguna interacción en Hugging Face en el momento de la consulta.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder basado en IBM Granite Embedding 97M Multilingual R2 (ModernBERT) |
-| Parametros totales | ~97 millones (heredados del modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 64 tokens en la ruta de evaluación (eje de secuencia dinámico en el grafo ONNX) |
-| Tipos de cuantizacion | INT8 (bundle web de 124,1 MB; `model.int8.onnx` de 98.814.229 bytes) |
-| Idiomas soportados | Inglés (en) y chino simplificado (zh) |
+| Arquitectura | ModernBERT (encoder derivado de Granite Embedding 97M Multilingual R2) |
+| Parámetros totales | No disponible (el modelo base tiene 97M; no se detalla el recuento exacto de V3) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64 tokens (longitud fija usada en la pipeline evaluada; el grafo ONNX declara eje de secuencia dinámico) |
+| Tipos de cuantización | INT8 (exportación ONNX `model.int8.onnx`) |
+| Idiomas soportados | Inglés y chino simplificado |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (INT8) para despliegue web; tokenizer en `tokenizer.json` y `tokenizer_config.json` |
+| Formato de pesos | ONNX (`model.int8.onnx`, `config.json`, `model.json`, `tokenizer.json`, `tokenizer_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de IBM Granite Embedding 97M Multilingual R2 (commit `d0638e6`), un encoder transformer de 97M de parámetros con arquitectura ModernBERT, y lo adapta para alinear consultas bilingües con el espacio de imagen de 256 dimensiones de TinyCLIP PixelArt (tomaarsen). La salida es un vector unitario float32 de forma `[batch, 256]` bajo el nombre `embedding`, apto para producto escalar contra vectores de imagen normalizados del mismo espacio TinyCLIP. El prefijo de consulta es vacío.
+V3 es un encoder de texto basado en ModernBERT que desciende de Granite Embedding 97M Multilingual R2 (commit `d0638e6c9b1f30388df3fd3187951b547c422883`) y de una versión anterior del encoder bilingüe de Pixel Atlas. Produce un vector float32 de norma unitaria con nombre `embedding` y forma `[batch, 256]`. El prefijo de consulta es vacío y la tokenización se trunca y rellena a longitud 64 con `input_ids` y `attention_mask` en `int64`.
 
-El entrenamiento de V3 se realizó sobre pares de descripción inglés-chino para 729.600 IDs de imagen fuente distintos (631.090 añadidos respecto a la versión previa), con 728.733 descripciones inglesas únicas. La mayoría de las traducciones al chino se compusieron a partir de fragmentos fuente revisados con renderizado dependiente del contexto. Una revisión textual de 500 pares aleatorios detectó 12 errores claros y 55 problemas menores. Tras una fase de aumentación semántica, el modelo recibió 1.500 actualizaciones de ranking de imagen. Los tests emplearon la misma galería original entre versiones. El informe de experimento (`ROUND3.md`) documenta controles emparejados, exclusiones y evaluación.
+El entrenamiento utilizó pares de descripciones en inglés y chino para 729.600 IDs de imagen fuente distintos, incluyendo 631.090 adiciones respecto a la versión previa. Algunos sprites comparten leyenda, quedando 728.733 descripciones inglesas únicas. La mayoría de las traducciones añadidas se compusieron a partir de fragmentos fuente revisados con renderizado chino dependiente del contexto; una revisión manual de 500 pares aleatorios detectó 12 errores claros y 55 problemas menores. Tras un paso de aumento semántico, el modelo se entrenó sobre el pool ampliado de leyendas y recibió después 1.500 actualizaciones de ranking de imágenes. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Codificación de texto bilingüe inglés-chino en vectores de 256 dimensiones normalizados.
-- Recuperación texto-imagen por similitud coseno sobre un catálogo de 1.409.404 sprites pixel-art.
-- Ejecución en navegador mediante ONNX Runtime Web con cuantización INT8.
-- Inferencia en CPU sin GPU (proveedor `CPUExecutionProvider` en el ejemplo de uso).
-- Integración con el pipeline de Pixel Atlas: modo Pure V3 con similitud coseno exacta sobre la galería completa y modos combinados con vocabulario bilingüe integrado.
-- No dispone de generación de texto, tool calling, capacidades de agente ni razonamiento multi-paso: es exclusivamente un encoder de embeddings.
+- Codificación de consultas textuales en inglés y chino simplificado a vectores de 256 dimensiones en el espacio de TinyCLIP PixelArt.
+- Recuperación texto-imagen por similitud coseno sobre un índice de 1.409.404 sprites.
+- Ejecución en navegador mediante ONNX Runtime Web con el bundle INT8 de 124,1 MB en cinco ficheros.
+- Ejecución en CPU con ONNX Runtime (`CPUExecutionProvider`), sin requerir GPU.
+- Integración con scripts de línea de comandos (`infer.py`, `pixel-atlas.mjs`) para codificación y búsqueda sobre índices locales.
+- Búsqueda con emparejamiento preciso de vocabulario ("Vocabulary Precise") y modo exploratorio ("Explore") en la pipeline web.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es exclusivamente un encoder de texto para recuperación.
 
 ## Casos de uso
 
-- Búsqueda de sprites en aplicaciones web pixel-art: el bundle INT8 de 124,1 MB se carga en el navegador del usuario y codifica consultas como "glowing ore" o "发光的矿石" para recuperar imágenes del catálogo por similitud coseno, sin necesidad de backend.
-- Herramientas de autoría de videojuegos indie: un editor de assets puede integrar el encoder para que los artistas localicen sprites existentes por descripción textual en inglés o chino antes de crear nuevos.
-- Sistemas de recomendación de assets visuales: los vectores de 256 dimensiones permiten indexar y agrupar sprites por cercanía semántica en bases vectoriales ligeras.
-- Clasificación y etiquetado asistido de catálogos de sprites: dado un sprite, se puede buscar su descripción textual más cercana en el espacio compartido para generar etiquetas candidatas.
-- Investigación en recuperación multimodal de bajo coste: el modelo sirve como baseline reproducible (con checksums verificados y generación de índice semántico documentada) para experimentos de text-to-image retrieval en dominios de arte pixelado.
-- Despliegue en entornos con recursos limitados: al ejecutarse en CPU con ONNX INT8, puede correr en dispositivos sin GPU o en contenedores pequeños, útil para demos y prototipos.
-- Búsqueda multilingüe en catálogos bilingües: permite que usuarios que escriben en chino recuperen sprites etiquetados en inglés y viceversa, gracias al alineamiento de ambos idiomas en el mismo espacio vectorial.
+- Búsqueda de sprites en un editor de juegos: el desarrollador escribe "dungeon chest" o "地牢宝箱" y el modelo devuelve los sprites más cercanos del catálogo por similitud coseno, integrándose en la interfaz de selección de assets.
+- Búsqueda en cliente sin servidor: al ejecutarse como ONNX INT8 en el navegador, permite indexar y consultar catálogos de pixel art en aplicaciones web estáticas sin coste de inferencia en backend.
+- Catalogación y etiquetado asistido: dada una consulta temática, el ranking del modelo sirve para agrupar sprites por escena, estilo o categoría en pipelines de curación de datasets.
+- Prototipado de motores de búsqueda multimodal: sirve como referencia para evaluar encoders pequeños cuantizados frente a alternativas mayores antes de desplegar un sistema de recuperación texto-imagen.
+- Accesibilidad lingüística en herramientas de assets: usuarios que trabajan en chino pueden consultar un catálogo etiquetado originalmente en inglés sin traducir manualmente las descripciones.
+- Filtrado previo en pipelines de generación: las consultas del usuario se convierten en embeddings para prefiltrar candidatos de imagen antes de etapas más costosas de reordenación o generación.
+- Recomendación de assets relacionados: reutilizando los embeddings del catálogo se pueden calcular vecinos de un sprite dado y sugerir alternativas coherentes en estilo y temática.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una métrica de precisión de primer resultado (first-result accuracy) basada en coincidencia de etiqueta de sujeto original, pero no incluye cifras numéricas en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación sobre un conjunto congelado de 240 consultas bilingües (120 en inglés y 120 en chino, repartidas en categorías de vocabulario común, paráfrasis, regionalismos, videojuegos, polisemia y estilo/escena) con métrica de precisión en el primer resultado, comparando los modos "Vocabulary Precise", "Pure V3", "Web V3 Precise" y "Web V3 Explore" sobre el total de 1.409.404 sprites, pero los valores numéricos de la tabla no están disponibles en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el bundle INT8 de 124,1 MB está pensado para ejecución en CPU (ONNX Runtime `CPUExecutionProvider`).
-- GPU recomendadas: no aplica para el despliegue objetivo; cualquier GPU con soporte ONNX Runtime podría usarse, pero no es requisito.
-- Cabe en cualquier equipo consumer: el tamaño de 124,1 MB en disco y la inferencia en CPU lo hacen viable en portátiles, navegadores y dispositivos de gama baja.
-- Opciones de despliegue: ONNX Runtime (Python y Web), script auxiliar `pipeline/training/infer.py` y CLI `cli/pixel-atlas.mjs` del repositorio fuente.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no aplica en CPU; el bundle INT8 ocupa 124,1 MB en disco y puede ejecutarse íntegramente en memoria del navegador o en CPU sin acelerador.
+- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente para ONNX Runtime.
+- Cabe en cualquier equipo consumer, incluidos portátiles de gama baja y dispositivos móviles, por el tamaño del modelo (base de 97M parámetros en INT8).
+- Opciones de despliegue: ONNX Runtime (Web o CPU), scripts `pipeline/training/infer.py` y `cli/pixel-atlas.mjs` del repositorio de código fuente, y carga manual de los cinco ficheros del bundle en la interfaz de exploración local.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Dimensión de embedding | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pixel Atlas V3 (polang233) | ~97M | 64 tokens (evaluación) | Text-to-image retrieval (pixel-art, en/zh) | Apache 2.0 | Hugging Face + bundle ONNX |
-| IBM Granite Embedding 97M Multilingual R2 | 97M | no disponible | Embeddings de texto multilingües | Apache 2.0 | Hugging Face |
-| TinyCLIP PixelArt (tomaarsen) | 39M | no disponible | Embeddings de imagen pixel-art (espacio 256d) | no disponible | Hugging Face |
+| Pixel Atlas V3 | Base de 97M (no se detalla recuento exacto) | 64 tokens fijos evaluados | 256 | Apache 2.0 | Hugging Face (ONNX) |
+| Granite Embedding 97M Multilingual R2 | 97M | No disponible | No disponible | No disponible en la información proporcionada | Hugging Face |
+| TinyCLIP-39M-PixelArt | 39M | No disponible | Usado como espacio de imagen en V3; dimensión de texto no disponible | No disponible en la información proporcionada | Hugging Face |
 
-Pixel Atlas V3 se distingue de Granite Embedding R2 por estar adaptado específicamente al espacio de imagen de TinyCLIP PixelArt y por distribuirse como bundle ONNX INT8 para navegador. Frente a TinyCLIP PixelArt, que codifica imágenes, V3 codifica texto en el mismo espacio, siendo complementarios en el pipeline de recuperación.
+Pixel Atlas V3 se distingue de sus predecesores por estar especializado en búsqueda texto-imagen sobre el catálogo concreto de 1,4 millones de sprites de pixel art y por su exportación INT8 para navegador, en lugar de ser un encoder de texto genérico.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: las traducciones al chino se compusieron mayoritariamente a partir de fragmentos fuente revisados con renderizado dependiente del contexto; una revisión de 500 pares aleatorios encontró 12 errores claros y 55 problemas menores.
-- Riesgo de alucinación: al ser un encoder de embeddings, no genera texto; el riesgo se traslada a falsos positivos en la recuperación cuando etiquetas de sujetos relacionados pero distintos coinciden o cuando la etiqueta exacta no refleja color o acción solicitados.
-- Limitaciones de contexto: la ruta de evaluación trunca y rellena a 64 tokens; consultas más largas pueden perder información.
-- Limitaciones de idioma: solo inglés y chino simplificado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial; el modelo base Granite Embedding R2 también es Apache 2.0.
-- Caveats para producción: las traducciones al chino del dataset completo (1.409.404 IDs) son candidatas generadas por máquina con estados `candidate`, `needs_review` y `withheld`, sin revisión humana ítem por ítem; las etiquetas inglesas de origen pueden discrepar del sprite renderizado. La reproducción exacta de pesos requiere los mismos snapshots upstream, shards de traducción, checkpoints previos y holdouts. El modelo tiene 0 descargas y 0 likes en el momento de la ficha, sin validación comunitaria.
+- Solo admite inglés y chino simplificado; consultas en otros idiomas no están soportadas.
+- La ventana efectiva de 64 tokens limita consultas largas a descripciones muy breves; el modelo está diseñado para frases cortas tipo etiqueta o búsqueda.
+- Aunque la licencia es Apache 2.0, el modelo depende del espacio de imagen de TinyCLIP PixelArt y de un índice de imágenes cuyo uso debe verificarse por separado bajo la licencia del dataset original (pixel-art-atlas-1.4m).
+- Las revisiones de la calidad de las traducciones mostraron 12 errores claros y 55 problemas menores en 500 pares; las leyendas en chino pueden ser inexactas en matices dependientes del contexto.
+- Incluso las leyendas originales en inglés pueden discrepar del sprite, según la propia model card; la evaluación depende de etiquetas de sujeto de origen y puede no reflejar color, acción o escenario solicitados.
+- La precisión en primer resultado con etiquetas vecinas (subtipos distintos) puede resultar engañosa; se recomienda evaluar con las métricas y exclusiones del informe de la ronda 3.
+- El modelo no es un generador ni un LLM conversacional: no produce texto, no razona y no ofrece soporte multimodality más allá del ranking por similitud.
+- Reproducir exactamente los pesos requiere los mismos snapshots upstream, shards de traducción, checkpoints previos y conjuntos reservados; para la inferencia con la exportación medida hay que verificar las sumas de comprobación del bundle preparado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/polang233/pixel-atlas-v3
-- Repositorio GitHub: https://github.com/polang233/pixel-atlas
-- Informe de experimento Round 3: https://github.com/polang233/pixel-atlas/blob/main/pipeline/training/ROUND3.md
+- Modelo en Hugging Face: https://huggingface.co/polang233/pixel-atlas-v3
+- Colección Pixel Atlas: https://huggingface.co/collections/polang233/pixel-atlas
+- Dataset bilingüe: https://huggingface.co/datasets/polang233/pixel-atlas-bilingual
+- Space de demostración: https://huggingface.co/spaces/polang233/pixel-atlas-demo
+- Dataset de origen (pixel-art-atlas-1.4m): https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m
+- Modelo base Granite Embedding 97M Multilingual R2: https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
+- Commit exacto del modelo base: https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2/commit/d0638e6c9b1f30388df3fd3187951b547c422883
+- Espacio de imagen TinyCLIP PixelArt: https://huggingface.co/tomaarsen/TinyCLIP-39M-PixelArt
 - Script de inferencia: https://github.com/polang233/pixel-atlas/blob/main/pipeline/training/infer.py
-- Modelo base: https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2
-- Commit fijado del modelo base: https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2/commit/d0638e6c9b1f30388df3fd3187951b547c422883
-- TinyCLIP PixelArt: https://huggingface.co/tomaarsen/TinyCLIP-39M-PixelArt
-- Dataset: https://huggingface.co/datasets/Angais/pixel-art-atlas-1.4m
+- Informe de experimentos Ronda 3: https://github.com/polang233/pixel-atlas/blob/main/pipeline/training/ROUND3.md

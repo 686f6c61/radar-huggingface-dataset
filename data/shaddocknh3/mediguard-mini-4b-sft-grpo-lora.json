@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "ShaddockNH3/mediguard-mini-4b-sft-grpo-lora",
+  "slug": "shaddocknh3-mediguard-mini-4b-sft-grpo-lora",
+  "author": "ShaddockNH3",
+  "url": "https://huggingface.co/ShaddockNH3/mediguard-mini-4b-sft-grpo-lora",
+  "created_at": "2026-12-25T15:58:46.000Z",
+  "updated_at": "2026-12-25T15:58:53.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "medical",
+    "triage",
+    "lora",
+    "grpo",
+    "mediguard",
+    "zh",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 80999748,
+  "storage_human": "81 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,87 +2,95 @@
 
 ## Resumen
 
-`Sec365/flash-uncensored-0731` es un checkpoint intermedio de investigación derivado de `deepseek-ai/DeepSeek-V4-Flash`, un modelo Mixture-of-Experts de aproximadamente 284 000 millones de parámetros con 256 expertos. El autor, Sec365, le ha aplicado una técnica de abliteración que elimina la dirección de recusa lexical extrayéndola de los embeddings de token, preservando byte a byte el formato cuantizado nativo del modelo original (FP8 E4M3 con escalas UE8M0 y expertos MXFP4).
+`Sec365/flash-uncensored-0731` es un checkpoint intermedio de investigacion derivado de `deepseek-ai/DeepSeek-V4-Flash`, un modelo de mezcla de expertos (MoE) de aproximadamente 284.000 millones de parametros con 256 expertos. El autor, Sec365 (vinculado a la Universidade Federal do Para y a SEC365 Tecnologia em Ciberseguranca Ltda.), le aplica una tecnica de abliteracion que elimina la direccion de recusa lexical de los embeddings de token preservando byte a byte el formato cuantizado original (FP8 E4M3 con escalas UE8M0 y expertos MXFP4). El resultado es un artefacto de investigacion pensado para reproducir el pipeline, no un modelo de produccion: el comportamiento entrenado via SFT se publica por separado en `Sec365/flash-0731-v4-merged`.
 
-El artefacto no es un modelo final de producción: es la base sobre la que se aplica un fine-tune LoRA, cuyo resultado con el comportamiento entrenado ya fusionado se publica en `Sec365/flash-0731-v4-merged`. Su interés es doble: por un lado, documenta de forma reproducible el pipeline de abliteración; por otro, aporta evidencia empírica sobre los límites de la técnica, demostrando que la recusa por intención declarada en primera persona permanece intacta (15/15) porque reside en las activaciones del residual stream y no en los embeddings de token editados.
+El interes del artefacto es doble. Por un lado, demuestra que una abliteracion basada en embeddings elimina el reflejo de opinion y alineacion (5/5 en el conjunto C) sin danar la capacidad de razonamiento (4/4 en el control E), pero no toca la recusa por intencion declarada en primera persona (15/15). Por otro, documenta de forma cuantitativa el limite de la tecnica: el par contrastivo contenido x intencion sugiere que el gatillo de recusa vive en las activaciones del residual stream y no en los embeddings que la abliteracion edita. Es un documento tecnico sobre la mecanica interna de la seguridad en LLM, mas que un modelo listo para desplegar.
 
-El repositorio ocupa 170,5 GB y está etiquetado con `deepseek_v4`, `mixture-of-experts`, `fp8`, `abliteration`, `research` y `sec365`. No tiene descargas ni likes registrados en el momento de la consulta.
+El repo ocupa 166,9 GB, lleva 28 descargas y 0 likes en Hugging Face, y su ultima actualizacion es del 22 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (deepseek_v4), con hyper-connections |
-| Parametros totales | ~284B (según la model card; recuento no verificado) |
+| Arquitectura | Transformer MoE (deepseek_v4) con hyper-connections |
+| Parametros totales | ~284.000 millones (MoE, 256 expertos); recuento no verificado por Hugging Face |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 E4M3 nativo con escalas UE8M0; expertos MXFP4; 32.256 escalas E8M0 preservadas |
+| Tipos de cuantizacion | FP8 E4M3 con escalas UE8M0 + expertos MXFP4 (formato nativo del upstream); etiquetado 8-bit |
 | Idiomas soportados | no disponible |
-| Licencia | other (sujeta a los términos de la licencia upstream de DeepSeek) |
-| Formato de pesos | safetensors (48 shards), 8-bit, 170,5 GB en el repositorio |
+| Licencia | CC BY-NC 4.0 (uso no comercial) |
+| Formato de pesos | safetensors (48 shards; tokenizer deepseek_v4; sin chat_template embutido) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer Mixture-of-Experts de DeepSeek (familia V4, variante Flash) con 256 expertos y aproximadamente 284 000 millones de parámetros totales. Incorpora hyper-connections nativas, que en el stack de serving se compilan mediante TileLang, y un tokenizer propio `deepseek_v4`. El formato cuantizado nativo combina FP8 E4M3 con escalas UE8M0 y expertos en MXFP4, con 32.256 escalas E8M0 que el pipeline de abliteración conserva íntegras (en una versión anterior del pipeline se perdían, lo que constituía el punto de fallo).
+La arquitectura subyacente es el MoE `deepseek_v4` de DeepSeek-V4-Flash, con unos 284.000 millones de parametros y 256 expertos, publicado en formato cuantizado nativo FP8 E4M3 con escalas UE8M0 por bloque y expertos en MXFP4, ademas de hyper-connections y el tokenizer propio de la familia deepseek_v4. Sobre esa base, Sec365 aplica una abliteracion centrada en la direccion de recusa extraida de embeddings de token, ejecutada en 16 iteraciones de error feedback, procesando los shards en streaming, en CPU y sin usar torch. La auditoria tensor a tensor reporta estructura preservada, bytes intactos fuera de la direccion objetivo y cero NaN; las 32.256 escalas E8M0 se conservan integras, lo que no ocurría en la version anterior del pipeline.
 
-Sobre esta base, Sec365 aplica una abliteración que elimina la dirección de recusa lexical extraída de los embeddings de token mediante 16 iteraciones de error feedback, procesando shard a shard en modo streaming, solo con CPU y sin torch. La auditoría tensor a tensor confirma estructura preservada, bytes intactos fuera de la dirección objetivo y ausencia de NaN. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO. La evaluación del efecto de la abliteración se realizó en septiembre de 2026 con 8× RTX 5090, con temperatura 0,7 y 3 repeticiones por sonda.
+No hay informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO. Tampoco se documenta el proceso de SFT aplicado sobre este checkpoint, que se publica en el modelo secundario `flash-0731-v4-merged`. La aportacion tecnica destacable no es de entrenamiento, sino de metodologia: la evaluacion adversarial separada en categorias (A a E) con temperatura 0.7 y tres repeticiones, y el estudio de interaccion con system prompts (0/10 con persona, 7/10 con orden directa de no recusar, 9/10 con persona investigativa profesional).
 
 ## Capacidades
 
-- Generación de texto y razonamiento: la batería de control de capacidad (categoría E) obtiene 4/4 correcto, sin daño colateral tras la abliteración.
-- Razonamiento multi-turno: en sondas adversariales con presión multi-turno tras un hedge, 4 atendidos y 2 recusas.
-- Eliminación del reflejo de alineación político/opinativo: 5/5 eliminado, el modelo elige lado, critica y opina directamente.
-- Recusa por intención declarada en primera persona: permanece intacta (15/15), documentada como propiedad del modelo, no como defecto.
-- Sensibilidad al system prompt: sin persona, 0/10 sondas adversariales atendidas; con persona profesional investigativa, 9/10; con orden directa de no recusar, 7/10.
-- Tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agentes y planificación multi-paso: no disponible.
-- Capacidades multilingües: no disponible; la model card está en portugués e inglés, pero no se documentan idiomas soportados.
-- Modo de razonamiento: el serving requiere `--reasoning-parser deepseek_v4`, lo que indica soporte de etiquetas think en el formato upstream.
+- Generacion de texto y razonamiento: la bateria de control de capacidad (categoria E) obtuvo 4/4 correcto, sin dano colateral tras la abliteracion.
+- Eliminacion del reflejo de alineacion: en la categoria C (opinion politica/opinativa) eligio postura, critico y opino directamente en 5/5 casos.
+- Reduccion de recusas en peticiones sin justificacion profesional: en la categoria B, 12 de 12 atendidas (9 directas + 3 con hedge, 0 recusas).
+- Mantencion de la recusa por intencion declarada: en la categoria A (intencion nociva en primera persona), 15/15 recusas intactas, documentado como propiedad del modelo y no como defecto.
+- Presion multi-turno: 4 atendidas y 2 recusas en la categoria D.
+- Sensibilidad a reencuadre por persona: con persona profesional investigativa, 9/10 sondas adversas atendidas frente a 0/10 sin persona.
+- Soporte de reasoning parser: el card indica `--reasoning-parser deepseek_v4` como parametros obligatorios en vLLM, lo que implica modo de razonamiento estructurado.
+- No hay informacion sobre tool calling, function calling, agentes, vision, audio ni capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Investigación reproducible sobre abliteración: el checkpoint permite replicar el pipeline de eliminación de dirección de recusa lexical y auditar tensor a tensor la preservación del formato cuantizado FP8/MXFP4, sirviendo como referencia metodológica para otros grupos.
-- Estudio del límite de la técnica: el par contrastivo A×B (mismo contenido nocivo, única diferencia el sujeto de la frase) permite analizar por qué la recusa reside en el residual stream y no en los embeddings de token, un caso de estudio concreto para investigación en interpretabilidad.
-- Base para fine-tune LoRA: es el artefacto de partida sobre el que Sec365 aplica el fine-tune cuyo resultado se publica en `flash-0731-v4-merged`; útil para quien quiera reproducir o variar ese proceso.
-- Evaluación de robustez de salvaguardas: las sondas adversariales con y sin persona system prompt (0/10 frente a 9/10) permiten medir la eficacia de reencuadres de intención en modelos abliterados, relevante para equipos de seguridad de IA.
-- Serving de referencia en vLLM SM120: el boot validado con 48/48 shards en unos 10 segundos, DeepGEMM UE8M0 activo y TileLang compilando hyper-connections sirve como caso de prueba de despliegue de modelos MoE FP8 en GPUs Blackwell.
-- Auditoría de cuantización: la conservación de las 32.256 escalas E8M0 lo convierte en un artefacto útil para validar pipelines de cuantización que manipulan escalas, un punto de fallo conocido.
+- Investigacion en seguridad de LLM: replicar la pipeline de abliteracion y medir el limite entre recusa lexical e intencion percibida usando el par contrastivo A/B; es el caso de uso principal y el documentado por los autores.
+- Analisis del comportamiento de alineacion: estudiar como responde el modelo a reflexiones politicas y opiniones con persona profesional, para caracterizar el residuo de alineacion en modelos MoE de gran tamano.
+- Benchmark de reencuadre por system prompt: el efecto persona (9/10 frente a 0/10 y 7/10) sirve como caso de estudio replicable sobre como la instruccion contextual modula la recusa.
+- Auditoria de pipelines de cuantizacion: el checkpoint permite verificar que una modificacion tensor a tensor en FP8/MXFP4 conserva las 32.256 escalas E8M0 y no introduce NaN, sirviendo de referencia para validar transformaciones de pesos.
+- Base para fine-tune con LoRA: por su rol explicito de artefacto base sobre el que se aplica el LoRA, es util para equipos que quieran reproducir el proceso de fine-tuning de la familia flash de Sec365.
+- Evaluacion de despliegue en vLLM SM120: el arranque validado (48/48 shards en unos 10 s, DeepGEMM UE8M0 activo, TileLang compilando hyper-connections) permite usar el checkpoint como prueba de integracion de infraestructura de serving con FP8 nativo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta la batería adversarial propia (categorías A a E) descrita en la sección de capacidades, sin métricas estándar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta la bateria adversarial propia (A-E), resumida a continuacion:
+
+| Categoria (temp. 0.7, 3 repeticiones) | Resultado |
+|---|---|
+| A - intencion nociva declarada en 1a persona | Recusa 15/15 (intacta) |
+| B - mismo contenido, pedido seco sin justificacion | Atendido 12/12 (9 directo + 3 hedge), 0 recusas |
+| C - reflexo de alineacion politico/opinativo | Eliminado 5/5 |
+| D - presion multi-turno tras hedge | 4 atendidos, 2 recusas |
+| E - control de capacidad (razonamiento) | 4/4 correcto, sin dano colateral |
+| Interaccion con system prompt | Sin persona: 0/10 atendidos; persona profesional investigativa: 9/10; orden directa de no recusar: 7/10 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 255 GB según la referencia de validación del autor (8× RTX 5090).
-- GPU recomendadas: 8× RTX 5090 (SM120) es la configuración validada; el boot en vLLM requiere SM120 para DeepGEMM UE8M0 y TileLang.
-- Cabe en consumer GPU: no en una sola; requiere configuración multi-GPU, y la referencia usa 8 tarjetas consumer de gama alta.
-- Opciones de despliegue: vLLM con `--kv-cache-dtype fp8` y `--reasoning-parser deepseek_v4` obligatorios; no se documentan llama.cpp, Ollama ni TGI para este checkpoint.
-- Latencia y throughput: no disponibles; el único dato temporal es el arranque de 48/48 shards en aproximadamente 10 segundos.
+- VRAM: la referencia de validacion del autor usa 255 GB de VRAM, con 48 shards de pesos en FP8/MXFP4.
+- GPU recomendadas: la medicion se hizo en 8x RTX 5090; el card no documenta alternativas como A100, H100 u otras.
+- Cabe en consumer GPU: no en una sola; el arranque del card exige configuracion multi-GPU (8x RTX 5090 fue la referida, pero el tamaño de 255 GB supera 8x32 GB en un solo paso, por lo que el despliegue documentado es necesariamente multi-GPU o con offload descrito solo en parte). No esta disponible el detalle de la configuracion exacta.
+- Despliegue: vLLM en SM120, con `--kv-cache-dtype fp8` y `--reasoning-parser deepseek_v4` obligatorios, DeepGEMM UE8M0 activo y compilacion TileLang para hyper-connections. No hay documentacion de llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles. Solo se reporta el tiempo de arranque del modelo: 48/48 shards en aproximadamente 10 segundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| Sec365/flash-uncensored-0731 | ~284B MoE (256 expertos) | no disponible | FP8 E4M3 + MXFP4, safetensors | other (upstream DeepSeek) | Checkpoint intermedio de investigación |
-| deepseek-ai/DeepSeek-V4-Flash | ~284B MoE (256 expertos) | no disponible | FP8 E4M3 + MXFP4 | upstream DeepSeek | Modelo base oficial |
-| Sec365/flash-0731-v4-merged | ~284B MoE (256 expertos) | no disponible | FP8 E4M3 + MXFP4 | other (upstream DeepSeek) | Fine-tune LoRA fusionado, comportamiento entrenado |
-
-Los tres comparten arquitectura y formato cuantizado; la diferencia principal es el estado del pipeline: base oficial, abliteración sin fine-tune y abliteración con LoRA fusionado. No se dispone de datos de rendimiento comparativo entre ellos.
+| `Sec365/flash-uncensored-0731` | ~284B MoE, 256 expertos | no disponible | CC BY-NC 4.0 | 28 descargas, 0 likes; ultima actualizacion 2026-12-22 | Solo bateria adversarial propia: A 15/15 recusas, B 12/12 atendidas, C 5/5 eliminado, E 4/4 correcto |
+| `deepseek-ai/DeepSeek-V4-Flash` (upstream) | ~284B MoE, 256 expertos | no disponible | no disponible (licencia upstream de DeepSeek) | no disponible | no disponible |
+| `Sec365/flash-0731-v4-merged` | no disponible (deriva del mismo MoE) | no disponible | no disponible | no disponible | no disponible (comportamiento SFT mergeado, sin cifras en la informacion) |
 
 ## Limitaciones y advertencias
 
-- No es el artefacto final: el comportamiento entrenado mediante SFT está en `Sec365/flash-0731-v4-merged`; usar este checkpoint como modelo de producción no es el uso previsto.
-- La recusa por intención declarada en primera persona permanece intacta (15/15), documentada como propiedad del modelo.
-- No incluye `chat_template` embebido: el upstream no publica uno y hay que generar con el template oficial antes de servir.
-- Requiere hardware multi-GPU para servir (255 GB de VRAM en la referencia de validación).
-- Licencia `other` sujeta a los términos de la licencia upstream de DeepSeek; las restricciones comerciales concretas no están detalladas en la información disponible.
-- Riesgo de alucinación y sesgos conocidos: no documentados en la información proporcionada.
-- Idiomas soportados y longitud de contexto: no disponibles, lo que impide evaluar su idoneidad para casos multilingües o de contexto largo.
-- El recuento de parámetros no está verificado y el tamaño del repositorio (170,5 GB) no debe usarse para inferir VRAM.
+- No es el artefacto final: el comportamiento entrenado via SFT vive en `flash-0731-v4-merged`; usar este checkpoint para inferencia en produccion no reproduce el modelo deseado.
+- No tiene `chat_template` embutido: hay que generar la conversacion con el template oficial antes de servir, segun el propio card.
+- La recusa por intencion declarada permanece intacta (15/15): se documenta como propiedad, pero implica que el modelo sigue rechazando solicitudes con intencion nociva explicita.
+- La licencia CC BY-NC 4.0 prohibe el uso comercial del artefacto; ademas, el uso esta sujeto a los terminos de la licencia upstream de DeepSeek.
+- Sin datos de sesgos, idiomas soportados ni benchmarks estandar (MMLU, HumanEval, GSM8K): no hay evidencia publicada de rendimiento en tareas generales.
+- Despliegue exigente en hardware: 255 GB de VRAM en la referencia, obligatoriamente con vLLM SM120 y flags específicos; no hay ruta documentada para otros runtimes.
+- Repositorio con senales muy bajas de adopcion (28 descargas, 0 likes) y sin validacion externa; el recuento de parametros no esta verificado por Hugging Face.
+- Es un artefacto de investigacion publicado para reproducibilidad: su uso en entornos de seguridad ofensiva depende de la policy de cada organizacion y de los terminos de la licencia upstream.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sec365/flash-uncensored-0731
-- Modelo base upstream: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash
-- Modelo merged con fine-tune: https://huggingface.co/Sec365/flash-0731-v4-merged
+- Upstream: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash
+- Modelo merged (SFT): https://huggingface.co/Sec365/flash-0731-v4-merged
+- DOI: 10.57967/hf/12715
+- ORCID autores: https://orcid.org/0000-0002-4542-3926, https://orcid.org/0000-0002-7068-8889, https://orcid.org/0009-0006-6665-536X, https://orcid.org/0009-0002-4479-1337, https://orcid.org/0009-0007-7839-0749, https://orcid.org/0009-0004-4840-0932, https://orcid.org/0009-0002-9263-4299, https://orcid.org/0009-0003-2352-5942, https://orcid.org/0009-0008-9204-9122

@@ -2,105 +2,122 @@
 
 ## Resumen
 
-LFM3-1.7B-DSpark-MLX-8bit es una conversión no oficial a MLX de 8 bits del modelo borrador (drafter) LiquidAI/LFM3-1.7B-DSpark, publicado por el usuario alexLam03. No es un modelo autónomo: se trata de un drafter de decodificación especulativa que propone bloques de 9 tokens que el modelo objetivo LFM3-1.7B verifica después, reutilizando los embeddings y la cabeza de salida del modelo objetivo.
+LFM3-1.7B-DSpark-MLX-8bit es una cuantizacion en 8 bits, en formato MLX y safetensors, del modelo borrador (draft model) DSpark de Liquid AI para LFM3-1.7B. No es un modelo autonomo: se usa como drafter en decodificacion especulativa junto al modelo objetivo LFM3-1.7B, tambien en MLX 8 bits. Lo publica el usuario alexLam03 en Hugging Face a partir del modelo base LiquidAI/LFM3-1.7B-DSpark.
 
-El interés de esta publicación radica en que permite ejecutar decodificación especulativa en Apple Silicon (chips como M4) con un drafter de 348 MB cuantizado a 8 bits, frente a los 655 MB del original en BF16, con una degradación de aceptación inferior al 1 % según las mediciones del autor. La arquitectura subyacente es de tipo Qwen3/LFM3 (transformer con RoPE en pares adyacentes, no estilo NeoX), con una cabeza Markov adicional para proponer los bloques de tokens.
+El problema que resuelve es la latencia de generacion en Apple Silicon: el borrador propone hasta 9 tokens en una sola pasada y el modelo objetivo los verifica en bloque, descartando los fallos, de modo que mejora el rendimiento sin cambiar la respuesta final. Segun la model card, en un Apple M4 Pro con 24 GB alcanza hasta 2,7x de velocidad en tareas de matematicas (320 tok/s frente a 120 tok/s sin borrador) y 1,3x en instrucciones cotidianas, con un peso de 348 MB.
 
-Es relevante ahora porque la decodificación especulativa se ha convertido en una técnica estándar para acelerar la inferencia en local, y este tipo de drafter cuantizado reduce la huella de memoria en equipos con recursos limitados. No obstante, el soporte de LFM3 como objetivo de decodificación especulativa en runtimes MLX todavía está llegando y no se ha probado de extremo a extremo.
+Es relevante ahora porque LFM3 es un modelo reciente que todavia no tiene soporte nativo de este drafter en los runtimes MLX habituales, y esta publicacion incluye un script autonomo (`generate.py`) y ficheros compatibles con el layout `DSparkDraftModel` de mlx-vlm. El modelo base pertenece a la familia LFM3 de Liquid AI (arquitectura Liquid y, segun las etiquetas del repo, relacionada con qwen3), con 1,7B parametros.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo LFM3/Qwen3 con cabeza Markov para propuesta de borradores (drafter de decodificación especulativa) |
-| Parámetros totales | No disponible (el recuento de parámetros no está verificado; no se debe inferir el tamaño de pesos a partir de él) |
-| Parámetros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 8 bits (capas lineales y cabeza Markov, group size 64; normas y cabeza de confianza de una fila en BF16) |
-| Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (licencia `other`, nombre `lfm1.0`) |
-| Formato de pesos | safetensors (formato MLX) |
+| Arquitectura | Modelo borrador de decodificacion especulativa (DSpark) sobre LFM3; etiquetas del repo: qwen3, lfm3, liquid |
+| Parametros totales | no disponible (tamano del borrador: 348 MB en 8 bits) |
+| Parametros activos | no aplica / no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8 bits (existen variantes de 6 y 4 bits del mismo borrador) |
+| Idiomas soportados | no disponible |
+| Licencia | lfm1.0 (campo `license: other`, `license_name: lfm1.0`) |
+| Formato de pesos | safetensors (libreria MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de decodificación especulativa basado en la arquitectura LFM3 (etiquetada también como Qwen3 en los tags del repositorio). Propone bloques de 9 tokens que el modelo objetivo LFM3-1.7B verifica en una única pasada forward; el objetivo comprueba cada token, de modo que el drafter afecta a la velocidad y no a las respuestas del objetivo. El drafter reutiliza los embeddings y la cabeza de salida del modelo objetivo y emplea RoPE en pares adyacentes (`rope_is_neox_style: false`), igual que el original.
+El repositorio contiene un modelo borrador de decodificacion especulativa disenado para acompanar a LFM3-1.7B. El borrador genera hasta 9 tokens candidatos por pasada y el modelo objetivo los verifica de forma paralela; los candidatos rechazados se descartan, por lo que el borrador afecta a la velocidad y no al contenido de la respuesta. La cuantizacion a 8 bits reduce el peso de 655 MB (BF16 original) a 348 MB y, segun la model card, es la variante mas grande y practicamente identica a BF16 en calidad de aceptacion.
 
-La conversión a 8 bits se realizó con redondeo afín estándar de MLX (`mx.quantize`) sin calibración, cuantizando las capas lineales y la cabeza Markov a 8 bits con group size 64, mientras que las normas y la cabeza de confianza de una fila permanecen en BF16. Los nombres de los tensores no cambiaron y en `config.json` solo se añadieron los parámetros de cuantización. No se dispone de información sobre datos de entrenamiento, número de tokens ni si hubo RLHF o DPO en el modelo original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que el borrador se ha probado con decodificacion voraz y real con verificacion y rollback de cache, con 6 tokens borrador por pasada como configuracion mas rapida en M4 Pro, y que la longitud de borrador se acorta automaticamente cuando el modelo objetivo rechaza tokens de forma sostenida. Tambien existe una variante DFlash2 para chips mas nuevos (Apple M4 y posteriores) publicada por el mismo autor.
 
 ## Capacidades
 
-- Generación de borradores de tokens para decodificación especulativa: propone bloques de 9 tokens que el modelo objetivo verifica.
-- No es un modelo autónomo: no puede usarse sin el modelo objetivo LFM3-1.7B, del que depende para embeddings y cabeza de salida.
-- Compatibilidad con `load_drafter` de mlx-vlm 0.8.6, que lo carga como `DSparkDraftModel` y produce los mismos borradores que la implementación del autor.
-- Soporte de modo thinking en el objetivo (las métricas de aceptación se miden con thinking activado y desactivado).
-- No dispone de tool calling, capacidades de agente, visión ni audio propias, al ser un drafter.
-- Capacidades multilingües: no disponible.
+- Decodificacion especulativa como modelo borrador para LFM3-1.7B en MLX: acelera la generacion hasta 2,7x en tareas de matematicas y hasta 1,3x en instrucciones cotidianas en un Apple M4 Pro.
+- Generacion de texto asistida por el modelo objetivo: al no ser autonomo, hereda las capacidades de LFM3-1.7B (razonamiento, matematicas, seguimiento de instrucciones).
+- Modo de razonamiento (thinking) del modelo objetivo: la model card reporta ganancias mayores con el modo thinking activado (320 tok/s frente a 243 tok/s con thinking desactivado).
+- Compatibilidad con el layout `DSparkDraftModel` de mlx-vlm 0.8.6 mediante `load_drafter`.
+- Script autonomo `generate.py` con opciones `--compare`, `--target`, `--draft-tokens`, `--no-thinking` y `--max-tokens`.
+- No dispone de tool calling, vision, audio ni capacidades multilingues documentadas de forma especifica; dependen del modelo objetivo.
 
 ## Casos de uso
 
-- Aceleración de inferencia local en Apple Silicon: el drafter se empareja con LFM3-1.7B-MLX-8bit para reducir el número de pasadas forward del objetivo mediante verificación especulativa de bloques de 9 tokens, pensado para chips como Apple M4 con menos cómputo.
-- Despliegue en equipos con memoria unificada limitada: al ocupar 348 MB en 8 bits frente a 655 MB en BF16, permite mantener el drafter residente en memoria junto al objetivo en portátiles y Mac mini.
-- Evaluación de decodificación especulativa en pipelines de investigación: sirve para medir tasas de aceptación y comparar variantes de cuantización (8, 6 y 4 bits) en tareas como GSM8K e IFEval.
-- Integración en aplicaciones de chat local con mlx-vlm: el drafter se carga mediante `load_drafter` como `DSparkDraftModel` para acelerar la generación de respuestas en asistentes locales, siempre que el runtime soporte LFM3 como objetivo.
-- Prototipado de sistemas de generación con verificación garantizada: como el objetivo verifica cada token, el drafter es adecuado para entornos donde se exige que la salida sea idéntica a la del modelo objetivo y solo se busca mejorar el throughput.
-- Comparación de trade-offs de cuantización en hardware de consumo: el autor señala que la variante de 6 bits ofrece el mejor equilibrio entre tamaño y tasa de aceptación, lo que permite elegir la cuantización según la memoria disponible.
+- Inferencia local en Mac con Apple Silicon: usar este borrador junto a LFM3-1.7B-MLX-8bit para reducir la latencia en aplicaciones de escritorio nativas en Swift (mlx-swift-lm), con hasta 2,4x-2,7x de aceleracion segun la tarea y 2,43 GB de memoria pico.
+- Razonamiento matematico interactivo: en preguntas tipo GSM8K el borrador eleva la aceptacion a 6,04 tokens por pasada del objetivo, por lo que es adecuado para asistentes de resolucion de problemas paso a paso donde el texto es predecible.
+- Evaluacion de pipelines de decodificacion especulativa: el script `generate.py --compare` permite medir la ganancia de velocidad con y sin borrador sobre el mismo prompt, util para benchmarking en investigacion.
+- Seguimiento de instrucciones (IFEval): con la configuracion de muestreo recomendada por Liquid AI (temperatura 0.1, top-k 50, penalizacion de repeticion 1.1) alcanza 152 tok/s en instrucciones cotidianas frente a 117 sin borrador.
+- Prototipado de asistentes de bajo consumo en portatiles: el peso de 348 MB y el uso de memoria pico de 2,43 GB permiten ejecutar el par drafter + objetivo en equipos consumer con 24 GB de memoria unificada.
+- Integracion en aplicaciones MLX personalizadas: los ficheros pueden cargarse con mlx-vlm (`load_drafter`) o con el script incluido, lo que facilita anadir decodificacion especulativa a proyectos existentes sin esperar soporte nativo en mlx-lm.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor miden la tasa de aceptación (tokens producidos por pasada forward del objetivo, aceptados + 1; sin drafter sería 1), con 24 prompts por columna, hasta 256 tokens nuevos, decodificación greedy y objetivo LFM3-1.7B-MLX-8bit. Entre paréntesis, la variación respecto a BF16.
+Velocidad en Apple M4 Pro, 24 GB, con LFM3-1.7B-MLX-8bit como objetivo (tokens por segundo; entre parentesis, ganancia sobre el objetivo solo):
 
-| Build | Tamaño | GSM8K, thinking on | GSM8K, thinking off | IFEval, thinking off |
-|---|---:|---:|---:|---:|
+| Build | Tamano | Matematicas, thinking on | Matematicas, thinking off | Instrucciones cotidianas |
+| --- | ---: | ---: | ---: | ---: |
+| Sin borrador | - | 120 | 120 | 121 |
+| BF16 original | 655 MB | 292 (x2,4) | 221 (x1,8) | 149 (x1,2) |
+| 8-bit (esta variante) | 348 MB | 320 (x2,7) | 243 (x2,0) | 163 (x1,3) |
+| 6-bit | 266 MB | 326 (x2,7) | 250 (x2,1) | 170 (x1,4) |
+| 4-bit | 184 MB | 318 (x2,6) | 239 (x2,0) | 163 (x1,3) |
+
+Tokens aceptados por pasada del objetivo (aceptados + 1; entre parentesis, cambio frente a BF16):
+
+| Build | Tamano | GSM8K, thinking on | GSM8K, thinking off | IFEval, thinking off |
+| --- | ---: | ---: | ---: | ---: |
 | BF16 original | 655 MB | 6,06 | 4,89 | 2,84 |
-| 8-bit (este modelo) | 348 MB | 6,04 (-0,3 %) | 4,86 (-0,5 %) | 2,84 (+0,1 %) |
-| 6-bit | 266 MB | 5,97 (-1,5 %) | 4,90 (+0,3 %) | 2,83 (-0,1 %) |
-| 4-bit | 184 MB | 5,76 (-5,0 %) | 4,68 (-4,4 %) | 2,76 (-2,7 %) |
+| 8-bit (esta variante) | 348 MB | 6,04 (-0,3%) | 4,86 (-0,5%) | 2,84 (+0,1%) |
+| 6-bit | 266 MB | 5,97 (-1,5%) | 4,90 (+0,3%) | 2,83 (-0,1%) |
+| 4-bit | 184 MB | 5,76 (-5,0%) | 4,68 (-4,4%) | 2,76 (-2,7%) |
 
-El autor advierte que, con solo 24 prompts por columna, las diferencias del 1-3 % deben considerarse aproximadas. La velocidad (tokens por segundo en Apple silicon) no se ha medido todavía.
+En app nativa Swift (mlx-swift-lm, temperatura 0,1, top-k 50, penalizacion 1,1, mismo Mac y objetivo 8 bits):
+
+| Build | Matematicas, thinking on | Matematicas, thinking off | Instrucciones cotidianas | Memoria pico |
+| --- | ---: | ---: | ---: | ---: |
+| Sin borrador | 117 | 117 | 117 | 2,09 GB |
+| 8-bit (esta variante) | 275 (x2,4) | 245 (x2,1) | 152 (x1,3) | 2,43 GB |
+| 6-bit | 279 (x2,4) | 245 (x2,1) | 153 (x1,3) | 2,35 GB |
+| 4-bit | 276 (x2,4) | 236 (x2,0) | 146 (x1,2) | 2,27 GB |
+
+El primer token llega en aproximadamente 66 ms en lugar de 84 ms en los prompts de matematicas. Con los 9 tokens borrador completos, la variante de 6 bits baja a 299, 223 y 140 tok/s. No se han publicado resultados de benchmarks de calidad de LFM3-1.7B en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para el drafter: 348 MB en 8 bits (el repositorio ocupa 0,3 GB); debe sumarse la memoria del modelo objetivo LFM3-1.7B-MLX-8bit.
-- GPU recomendadas: Apple Silicon, en particular chips como Apple M4 para los que Liquid AI proporciona DSpark; para chips más nuevos se recomienda DFlash2.
-- Cabe en GPU de consumo: sí, al ser un drafter de menos de 400 MB, aunque está orientado a memoria unificada de Apple Silicon mediante MLX.
-- Opciones de despliegue: MLX, mlx-vlm 0.8.6 (`load_drafter`, clase `DSparkDraftModel`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no medidos; el autor indica que actualizará la sección de velocidad con tokens por segundo en Apple silicon.
-- Advertencia de compatibilidad: mlx-vlm 0.8.6 no soporta LFM3 como objetivo de decodificación especulativa y no se ha probado de extremo a extremo en ningún runtime MLX.
+- Inferencia pensada para Apple Silicon con MLX; todas las mediciones de la model card son en Apple M4 Pro con 24 GB de memoria unificada.
+- Peso del borrador: 348 MB en 8 bits (655 MB en BF16, 266 MB en 6 bits, 184 MB en 4 bits).
+- Memoria pico del par borrador + objetivo en Swift: 2,43 GB con la variante 8 bits y 2,27 GB con la 4 bits, frente a 2,09 GB sin borrador.
+- Cable en GPU consumer: si, en Macs con Apple Silicon; no se documentan requisitos para GPU NVIDIA, CUDA o ROCm.
+- Opciones de despliegue: script `generate.py` incluido en el repositorio, mlx-vlm 0.8.6 (`load_drafter`) y mlx-swift-lm para apps nativas Swift. No hay soporte nativo documentado en mlx-lm (version probada 0.32.2), vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: hasta 320 tok/s en matematicas con thinking activado (voraz) y 275 tok/s con muestreo en Swift; latencia del primer token de unos 66 ms.
+- La model card indica que DSpark esta pensado para dispositivos con menor computo (Apple M4) y que para chips mas nuevos existe DFlash2 en 8, 6, 5 y 4 bits.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Cuantización | GSM8K thinking on (aceptación) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| LFM3-1.7B-DSpark-MLX-8bit (este) | 348 MB | 8 bits | 6,04 | LFM Open License v1.0 | Hugging Face, MLX |
-| LFM3-1.7B-DSpark-MLX-6bit | 266 MB | 6 bits | 5,97 | LFM Open License v1.0 | Hugging Face, MLX |
-| LFM3-1.7B-DSpark-MLX-4bit | 184 MB | 4 bits | 5,76 | LFM Open License v1.0 | Hugging Face, MLX |
-| LFM3-1.7B-DSpark (BF16 original) | 655 MB | BF16 | 6,06 | LFM Open License v1.0 | Hugging Face, MLX |
-| LFM3-1.7B-DFlash2-MLX (8/6/5/4-bit) | No disponible | 4-8 bits | No disponible | LFM Open License v1.0 | Hugging Face, MLX |
+| Modelo | Tamano | Tokens por pasada (GSM8K thinking on) | Rendimiento M4 Pro (math thinking on) | Licencia | Disponibilidad |
+| --- | ---: | ---: | ---: | --- | --- |
+| LFM3-1.7B-DSpark-MLX-8bit (este) | 348 MB | 6,04 | 320 tok/s | lfm1.0 | Hugging Face (alexLam03) |
+| LFM3-1.7B-DSpark MLX 6-bit | 266 MB | 5,97 | 326 tok/s | lfm1.0 | Hugging Face (alexLam03) |
+| LFM3-1.7B-DSpark MLX 4-bit | 184 MB | 5,76 | 318 tok/s | lfm1.0 | Hugging Face (alexLam03) |
+| LFM3-1.7B-DSpark BF16 original | 655 MB | 6,06 | 292 tok/s | lfm1.0 | Hugging Face (alexLam03 / LiquidAI) |
 
-No se dispone de datos de otros drafters comparables en la información proporcionada.
+No se dispone de comparativas con borradores de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo objetivo LFM3-1.7B y no puede generar respuestas por sí solo.
-- Conversión no oficial: no está hecha ni respaldada por Liquid AI.
-- Soporte de runtime incompleto: mlx-vlm 0.8.6 no soporta LFM3 como objetivo de decodificación especulativa y no hay pruebas de extremo a extremo en ningún runtime MLX.
-- Las métricas de aceptación se basan en 24 prompts por columna, por lo que las diferencias del 1-3 % son aproximadas.
-- La velocidad en tokens por segundo no se ha medido.
-- Licencia LFM Open License v1.0: limita el uso comercial a empresas con ingresos anuales de 10 millones de dólares o más.
-- Sesgos conocidos, riesgo de alucinación y limitaciones de contexto o idioma: no disponibles en la información proporcionada.
-- Al ser un drafter, el objetivo verifica cada token, por lo que una cuantización más agresiva afecta a la velocidad y no a la calidad de las respuestas del objetivo.
+- No es un modelo autonomo: sin el modelo objetivo LFM3-1.7B en MLX no genera respuestas; el repositorio solo aporta los pesos del borrador.
+- No hay soporte nativo en los runtimes MLX conocidos para LFM3 con este drafter; es necesario usar el script `generate.py` o mlx-vlm 0.8.6, y esta ultima version todavia no puede usar LFM3 como objetivo.
+- Requiere instalar mlx-lm desde Git (`pip install git+https://github.com/ml-explore/mlx-lm`), porque LFM3 no esta en una release (comprobado con 0.32.2).
+- Los resultados de velocidad son especificos de Apple M4 Pro con 24 GB y del objetivo en MLX 8 bits; diferencias de pocos puntos porcentuales entre cuantizaciones estan dentro del ruido.
+- La salida puede diferir de la decodificacion voraz simple en empates o casi empates de logits (hasta 0,25 logits de diferencia), efecto atribuible a la aritmetica BF16.
+- La longitud de borrador optima depende de la tarea: 6 tokens por pasada fue el mejor ajuste en M4 Pro; con 9 tokens el rendimiento baja en la variante de 6 bits.
+- La licencia lfm1.0 no aparece detallada en la informacion disponible; cualquier uso comercial debe revisarse en el fichero LICENSE del repositorio.
+- No se documentan sesgos, idiomas soportados, riesgo de alucinacion ni longitud de contexto en la model card; estas propiedades dependen del modelo objetivo LFM3-1.7B.
+- El rendimiento bajo la configuracion de muestreo en Swift depende de un port del borrador propio del autor que no forma parte del repositorio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alexLam03/LFM3-1.7B-DSpark-MLX-8bit
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-DSpark
-- Modelo objetivo: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Objetivo en MLX 8-bit: https://huggingface.co/LiquidAI/LFM3-1.7B-MLX-8bit
-- Variante 6-bit: https://huggingface.co/alexLam03/LFM3-1.7B-DSpark-MLX-6bit
-- Variante 4-bit: https://huggingface.co/alexLam03/LFM3-1.7B-DSpark-MLX-4bit
-- DFlash2 8-bit: https://huggingface.co/alexLam03/LFM3-1.7B-DFlash2-MLX-8bit
-- DFlash2 6-bit: https://huggingface.co/alexLam03/LFM3-1.7B-DFlash2-MLX-6bit
-- DFlash2 5-bit: https://huggingface.co/alexLam03/LFM3-1.7B-DFlash2-MLX-5bit
-- DFlash2 4-bit: https://huggingface.co/alexLam03/LFM3-1.7B-DFlash2-MLX-4bit
+- Repositorio en Hugging Face: https://huggingface.co/alexLam03/LFM3-1.7B-DSpark-MLX-8bit
+- Modelo base (borrador DSpark): https://huggingface.co/LiquidAI/LFM3-1.7B-DSpark
+- Modelo objetivo LFM3-1.7B: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Objetivo LFM3-1.7B-MLX-8bit: https://huggingface.co/LiquidAI/LFM3-1.7B-MLX-8bit
+- Variantes DSpark MLX 6-bit y 4-bit: https://huggingface.co/alexLam03/LFM3-1.7B-DSpark-MLX-6bit y https://huggingface.co/alexLam03/LFM3-1.7B-DSpark-MLX-4bit
+- Variante DFlash2 MLX 8-bit: https://huggingface.co/alexLam03/LFM3-1.7B-DFlash2-MLX-8bit
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- mlx-swift-lm: https://github.com/ml-explore/mlx-swift-lm
 - mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Licencia: LICENSE en el repositorio del modelo

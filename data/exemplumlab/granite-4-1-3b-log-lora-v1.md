@@ -2,94 +2,92 @@
 
 ## Resumen
 
-`ExemplumLab/granite-4.1-3b-log-lora-v1` es un adaptador LoRA de alcance especifico (task-scoped) entrenado mediante SFT sobre el modelo base `ibm-granite/granite-4.1-3b` de IBM. Su proposito concreto es el parseo de logs: transformar texto de registros de aplicaciones o sistemas en estructuras de datos utilizables. No es un modelo autonomo, sino un conjunto de pesos delta (PEFT LoRA) que debe cargarse sobre el modelo base fijado en la model card.
+`ExemplumLab/granite-4.1-3b-log-lora-v1` es un adaptador LoRA de ajuste supervisado (SFT) publicado por ExemplumLab sobre el modelo base `ibm-granite/granite-4.1-3b` de IBM. Su proposito es acotado: parsear lineas de log y errores, correlacionar peticiones y normalizar marcas de tiempo en un esquema JSON definido por el usuario en el prompt. No es un modelo conversacional general, sino un artefacto especifico de tarea pensado para integrarse en pipelines de observabilidad.
 
-La relevancia de esta publicacion radica en su enfoque de liberacion reproducible: incluye el adaptador, el manifiesto con hashes SHA-256, los checksums de todos los ficheros y la evidencia de evaluacion (un paquete de desarrollo de 30 casos con 29 aprobados en estado verificado). El adaptador se distribuye en bf16 y ocupa aproximadamente 0.1 GB, lo que permite aplicarlo sobre el base de 3.000 millones de parametros con un coste de almacenamiento minimo.
+Se distribuye exclusivamente como adaptador PEFT (no incluye pesos fusionados), con licencia Apache-2.0 heredada del modelo base. El repositorio ocupa 0,1 GB y contiene el adaptador, el tokenizador y la plantilla de chat usados en la evaluacion, junto con evidencias de evaluacion en un split publico de desarrollo.
 
-El modelo base pertenece a la familia Granite 4.1 de IBM, con licencia Apache 2.0. La version publicada del adaptador es `v1` y no incluye pesos fusionados, GGUF ni bundles MLX; solo el adaptador PEFT y los artefactos de evaluacion.
+Su relevancia ahora es practica: permite especializar un modelo de 3B parametros para una tarea de extraccion estructurada sobre logs con un coste de entrenamiento minimo (450 ejemplos de entrenamiento, 60 pasos) y un perfil de despliegue ligero (8,17 GiB medidos en bf16 con vLLM).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA (PEFT) sobre transformer decoder-only `ibm-granite/granite-4.1-3b` |
-| Parametros totales | 3.0 B (modelo base); tamano del adaptador no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (medido en la evaluacion del autor con vLLM 0.10.2) |
-| Tipos de cuantizacion | bf16 (unico formato publicado en esta version) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PEFT LoRA: `adapter_model.safetensors`) |
+| Parametros totales | 3B (modelo base); parametros propios del adaptador no disponibles |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (segun el perfil de servicio evaluado) |
+| Tipos de cuantizacion | bf16 (unico formato evaluado y publicado) |
+| Idiomas soportados | no disponibles (la model card no los declara) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`adapter/adapter_model.safetensors`) con configuracion PEFT |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con la tecnica `sft_lora` (supervised fine-tuning con LoRA) sobre el modelo base `ibm-granite/granite-4.1-3b`, un transformer decoder-only de 3.000 millones de parametros. La model card no detalla el rango de LoRA, los modulos objetivo, la tasa de aprendizaje, el numero de pasos ni la composicion del dataset de entrenamiento; esos datos no estan disponibles en la informacion proporcionada.
+El adaptador se aplica mediante PEFT sobre la revision `c0650403e44e78ec0262dab1c90914c65b196c4e` de `ibm-granite/granite-4.1-3b`. La model card no detalla la arquitectura interna del modelo base ni las capas concretas sobre las que se inserta el LoRA, por lo que no se dispone de informacion sobre rangos, modulos objetivos ni configuracion de adaptadores mas alla de lo que contiene `adapter/adapter_config.json`.
 
-El unico dato de entrenamiento publico es el resultado de evaluacion del paquete `log-parsing` version `2027-01`: 29 casos aprobados de 30 totales, en estado verificado. El autor advierte explicitamente que estas puntuaciones son mediciones deterministas de un paquete de desarrollo y no deben interpretarse como afirmaciones de capacidad general. Los ficheros de metricas de entrenamiento (`eval/training-metrics.json`) y el resumen (`eval/summary.json`) acompanan a la release, pero sus valores numericos no se reproducen en la model card.
+El entrenamiento sigue la receta `log-parsing-sft-lora-v2` con los paquetes de datos `log-parsing-basics`: 450 ejemplos de entrenamiento y 150 de validacion, con hashes SHA-256 publicados para ambos conjuntos. La planificacion fue de 60 pasos con tasa de aprendizaje 0,0001. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El adaptador se acompania de `tokenizer.json`, `tokenizer_config.json` y `chat_template.jinja` propios, necesarios para reproducir el formato de prompt evaluado; el campo `tool parser` declarado en el perfil de servicio es `hermes`.
 
 ## Capacidades
 
-- Parseo de logs: extraccion de campos estructurados a partir de lineas de registro de aplicaciones o sistemas, tarea principal para la que se entrena el adaptador.
-- Generacion de texto condicionada al modelo base, heredada de Granite 4.1 3B.
-- Razonamiento y seguimiento de instrucciones basicos, limitados por el tamano de 3 B y por el enfoque task-scoped del adaptador.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Parseo de lineas de log y errores hacia un esquema JSON indicado en el prompt.
+- Correlacion de peticiones a partir de trazas o lineas relacionadas.
+- Normalizacion de marcas de tiempo segun las reglas que el usuario incluya en el prompt.
+- Generacion de texto condicionada a esquema (salida estructurada), no conversacion abierta.
+- El modelo base declara soporte de tool calling en el perfil de servicio (`tool parser: hermes`), si bien el adaptador esta acotado a la tarea de parseo.
+- Capacidades multilingues: no declaradas para este adaptador.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Normalizacion de logs en pipelines de observabilidad: el adaptador convierte lineas de log heterogeneas en registros JSON con campos consistentes, lo que permite indexarlos en Elasticsearch, Loki o ClickHouse sin escribir expresiones regulares por cada formato.
-- Enriquecimiento de alertas en sistemas de monitorizacion: al parsear el log antes de generar la alerta, se pueden extraer severidad, servicio, codigo de error y traza, y enrutar la notificacion con contexto estructurado.
-- Deteccion de anomalias sobre logs estructurados: una vez parseados los campos, los modelos estadisticos o las reglas pueden operar sobre columnas tipadas en lugar de sobre texto libre.
-- Analisis forense y post-mortem: extraccion rapida de eventos relevantes (autenticaciones fallidas, errores de base de datos, timeouts) de grandes volumenes de log durante una investigacion de incidentes.
-- Migracion de formatos de log entre proveedores: el adaptador puede reescribir registros de un esquema propietario a un esquema comun, facilitando cambios de plataforma sin tocar el codigo emisor.
-- Generacion de resumenes de incidentes a partir de logs: combinando el parseo con el modelo base se pueden producir resumenes estructurados de una ventana temporal de registros para equipos de guardia.
-- Clasificacion de logs por severidad o categoria: util en pipelines de triaje donde el volumen impide revision manual y se necesita etiquetado automatico previo al almacenamiento.
+- Normalizacion de logs de aplicacion en pipelines de ingesta: el adaptador convierte lineas heterogeneas en registros JSON con esquema fijo, reduciendo la necesidad de expresiones regulares por fuente.
+- Correlacion de peticiones en sistemas distribuidos: dado un conjunto de lineas con identificadores de traza, el modelo agrupa y vincula eventos de la misma peticion antes de enviarlos a un sistema de observabilidad.
+- Enriquecimiento de errores en plataformas de gestion de incidentes: se le pasa el esquema interno de la plataforma y las lineas de error, y devuelve campos normalizados listos para indexar.
+- Extraccion de marcas de tiempo con reglas de zona horaria: util cuando los logs mezclan formatos ISO, epoch y formatos locales y se requiere una unica representacion normalizada.
+- Preprocesado para analitica sobre logs historicos: convertir lotes de logs a JSON tabular antes de cargarlos en un almacen columnar, con coste de inferencia bajo al ser un modelo de 3B.
+- Clasificacion y estructuracion de errores en CI/CD: en un pipeline de pruebas, parsear la salida de fallos para emitir informes estructurados y disparar reglas automaticas.
+- Integracion en agentes de operaciones: servir el adaptador con vLLM y consumirlo desde un orquestador que decide acciones a partir de eventos normalizados.
 
 ## Benchmarks y rendimiento
 
-Unica medicion publicada por el autor:
+Los unicos datos publicados corresponden al paquete de desarrollo `log-parsing` version `2027-01`, medido como casos superados sobre un total fijo. La propia model card advierte de que miden esta tarea concreta y no la calidad general del modelo.
 
-| Paquete | Version | Aprobados | Total | Estado |
-|---|---|---:|---:|---|
-| `log-parsing` | `2027-01` | 29 | 30 | verified |
+| Paquete | Version | Base | Adaptador | p50 base | p50 adaptador | Plataforma |
+|---|---|---:|---:|---:|---:|---|
+| `log-parsing` | `2027-01` | 27/30 | 29/30 | 1144 ms | 851 ms | verified |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica que la puntuacion anterior corresponde a un paquete de desarrollo determinista y no constituye una afirmacion de capacidad general.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. La evidencia sellada restante es solo de conteos y no se incluye en la publicacion.
 
 ## Requisitos de hardware
 
-- VRAM medida por el autor con vLLM 0.10.2 en bf16 a 4096 tokens de contexto sobre RTX 4500 Ada: huella del adaptador de 8.17 GiB sin contar KV cache (6.44 GiB de pesos, 0.93 GiB de activacion pico, 0.02 GiB no-torch y 0.78 GiB de CUDA graph).
-- VRAM recomendada: 10 GB para dejar margen a la KV cache.
-- GPU compatibles: RTX 4500 Ada (medida de referencia del autor); cualquier GPU consumer con al menos 10 GB de VRAM (por ejemplo RTX 4080, RTX 4090, RTX 3090) deberia poder ejecutar el modelo base mas el adaptador en bf16, aunque no hay mediciones publicadas para esas tarjetas.
-- GPU de datacenter: A100, H100 y L40S son sobradas para este tamano; no hay datos de throughput publicados.
-- Despliegue: vLLM 0.10.2 es el runtime validado por el autor. Al ser un adaptador PEFT, tambien es cargable con `transformers` + `peft` (el snippet de la model card usa `PeftModel.from_pretrained`). No se distribuyen pesos fusionados ni GGUF, por lo que llama.cpp u Ollama requeririan fusionar el adaptador manualmente antes de convertirlo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria en inferencia: 8,17 GiB medidos en bf16 con vLLM 0.10.2; la model card recomienda 10 GB.
+- GPU recomendadas: no se especifican modelos concretos; por memoria, una GPU con 10-16 GB de VRAM es suficiente en bf16.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 10-12 GB de VRAM (por ejemplo, familia RTX 4080/4090 o superiores); no se confirma compatibilidad con tarjetas de 8 GB en bf16.
+- Opciones de despliegue: vLLM 0.10.2 es el runtime evaluado; PEFT con `transformers` para cargar el adaptador sobre el modelo base, tal como muestra la model card. No se publican pesos GGUF ni bundles MLX, por lo que llama.cpp, Ollama y TGI no estan verificados en esta publicacion.
+- Latencia: p50 de 851 ms en el paquete de desarrollo evaluado, frente a 1144 ms del modelo base. No se publica throughput.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| `ExemplumLab/granite-4.1-3b-log-lora-v1` | 3.0 B (base) + LoRA | 4096 (medido) | Adaptador LoRA para parseo de logs | Apache 2.0 | Hugging Face, solo adaptador |
-| `ibm-granite/granite-4.1-3b` | 3.0 B | No disponible | Modelo base generalista | Apache 2.0 | Hugging Face |
-| Adaptadores LoRA task-scoped de la comunidad sobre modelos 3 B | Variable | Variable | Tareas especificas | Variable | Hugging Face |
+|---|---|---|---|---|---|
+| `ExemplumLab/granite-4.1-3b-log-lora-v1` | 3B (base) + LoRA | 4096 | Adaptador LoRA para parseo de logs | Apache-2.0 | Hugging Face, solo adaptador |
+| `ibm-granite/granite-4.1-3b` (base) | 3B | no disponible en la informacion | Modelo generalista | Apache-2.0 | Hugging Face |
+| Otros adaptadores especializados de parseo de logs | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la informacion proporcionada. La comparativa se limita a parametros, contexto medido, enfoque y licencia.
+La comparativa directa con el modelo base es el dato mas relevante: el adaptador pasa de 27/30 a 29/30 casos y reduce la latencia mediana de 1144 ms a 851 ms en el paquete de evaluacion. No se dispone de datos sobre alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El adaptador es de alcance especifico (parseo de logs); su uso fuera de esa tarea no esta validado y puede degradar el comportamiento del modelo base.
-- La evaluacion publicada consta de 30 casos en un unico paquete de desarrollo; no hay evidencia de generalizacion a otros formatos de log, dominios o idiomas.
-- La model card no documenta sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma; no disponible en la informacion proporcionada.
-- El adaptador debe usarse con el modelo base `ibm-granite/granite-4.1-3b` y respetar la licencia Apache 2.0 identificada; no es un modelo autonomo.
-- No se incluyen pesos fusionados, GGUF ni bundles MLX en esta version, lo que impide su uso directo en runtimes que no soporten PEFT.
-- El autor recomienda verificar la release con `sha256sum -c SHA256SUMS` antes de su uso; los hashes de origen estan en `manifest.json`.
-- El contexto medido es de 4096 tokens; no hay datos sobre comportamiento con ventanas mayores.
-- La fecha de creacion del repositorio (2026-12-22) y la version del paquete de evaluacion (`2027-01`) son posteriores a la fecha actual de redaccion; conviene verificar la procedencia de la release antes de integrarla en produccion.
+- El adaptador es especifico de tarea: no debe usarse como modelo de chat general ni como sustituto del base fuera del parseo de logs.
+- Requiere incluir el esquema JSON y las reglas de normalizacion en el prompt; no estan incorporadas implicitamente.
+- La evaluacion se limita a 30 casos de un split de desarrollo publico; no hay evidencia sellada disponible en la publicacion.
+- No se publican pesos fusionados, GGUF ni MLX, lo que limita el despliegue a PEFT o vLLM con el adaptador separado.
+- La model card no declara sesgos conocidos ni idiomas soportados; dado el modelo base y el conjunto de datos reducido, el rendimiento fuera de ingles y de los formatos de log vistos en entrenamiento es incierto.
+- Riesgo de alucinacion en campos del esquema no presentes en la linea de log: conviene validar la salida con un validador JSON y reglas de esquema antes de indexar.
+- La licencia Apache-2.0 aplica al adaptador, pero el uso debe respetar tambien la del modelo base; conviene revisar las condiciones de IBM para `granite-4.1-3b` antes de produccion.
+- Verificar la integridad con `sha256sum -c SHA256SUMS` antes de cargar el adaptador, segun recomienda el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ExemplumLab/granite-4.1-3b-log-lora-v1
+- Repositorio del adaptador en Hugging Face: https://huggingface.co/ExemplumLab/granite-4.1-3b-log-lora-v1
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-3b
-- Repositorio de PEFT: https://github.com/huggingface/peft
-- vLLM: https://github.com/vllm-project/vllm
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.

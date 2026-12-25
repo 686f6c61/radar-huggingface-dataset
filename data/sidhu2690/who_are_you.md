@@ -1,80 +1,95 @@
 # Sidhu2690/Who_Are_You
 
 ## Resumen
+Who Are You es un modelo de clasificación de texto basado en ModernBERT-large, desarrollado por Sidhu2690, diseñado para identificar qué modelo de lenguaje de IA generó un texto determinado. Cubre 41 clases de modelos procedentes de 20 laboratorios distintos y ofrece además un veredicto separado de tipo "frontera / no frontera" (frontier / not-frontier). El modelo tiene 396 millones de parámetros y un tamaño de repositorio de 0,8 GB en formato safetensors.
 
-`Sidhu2690/Who_Are_You` es un repositorio publicado en Hugging Face por el usuario Sidhu2690 bajo licencia MIT. La model card asociada contiene unicamente la declaracion de licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni casos de uso. El repositorio no registra descargas ni likes en el momento de la consulta, y no declara pipeline, idiomas ni etiquetas de tarea.
+El problema que resuelve es la atribución de autoría en textos generados por IA: dada una pasada de texto, devuelve el modelo concreto que probablemente la produjo, el laboratorio al que pertenece y si se trata de un modelo de frontera. Según la model card, alcanza un 72 % de precisión top-1 y un 90 % top-3 sobre 30.903 textos retenidos, y un 49,6 % top-1 en el benchmark público `name-that-llm` (frente al 24-26 % de clasificadores comunitarios).
 
-Por la informacion disponible, no es posible determinar que tipo de artefacto contiene el repositorio (pesos de un modelo de lenguaje, un dataset, un espacio de demostracion o un experimento personal). Tampoco se dispone de datos sobre arquitectura, tamano, contexto o rendimiento. Esta ficha se redacta con la informacion disponible y marca explicitamente como "no disponible" todos los campos que el autor no ha documentado.
+Es relevante ahora porque la proliferación de modelos de lenguaje de distintos laboratorios hace difícil auditar el origen de contenidos sintéticos, detectar uso no autorizado de modelos o verificar afirmaciones sobre qué sistema generó un texto. La licencia MIT facilita su integración en pipelines de análisis.
 
-Su relevancia actual es limitada: se trata de un repositorio sin documentacion tecnica ni metricas publicadas, por lo que no es evaluable para uso en produccion ni como referencia tecnica hasta que el autor publique una model card completa.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | ModernBERT (encoder transformer) |
+| Parámetros totales | 396.012.719 |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Modelo base | answerdotai/ModernBERT-large |
+| Tarea (pipeline) | text-classification |
+| Tamaño del repositorio | 0,8 GB |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino (fine-tuning) de `answerdotai/ModernBERT-large`, un encoder transformer de la familia ModernBERT orientado a tareas de comprensión y clasificación de texto. Con 396 millones de parámetros, se emplea como clasificador de secuencias para producir etiquetas sobre 41 clases de modelos de IA y 20 clases de laboratorio, además de una salida binaria de frontera / no frontera.
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer, un modelo MoE, una arquitectura hibrida o un artefacto de otra naturaleza.
-
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. No se documenta ninguna innovacion tecnica (decodificacion especulativa, atencion lineal, cuantizacion nativa, etc.).
+La model card indica que la evaluación se realizó sobre 30.903 textos retenidos cuyos prompts nunca aparecieron en el entrenamiento, lo que sugiere un conjunto de entrenamiento construido a partir de generaciones controladas por prompt. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en un encoder de clasificación). Tampoco se especifican innovaciones técnicas adicionales más allá del uso de ModernBERT como backbone.
 
 ## Capacidades
-
-- No disponible. La model card no describe ninguna capacidad del modelo.
-- No consta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No consta soporte multilingue.
-- No consta ninguna capacidad especial (modo de razonamiento, vision, audio, etiquetas think).
+- Clasificación de autoría: identifica el modelo de IA concreto (41 clases) que generó un texto.
+- Identificación de laboratorio: asigna el texto a uno de 20 laboratorios (Anthropic, OpenAI, Google, DeepSeek, Alibaba, Zhipu, Meta, Moonshot, xAI, MiniMax, Xiaomi, Mistral, NVIDIA, Thinking Machines, entre otros).
+- Veredicto de frontera: clasificación binaria frontier / not-frontier con un 85 % de precisión y un 80 % de recall según la model card.
+- Detección de texto generado por IA (ai-text-detection) como etiqueta del modelo.
+- Agregación por muestras: al agrupar 10 muestras de un mismo autor alcanza un 93 % de precisión.
+- Calibración de confianza: 98 % de acierto cuando la confianza es ≥ 90 %.
+- Soporte de inferencia mediante `text-embeddings-inference` y endpoints compatibles.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito (es un clasificador, no un generador).
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas sin informacion sobre la naturaleza del artefacto, su arquitectura o sus capacidades. Cualquier escenario que se planteara seria especulativo y no estaria respaldado por datos del repositorio.
-
-- Evaluacion de modelos: no aplicable, al no existir documentacion tecnica que permita comparar el artefacto con alternativas.
-- Integracion en produccion: no recomendable sin model card, sin especificaciones de contexto y sin datos de licencia de los pesos (la licencia MIT declarada cubre el repositorio, pero no consta si aplica a los pesos o solo al codigo).
-- Fine-tuning: no es posible planificarlo sin conocer arquitectura, tamano y formato de pesos.
-- Despliegue en inferencia: no es posible sin conocer el formato de pesos ni los requisitos de memoria.
-- Generacion de codigo, atencion al cliente, analisis documental o agentes: no evaluables sin capacidades documentadas.
-- Uso educativo o de investigacion: el repositorio puede consultarse como ejemplo de publicacion en Hugging Face, pero no aporta material tecnico reutilizable.
+- Auditoría de contenido sintético: dado un texto sospechoso, el modelo devuelve el modelo y laboratorio probables, útil para verificar afirmaciones sobre el origen de un contenido en plataformas o medios.
+- Detección de uso no autorizado de modelos: integrado en un pipeline de revisión, permite marcar textos que provienen de modelos concretos y detectar incumplimientos de términos de servicio.
+- Moderación y trazabilidad en foros: clasificar automáticamente publicaciones para etiquetar su origen y aplicar políticas de contenido según el modelo de procedencia.
+- Verificación de autoría en entornos académicos: analizar entregas o publicaciones para estimar si el texto procede de un modelo de frontera, con la advertencia de que es una señal probabilística.
+- Enriquecimiento de datasets: etiquetar grandes corpus con el modelo de origen para construir metadatos de procedencia y facilitar estudios comparativos entre modelos.
+- Investigación sobre huellas de modelos: analizar diferencias estilísticas entre modelos y laboratorios, usando las salidas de 41 clases y 20 laboratorios como variables de estudio.
+- Sistemas de confianza y seguridad: combinar la salida de frontera / no frontera con umbrales de confianza para priorizar revisiones humanas en contenidos de alto riesgo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Métrica | Resultado |
+|---|---|
+| Top-1 (30.903 textos retenidos) | 72 % |
+| Top-3 (30.903 textos retenidos) | 90 % |
+| Top-1 con 10 muestras agrupadas | 93 % |
+| Precisión con confianza ≥ 90 % | 98 % |
+| Precisión frontier | 85 % |
+| Recall frontier | 80 % |
+| Top-1 en benchmark `name-that-llm` (540 pasajes) | 49,6 % |
+| Top-3 en benchmark `name-that-llm` | 80,2 % |
+| Top-1 de clasificadores comunitarios en `name-that-llm` | 24-26 % |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16: aproximadamente 0,8-1,2 GB para los pesos (396 M de parámetros) más memoria para activaciones y batch.
+- Cabe holgadamente en GPU de consumo: RTX 3060, RTX 4060, RTX 4090, entre otras, con amplio margen.
+- GPU de datacenter (A100, H100) solo necesarias para procesar grandes volúmenes en batch.
+- Opciones de despliegue: `transformers`, `text-embeddings-inference` (soportado según los tags del Hub), y exportación a ONNX u otros formatos compatibles con el backbone ModernBERT.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la categoria, el tamano ni la tarea del artefacto, no es posible identificar modelos comparables.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Who Are You (Sidhu2690) | 396 M | no disponible | Clasificación de autoría (41 modelos, 20 labs) | MIT | Hugging Face |
+| Clasificadores comunitarios `name-that-llm` | no disponible | no disponible | Clasificación de autoría | no disponible | Benchmark público |
+| ModernBERT-large (base) | ~395 M | hasta 8K tokens (según documentación del backbone) | Encoder general | MIT | Hugging Face |
+
+No se dispone de datos de benchmarks de otros clasificadores de autoría comparables más allá del benchmark `name-that-llm` citado en la model card.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de model card: no hay descripcion de arquitectura, entrenamiento, datos ni capacidades.
-- Sesgos conocidos: no documentados.
-- Riesgo de alucinacion: no evaluable sin datos de entrenamiento ni benchmarks.
-- Limitaciones de contexto o idioma: no documentadas.
-- Licencia: el repositorio declara MIT, pero no consta que la licencia cubra los pesos del modelo ni posibles datasets asociados; conviene verificar antes de cualquier uso comercial.
-- Sin descargas ni likes registrados: no hay evidencia de uso ni de validacion por parte de la comunidad.
-- Sin pipeline declarado: no se indica la tarea (text-generation, text-classification, etc.), lo que impide su integracion automatica en herramientas que dependen de este campo.
-- Fecha de creacion y actualizacion: 2026-12-22, sin historial posterior de mantenimiento.
-- Para produccion: no se recomienda su uso sin que el autor publique una model card completa con especificaciones, formato de pesos y evaluacion.
+- Solo soporta inglés; el rendimiento en otros idiomas no está documentado.
+- Es un clasificador probabilístico: un 72 % top-1 implica que aproximadamente uno de cada cuatro textos se clasifica incorrectamente en primera opción.
+- Riesgo de falsos positivos y negativos en la detección de frontera (precisión 85 %, recall 80 %).
+- La atribución puede degradarse en textos muy cortos, editados, traducidos o mezclados con contenido humano.
+- No se documentan sesgos específicos, pero al entrenarse sobre generaciones de modelos concretos puede reflejar sesgos de esos modelos y de los prompts usados.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero conviene revisar la licencia del modelo base (ModernBERT-large, también MIT).
+- No apta como prueba concluyente de autoría; debe usarse como señal complementaria.
+- El modelo no genera texto ni razona; es exclusivamente un clasificador.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Sidhu2690/Who_Are_You
+- Hugging Face: https://huggingface.co/Sidhu2690/Who_Are_You
+- Demo en navegador: https://sid2690.github.io/who-are-you/
+- Repositorio GitHub (referenciado en la model card): https://github.com/Sid2690/who-are-you
+- Modelo base: https://huggingface.co/answerdotai/ModernBERT-large

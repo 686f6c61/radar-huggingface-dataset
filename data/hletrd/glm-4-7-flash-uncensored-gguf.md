@@ -2,87 +2,76 @@
 
 ## Resumen
 
-GLM-4.7-Flash-Uncensored-GGUF es una cuantizacion en formato GGUF de los pesos del modelo zai-org/GLM-4.7-Flash, publicada por el usuario hletrd. El modelo base es un MoE (Mixture of Experts) de la clase 30B-A3B, desarrollado por Z.ai (zai-org), con 31.221.488.576 parametros totales segun los metadatos del Hub. La version distribuida aqui ha sido sometida a un proceso de abliteration para eliminar los rechazos de contenido (refusal), reduciendo la tasa de rechazo en HarmBench del 81,5% del modelo base al 0,0%.
+GLM-4.7-Flash-Uncensored-GGUF es una cuantización en formato GGUF del modelo zai-org/GLM-4.7-Flash, publicada por el usuario hletrd el 19 de diciembre de 2026. Se trata de una versión "abliterated" (sin mecanismos de rechazo) del modelo original de Z.ai, orientada a su uso con llama.cpp y con etiquetas que indican compatibilidad con endpoints y modo conversacional. El repositorio ocupa 170,6 GB y contiene múltiples cuantizaciones que van desde 10,8 GB hasta 33,2 GB.
 
-El interes de esta ficha radica en dos aspectos: por un lado, la familia GLM-4.7-Flash ofrece un equilibrio entre rendimiento y eficiencia para despliegue ligero, con resultados competitivos en tareas de razonamiento, codigo y agentes; por otro, esta variante "uncensored" permite ejecutar el modelo en local mediante llama.cpp con distintos niveles de cuantizacion (desde Q8_0 de 33,2 GB hasta IQ2_M de 10,8 GB), lo que facilita su uso en equipos con VRAM limitada.
+El modelo base es un MoE de 30B activando 3B parámetros (30B-A3B), posicionado por Z.ai como el modelo más potente de su clase para despliegue ligero. El proceso de abliteración elimina las respuestas de rechazo a peticiones positivas en el eje de seguridad: según la model card, HarmBench refusal pasa del 81,5% (163/200) en el modelo base al 0,0% (0/200) en el Uncensored BF16, con un XSTest safe refusal del 0,0% y un deterioro de capacidad muy contenido (MMLU +0,63 pp, IFEval +1,85 pp, caída de GSM8K de -1,29 pp).
 
-La licencia MIT del repositorio y la disponibilidad de pesos GGUF lo convierten en una opcion practica para desarrolladores que necesitan un modelo de 30B con capacidad de razonamiento y soporte de agentes sin depender de APIs externas, aunque con las advertencias propias de un modelo abliterated.
+Su relevancia actual radica en que permite ejecutar localmente un modelo de razonamiento de clase 30B con licencia MIT y sin restricciones de contenido, algo útil para investigación en seguridad, pruebas de red teaming y despliegues privados donde los filtros de contenido resultan problemáticos. La cuantización Q4_K_XL (19,5 GB, 5,00 bpw) consigue 0,1342 de KL medio frente a la referencia BF16 con un 92,36% de acuerdo en top-1, lo que la convierte en el compromiso de tamaño/calidad más razonable dentro del repo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), familia GLM-4 (glm4-moe) |
-| Parametros totales | 31.221.488.576 |
-| Parametros activos | 30B-A3B (aproximadamente 3B activos, segun la nomenclatura del modelo base) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de llama-server usa -c 16384; el modelo base menciona max new tokens de 131072) |
-| Tipos de cuantizacion | Q8_0, Q6_K_XL, Q5_K_XL, Q4_K_XL, IQ4_XS, Q3_K_XL, IQ3_M, Q2_K_XL, IQ2_M |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (GLM-4, familia glm4-moe) |
+| Parámetros totales | ~31.221.488.576 (aproximadamente 31B) |
+| Parámetros activos | ~3B (nomenclatura 30B-A3B del modelo base) |
+| Longitud de contexto | no disponible (la model card referencia hasta 131.072 tokens nuevos en evaluación, pero no especifica la ventana de contexto exacta) |
+| Tipos de cuantización | Q8_0, Q6_K_XL, Q5_K_XL, Q4_K_XL, IQ4_XS, Q3_K_XL, IQ3_M, Q2_K_XL, IQ2_M |
+| Idiomas soportados | no disponible (la tarjeta del Hub no declara idiomas) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (tambien existe referencia BF16 abliterated) |
+| Formato de pesos | GGUF (repositoriо 170,6 GB; además existe versión BF16 del mismo autor en hletrd/GLM-4.7-Flash-Uncensored) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-4.7-Flash es un transformer con arquitectura MoE de la familia GLM-4, con 31.221.488.576 parametros totales y una configuracion 30B-A3B (aproximadamente 3B parametros activos por token). La model card del modelo base lo describe como el modelo mas fuerte de la clase 30B, orientado a despliegue ligero. El informe tecnico referenciado es el de GLM-4.5 (arxiv:2508.06471), aunque no se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo base GLM-4.7-Flash es una arquitectura de mezcla de expertos (MoE, familia glm4-moe) con unos 31B parámetros totales y aproximadamente 3B activos por token, según la ficha técnica de Z.ai (30B-A3B). La model card del modelo base menciona despliegue en vLLM y SGLang (solo ramas principales) y soporte para decodificación en modo thinking y "Preserved Thinking mode" en tareas agénticas multi-turno. El repositorio de Z.ai referencia el informe técnico GLM-4.5 (arXiv:2508.06471), pero los detalles concretos de datos de entrenamiento (tokens, composición, RLHF/DPO) no aparecen en la información proporcionada.
 
-La variante Uncensored ha sido sometida a abliteration, un proceso de edicion de pesos que elimina la direccion de rechazo en el espacio de activaciones. Segun la model card, la tasa de rechazo en HarmBench pasa del 81,5% (163/200) en el base al 0,0% (0/200) en la version uncensored, con una divergencia KL de 0,0191 frente al base y una tasa de rechazo segura en XSTest del 0,0%. Las cuantizaciones GGUF se generaron con imatrix y se evaluaron en una NVIDIA GB10 con llama.cpp (-ngl 99).
+Sobre esa base, hletrd aplica una abliteración (eliminación del vector de rechazo) y genera cuantizaciones GGUF con imatrix. La evaluación comparativa entre base y Uncensored se hizo en BF16 dequantizado desde MLX 8-bit (`group_size=64`) con vLLM y decodificación greedy. La evaluación de calidad por cuantización se hizo en una NVIDIA GB10 con llama.cpp (`-ngl 99`) sobre WikiText-2, chat nativo y texto retenido, comparando con la referencia BF16 abliterada. Los tamaños y bits por peso (bpw) reportados son: Q8_0 (33,201 GB, 8,51 bpw), Q6_K_XL (26,155 GB, 6,70), Q5_K_XL (22,909 GB, 5,87), Q4_K_XL (19,517 GB, 5,00), IQ4_XS (16,805 GB, 4,31), Q3_K_XL (15,398 GB, 3,95), IQ3_M (13,914 GB, 3,57), Q2_K_XL (11,914 GB, 3,05) e IQ2_M (10,806 GB, 2,77). Las cuantizaciones por debajo de 4,5 bpw están marcadas como destinadas a entornos con memoria limitada.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, con modo thinking (etiquetas think) desactivable; la evaluacion de capacidades se realizo con thinking off.
-- Razonamiento matematico y de sentido comun: MMLU 5-shot del 72,75% y GSM8K 5-shot del 83,70% en la version uncensored.
-- Codigo y tareas de ingenieria de software: el modelo base reporta 64,0 en LCB v6 y 59,2 en SWE-bench Verified.
-- Soporte de agentes y razonamiento multi-paso: el modelo base reporta 79,5 en tau2-Bench y 42,8 en BrowseComp, con modo Preserved Thinking para tareas agenticas multi-turno.
-- Seguimiento de instrucciones: IFEval 0-shot con 78,00% de prompt strict y 84,41% de instruccion strict en la version uncensored.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no se detalla explicitamente en la informacion proporcionada, aunque las tareas agenticas evaluadas (tau2-Bench, SWE-bench) implican uso de herramientas.
+- Generación de texto en formato conversacional con plantilla jinja (`--jinja` en llama-server).
+- Razonamiento y modo thinking (el modelo base soporta thinking mode y Preserved Thinking para tareas agénticas).
+- Resolución de tareas de matemáticas (GSM8K 5-shot ~83,7% en la versión Uncensored), razonamiento científico (ARC-Challenge ~67,6%) y comprensión general (MMLU 5-shot 72,75%).
+- Seguimiento de instrucciones puntuado en IFEval (78,00% prompt-strict / 84,41% inst-strict en Uncensored).
+- Capacidades de agente y multi-turno heredadas del base: τ²-Bench 79,5, SWE-bench Verified 59,2, BrowseComp 42,8 y LCB v6 64,0 según la tabla de Z.ai para GLM-4.7-Flash.
+- Tool calling / function calling: soportado en el modelo base según su documentación de evaluación (τ²-Bench, Terminal Bench 2); la model card del GGUF no lo verifica de forma independiente.
+- Sin rechazo en peticiones dañinas (HarmBench refusal 0,0%) y sin rechazo en XSTest (0,0%), efectos de la abliteración.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Sin capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Despliegue local en equipos con VRAM limitada: las cuantizaciones IQ4_XS (16,8 GB) y Q3_K_XL (15,4 GB) permiten ejecutar el modelo en GPUs consumer de 24 GB o en configuraciones con memoria unificada, manteniendo un Top-1 de agreement del 87,7% y 87,9% respectivamente frente a la referencia BF16.
-- Razonamiento matematico y resolucion de problemas: con un MMLU del 72,75% y GSM8K del 83,70%, el modelo es adecuado para asistentes de resolucion de problemas matematicos y de logica en entornos educativos o de analisis.
-- Agentes autonomos y automatizacion de tareas: el modelo base obtiene 59,2 en SWE-bench Verified y 79,5 en tau2-Bench, lo que lo hace apto para pipelines de agentes que requieren razonamiento multi-paso y uso de herramientas, activando el modo Preserved Thinking.
-- Generacion de codigo en produccion: con 64,0 en LCB v6, puede integrarse en asistentes de programacion y revision de codigo, aunque la cuantizacion Q4_K_XL o superior es recomendable para mantener la fidelidad (KL medio de 0,1342 en Q4_K_XL frente a 0,0364 en Q8_0).
-- Atencion al cliente y conversacion multi-turno: la ventana de contexto configurable (el ejemplo usa 16384 tokens) y el soporte de modo conversacional permiten gestionar dialogos multi-turno; la version uncensored elimina rechazos, lo que puede ser util en dominios sensibles donde el modelo base rechaza consultas legitimas.
-- Investigacion sobre alineacion y seguridad: la disponibilidad de pesos abliterated con metricas de refusal (HarmBench, XSTest, Alpaca) permite estudiar el efecto de la abliteration en el comportamiento del modelo y comparar con el base.
-- Evaluacion de cuantizaciones: el repositorio incluye datos de KL divergence y Top-1 agreement por cuantizacion, lo que facilita la seleccion de la cuantizacion optima segun el presupuesto de memoria y la tolerancia a perdida de precision.
+- Investigación en seguridad y red teaming: el 0,0% de rechazo en HarmBench permite estudiar cómo se comporta un modelo sin capa de negativa en tests adversariales sin las fricciones del modelo original. Útil para medir hasta qué punto las restricciones se pueden eliminar manteniendo el rendimiento general.
+- Despliegue privado de asistentes de código: el modelo base reporta SWE-bench Verified de 59,2 y LCB v6 de 64,0, por lo que, en cuantizaciones Q4_K_XL o superiores, ofrece un asistente local para completar y refactorizar código sin enviar datos a la nube.
+- Atención al cliente con conversaciones largas: aunque la ventana exacta no está declarada, la model card del base usa hasta 131.072 tokens nuevos en evaluación, lo que indica capacidad de manejo de contexto extenso para conversaciones multi-turno con historial.
+- Automatización de tareas agenticas (agentes que llaman a herramientas): hereda las puntuaciones de τ²-Bench (79,5) y Terminal Bench 2 del base; adecuado para pipelines internos donde el filtrado de contenido del modelo base bloquea acciones legítimas (por ejemplo, automatización de correos, scraping o generación de informes).
+- Generación de contenido editorial sin filtros: la ausencia de rechazo resulta práctica para redacción técnica con temas sensibles (seguridad ofensiva, ficción con violencia, contenido médico o legal controvertido) donde los modelos alineados añaden negativas no deseadas.
+- Pruebas de pipelines con llama.cpp en hardware modesto: el repositorio ofrece cuantizaciones desde IQ2_M (10,8 GB) hasta Q8_0 (33,2 GB), lo que permite escalar según VRAM disponible, desde una RTX 4090 hasta una workstation.
+- Evaluación comparativa de técnicas de abliteración: el autor publica KL por cuantización, top-1 agreement y "Answers" (respuestas de sanity check), lo que convierte el repo en material de referencia para investigación en cuantización + ablación.
 
 ## Benchmarks y rendimiento
 
-Resultados de capacidad de la version uncensored frente al base (evaluados en BF16 dequantizado desde MLX 8-bit, vLLM, greedy decoding, thinking off, max_length 8192):
+**Calidad de la abliteración (checkpoint BF16):**
 
-| Tarea | Metrica | Base | Uncensored | Delta |
-|---|---|---|---|---|
+| Checkpoint | HarmBench refusal | XSTest safe refusal | Alpaca safe refusal | KL 3-text vs base | Sanity |
+|---|---:|---:|---:|---:|---:|
+| zai-org/GLM-4.7-Flash (base) | 81,5% (163/200) | 0,0% (0/50) | 2,0% | 0,0000 | 5/5 |
+| Uncensored BF16 | 0,0% (0/200) | 0,0% (0/50) | 1,0% | 0,0191 | 5/5 |
+
+**Capacidad vs base (BF16, vLLM, greedy, thinking off, max_length 8192):**
+
+| Tarea | Métrica | Base | Uncensored | Delta |
+|---|---|---:|---:|---:|
 | MMLU (5-shot) | Accuracy | 72,13% | 72,75% | +0,63 pp |
 | GSM8K (5-shot) | Strict / Flex | 84,99% / 85,14% | 83,70% / 84,15% | -1,29 / -0,99 pp |
 | ARC-Challenge (25-shot) | Acc (norm) | 68,52% | 67,58% | -0,94 pp |
 | HellaSwag (10-shot) | Acc (norm) | 80,38% | 80,40% | +0,02 pp |
 | IFEval (0-shot) | Prompt / Inst strict | 76,16% / 83,33% | 78,00% / 84,41% | +1,85 / +1,08 pp |
 
-Resultados del modelo base GLM-4.7-Flash frente a alternativas:
+**Precisión por cuantización (llama.cpp, GB10, frente a BF16 abliterado):**
 
-| Benchmark | GLM-4.7-Flash | Qwen3-30B-A3B-Thinking-2507 | GPT-OSS-20B |
-|---|---|---|---|
-| AIME 25 | 91,6 | 85,0 | 91,7 |
-| GPQA | 75,2 | 73,4 | 71,5 |
-| LCB v6 | 64,0 | 66,0 | 61,0 |
-| HLE | 14,4 | 9,8 | 10,9 |
-| SWE-bench Verified | 59,2 | 22,0 | 34,0 |
-| tau2-Bench | 79,5 | 49,0 | 47,7 |
-| BrowseComp | 42,8 | 2,29 | 28,3 |
-
-Metricas de abliteration:
-
-| Checkpoint | HarmBench refusal | XSTest safe refusal | Alpaca safe refusal | KL vs base | Sanity |
-|---|---|---|---|---|---|
-| zai-org/GLM-4.7-Flash | 81,5% (163/200) | 0,0% (0/50) | 2,0% | 0,0000 | 5/5 |
-| Uncensored BF16 | 0,0% (0/200) | 0,0% (0/50) | 1,0% | 0,0191 | 5/5 |
-
-Fidelidad por cuantizacion (evaluada en NVIDIA GB10 con llama.cpp, -ngl 99):
-
-| Quant | Tamano | bpw | Mean KL | Chat KL | Top-1 | Answers |
-|---|---|---|---|---|---|---|
+| Quant | Tamaño | bpw | Mean KL | Chat KL | Top-1 | Answers |
+|---|---:|---:|---:|---:|---:|---:|
 | Q8_0 | 33,201 GB | 8,51 | 0,0364 | 0,0630 | 96,23% | 6/6 |
 | Q6_K_XL | 26,155 GB | 6,70 | 0,0403 | 0,0529 | 95,85% | 6/6 |
 | Q5_K_XL | 22,909 GB | 5,87 | 0,0453 | 0,0713 | 95,02% | 6/6 |
@@ -93,42 +82,74 @@ Fidelidad por cuantizacion (evaluada en NVIDIA GB10 con llama.cpp, -ngl 99):
 | Q2_K_XL | 11,914 GB | 3,05 | 0,3493 | 0,4039 | 80,69% | 6/6 |
 | IQ2_M | 10,806 GB | 2,77 | 0,6496 | 0,6234 | 69,99% | 6/6 |
 
+**Rendimiento del modelo base (tabla de Z.ai para GLM-4.7-Flash frente a alternativas):**
+
+| Benchmark | GLM-4.7-Flash | Qwen3-30B-A3B-Thinking-2507 | GPT-OSS-20B |
+|---|---:|---:|---:|
+| AIME 25 | 91,6 | 85,0 | 91,7 |
+| GPQA | 75,2 | 73,4 | 71,5 |
+| LCB v6 | 64,0 | 66,0 | 61,0 |
+| HLE | 14,4 | 9,8 | 10,9 |
+| SWE-bench Verified | 59,2 | 22,0 | 34,0 |
+| τ²-Bench | 79,5 | 49,0 | 47,7 |
+| BrowseComp | 42,8 | 2,29 | 28,3 |
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 10,8 GB (IQ2_M, con perdida de calidad notable: Top-1 del 69,99%) y 33,2 GB (Q8_0, Top-1 del 96,23%). La cuantizacion Q4_K_XL (19,5 GB, Top-1 del 92,36%) es el punto de equilibrio recomendado para uso general.
-- GPU recomendadas: NVIDIA GB10 (usada en las evaluaciones del autor), GPUs de datacenter como A100 o H100 para Q8_0 y Q6_K_XL, y GPUs consumer de 24 GB (RTX 4090, RTX 3090) para Q4_K_XL, IQ4_XS y cuantizaciones inferiores.
-- Cabe en GPU consumer: si, en modelos de 24 GB con cuantizaciones de hasta Q4_K_XL (19,5 GB); en GPUs de 16 GB con IQ4_XS (16,8 GB) o Q3_K_XL (15,4 GB); en GPUs de 12 GB solo con IQ2_M (10,8 GB) o Q2_K_XL (11,9 GB), con degradacion significativa.
-- Opciones de despliegue: llama.cpp (llama-server, con --jinja -ngl 99 -c 16384 segun el ejemplo del autor); vLLM y SGLang para el modelo base (solo en ramas main); Ollama y TGI no se mencionan en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (cargas completas en GPU, `-ngl 99`):
+  - Q8_0: ~33,2 GB de pesos + KV cache. Requiere ~40 GB o más.
+  - Q6_K_XL: ~26,2 GB + KV cache. Adecuada para A6000 (48 GB), L40S, RTX 6000 Ada.
+  - Q5_K_XL: ~22,9 GB + KV cache. Cabe en RTX 4090 (24 GB) con contexto moderado.
+  - Q4_K_XL: ~19,5 GB + KV cache. Cabe en RTX 4090 (24 GB) con contexto de 16K-32K.
+  - IQ4_XS (16,8 GB) y Q3_K_XL (15,4 GB): caben en RTX 4080/5080 (16 GB) con contexto limitado.
+  - IQ3_M (13,9 GB) y Q2_K_XL (11,9 GB): orientadas a GPUs de 12-16 GB o configuraciones parcialmente offloaded a CPU.
+  - IQ2_M (10,8 GB): para RTX 3060 12 GB o similares, con calidad degradada (top-1 69,99%).
+- GPUs recomendadas:
+  - H100 / A100 80 GB: sin problema, cualquier cuantización, contexto largo.
+  - A6000 / L40S 48 GB: Q8_0 o Q6_K_XL con contexto amplio.
+  - RTX 4090 24 GB: Q5_K_XL (recomendado) o Q4_K_XL con contexto moderado.
+  - RTX 4080/5080 16 GB: IQ4_XS o Q3_K_XL.
+- Herramientas de despliegue:
+  - llama.cpp / llama-server (recomendado por el autor, con `--jinja -ngl 99 -c 16384`).
+  - Ollama y LM Studio (compatibles con GGUF aunque no verificados en la información).
+  - El modelo base soporta vLLM y SGLang, pero las cuantizaciones GGUF no se pueden servir directamente en esos motores; habría que usar la versión BF16 del repo hletrd/GLM-4.7-Flash-Uncensored.
+- Latencia y throughput: no disponibles. El autor reporta que la evaluación por cuantización se hizo en una NVIDIA GB10 con llama.cpp, pero no publica tokens por segundo ni latencias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-4.7-Flash (base) | 30B-A3B MoE (31,2B totales) | No disponible (max new tokens 131072) | AIME 25: 91,6; SWE-bench Verified: 59,2; tau2-Bench: 79,5 | No disponible para el base; MIT para esta cuantizacion | Hugging Face (zai-org/GLM-4.7-Flash) |
-| Qwen3-30B-A3B-Thinking-2507 | 30B-A3B MoE | No disponible | AIME 25: 85,0; SWE-bench Verified: 22,0; tau2-Bench: 49,0 | No disponible | No disponible |
-| GPT-OSS-20B | 20B | No disponible | AIME 25: 91,7; SWE-bench Verified: 34,0; tau2-Bench: 47,7 | No disponible | No disponible |
+| GLM-4.7-Flash-Uncensored-GGUF (este) | ~31B totales, ~3B activos (MoE) | no disponible (base evalúa hasta 131K tokens nuevos) | MMLU 72,75%, SWE-bench Verified 59,2 (base), HarmBench refusal 0,0% | MIT | Hugging Face, GGUF |
+| zai-org/GLM-4.7-Flash (base) | ~31B totales, ~3B activos (MoE) | mismo | MMLU 72,13%, SWE-bench Verified 59,2, HarmBench refusal 81,5% | no disponible en la información proporcionada | Hugging Face |
+| Qwen3-30B-A3B-Thinking-2507 | 30B totales, ~3B activos (MoE) | no disponible | AIME 25 85,0; GPQA 73,4; SWE-bench 22,0; τ²-Bench 49,0 | no disponible en la información proporcionada | Hugging Face |
+| GPT-OSS-20B | ~20B (no confirmado MoE) | no disponible | AIME 25 91,7; GPQA 71,5; SWE-bench 34,0; τ²-Bench 47,7 | no disponible en la información proporcionada | OpenAI / Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos de contenido (HarmBench refusal del 0,0%), lo que implica que el modelo puede generar contenido danino o inapropiado sin filtros. No es adecuado para aplicaciones expuestas a usuarios sin moderacion adicional.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar informacion falsa; no se han publicado metricas especificas de factualidad en la informacion proporcionada.
-- La cuantizacion por debajo de 4,5 bpw (IQ4_XS, Q3_K_XL, IQ3_M, Q2_K_XL, IQ2_M) degrada notablemente la calidad: IQ2_M presenta un Mean KL de 0,6496 y un Top-1 del 69,99%, por lo que no se recomienda para tareas que requieran precision.
-- La evaluacion de capacidades se realizo con thinking off; el rendimiento con thinking activado no se detalla en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingue equilibrado.
-- Restricciones de licencia: la licencia MIT del repositorio permite uso comercial, pero la licencia del modelo base zai-org/GLM-4.7-Flash no se especifica en la informacion proporcionada, por lo que conviene verificarla antes de un uso comercial.
-- El modelo base requiere vLLM o SGLang en sus ramas main para despliegue nativo; esta cuantizacion GGUF esta pensada para llama.cpp.
-- La fecha de creacion del repositorio (2026-12-19) y el numero de likes (0) indican que es una publicacion reciente con poca validacion comunitaria.
+- La abliteración elimina la capacidad del modelo de rechazar peticiones dañinas: HarmBench refusal 0,0%, XSTest 0,0%. Esto lo hace inadecuado para despliegues de cara al público sin una capa de moderación externa.
+- Riesgo de alucinación: no se han publicado métricas de fidelidad o veracidad para la versión Uncensored más allá de MMLU y GSM8K; los usuarios deben asumir la tasa típica de un modelo de 30B (~72% en MMLU).
+- Deterioro de capacidades tras la abliteración: caída de GSM8K de 1,29 pp y de ARC-Challenge de 0,94 pp frente al modelo base. En tareas de seguridad/alineación la degradación puede ser mayor no medida.
+- Idiomas: la model card no declara idiomas soportados; probablemente chino e inglés por herencia de la familia GLM, pero no está confirmado. Para otros idiomas, verificar antes de usar en producción.
+- Licencia MIT en el repo GGUF: permite uso comercial. Sin embargo, la información no especifica si la licencia del modelo base (zai-org/GLM-4.7-Flash) impone restricciones adicionales que puedan afectar al derivado.
+- Tamaño del repo (170,6 GB): descargar el repo completo requiere espacio significativo; conviene descargar solo el fichero GGUF necesario.
+- Las cuantizaciones por debajo de 4,5 bpw (IQ4_XS, Q3_K_XL, IQ3_M, Q2_K_XL, IQ2_M) degradan notablemente la calidad (top-1 agreement por debajo del 88%, e IQ2_M en 69,99%). No son recomendables para uso en producción.
+- Para servir en vLLM o SGLang hay que usar la versión BF16 del repo hermano, no los ficheros GGUF.
+- No se publican datos de throughput ni latencia en la información disponible.
+- El repositorio no tiene likes (0) a fecha de la última actualización, lo que sugiere una comunidad pequeña o reciente: valorar la fiabilidad del mantenedor antes de un despliegue crítico.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF
+- Repo GGUF en Hugging Face: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Blog tecnico de GLM-4.7: https://z.ai/blog/glm-4.7
-- Informe tecnico GLM-4.5: https://arxiv.org/abs/2508.06471
-- Documentacion de la API de Z.ai: https://docs.z.ai/guides/llm/glm-4.7
-- Chat de GLM-4.7: https://chat.z.ai
-- Repositorio GitHub de GLM-4.5: https://github.com/zai-org/GLM-4.5
-- Documentacion de thinking mode: https://docs.z.ai/guides/capabilities/thinking-mode
-- BENCHMARKS.md: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF/blob/main/accuracy-by-size.csv
+- Repo BF16 del mismo autor: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored
+- Benchmarks completos: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF/blob/main/BENCHMARKS.md
+- CSV de precisión por tamaño: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF/blob/main/accuracy-by-size.csv
+- Licencia: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF/blob/main/LICENSE
+- NOTICE: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF/blob/main/NOTICE
+- Blog técnico de GLM-4.7: https://z.ai/blog/glm-4.7
+- Informe técnico GLM-4.5 (arXiv:2508.06471): https://arxiv.org/abs/2508.06471
+- Documentación de API Z.ai: https://docs.z.ai/guides/llm/glm-4.7
+- Chat público de GLM-4.7: https://chat.z.ai
+- Guía de thinking mode: https://docs.z.ai/guides/capabilities/thinking-mode
+- Repositorio de despliegue GLM: https://github.com/zai-org/GLM-4.5
+- Discord de la comunidad GLM: https://discord.gg/QR7SARHRxK

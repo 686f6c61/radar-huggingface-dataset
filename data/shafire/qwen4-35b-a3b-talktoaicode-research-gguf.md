@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF es un fine-tune experimental publicado por el usuario shafire sobre la base AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, que a su vez deriva de la familia Qwen4 de Alibaba. El modelo está orientado a flujos de trabajo de agentes locales, concretamente a las integraciones TalkToAI Code y Agent Zero, y se distribuye como un único archivo GGUF con los pesos ya fusionados, por lo que no requiere adaptadores externos.
+Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF es un fine-tune experimental de tipo LoRA, publicado por el usuario shafire, sobre el modelo cuantizado AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF. Se distribuye como un único archivo GGUF de 31,34 GB que ya incorpora los pesos del ajuste, por lo que no requiere adaptador externo. Está orientado a generación de texto local y a flujos de trabajo con TalkToAI Code y Agent Zero, con instrucciones de uso de herramientas embebidas en la plantilla de chat.
 
-El ajuste se realizó con LoRA de rango 4 (alpha 8, learning rate 0.0001) durante una época sobre 361 ejemplos del currículo de investigación OpenZero, con una longitud máxima de secuencia de 512 tokens, y afectó únicamente a 860.160 parámetros que después se fusionaron en el GGUF. Es, por tanto, un ajuste muy ligero y de propósito acotado: mejorar la selección y el uso de herramientas en entornos de agente, no un reentrenamiento profundo del modelo base.
+El ajuste es muy acotado: 860.160 parámetros entrenados con LoRA de rango 4 y alpha 8, sobre 361 ejemplos del currículo de investigación OpenZero, con longitud máxima de secuencia de 512 y una única época. La validación se limita a 12 ejemplos retenidos, donde la log-verosimilitud negativa media de tokens de asistente baja de 2,923 a 1,706 frente al modelo base. Los parámetros de pesos completos declarados en los metadatos del Hub son 56.376.690.560.
 
-La relevancia del modelo es doble. Por un lado, explora una pregunta práctica para despliegues locales de agentes: cuándo debe un modelo dejar de invocar herramientas y responder directamente. Por otro, su model card es inusualmente transparente sobre el alcance de sus resultados, con una validación de 12 ejemplos y una suite de evaluación de 36 casos, lo que permite calibrar expectativas antes de usarlo en producción. La arquitectura subyacente es la de Qwen4-35B-A3B, un modelo Mixture-of-Experts con 35.000 millones de parámetros nominales y aproximadamente 3.000 millones activos por token.
+Su relevancia actual es la de un caso de estudio reproducible sobre cuándo un modelo local debe dejar de invocar herramientas: el autor publica un paper con una evaluación pareada de 36 casos, en la que esta versión superó 19 casos en Windows y 18 en Kaggle, frente a 28 y 27 de la versión v2. La licencia es Apache 2.0 y la arquitectura y el contexto del modelo original Qwen4 no están detallados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (base Qwen4-35B-A3B) |
-| Parametros totales | 56.376.690.560 según safetensors del repo; la denominación comercial del base es 35B-A3B |
-| Parametros activos | Aproximadamente 3.000 millones por token (según la nomenclatura A3B del modelo base) |
-| Longitud de contexto | No disponible en la información proporcionada; el entrenamiento usó secuencias de 512 tokens |
-| Tipos de cuantizacion | GGUF en cuantización AD-IQ3_S heredada del modelo base; no se detallan otras variantes en este repo |
-| Idiomas soportados | No disponible |
+| Arquitectura | derivada de Qwen4; detalles de arquitectura no disponibles en la informacion proporcionada |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); 860.160 parametros entrenados en el LoRA |
+| Parametros activos | no disponible (el nombre del modelo sugiere 3B activos de 35B, sin confirmacion en la informacion disponible) |
+| Longitud de contexto | no disponible (longitud maxima de secuencia durante el entrenamiento: 512) |
+| Tipos de cuantizacion | GGUF cuantizado (origen AD-IQ3_S en el modelo base); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único de aproximadamente 31,3 GB) |
+| Formato de pesos | GGUF (archivo unico fusionado, 31,34 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen4-35B-A3B original: un transformer con capas Mixture-of-Experts en el que solo se activa una fracción reducida de los parámetros por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamaño total. Sobre esa base, el autor aplicó un fine-tune LoRA de rango 4 con alpha 8 y learning rate 0.0001, una sola época y 361 ejemplos del currículo OpenZero original, precedido de un piloto de dos pasos. El entrenamiento usó una longitud máxima de secuencia de 512 tokens y modificó 860.160 parámetros, que se fusionaron posteriormente en el archivo GGUF.
+La ficha no documenta la arquitectura interna del modelo origen (transformer, mezcla de expertos, atención lineal, etc.): solo indica que se carga con un runtime llama.cpp compatible con Qwen4 y que el archivo GGUF es un merge. El nombre «Qwen4-35B-A3B» apunta a un diseño de mezcla de expertos con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos, pero la información disponible no lo confirma.
 
-Un detalle técnico importante es el orden de las operaciones: los pesos se cuantizaron a AD-IQ3_S antes del fine-tune, de modo que el ajuste se aplicó sobre pesos ya cuantizados. La plantilla de chat conserva las instrucciones específicas de TalkToAI y Agent Zero. No se documenta en la información disponible el volumen total de tokens de preentrenamiento del modelo base, la composición de su dataset ni si hubo fases de RLHF o DPO. El autor advierte que el currículo contiene material sintético que puede incluir errores y que la partición de evaluación congelada aún no se ha evaluado.
+El procedimiento de entrenamiento está descrito con detalle inusual para un fine-tune comunitario: se partió de AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, revisión 95e7771c7eddf10c46201b6f425bf03d353b175c, en cuantización AD-IQ3_S, es decir, pesos ya cuantizados antes del ajuste. Se entrenó un LoRA de rango 4 con alpha 8 y tasa de aprendizaje 0,0001 durante una época sobre 361 ejemplos del currículo OpenZero original (tras un piloto de dos pasos), con secuencia máxima de 512. Los cambios aprendidos se fusionaron en el GGUF. No se mencionan RLHF, DPO ni otra fase de alineamiento posterior, y la evaluación adicional se limita a una prueba de humo con el servidor local compatible con Qwen y 12 ejemplos de validación retenidos.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, con plantilla compatible con Qwen4 y con las convenciones de TalkToAI y Agent Zero.
-- Selección y uso de herramientas (tool calling) en el contexto de una aplicación anfitriona; el modelo no ejecuta herramientas por sí mismo.
-- Razonamiento multi-paso orientado a agentes, con énfasis en decidir cuándo dejar de invocar herramientas y responder de forma directa.
-- Uso de datos devueltos por herramientas dentro de la conversación, según la separación que hace el paper entre elección de herramienta, uso de datos devueltos y respuesta directa.
-- Generación de código, como parte del flujo TalkToAI Code; el autor recomienda revisar el código generado antes de usarlo.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documentan capacidades de visión, audio ni un modo de razonamiento extendido con etiquetas think.
+- Generación de texto conversacional en local mediante llama.cpp.
+- Conducción de flujos con herramientas: la plantilla de chat conserva las instrucciones de TalkToAI / Agent Zero, aunque las herramientas las debe proporcionar la aplicación anfitriona.
+- Decisión sobre asignación de llamadas a herramientas: el paper adjunto separa elección de herramienta, uso de los datos devueltos y respuesta directa, y evalúa cuándo conviene cerrar el bucle de invocaciones.
+- Respuestas directas sin pasar por el bucle de herramientas, según los resultados de la evaluación pareada de 36 casos.
+- Modo experimental con «guía de inspiración cuántica» declarado en la model card, sin ejecución en hardware cuántico ni ventaja cuántica verificada.
+- Capacidades de código, matemáticas, visión, audio y multilingüismo: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Agentes locales con control de invocación de herramientas: el ajuste está entrenado específicamente para decidir cuándo una llamada a herramienta aporta valor y cuándo conviene responder directamente, lo que encaja en bucles de agente donde las llamadas innecesarias degradan latencia y coste.
-- Integración en TalkToAI Code: el modelo conserva la plantilla de chat y las convenciones de esta integración, por lo que puede desplegarse como proveedor local de generación de código y asistencia en edición dentro de ese entorno.
-- Flujos Agent Zero: sirve como motor de decisión en pipelines de agente que necesitan interpretar resultados de herramientas y continuar la tarea con contexto conversacional.
-- Laboratorio de evaluación de agentes: su suite pública de 36 casos y el paper asociado permiten reproducir puntuaciones y comparar el comportamiento del modelo frente a su versión v2 y frente al base en tareas de elección de herramienta.
-- Prototipado de asistentes de investigación: el currículo OpenZero está orientado a tareas de investigación, de modo que el modelo puede usarse para generar borradores, resumir y estructurar información en entornos controlados donde se revisen las salidas.
-- Despliegue local con llama.cpp: al ser un GGUF único de aproximadamente 31,3 GB, puede cargarse en servidores locales compatibles con Qwen4 sin necesidad de gestionar adaptadores, lo que simplifica la puesta en marcha en máquinas con suficiente memoria.
-- Evaluación comparativa de fine-tunes ligeros: con solo 860.160 parámetros modificados, es un caso útil para estudiar cuánto puede cambiar el comportamiento de un MoE con un ajuste mínimo y datos sintéticos.
+- Agentes locales con Agent Zero: el modelo hereda las instrucciones de Agent Zero en su plantilla de chat y puede ejecutarse como cerebro de un agente en una máquina con 32 GB de memoria, decidiendo cuándo invocar herramientas y cuándo responder directamente.
+- Asistente de TalkToAI Code: la identidad de la model card apunta a este uso, con el GGUF cargado a través del código de proveedor de TalkToAI, que ya se validó en una prueba de humo de respuesta corta.
+- Investigación replicable sobre política de herramientas: el repositorio incluye el paper y los artefactos para reproducir las puntuaciones de la suite pareada de 36 casos, por lo que sirve como línea base en estudios sobre cuándo detener las llamadas a herramientas.
+- Experimentación con despliegue offline y redes limitadas: la distribución por BitTorrent, con semilla web fijada al release y ficha en Academic Torrents, facilita descargar 31,34 GB sin depender del ancho de banda de Hugging Face.
+- Evaluación comparativa de fine-tunes LoRA mínimos: con 860.160 parámetros entrenados y una métrica de log-verosimilitud negativa de 2,923 a 1,706, es un ejemplo de cómo cuantificar un ajuste minúsculo antes de fusionarlo.
+- Prototipado de servidores locales compatibles con OpenAI: la etiqueta endpoints_compatible indica que el modelo puede servirse en un runtime llama.cpp que exponga una API compatible.
+- Pruebas de control de alucinación en currículos sintéticos: el currículo contiene material sintético que puede incluir errores, lo que lo hace útil como caso de estudio de propagación de errores en datos de entrenamiento.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Este modelo (Research) | Research v2 | Contexto |
-|---|---|---|---|
-| Suite de 36 casos, Windows | 19 superados | 28 superados | Misma suite para ambos |
-| Suite de 36 casos, Kaggle | 18 superados | 27 superados | Misma suite para ambos |
-| NLL media en 12 ejemplos de validación (assistant tokens) | 1,706 | No disponible | Base: 2,923 en los mismos prompts |
+| Metrica | Valor |
+|---|---|
+| Log-verosimilitud negativa media (tokens de asistente, 12 ejemplos retenidos) | 2,923 base frente a 1,706 este modelo |
+| Suite pareada de 36 casos, Windows | 19 casos superados |
+| Suite pareada de 36 casos, Kaggle | 18 casos superados |
+| Suite pareada de 36 casos, v2 (referencia en el mismo paper) | 28 en Windows y 27 en Kaggle |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La NLL de validación es una medida sobre respuestas de referencia y, como advierte el propio autor, no demuestra mejoras generales de calidad, fiabilidad o velocidad.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo GGUF pesa aproximadamente 31,3 GB en cuantización AD-IQ3_S; se necesita al menos esa cantidad de memoria unificada o VRAM, más margen para el contexto y el runtime.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño de archivo, un despliegue cómodo requiere GPUs de 40-80 GB (A100 40/80 GB, H100) o configuraciones multi-GPU; en GPUs de consumo de 24 GB no cabe el archivo completo sin offloading.
-- Cabe en GPU de consumo: no de forma completa en tarjetas de 24 GB; requeriría offloading a RAM del sistema, con la penalización de latencia correspondiente.
-- Opciones de despliegue: llama.cpp con un runtime compatible con Qwen4, según indica el autor; el modelo se cargó correctamente en el servidor local compatible con Qwen y devolvió una respuesta corta a través del código de proveedor de TalkToAI. No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles. El autor señala que el rendimiento depende del hardware y del runtime.
+- Almacenamiento: 31,34 GB solo para el archivo GGUF.
+- VRAM y memoria estimadas: no disponibles en la información proporcionada; la model card solo indica que 31,3 GB exige almacenamiento y memoria considerables.
+- GPU recomendadas: no disponibles. Un único archivo GGUF cuantizado de ese tamaño requiere, por volumen de pesos, más memoria unificada o VRAM que la que ofrece una GPU de consumo de 24 GB estándar, salvo reparto entre memoria de sistema y VRAM.
+- Cabe en GPU de consumo: no disponible; no hay confirmación de ejecución en tarjetas concretas en la información proporcionada.
+- Despliegue: runtime llama.cpp compatible con Qwen4; la prueba de humo se hizo con un servidor local compatible con Qwen que devolvió una respuesta corta al código de proveedor de TalkToAI. No se documentan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales | Contexto | Resultado suite 36 casos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-TALKTOAICODE-Research (este) | 56.376.690.560 totales, ~3B activos | No disponible | Apache 2.0 | GGUF único (~31,3 GB) | Fine-tune LoRA rango 4 sobre 361 ejemplos; 19/36 y 18/36 en la suite propia |
-| Qwen4-35B-A3B-TALKTOAICODE-Research-v2 | No disponible | No disponible | Apache 2.0 | GGUF | Continuación del mismo linaje; 28/36 y 27/36 en la misma suite |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (base) | Misma base Qwen4-35B-A3B | No disponible | No disponible en la información proporcionada | GGUF (AD-IQ3_S) | Modelo de partida; NLL de validación 2,923 frente a 1,706 del fine-tune |
-
-No se dispone de datos de benchmarks estándar ni de especificaciones de contexto para establecer una comparación cuantitativa con alternativas de otros linajes; la comparación disponible se limita al linaje Qwen4 y a la suite propia del autor.
+| Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF (este) | 56.376.690.560 | no disponible | 19 (Windows) / 18 (Kaggle) | Apache 2.0 | GGUF en Hugging Face, 28.177 descargas |
+| Qwen4-35B-A3B-TALKTOAICODE-Research-v2-GGUF | no disponible | no disponible | 28 (Windows) / 27 (Kaggle) | no disponible | repositorio propio en Hugging Face |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (base) | no disponible | no disponible | no disponible como puntuación de la suite; NLL 2,923 | no disponible | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el autor recomienda verificar las salidas importantes y revisar tanto el código generado como las acciones de herramienta antes de usarlos.
-- Validación muy limitada: la mejora de NLL se midió sobre 12 ejemplos y la suite de evaluación tiene 36 casos; la partición de evaluación congelada aún no se ha evaluado.
-- Datos de entrenamiento sintéticos: el currículo OpenZero puede contener errores, lo que puede propagarse a las respuestas del modelo.
-- Entrenamiento con secuencias de 512 tokens: aunque el contexto efectivo del base no se documenta aquí, el ajuste se hizo con ventanas cortas, lo que puede limitar el comportamiento en conversaciones largas.
-- Cuantización previa al fine-tune: el ajuste se aplicó sobre pesos ya cuantizados a AD-IQ3_S, lo que puede introducir diferencias respecto a un fine-tune sobre pesos completos.
-- Riesgo de alucinación: no se documentan evaluaciones específicas de veracidad; al tratarse de un modelo descensurado en su base, la moderación incorporada puede ser menor.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no se garantiza un rendimiento multilingüe homogéneo.
-- Dependencia de la aplicación anfitriona: las herramientas requieren un host que las ejecute; el modelo solo genera la decisión y los argumentos.
-- La orientación "quantum-inspired" es experimental y no implica cómputo cuántico real, ventaja cuántica verificada ni ejecución de simulaciones cuánticas.
-- Licencia Apache 2.0: permite uso comercial, pero al derivar de un modelo descensurado conviene revisar las obligaciones de atribución y las políticas de uso aceptable del linaje Qwen4.
-- Proyecto independiente: no está respaldado oficialmente por la University of Nottingham pese a las discusiones académicas mencionadas.
+- Modelo experimental: el autor recomienda revisar las salidas, el código generado y las acciones de herramientas antes de usarlos.
+- El ajuste se entrenó con 361 ejemplos sintéticos sobre una ventana de 512 tokens, lo que limita el alcance real de lo aprendido a ese dominio y a esa longitud.
+- La validación declarada se basa en 12 ejemplos retenidos y una prueba de humo de una respuesta; no acredita mejoras generales de calidad, fiabilidad ni velocidad. La partición de evaluación congelada, separada, no se ha evaluado.
+- Riesgo de alucinación: el propio currículo puede contener errores procedentes de datos sintéticos, según la model card.
+- La base es un modelo cuantizado en AD-IQ3_S antes del ajuste, lo que introduce pérdida de precisión previa al entrenamiento y hace la cuantificación un factor adicional de variación.
+- El modelo base pertenece a la familia «Uncensored»; no hay análisis de sesgos ni de seguridad en la información proporcionada.
+- La guía de inspiración cuántica es experimental y no implica hardware cuántico ni ventaja cuántica verificada.
+- Las herramientas no están integradas en el modelo: requieren una aplicación anfitriona.
+- Proyecto independiente desarrollado con investigación de talktoai.org y conversaciones académicas con personal de la Universidad de Nottingham, sin respaldo oficial de esa institución.
+- Licencia Apache 2.0 declarada, pero los idiomas soportados y las condiciones heredadas del modelo base no están documentados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF
-- Versión v2: https://huggingface.co/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-v2-GGUF
+- Repositorio Hugging Face: https://huggingface.co/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF
+- Repositorio de la versión v2: https://huggingface.co/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-v2-GGUF
 - Modelo base: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Archivo GGUF: https://huggingface.co/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF/resolve/5af6b1f5f87171b8709eb0854c038deb17b251ba/Qwen4-TALKTOAICODE-Research-Merged.gguf
+- Torrent: https://huggingface.co/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF/resolve/main/Qwen4-TALKTOAICODE-Research-Merged.gguf.torrent?download=true
+- Magnet URI: https://huggingface.co/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF/raw/main/Qwen4-TALKTOAICODE-Research-Merged.magnet.txt
+- Academic Torrents: https://academictorrents.com/details/3ce22dd8667c7b33f1253709c55e9356f1a62012
 - Paper (PDF): https://huggingface.co/shafire/Qwen4-35B-A3B-TALKTOAICODE-Research-GGUF/resolve/main/talktoai-qwen4-paired-evaluation-1.0.pdf
 - Paper en GitHub: https://github.com/ResearchForumOnline/research/blob/main/papers/talktoai-qwen4-paired-evaluation-1.0.md
-- Artefactos para reproducir puntuaciones: https://github.com/ResearchForumOnline/research/tree/main/artifacts/talktoai-qwen4-paired-evaluation-1.0
-- Ficha del currículo OpenZero: https://github.com/ResearchForumOnline/research-datasets/blob/main/cards/openzero-original-research-v1.md
-- TalkToAI: https://talktoai.org
+- Artefactos de reproducción: https://github.com/ResearchForumOnline/research/tree/main/artifacts/talktoai-qwen4-paired-evaluation-1.0
+- Currículo OpenZero: https://github.com/ResearchForumOnline/research-datasets/blob/main/cards/openzero-original-research-v1.md

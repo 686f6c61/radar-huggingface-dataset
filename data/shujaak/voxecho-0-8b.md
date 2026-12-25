@@ -1,101 +1,105 @@
 # shujaAK/voxecho-0.8b
 
 ## Resumen
+VoxEcho-0.8B es un modelo de reconocimiento automático del habla (ASR) de unos 782 millones de parámetros, desarrollado por Suja Akhter (usuario `shujaAK`) y distribuido bajo licencia Apache 2.0. Está afinado a partir de `maya-research/maya-transcribe` (a su vez derivado de la familia Qwen3-ASR) y se orienta a un caso muy concreto y poco cubierto: telefonía real india, acentos regionales del hindi y habla combinada hindi-inglés (hinglish) con doble sistema de escritura, esto es, hindi en devanagari y palabras inglesas en alfabeto latino.
 
-VoxEcho-0.8B es un modelo de reconocimiento automático del habla (ASR) de aproximadamente 782 millones de parámetros, desarrollado por Suja Akhter (usuario shujaAK en Hugging Face) y publicado bajo licencia Apache 2.0. Está especializado en hindi conversacional con acentos regionales de la India y en hinglish de doble escritura, es decir, hindi en escritura devanagari combinado con palabras en inglés en alfabeto latino. Se obtiene mediante ajuste fino (LoRA) del modelo base maya-research/maya-transcribe, que a su vez deriva de la familia Qwen3-ASR.
+Su relevancia radica en el tratamiento explícito del problema de la escritura mixta. El autor introduce un condicionamiento por idioma (`language Hindi` para salida en devanagari y `language None` para hinglish de doble escritura) que reduce drásticamente los errores a nivel de carácter provocados por grafías híbridas, además de una receta de «rescate» de datos sintéticos y aumentación telefónica a 8 kHz. El modelo se entrenó con LoRA sobre GPU gratuitas de Kaggle (2xT4) y se evaluó sobre 12.435 enunciados completos de test, sin muestreo.
 
-Su relevancia radica en que aborda un problema poco cubierto por los modelos ASR multilingües genéricos: la transcripción de audio telefónico real de 8 kHz con cambio de código (code-switching) hindi-inglés, donde los modelos base tienden a degradar la retención del inglés en escritura latina. El autor reporta mejoras consistentes frente al modelo base en cinco conjuntos de evaluación, incluidos datos reales de telefonía (Gram Vaani) y benchmarks fuera de dominio (Lahaja, FLEURS-hi).
-
-El modelo se distribuye en formato safetensors con un tamaño de repositorio de 1,6 GB y está pensado para despliegue en GPUs de consumo mediante el paquete qwen-asr o vLLM.
+Según la model card, mejora a su modelo base en los cinco conjuntos de evaluación considerados, con especial énfasis en Lahaja (hindi multiacento fuera de dominio), FLEURS-hi y Gram Vaani (telefonía real a 8 kHz).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-ASR (transformer encoder-decoder para reconocimiento de voz, según el pipeline `qwen3_asr`; detalles internos no disponibles) |
+| Arquitectura | Transformer de reconocimiento automático del habla (familia Qwen3-ASR, base `maya-research/maya-transcribe`) |
 | Parametros totales | 782.426.112 (~782 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de vLLM usa `--max-model-len 2048`) |
-| Tipos de cuantizacion | No disponible (el autor muestra fp16 en los ejemplos; no se documentan GGUF ni cuantizaciones de 4/8 bits) |
-| Idiomas soportados | Hindi (hi) e inglés (en); hinglish de doble escritura |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (la receta de servicio en vLLM usa `--max-model-len 2048`) |
+| Tipos de cuantizacion | No disponible (la model card solo documenta servicio en float16) |
+| Idiomas soportados | Hindi (hi) e inglés (en), con modo específico de hinglish de doble escritura |
+| Licencia | Apache 2.0 (con reservas documentadas sobre la licencia de tres corpus de entrenamiento) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `maya-research/maya-transcribe`, un backbone de la familia Qwen3-ASR, y se ajusta mediante LoRA en precisión fp32 con rango 64, alpha 128 y dropout 0,05, lo que supone 40,37 millones de parámetros entrenables (6,34 % del total). El ajuste usa `GradScaler`, tasa de aprendizaje 6e-5 con decaimiento coseno, tamaño de lote efectivo de 32 (2x16) y 687 pasos, completados en 64,8 minutos sobre dos T4 de Kaggle. La pérdida de validación pasa de 3,6535 a 1,0854 (−70,3 %).
 
-VoxEcho-0.8B se construye sobre maya-research/maya-transcribe, un modelo de la familia Qwen3-ASR con etiqueta de pipeline `qwen3_asr`. El autor remapea 611 de 612 tensores y mantiene el `lm_head` atado (tied). El ajuste se realiza con LoRA en precisión fp32 con rango r=64, alpha=128, dropout de 0,05, lo que supone 40,37 millones de parámetros entrenables (6,34 % del total), usando GradScaler, tasa de aprendizaje 6e-5 con decaimiento coseno y tamaño de lote efectivo 32 (2x16) durante 687 pasos, en aproximadamente 64,8 minutos sobre GPUs Kaggle T4.
-
-El conjunto de entrenamiento combina 22.000 filas a 16 kHz: 10.000 de Gram Vaani (telefonía real), 6.500 de OpenSLR-104 (CC BY 4.0), 3.500 de IndicVoices y 2.000 de un dominio sintético "v3_rescued". La innovación técnica principal es el condicionamiento explícito de doble escritura: con `language="Hindi"` el modelo produce devanagari puro, mientras que con `language=None` produce hinglish con palabras inglesas en alfabeto latino. Además, el autor aplica una "rescate forense" de datos sintéticos (deduplicación de repeticiones 1,88x, recuperación de etiquetas con caracteres latinos) y aumentación agresiva con ruido y remuestreo a 8 kHz para simular telefonía. La pérdida de validación baja de 3,6535 a 1,0854 (-70,3 %).
+El conjunto de entrenamiento tiene 22.000 filas a 16 kHz: 10.000 de Gram Vaani (telefonía real), 6.500 de OpenSLR-104 (hinglish, CC BY 4.0), 3.500 de IndicVoices (CC BY 4.0) y 2.000 de `v3_rescued`, un conjunto sintético depurado que incluye 511 ejemplos de escritura mixta y 1.489 en devanagari. La innovación principal es doble: por un lado, el condicionamiento explícito de doble escritura para separar la salida devanagari de la hinglish; por otro, el «rescate forense» de datos sintéticos, que elimina repeticiones (factor 1,88x), recupera etiquetas con texto latino y aplica aumentación agresiva con remuestreo a 8 kHz y ruido. El autor documenta que entrenar solo con datos sintéticos sin depurar produce una ilusión in-domain (5,11 % WER) pero degrada la telefonía real en 12,37 puntos y reduce la retención de inglés latino al 1,7 %.
 
 ## Capacidades
-
-- Transcripción de voz a texto en hindi con acentos regionales diversos y en condiciones de telefonía real de 8 kHz.
-- Transcripción de hinglish de doble escritura: hindi en devanagari y palabras inglesas en alfabeto latino, controlable mediante el parámetro `language` (`"Hindi"` frente a `None`).
-- Reconocimiento robusto ante ruido y degradación telefónica gracias a la aumentación con remuestreo a 8 kHz.
-- Evaluación con métricas WER (word error rate) y CER (character error rate), con seguimiento específico de la retención de caracteres latinos (LatinRet).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio generativo; es un modelo exclusivamente ASR.
+- Transcripción de voz a texto en hindi y en inglés, con salida en devanagari para hindi puro.
+- Modo de doble escritura para hinglish: palabras hindi en devanagari y palabras inglesas en alfabeto latino en la misma transcripción.
+- Robustez ante telefonía real de banda estrecha (8 kHz) y ruido de canal telefónico.
+- Cobertura de acentos regionales del hindi (evaluado en Lahaja, fuera de dominio).
+- Reconocimiento de habla espontánea y conversacional, no solo lectura limpia (evaluado en Gram Vaani y FLEURS-hi).
+- API de inferencia mediante la librería `qwen_asr` (`Qwen3ASRModel.transcribe`) con parámetro `language` para seleccionar el modo de escritura.
+- Servicio compatible con vLLM en float16.
+- No se documentan capacidades de traducción, diarización, marcas de tiempo, tool calling ni razonamiento multimodal.
 
 ## Casos de uso
-
-- Transcripción de llamadas de atención al cliente en la India: el modelo está ajustado sobre Gram Vaani, un corpus de telefonía real de 8 kHz, por lo que puede transcribir conversaciones grabadas en centros de llamadas con acentos regionales y mezcla hindi-inglés.
-- Subtitulado y actas de reuniones bilingües hindi-inglés: con `language=None` conserva las palabras inglesas en alfabeto latino, lo que facilita la lectura de transcripciones de hablantes que alternan idiomas.
-- Sistemas de voz a texto para aplicaciones móviles en zonas con conectividad limitada: el tamaño de 782 M parámetros y el formato safetensors de 1,6 GB permiten desplegarlo en una sola GPU de consumo o en servidores modestos con vLLM.
-- Análisis de encuestas de campo y entrevistas en hindi: los benchmarks fuera de dominio (Lahaja, FLEURS-hi) muestran un WER de 13,04 % y 11,73 % respectivamente, adecuado para transcripción de audio limpio con acentos variados.
-- Generación de datos de entrenamiento para otros modelos ASR: las transcripciones de doble escritura pueden servir como etiquetas para ajustar modelos más grandes o para construir corpus de hinglish.
-- Pipelines de análisis de calidad de llamadas: integrado con vLLM (`vllm serve shujaAK/voxecho-0.8b --dtype float16 --max-model-len 2048`), permite procesar lotes de grabaciones y calcular métricas de WER/CER frente a transcripciones de referencia.
-- Investigación sobre code-switching: el modelo documenta el "Script-CER Paradox" y el colapso sintético ingenuo, por lo que es útil como línea base reproducible en estudios de ASR bilingüe.
+- Transcripción de centros de atención telefónica en la India: el modelo está entrenado con 10.000 filas de telefonía real a 8 kHz (Gram Vaani) y obtiene 34,40 % WER / 19,86 % CER en ese dominio, por lo que es adecuado para volcar llamadas de soporte a texto sin remuestreo previo.
+- Generación de subtítulos para contenido mixto hindi-inglés: el modo `language=None` mantiene las palabras inglesas en alfabeto latino, algo útil para vídeos, podcasts y cursos donde el hablante alterna idiomas.
+- Sistemas de atención al cliente con reconocimiento de nombres propios y términos técnicos en inglés: la retención de texto latino (65,07 % en OpenSLR-104) permite conservar marcas, productos y siglas en su grafía original.
+- Procesamiento de encuestas de voz y audios de campo en hindi regional: el rendimiento en Lahaja (13,04 % WER / 4,35 % CER) lo hace apto para grabaciones con acentos diversos y fuera del dominio de entrenamiento.
+- Pipelines de transcripción masiva en infraestructura modesta: con 782 M de parámetros y servicio en float16, puede desplegarse en una única GPU de consumo o en instancias T4, lo que abarata el procesado por lotes de horas de audio.
+- Normalización de audio para búsqueda y análisis de llamadas: la salida en devanagari limpio (CER del 4,35 % en Lahaja) reduce las grafías híbridas que rompen la indexación y el emparejamiento por texto.
+- Evaluación comparativa de ASR para hindi: el modelo incluye métricas completas sobre cinco conjuntos con tamaños de muestra explícitos, lo que facilita usarlo como referencia en estudios de reconocimiento de habla india.
 
 ## Benchmarks y rendimiento
-
-El autor publica resultados sobre conjuntos completos de test (sin muestreo) y una ablación controlada con n=400 y semilla 42.
+Evaluación completa sobre conjuntos de test sin límite de muestreo (12.435 enunciados en total):
 
 | Benchmark | Dominio | n | WER | CER | Extra |
-|---|---|---|---|---|---|
-| Lahaja (OOD) | Hindi indio multi-acento | 6.152 | 13,04 % | 4,35 % | - |
-| FLEURS-hi (OOD) | Hindi leído limpio | 418 | 11,73 % | 4,89 % | - |
-| Gram Vaani | Telefonía real 8 kHz | 2.230 | 34,40 % | 19,86 % | - |
-| OpenSLR-104 | Hinglish doble escritura | 3.099 | 36,30 % | 30,73 % | LatinRet: 65,07 % |
-| v3_rescued | Dominio sintético aumentado | 536 | 5,15 % | 2,43 % | - |
+|---|---|---:|---:|---:|---|
+| Lahaja (OOD) | Hindi multiacento indio | 6.152 | 13,04 % | 4,35 % | Mejora de −7,33 pp WER y −12,75 pp CER frente a Maya Base |
+| FLEURS-hi (OOD) | Hindi leído limpio | 418 | 11,73 % | 4,89 % | Mejora de −3,13 pp WER y −5,94 pp CER frente a Maya Base |
+| Gram Vaani | Telefonía real a 8 kHz | 2.230 | 34,40 % | 19,86 % | Mejora de −7,03 pp WER frente a Maya Base |
+| OpenSLR-104 | Hinglish de doble escritura | 3.099 | 36,30 % | 30,73 % | LatinRet: 65,07 %; −8,92 pp WER frente a Maya Base |
+| v3_rescued | Dominio sintético aumentado | 536 | 5,15 % | 2,43 % | — |
 
-Ablación controlada (n=400, seed=42), formato WER (CER entre paréntesis):
+Ablación controlada con n=400 y semilla 42 (WER y, entre paréntesis, CER):
 
 | Modelo | Lahaja | FLEURS-hi | Gram Vaani | OpenSLR-104 (Ret) | v3_rescued |
 |---|---|---|---|---|---|
 | Qwen3-ASR-0.6B (Base) | 24,11 % (12,30 %) | 19,29 % (8,72 %) | 50,70 % (29,31 %) | 48,26 % (48,67 %) | 14,03 % (7,99 %) |
 | maya-transcribe (Base) | 20,37 % (17,10 %) | 14,86 % (10,83 %) | 41,43 % (25,93 %) | 45,22 % (71,59 %) | 15,49 % (16,87 %) |
-| Exp B (v3 only) | 25,03 % (11,19 %) | 19,92 % (9,07 %) | 63,07 % (40,55 %) | 75,46 % (1,7 %) | 5,11 % (2,32 %) |
-| Exp C (Qwen3, Real-Only) | 18,99 % (7,78 %) | 21,28 % (9,25 %) | 44,79 % (27,05 %) | 43,88 % (71,88 %) | 12,25 % (5,14 %) |
-| Exp D (Qwen3, Real+v3) | 19,68 % (7,90 %) | 21,76 % (9,33 %) | 42,73 % (25,49 %) | 42,32 % (73,2 %) | 8,81 % (3,76 %) |
-| Exp E (Qwen3, Soup) | 19,36 % (7,76 %) | 21,55 % (9,19 %) | 42,79 % (25,55 %) | 37,17 % (72,2 %) | 9,39 % (3,95 %) |
+| Exp B (solo v3) | 25,03 % (11,19 %) | 19,92 % (9,07 %) | 63,07 % (40,55 %) | 75,46 % (1,7 %) | 5,11 % (2,32 %) |
+| Exp C (Qwen3, solo real) | 18,99 % (7,78 %) | 21,28 % (9,25 %) | 44,79 % (27,05 %) | 43,88 % (71,88 %) | 12,25 % (5,14 %) |
+| Exp D (Qwen3, real+v3) | 19,68 % (7,90 %) | 21,76 % (9,33 %) | 42,73 % (25,49 %) | 42,32 % (73,2 %) | 8,81 % (3,76 %) |
+| Exp E (Qwen3, soup) | 19,36 % (7,76 %) | 21,55 % (9,19 %) | 42,79 % (25,55 %) | 37,17 % (72,2 %) | 9,39 % (3,95 %) |
 | VoxEcho-0.8B (Maya Hero) | 12,41 % (4,17 %) | 11,86 % (4,96 %) | 34,81 % (20,19 %) | 36,21 % (68,1 %) | 5,30 % (2,46 %) |
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; con 782 M parámetros en fp16 los pesos ocupan aproximadamente 1,6 GB, por lo que la inferencia cabe holgadamente en GPUs de 4-8 GB.
-- GPU recomendadas: el autor entrenó y validó en Kaggle T4 (16 GB); para producción se puede usar cualquier GPU con al menos 4 GB de VRAM en fp16.
-- GPU de consumo: sí, cabe en RTX 3060, RTX 4060, RTX 4090 y similares; el cuello de botella será el audio de entrada y el tamaño de lote, no los pesos.
-- Opciones de despliegue: paquete `qwen-asr` (`Qwen3ASRModel.from_pretrained`) y vLLM (`vllm serve shujaAK/voxecho-0.8b --dtype float16 --max-model-len 2048 --port 8000`). No se documentan soporte de llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explícita; el servicio documentado es en float16, lo que para 782 M de parámetros supone aproximadamente 1,6 GB solo en pesos, además del estado del decodificador y los buffers de audio.
+- GPU recomendadas: el autor entrenó y validó sobre 2xT4 de Kaggle; el despliegue en vLLM se documenta con `--dtype float16`.
+- GPU de consumo: no confirmado en la información disponible; por tamaño de pesos, el modelo es compatible con tarjetas de consumo de gama media en float16, aunque la model card no aporta pruebas al respecto.
+- Opciones de despliegue: librería `qwen_asr` (`Qwen3ASRModel.from_pretrained` con `dtype=torch.float16` y `device_map="auto"`) y servidor vLLM (`vllm serve shujaAK/voxecho-0.8b --dtype float16 --max-model-len 2048 --port 8000`). No se documentan GGUF, Ollama, llama.cpp ni TGI.
 - Latencia y throughput: no disponibles.
+- Tamaño del repositorio en el Hub: 1,6 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER Lahaja (CER) | WER Gram Vaani (CER) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| VoxEcho-0.8B | ~782 M | No disponible | 12,41 % (4,17 %) | 34,81 % (20,19 %) | Apache 2.0 | Hugging Face (shujaAK/voxecho-0.8b) |
-| maya-transcribe (base) | No disponible | No disponible | 20,37 % (17,10 %) | 41,43 % (25,93 %) | No disponible en la informacion | Hugging Face (maya-research/maya-transcribe) |
-| Qwen3-ASR-0.6B | ~600 M | No disponible | 24,11 % (12,30 %) | 50,70 % (29,31 %) | No disponible en la informacion | Familia Qwen3-ASR |
+| Modelo | Parámetros | Contexto | Rendimiento (Lahaja WER / CER) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VoxEcho-0.8B | 782 M | No disponible | 12,41 % / 4,17 % (n=400); 13,04 % / 4,35 % (n=6.152) | Apache 2.0 | Hugging Face |
+| maya-transcribe (Base) | No disponible | No disponible | 20,37 % / 17,10 % (n=400) | Apache 2.0 (según la model card de VoxEcho) | Hugging Face |
+| Qwen3-ASR-0.6B (Base) | 0,6 B (aprox., por nombre) | No disponible | 24,11 % / 12,30 % (n=400) | Apache 2.0 (según la model card de VoxEcho) | Hugging Face |
+
+En el resto de conjuntos la ventaja es igualmente consistente: FLEURS-hi (11,86 % frente a 14,86 % de Maya Base), Gram Vaani (34,81 % frente a 41,43 %) y retención de texto latino en OpenSLR-104 (68,1 % frente a 71,59 % de Maya Base y 48,67 % de Qwen3 Base). Nótese que en la retención latina medida sobre el subconjunto de 400 ejemplos, Maya Base supera ligeramente a VoxEcho-0.8B, mientras que en el test completo OpenSLR-104 la retención reportada es del 65,07 %.
 
 ## Limitaciones y advertencias
-
-- La retención de caracteres latinos en OpenSLR-104 es del 65,07 %, por debajo del 73 %+ que el autor menciona como objetivo para una versión v2; las palabras inglesas pueden perderse o transcribirse en devanagari en algunos casos.
-- Las referencias de Gram Vaani contienen erratas y repeticiones humanas ocasionales, lo que puede inflar el WER reportado en telefonía real.
-- El modelo está especializado en hindi e inglés; no se documenta soporte para otras lenguas indias ni para inglés puro fuera del contexto hinglish.
-- Riesgo de alucinación en audio ruidoso o con acentos no representados en el conjunto de entrenamiento; no se han publicado análisis de sesgos.
-- Aunque la licencia es Apache 2.0, el autor indica que se excluyeron estrictamente corpus no comerciales; conviene verificar la procedencia de los datos de entrenamiento antes de usos comerciales regulados.
-- No se documentan cuantizaciones GGUF ni soporte en llama.cpp/Ollama, lo que limita el despliegue en entornos sin GPU compatible con PyTorch o vLLM.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 22 de diciembre de 2026, por lo que su validación por la comunidad es todavía incipiente.
+- La retención de texto latino en OpenSLR-104 (65,07 %) deja margen de mejora; el autor apunta a un objetivo superior al 73 % en una futura versión v2.
+- Las referencias de Gram Vaani contienen erratas y repeticiones humanas, por lo que parte del error medido en telefonía real puede no ser imputable al modelo.
+- La evaluación se circunscribe a hindi e inglés/hinglish; no hay datos para otros idiomas.
+- Riesgo de alucinación y de transcripciones incorrectas especialmente en audio telefónico ruidoso: el WER en Gram Vaani es del 34,40 %, insuficiente para usos que exijan transcripción literal exacta sin revisión humana.
+- Advertencia de licencia relevante: aunque los pesos están etiquetados como Apache 2.0 y los backbones Qwen3-ASR-0.6B y maya-transcribe también lo son, el autor señala que la licencia de tres corpus de entrenamiento sigue en revisión: `hindi-asr-all-augmented-v3` (2.000 filas, sin licencia declarada), OpenSLR-104 (6.500 filas, CC BY-SA 4.0 con implicaciones de share-alike sobre pesos entrenados) y `dianavdavidson/gram-vaani-preprocessed` (10.000 filas, licencia del espejo sin confirmar). Solo `ai4bharat/IndicVoices` (3.500 filas) está confirmado como CC BY 4.0. Cualquier uso comercial en producción debería revisarse con criterio legal.
+- La receta de entrenamiento se ejecutó sobre GPU gratuitas de Kaggle, sin datos publicados sobre estabilidad numérica en otros entornos.
+- No se documentan cuantizaciones ni versiones GGUF, lo que limita el despliegue en CPU o en hardware muy restringido.
+- El modelo cuenta con 61 descargas y 0 «likes» en el momento de la consulta, por lo que la validación independiente por la comunidad es todavía escasa.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/shujaAK/voxecho-0.8b
+- Modelo en Hugging Face: https://huggingface.co/shujaAK/voxecho-0.8b
 - Modelo base: https://huggingface.co/maya-research/maya-transcribe
+- Backbone Qwen3-ASR-0.6B (citado en la nota de licencia): https://huggingface.co/Qwen/Qwen3-ASR-0.6B-hf
+- OpenSLR-104: https://openslr.org/104/
+- IndicVoices (AI4Bharat): https://huggingface.co/datasets/ai4bharat/IndicVoices
+- Gram Vaani preprocesado: https://huggingface.co/datasets/dianavdavidson/gram-vaani-preprocessed
+- Cita sugerida por el autor: Akhter, S. (2026). «VoxEcho-0.8B: Dual-Script Hindi and Hinglish Conversational ASR via Forensic Synthetic Rescue and Script Conditioning».

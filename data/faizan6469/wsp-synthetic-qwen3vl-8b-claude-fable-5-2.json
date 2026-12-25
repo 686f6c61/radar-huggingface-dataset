@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "Faizan6469/wsp-synthetic-qwen3vl-8b-claude-fable-5.2",
+  "slug": "faizan6469-wsp-synthetic-qwen3vl-8b-claude-fable-5-2",
+  "author": "Faizan6469",
+  "url": "https://huggingface.co/Faizan6469/wsp-synthetic-qwen3vl-8b-claude-fable-5.2",
+  "created_at": "2026-12-25T16:28:10.000Z",
+  "updated_at": "2026-12-25T16:28:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_vl",
+    "image-text-to-text",
+    "safety",
+    "model-editing",
+    "weight-editing",
+    "gradient-free",
+    "multimodal",
+    "research",
+    "conversational",
+    "base_model:Qwen/Qwen3-VL-8B-Instruct",
+    "base_model:finetune:Qwen/Qwen3-VL-8B-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8767123696,
+  "parameters_human": "8.77B",
+  "storage_bytes": 17534339512,
+  "storage_human": "17.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-8B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ChatGPT、Claude、Gemini 分别擅长什么？ - 知乎",
+      "url": "https://www.zhihu.com/question/1944181477161042431/answers/updated",
+      "snippet": "Gemini是谷歌推出的多模态AI基座模型，深度整合谷歌生态，具备领先的多模态处理能力，支持百万级token长文本和Canvas模式， …Read more"
+    }
+  ]
+}

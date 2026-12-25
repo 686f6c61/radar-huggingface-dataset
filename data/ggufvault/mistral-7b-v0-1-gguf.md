@@ -2,103 +2,90 @@
 
 ## Resumen
 
-`ggufvault/Mistral-7B-v0.1-GGUF` es una reedición cuantizada en formato GGUF del modelo base `mistralai/Mistral-7B-v0.1`, publicada por el usuario ggufvault. No es un modelo nuevo: es una conversión estática mediante K-Quants de llama.cpp (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) pensada para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI. El modelo original es un transformer causal denso de 7,24 mil millones de parámetros con 32.768 tokens de contexto y licencia Apache 2.0.
+Repositorio de cuantizaciones GGUF estáticas (K-Quants) del modelo base Mistral-7B-v0.1, publicado por el usuario ggufvault. Mistral-7B-v0.1 es un modelo de lenguaje de tipo transformer decoder-only con 7.241.732.096 parámetros, desarrollado originalmente por Mistral AI, y este repositorio ofrece versiones comprimidas listas para su ejecución local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-Su relevancia práctica reside en que permite ejecutar un modelo de 7B con contexto de 32K en hardware de consumo, algo que las versiones en BF16 (unos 14,5 GB) no permiten en GPUs de 8-12 GB. El repositorio incluye además una calibración declarada (`bartowski_v6`, mezcla de chat, tool calling, código y razonamiento matemático) para las cuantizaciones K-Quant.
+El modelo base emplea la arquitectura MistralForCausalLM con una ventana de contexto de 32.768 tokens, y esta edición proporciona cuatro niveles de cuantización: Q8_0, Q6_K, Q5_K_M y Q4_K_M, lo que permite desplegarlo en GPUs de consumo con requisitos de VRAM que van desde aproximadamente 5,5 GB hasta 9,4 GB. La licencia Apache 2.0 del modelo original se mantiene.
 
-Conviene señalar que el modelo base `Mistral-7B-v0.1` es un modelo *pretrained* sin ajuste por instrucciones: no está alineado con RLHF ni DPO, por lo que su uso directo como asistente conversacional requiere few-shot prompting o un ajuste posterior.
+Estas cuantizaciones resultan relevantes porque reducen el peso en disco de unos 14 GB en precisión completa a 4,47 GB (Q4_K_M), manteniendo una calidad de inferencia muy cercana al modelo original y facilitando su uso en entornos sin acceso a GPUs de datacenter. El repositorio se actualizó por última vez el 24 de diciembre de 2026 y acumula 929 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso (`MistralForCausalLM`) |
-| Parametros totales | 7.241.732.096 (7,24B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (MistralForCausalLM) |
+| Parametros totales | 7.241.732.096 (7,24 B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estáticas, K-Quants); variantes iMatrix en repositorio separado |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estáticas); iQuants solo en repositorio separado |
+| Idiomas soportados | Ingles (segun metadatos; el modelo base de Mistral tiene capacidad multilingue no verificada) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 23,4 GB con los cuatro ficheros); el modelo base en safetensors/PyTorch |
-
-Tamaños y requisitos declarados por el autor:
-
-| Cuantizacion | Tamano de fichero | RAM/VRAM minima | Notas del autor |
-|---|---:|---:|---|
-| Q8_0 | 7,70 GB | ~9,4 GB | Calidad casi indistinguible de BF16 |
-| Q6_K | 6,01 GB | ~7,3 GB | Retencion alta en razonamiento y codigo |
-| Q5_K_M | 5,21 GB | ~6,3 GB | Equilibrio calidad/memoria |
-| Q4_K_M | 4,47 GB | ~5,5 GB | ~4,85 bpw; opcion recomendada por el autor |
+| Formato de pesos | GGUF (conversion desde safetensors/pytorch mediante llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Mistral-7B-v0.1: un transformer decoder-only denso con atención de ventana deslizante (sliding window attention) y atención agrupada por consultas (GQA), que es lo que permite sostener una ventana efectiva de 32.768 tokens con un coste de memoria menor que la atención completa. No emplea mezcla de expertos ni capas recurrentes.
+Mistral-7B-v0.1 es un transformer decoder-only denso de 7,24 B de parámetros, correspondiente a la arquitectura MistralForCausalLM implementada en la librería transformers. Soporta hasta 32.768 tokens de contexto. Esta edición no entrena el modelo: realiza una conversión de K-Quants estática con llama.cpp a partir de los pesos publicados por Mistral AI en la versión base.
 
-Los detalles de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. Lo que sí documenta esta ficha es el proceso de cuantización: conversión estática con llama.cpp usando el corpus de calibración `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (unos 20.480 tokens de calibración). El objetivo declarado es una mezcla estratificada de chat multi-turno, function/tool calling, razonamiento matemático y fragmentos de código.
+La calibración para las cuantizaciones emplea el corpus `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El proceso usa `--chunks 40` y `--chunk 512`, lo que supone aproximadamente 20.480 tokens de calibración. Se busca cubrir con esta mezcla chat multi-turno, tool calling, razonamiento matemático y código. El prompt recomendado tiene el formato de Mistral con los tokens de parada `[/INST]` y `</s>`. No se documenta en la información disponible si el modelo base empleó RLHF, DPO o decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés; el modelo base es *pretrained*, no instruct, por lo que responde mejor a continuación de texto y few-shot que a instrucciones directas.
-- Razonamiento y matemáticas básicas, con calidad degradada en contextos largos si la cuantización es agresiva.
-- Generación de código, favorecida por la inclusión de `python_code_instructions_18k_alpaca` en la calibración.
-- Ventana de contexto de 32.768 tokens, útil para documentos largos y conversaciones multi-turno extensas.
-- No dispone de tool calling nativo ni de modo de razonamiento explícito (etiquetas think): cualquier comportamiento de agente debe construirse mediante prompting o ajuste posterior.
-- Sin capacidades multimodales (ni visión ni audio).
-- Multilingüe limitado: la model card declara únicamente inglés.
+- Generación de texto autoregresiva en inglés como idioma principal declarado.
+- Razonamiento y matemáticas, con calibración específica sobre GSM8K.
+- Generación de código, con calibración sobre python_code_instructions_18k_alpaca.
+- Conversaciones multi-turno y soporte de tool calling en fase de calibración, aunque el modelo base v0.1 no está ajustado para chat.
+- Capacidad de seguir instrucciones mediante prompts con formato `[SYSTEM_PROMPT]` y `[INST]`.
+- No se declaran capacidades de visión, audio, ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en portátil o estación de trabajo: con Q4_K_M (4,47 GB) cabe en GPUs de 8 GB y en CPU con 8-16 GB de RAM, lo que permite prototipar sin coste de API.
-- Generación de texto y autocompletado en aplicaciones de escritorio: integrado en LM Studio, Jan o KoboldCpp como motor local para asistentes de escritura.
-- Procesamiento de documentos largos: la ventana de 32K permite resumir o extraer información de contratos, informes o artículos que no caben en modelos de 4K.
-- Base para fine-tuning: al ser Apache 2.0 y estar disponible en formato GGUF y safetensors, sirve como punto de partida para LoRA/QLoRA sobre dominios específicos antes de cuantizar.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece cuatro niveles K-Quant del mismo modelo, útil para medir la pérdida de calidad frente a tamaño en pipelines de benchmarking propios.
-- Servidor OpenAI-compatible: `llama-server` expone una API compatible con OpenAI en el puerto 8080, lo que permite sustituir llamadas a la nube en entornos con requisitos de privacidad.
-- Educación e investigación reproducible: al ser un 7B denso con licencia permisiva, es adecuado para estudiar efectos de la cuantización y de la calibración en tareas de código y matemáticas.
+- Prototipado local de asistentes conversacionales en inglés: el modelo admite hasta 32.768 tokens de contexto, lo que permite mantener historiales largos sin truncar con demasiada frecuencia, y el formato Q4_K_M reduce el requisito de memoria a unos 5,5 GB.
+- Generación de código en herramientas de escritorio: integración en plugins de editores o asistentes locales a través de la CUDA/CPU offload de llama.cpp y la API OpenAI de `llama-server`, con cuantización Q6_K o Q8_0 para mayor fidelidad.
+- Análisis de documentos técnicos extensos en inglés: el contexto de 32K permite resumir informes, artículos o fragmentos de código de forma local sin enviar datos a la nube.
+- Educación y experimentación con cuantización GGUF: el repositorio incluye cuatro niveles de compresión y la receta de calibración completa, lo que lo hace adecuado para estudiar el impacto de Q4_K_M frente a Q8_0 en tareas de código y matemáticas.
+- Razonamiento matemático asistido sobre conjuntos de problemas tipo GSM8K en entornos con presupuesto reducido de GPU.
+- Base para fine-tuning posterior en el ecosistema local: al ser un modelo pretrained con licencia Apache 2.0, puede servir como punto de partida para ajustes paramétricos o LoRA antes de re-cuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card etiqueta el repositorio con `eval-results`, pero no incluye tablas ni cifras de MMLU, HumanEval, GSM8K u otras evaluaciones. Tampoco se proporcionan mediciones de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. El tag `eval-results` aparece en los metadatos del repositorio, pero los valores numéricos no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, según el autor: ~5,5 GB (Q4_K_M), ~6,3 GB (Q5_K_M), ~7,3 GB (Q6_K) y ~9,4 GB (Q8_0), incluyendo overhead de contexto.
-- GPUs recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para offload completo; A100/H100 solo si se busca alto throughput concurrente, no por necesidad de memoria.
-- Cabe en GPU de consumo: sí, desde 8 GB de VRAM con Q4_K_M; con Q8_0 conviene 12 GB o más.
-- Opciones de despliegue documentadas: llama.cpp (`llama-cli`, `llama-server`, `llama serve`), Ollama (`ollama run hf.co/ggufvault/Mistral-7B-v0.1-GGUF:Q4_K_M`), LM Studio, Jan, KoboldCpp y Open WebUI. No se menciona vLLM ni TGI para estos ficheros GGUF.
-- Flags sugeridos por el autor: `-ngl 99` para offload completo a GPU y `-fa auto` para Flash Attention; `-c 32768` para aprovechar la ventana completa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada según cuantización y memoria mínima indicada por el autor:
+  - Q8_0 (7,70 GB en disco): ~9,4 GB de RAM/VRAM.
+  - Q6_K (6,01 GB): ~7,3 GB.
+  - Q5_K_M (5,21 GB): ~6,3 GB.
+  - Q4_K_M (4,47 GB): ~5,5 GB.
+- GPU recomendadas: A100 o H100 para despliegues de producción con alto throughput; RTX 4090, RTX 3090 y GPUs con 8-12 GB o más para uso individual. Para 32K de contexto completo se recomienda añadir margen de VRAM para la caché KV.
+- Caben en GPU de consumo: RTX 3060/3070/4060 con 8-12 GB para Q4_K_M y Q5_K_M; RTX 4090 o RTX 3090 para Q6_K y Q8_0 con contexto extendido.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama serve`, `llama-server` con servidor compatible con OpenAI), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI.
+- El autor sugiere `-ngl 99 -fa auto` para descarga completa en GPU y Flash Attention. No se proporcionan cifras medidas de latencia ni throughput en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---:|---|---|---|
-| Mistral-7B-v0.1 (este GGUF) | 7,24B | 32.768 | Apache 2.0 | GGUF (Q4-Q8) | Base pretrained, solo inglés |
-| mistralai/Mistral-7B-v0.1 (original) | 7,24B | 32.768 | Apache 2.0 | safetensors | Pesos de referencia en BF16, ~14,5 GB |
-| mistralai/Mistral-7B-Instruct-v0.2 | 7,24B | 32.768 | Apache 2.0 | safetensors / GGUF de terceros | Ajustado por instrucciones, mejor para chat directo |
-| Llama 2 7B | 6,74B | 4.096 | Llama 2 Community | safetensors / GGUF | Contexto mucho menor y licencia con restricciones |
+No se dispone de datos de benchmarks ni de comparativas oficiales en la información proporcionada. Como referencia estructural, la edición iQuant del mismo autor (`ggufvault/Mistral-7B-v0.1-i1-GGUF`) ofrece formatos IQ4_NL, IQ4_XS, IQ3_M y similares, orientados a menor tamaño con cuantización ponderada; las K-Quants de este repositorio priorizan compatibilidad amplia con llama.cpp y Ollama.
 
-Los datos de rendimiento comparativo no están disponibles en la información proporcionada; la comparación se limita a parámetros, contexto, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Comparativa de rendimiento |
+|---|---|---|---|---|---|
+| Mistral-7B-v0.1-GGUF (este repositorio) | 7,24 B | 32.768 | Apache 2.0 | GGUF (K-Quants) | No disponible |
+| ggufvault/Mistral-7B-v0.1-i1-GGUF | 7,24 B | 32.768 | Apache 2.0 | GGUF (IQ) | No disponible |
+| mistralai/Mistral-7B-v0.1 | 7,24 B | 32.768 | Apache 2.0 | safetensors/PyTorch | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo base es *pretrained*: no sigue instrucciones de forma fiable sin few-shot o ajuste. No debe desplegarse como asistente conversacional sin validación previa.
-- Solo inglés declarado; el rendimiento en castellano no está garantizado ni evaluado.
-- Riesgo de alucinación propio de un modelo de 7B sin alineación por RLHF/DPO; no hay datos de evaluación de fidelidad factual.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al provenir de datos web, es esperable sesgo de género, cultural y de dominio.
-- La cuantización introduce degradación acumulativa; Q4_K_M es el nivel más agresivo de este repositorio y puede afectar a tareas de razonamiento matemático y código.
-- La calibración es de terceros (`bartowski_v6`) y no está verificada por Mistral AI; los resultados pueden diferir de otras conversiones del mismo modelo base.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el usuario debe cumplir las obligaciones de atribución.
-- El repositorio tiene 844 descargas y 0 likes en el momento de la consulta, lo que indica poca validación comunitaria frente a conversiones más establecidas.
-- La prompt format documentada usa etiquetas `[SYSTEM_PROMPT]`/`[INST]`, propias de variantes instruct; en un modelo pretrained estos tokens no fueron entrenados como tales y su efecto es incierto.
+- Es un modelo base pretrained (v0.1), no ajustado para chat ni alineado con RLHF; puede requerir ingeniería de prompts cuidadosa para seguir instrucciones de forma consistente.
+- Los metadatos declaran únicamente inglés como idioma; el rendimiento en castellano u otros idiomas no está verificado y puede degradarse.
+- Riesgo de alucinación inherente a todo modelo de 7 B sin ajuste posterior; conviene validar las salidas en aplicaciones sensibles.
+- Sesgos de género, raza y otros estereotipos posibles al tratarse de un modelo pretrained entrenado sobre datos web; la información disponible no documenta evaluación de sesgos.
+- La ventana de contexto de 32K es nominal; la calidad de recuperación en posiciones lejanas no se documenta en la información proporcionada.
+- Licencia Apache 2.0 del modelo base: permite uso comercial, pero el repositorio de cuantización no detalla términos adicionales propios.
+- Las cuantizaciones Q4_K_M y Q5_K_M introducen pérdida de calidad frente a BF16, aunque el autor las describe como recomendadas; no hay mediciones numéricas de degradación publicadas.
+- El prompt recomendado usa etiquetas `[SYSTEM_PROMPT]` y `[INST]`; debe respetarse el formato para evitar generaciones incoherentes.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Mistral-7B-v0.1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/Mistral-7B-v0.1-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-v0.1
-- Variantes iMatrix del mismo autor: https://huggingface.co/ggufvault/Mistral-7B-v0.1-i1-GGUF
+- Repositorio iQuants del autor: https://huggingface.co/ggufvault/Mistral-7B-v0.1-i1-GGUF
 - Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de calibración citado: https://huggingface.co/teknium/OpenHermes-2.5
-- Dataset GSM8K: https://huggingface.co/openai/gsm8k
-- Dataset de código Python: https://huggingface.co/iamtarun/python_code_instructions_18k_alpaca

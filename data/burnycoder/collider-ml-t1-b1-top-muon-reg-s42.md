@@ -2,84 +2,122 @@
 
 ## Resumen
 
-BurnyCoder/collider-ml-t1-b1-top-muon-reg-s42 es un modelo de clasificación binaria de jets (jet tagging) para física de altas energías, desarrollado por Libor "Burny" Burian (Hypercurious Lab). Su tarea es distinguir jets procedentes de la desintegración de un quark top de jets de fondo QCD, un problema clásico en experimentos de colisionadores como el LHC. El modelo pertenece a la categoría de modelos Lorentz-equivariantes, es decir, diseñados para respetar las simetrías del grupo de Lorentz en los datos de entrada, algo habitual en arquitecturas de aprendizaje profundo aplicadas a física de partículas.
+B1 (prior) es un modelo de clasificación de jets para física de colisiones de alta energía, concretamente para la tarea de *top tagging* (discriminar jets hadrónicos procedentes de un quark top frente a jets de QCD). Lo desarrolla Libor "Burny" Burian (Hypercurious Lab) y se publica como *baseline* de un estudio comparativo denominado Track 1 dentro de una colección de experimentos de *hill-climbing* en aprendizaje automático para física de colisiones.
 
-El repositorio corresponde a una ejecución concreta (run ID `t1_b1_top_muon_reg_s42`) de la pista `track1` (baseline) sobre el dataset `top`, con 2.030.626 parámetros. Se publica bajo licencia MIT y en formato PyTorch, con un tamaño de repositorio de 0,0 GB (probablemente pesos muy pequeños o no materializados en el repo). No se proporcionan datos sobre idiomas, pipeline ni contexto, ya que no es un modelo de lenguaje.
+El modelo es una red neuronal con equivariancia de Lorentz de tipo L-GATr-slim (basada en la arquitectura L-GATr de Petitjean et al., arXiv:2512.17011), implementada en PyTorch. Recibe como entrada las cuatro-momentos de hasta 128 partículas constituyentes por jet y produce una probabilidad binaria (QCD = 0, top hadrónico = 1). Cuenta con 2.030.626 parámetros totales (2.014.210 entrenables) y se entrenó sobre el Top Tagging Reference Dataset.
 
-Su relevancia radica en que documenta métricas de evaluación detalladas (accuracy, ROC AUC, ECE, R50, R30, DCorr) y ejemplos de predicción, lo que permite reproducir y comparar resultados dentro del proyecto de código abierto collider-physics-machine-learning.
+Su relevancia es metodológica más que de producto: sirve como referencia con receta de optimización y regularización emparejada (SplitBlockMuon + AdamW auxiliar) frente a las variantes propias del autor (M2v2, M2v3), y documenta de forma explícita limitaciones del estudio original, como solapamiento de entradas entre particiones y el fallo de un control con etiquetas aleatorizadas. No es un modelo de lenguaje: no genera texto, no soporta *tool calling* ni dispone de ventana de contexto en el sentido habitual de los LLM.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como lorentz-equivariant, PyTorch) |
-| Parametros totales | 2.030.626 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo de clasificación de jets) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | L-GATr-slim (transformer equivariante a Lorentz, con bloques de atención sobre canales vectoriales y escalares) |
+| Parámetros totales | 2.030.626 (2.014.210 entrenables) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de hasta 128 partículas por jet) |
+| Tipos de cuantización | no disponible (entrenamiento e inferencia en FP32) |
+| Idiomas soportados | no disponible (modelo de física, no multilingüe) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (formato exacto no disponible) |
+| Formato de pesos | no disponible (se indica PyTorch; el tamaño del repositorio es 0.0 GB) |
+
+Configuración interna declarada: 12 bloques, 8 cabezas de atención, 32 canales vectoriales y 96 canales escalares, *dropout* 0,05.
 
 ## Arquitectura y entrenamiento
 
-La model card indica únicamente que se trata de un modelo Lorentz-equivariante implementado en PyTorch, con 2.030.626 parámetros, entrenado sobre el dataset `top` dentro de la pista `track1` (baseline). El nombre de la ejecución incluye `muon_reg`, lo que sugiere el uso del optimizador Muon y de regularización, aunque no se detalla la configuración de entrenamiento.
+La arquitectura es una red de atención sobre grafos con equivariancia de Lorentz en su variante *slim* (L-GATr-slim), tomada del trabajo de Petitjean et al. (arXiv:2512.17011). La entrada se construye a partir de los cuatro-momentos de los constituyentes del jet, con un máximo de 128 partículas. La equivariancia se refiere a la acción conjunta pretendida sobre las partículas retenidas y los vectores de referencia; el propio autor advierte que la precisión finita, la selección de partículas y el uso de referencias fijas limitan la simetría efectiva. B1 utiliza el *backbone* original sin las modificaciones propias del autor (acoplamiento escalar-vector y sesgo de pares en el sistema de reposo), que sí aparecen en los modelos extendidos.
 
-No se especifican en la información disponible el número de tokens o eventos de entrenamiento, la composición del dataset, ni si se emplearon técnicas como RLHF o DPO (no aplicables a este tipo de modelo). Tampoco se detalla la arquitectura interna (tipo de red, número de capas, mecanismo de equivarianza). El código y el paper asociado están referenciados en el repositorio de GitHub del autor.
+El entrenamiento se realizó en FP32 con entropía cruzada, semilla 42, optimizador SplitBlockMuon con tasa 0,0005 y decaimiento 0,15, más AdamW auxiliar con tasa 0,0003 y decaimiento 0,01. Se usó un *microbatch* de 32 con 4 acumulaciones, *warmup* lineal de 1.000 actualizaciones y planificación coseno prevista para 100.000 pasos. La validación se ejecutó cada 5.000 pasos sobre los primeros 64.000 jets de validación; el mejor AUC registrado correspondió al paso 95.000, y el último *checkpoint* guardado fue el paso 100.000. Tiempo de entrenamiento registrado: 15.932,77 s (aproximadamente 4,426 h), con asignación máxima de memoria de 1,681 GiB. El *checkpoint* seleccionado obtuvo 0,986315 de AUC sobre la validación completa.
 
 ## Capacidades
 
-- Clasificación binaria de jets: distingue jets de top frente a jets de fondo QCD.
-- Equivarianza de Lorentz: la arquitectura está diseñada para respetar simetrías del grupo de Lorentz.
-- Salida con probabilidad calibrada: la model card reporta ECE (val temp-scaled) de 0,00117, lo que indica una calibración muy buena tras temperature scaling.
-- Evaluación con métricas específicas de física de partículas: ROC AUC, R50, R30 y QCD Mass-Sculpting DCorr.
-- Entrada basada en constituyentes del jet: los ejemplos muestran jets con número de constituyentes N variable (17, 38, 61, 45) y variables como masa m_J y p_T.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Clasificación binaria de jets: QCD (clase 0) frente a top hadrónico (clase 1).
+- Procesamiento de conjuntos variables de hasta 128 constituyentes descritos por sus cuatro-momentos.
+- Explotación de simetría de Lorentz mediante capas de atención equivariantes en canales vectoriales y escalares.
+- Producción de una probabilidad calibrada utilizable para métricas de rechazo (R50, R30) y evaluaciones de calibración (ECE, Brier).
+- No dispone de generación de texto, razonamiento simbólico, código, matemáticas, visión, audio, *tool calling*, capacidades de agente ni soporte multilingüe.
+- No dispone de modo de razonamiento ni etiquetas *think*.
 
 ## Casos de uso
 
-- Etiquetado de jets en análisis de física de colisionadores: el modelo clasifica jets como top o QCD con una accuracy de 0,94177 y ROC AUC de 0,98682, adecuado para selección de eventos en estudios de física del quark top.
-- Selección de señal en búsquedas del LHC: con un R50 de 537,0 y R30 de 2148,0, el modelo permite aplicar umbrales de rechazo de fondo QCD en pipelines de análisis offline.
-- Calibración de probabilidades en producción: el ECE de 0,00117 tras temperature scaling lo hace apto para combinar predicciones en análisis estadísticos que requieren probabilidades bien calibradas.
-- Control de sculpting de masa: el DCorr de 0,67226 en QCD Mass-Sculpting permite evaluar el sesgo introducido en la distribución de masa del jet, relevante para análisis con ajustes de masa.
-- Reproducción de baselines en investigación: al ser una ejecución `baseline` de `track1` con código y paper públicos, sirve como referencia para comparar arquitecturas Lorentz-equivariantes.
-- Integración en pipelines de PyTorch: al estar implementado en PyTorch y con licencia MIT, puede incorporarse en flujos de inferencia o entrenamiento dentro de frameworks de física de partículas.
-- Evaluación de modelos de jet tagging: las métricas publicadas (accuracy, AUC, R50, R30, ECE, DCorr) permiten usarlo como punto de comparación frente a otros clasificadores.
+- Etiquetado offline de jets en análisis de física de partículas: el modelo clasifica jets reconstruidos a partir de cuatro-momentos de constituyentes y puede aplicarse sobre muestras simuladas o de datos reales para separar señal de top del fondo QCD, con AUC de 0,986817 en el conjunto de test completo.
+- Selección de eventos en estudios de física del quark top: las probabilidades del modelo permiten fijar umbrales de rechazo (por ejemplo, R50 ≈ 537 y R30 ≈ 2148 sobre el test) para reducir el volumen de eventos que pasan a etapas posteriores del análisis.
+- Referencia de comparación metodológica: sirve como *baseline* con receta de optimización emparejada para medir el efecto de cambios arquitectónicos (acoplamiento escalar-vector, sesgo de pares en reposo) en variantes como M2v3, con intervalos de confianza *bootstrap* pareados.
+- Estudio de calibración de clasificadores físicos: al reportar NLL, NLL con temperatura, Brier y ECE, el modelo se usa para evaluar la fiabilidad de las probabilidades antes de incorporarlas a un análisis estadístico.
+- Auditoría de fugas de datos en conjuntos de física: el propio autor documenta que 4.727 de 404.000 jets de test coinciden con entradas de entrenamiento; el modelo y sus particiones sirven como caso de estudio para diseñar protocolos de exclusión y controles con etiquetas aleatorizadas.
+- Docencia e investigación reproducible: al publicar pesos, semilla, hiperparámetros y registros de entrenamiento, el modelo permite reproducir el experimento en un entorno con menos de 2 GiB de memoria de GPU.
+- Evaluación de arquitecturas equivariantes: se puede utilizar como punto de partida para probar sustituciones del *backbone* o del optimizador manteniendo fija la receta.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Accuracy | 0,94177 |
-| ROC AUC / Macro OvO AUC | 0,98682 |
-| R50 | 537,00532 |
-| R30 | 2148,02128 |
-| ECE (val temp-scaled) | 0,00117 |
-| QCD Mass-Sculpting DCorr | 0,67226 |
+Resultados del modelo sobre el conjunto de test completo (404.000 jets), según la model card:
 
-No se han publicado resultados de benchmarks comparativos con modelos similares en la información disponible; los valores anteriores son las métricas de evaluación del propio modelo sobre el dataset `top`.
+| Métrica | Valor | IC 95% |
+|---|---:|---|
+| Accuracy | 0,941770 | [0,941052, 0,942495] |
+| AUC | 0,986817 | [0,986545, 0,987083] |
+| NLL | 0,145382 | [0,143792, 0,146942] |
+
+Tras excluir las entradas de test que coinciden con entrenamiento (4.727 filas): accuracy 0,941714, AUC 0,986823, NLL 0,145357. Tras el filtrado adicional (396.909 jets restantes): accuracy 0,941722, AUC 0,986818, NLL 0,145385.
+
+Comparación directa frente a M2v3 (modelo propio del autor) sobre el test completo:
+
+| Métrica | M2v3 | B1 (prior) | Diferencia (izq. − der.) | Rango pareado 95% |
+|---|---:|---:|---:|---:|
+| Accuracy ↑ | 94,295 % | 94,177 % | +0,118 pp | [+0,079, +0,160] pp |
+| AUC ↑ | 0,987298 | 0,986817 | +0,000481 | [+0,000409, +0,000553] |
+| NLL ↓ | 0,142859 | 0,145382 | −0,002523 | [−0,002927, −0,002137] |
+| NLL(T) ↓ | 0,141886 | 0,144473 | −0,002587 | [−0,002941, −0,002238] |
+| R50 ↑ | 573,62 | 537,01 | +36,61 | [−10,47, +81,40] (no resuelto) |
+| R30 ↑ | 2347,84 | 2148,02 | +199,82 | [−165,47, +665,65] (no resuelto) |
+| Brier ↓ | 0,042175 | 0,042977 | −0,000801 | [−0,000929, −0,000669] |
+| ECE ↓ | 0,007588 | 0,007067 | +0,000521 | [+0,000109, +0,000891] (descriptivo) |
+| ECE(T) ↓ | 0,001435 | 0,001165 | +0,000269 | [−0,000389, +0,000864] (descriptivo) |
+| Tiempo ↓ | 6,573 h | 4,426 h | +2,147 h | — |
+
+No se han publicado resultados de benchmarks en la información disponible más allá de los anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con 2.030.626 parámetros, el modelo es muy pequeño y cabría en cualquier GPU consumer, pero no se especifica el consumo real.
-- GPU recomendadas: no disponible. Por tamaño, cualquier GPU con PyTorch (incluidas RTX 4090, A100, H100) sería suficiente, aunque no hay datos oficiales.
-- Cabe en GPU consumer: sí, previsiblemente, dado el reducido número de parámetros (2,03 M), aunque no se confirma en la model card.
-- Opciones de despliegue: PyTorch (formato declarado); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- Memoria durante el entrenamiento: asignación máxima registrada de 1,681 GiB, por lo que el entrenamiento cabe en cualquier GPU de consumo con al menos 4 GB de VRAM.
+- Inferencia: el modelo tiene 2,03 M de parámetros en FP32 (del orden de 8 MB de pesos), de modo que la inferencia cabe en GPU de gama baja, GPU integrada e incluso en CPU.
+- GPU recomendadas: no hay recomendaciones explícitas del autor; por tamaño, cualquier NVIDIA RTX 30/40, A100, H100 o T4 es sobradamente suficiente. El cuello de botella será el tamaño de los lotes de jets, no el modelo.
+- Opciones de despliegue: no disponible en la model card. Se indica PyTorch como marco; el código del proyecto está en GitHub (ver enlaces). No hay referencias a vLLM, llama.cpp, Ollama o TGI, que además no aplican a un clasificador de este tipo.
+- Latencia y *throughput*: no disponibles. Como referencia, el entrenamiento de 100.000 pasos con *microbatch* 32 × 4 acumulaciones tardó 15.932,77 s.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (jet tagging Lorentz-equivariante) ni datos de referencia para establecer una comparativa.
+| Modelo | Parámetros | Contexto / entrada | Rendimiento en test | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| B1 (prior) | 2.030.626 | hasta 128 partículas por jet | AUC 0,986817; accuracy 0,941770 | MIT | Hugging Face (BurnyCoder/collider-ml-t1-b1-top-muon-reg-s42) |
+| B2 (prior, ensanchado) | no disponible (más canales escalares) | hasta 128 partículas por jet | no disponible en la información proporcionada | no disponible | colección del autor |
+| M2v3 (propio) | no disponible | hasta 128 partículas por jet | AUC 0,987298; accuracy 0,94295 | no disponible | colección del autor |
+| L-GATr-slim (Petitjean et al.) | no disponible | no disponible | no disponible | no disponible | arXiv:2512.17011 |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la model card; al entrenarse sobre el dataset `top`, el rendimiento fuera de esa distribución no está garantizado.
-- Riesgo de alucinación: no aplica en el sentido de modelos de lenguaje, pero las predicciones son probabilísticas y deben interpretarse con las métricas de calibración reportadas.
-- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni tiene ventana de contexto.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificación y redistribución con atribución.
-- Caveats para producción: el repositorio tiene 0,0 GB y 11 descargas, lo que sugiere que los pesos pueden no estar materializados o que el modelo es de muy reciente publicación; conviene verificar la disponibilidad real de los artefactos antes de integrarlo. No se detalla la arquitectura interna ni el procedimiento de entrenamiento en la model card, por lo que la reproducibilidad depende del repositorio de GitHub referenciado.
+- Es un *baseline* con receta emparejada: tuvo menos parámetros y menos tiempo de entrenamiento que M2v3 (4,426 h frente a 6,573 h), por lo que las comparaciones de rendimiento no están igualadas en cómputo.
+- La arquitectura y el preprocesamiento no reproducen el *pipeline* completo del artículo publicado; se trata de resultados exploratorios de un único *checkpoint* seleccionado.
+- El estudio original examinó resultados de test durante el desarrollo, encontró entradas repetidas entre particiones de Top y falló un control con etiquetas aleatorizadas. De estos números no se deduce un efecto arquitectónico confirmado, sensibilidad a detectores reales ni generalización a otras semillas de entrenamiento.
+- Fuga de datos: 4.727 de 404.000 jets de test coinciden con entradas de entrenamiento (coincidencia por momentos no ordenados redondeados a 0,0001 GeV). El filtrado no puede revertir el entrenamiento original ni la selección de *checkpoint*.
+- La equivariancia de Lorentz es aproximada: la precisión finita, la selección de partículas y las referencias fijas limitan la simetría efectiva.
+- Entrada limitada a un máximo de 128 partículas por jet; los jets con más constituyentes requieren selección previa.
+- No hay datos de sesgo, idioma ni alucinación aplicables, al no ser un modelo generativo; el riesgo relevante es de sobreajuste al conjunto Top Tagging y de calibración dependiente del conjunto.
+- Licencia MIT: permite uso comercial y modificación, pero no hay garantías del autor sobre idoneidad en producción ni sobre generalización fuera del conjunto evaluado.
+- El repositorio en Hugging Face figura con tamaño 0.0 GB, por lo que conviene verificar la disponibilidad efectiva de los pesos antes de integrarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BurnyCoder/collider-ml-t1-b1-top-muon-reg-s42
-- GitHub (código y paper): https://github.com/BurnyCoder/collider-physics-machine-learning
+- Repositorio del proyecto: https://github.com/BurnyCoder/collider-physics-machine-learning
+- Artículo (PDF): https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/paper.pdf
+- Colección en Hugging Face: https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb
+- Resultados interactivos: https://burnycoder.github.io/collider-physics-machine-learning/
+- Documentación de conjuntos de datos: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/datasets.md
+- Documentación de arquitectura: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md
+- Revisión independiente: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md
+- Registros de entrenamiento: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/training-records.md
+- Comparaciones pareadas: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/direct-comparisons.md
+- Exclusión por solapamiento de fuentes: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/top-source-overlap.md
+- Top Tagging Reference Dataset: https://zenodo.org/records/2603256
+- Artículo L-GATr (Petitjean et al.): https://arxiv.org/abs/2512.17011

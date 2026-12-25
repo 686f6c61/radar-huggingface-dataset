@@ -54,31 +54,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Multimodal Understanding",
-      "dataset": "SakThai Bench v2",
-      "metric": "Screenshot Parsing Accuracy",
-      "value": 0.92
-    },
-    {
-      "task": "Multimodal Understanding",
-      "dataset": "SakThai Bench v2",
-      "metric": "Tool Grounding F1",
-      "value": 0.88
-    },
-    {
-      "task": "Multimodal Understanding",
-      "dataset": "SakThai Bench v2",
-      "metric": "OCR-heavy Accuracy",
-      "value": 0.78
-    },
-    {
-      "task": "Multimodal Understanding",
-      "dataset": "SakThai Bench v2",
-      "metric": "Visual Q&A Accuracy",
-      "value": 0.84
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

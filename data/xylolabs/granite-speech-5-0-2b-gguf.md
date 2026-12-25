@@ -2,107 +2,110 @@
 
 ## Resumen
 
-Granite Speech 5.0 2B es un modelo de lenguaje y voz compacto desarrollado por IBM, disenado para reconocimiento automatico del habla (ASR) y traduccion automatica del habla bidireccional (AST) en ingles, frances, aleman, espanol, portugues y japones. El modelo combina un codificador de audio con un modelo de lenguaje de la familia granite-4.0-1b-base, alineados por modalidad, y se entreno con 390.000 horas de audio procedente de corpus publicos y datasets sinteticos.
+Granite Speech 5.0 2B es un modelo de voz-lenguaje compacto de IBM disenado para reconocimiento automatico del habla (ASR) multilingue y traduccion automatica del habla (AST) bidireccional en ingles, frances, aleman, espanol, portugues y japones. El modelo base ha sido entrenado mediante la alineacion de modalidades de un checkpoint intermedio de granite-4.0-1b-base con datos de audio y texto, lo que permite transcribir y traducir audio directamente sin depender de un pipeline separado de ASR y traduccion.
 
-La ficha que nos ocupa, Xylolabs/granite-speech-5.0-2b-GGUF, es una cuantizacion en formato GGUF del modelo original de IBM, publicada por Xylolabs. Incluye el modelo de lenguaje en seis tamanos de cuantizacion (de Q8_0 a Q3_K_M) y el codificador de audio en Q8_0, lo que reduce el peso del codificador de 1,16 GB a 515 MB. El modelo completo en BF16 tiene 1.837.275.136 parametros y el repositorio ocupa 8,4 GB.
+Esta ficha corresponde a la cuantizacion GGUF publicada por Xylolabs, que redistribuye el modelo base en seis tamanos de cuantizacion (Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS y Q3_K_M) junto con un codificador de audio en Q8_0 de 515 MB (frente a los 1.16 GB del original). El modelo base cuenta con aproximadamente 1.837 millones de parametros (metadatos del Hub) y esta pensado para despliegues en entornos con recursos limitados, incluyendo GPU de consumo.
 
-Su relevancia actual radica en que permite desplegar un sistema de transcripcion y traduccion multilingue de calidad cercana a BF16 en hardware de consumo, gracias a las cuantizaciones con imatrix que mantienen las tasas de error a nivel del modelo original hasta IQ4_XS. La licencia Apache-2.0 facilita su uso comercial.
+Su relevancia actual radica en que ofrece capacidades de transcripcion y traduccion de voz de codigo abierto con licencia Apache-2.0, soporte para listas de palabras clave de hasta 2000 terminos (keyword-biased ASR), identificacion de idioma de entrada y una calidad que, segun la model card, se mantiene al nivel del modelo BF16 hasta la cuantizacion IQ4_XS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje y voz (codificador de audio + LLM granite-4.0-1b-base alineados por modalidad) |
-| Parametros totales | 1.837.275.136 (~1,84 B) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Modelo de voz-lenguaje (encoder de audio + modelo de lenguaje tipo transformer); arquitectura interna detallada no disponible en la informacion proporcionada |
+| Parametros totales | 1.837.275.136 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M (LLM); Q8_0 (codificador de audio) |
-| Idiomas soportados | Ingles, frances, aleman, espanol, portugues, japones |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M (modelo de lenguaje); codificador de audio en Q8_0 |
+| Idiomas soportados | Ingles (en), frances (fr), aleman (de), espanol (es), portugues (pt), japones (ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizado con imatrix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura multimodal de voz y texto: un codificador de audio procesa la entrada de voz y se alinea con un checkpoint intermedio de granite-4.0-1b-base, que actua como modelo de lenguaje. El entrenamiento se realizo con 390.000 horas de audio de corpus publicos para ASR y AST, complementados con datasets sinteticos orientados a ASR en japones, ASR con sesgo de palabras clave y traduccion del habla.
+Granite Speech 5.0 2B combina un codificador de audio con un modelo de lenguaje de aproximadamente 1.837 millones de parametros derivado de granite-4.0-1b-base. El entrenamiento se realizo alineando modalidades: se partio de un checkpoint intermedio de granite-4.0-1b-base y se adapto con datos de audio de 390.000 horas provenientes de corpus publicos para ASR y AST, ademas de datos sinteticos orientados a ASR en japones, ASR con sesgo por palabras clave y traduccion del habla.
 
-Respecto a su predecesor granite-speech-4.1-2b, mantiene el mismo numero de parametros e incorpora mejoras: mayor precision en ASR de formato corto en ingles, mayor robustez frente a ruido, reverberacion y microfonos lejanos, soporte de prompting de identificacion de idioma de entrada para ASR multilingue, mejora en traduccion de habla conversacional y de formato largo, y ampliacion del listado de palabras clave hasta 2000 para ASR y AST con sesgo de palabras clave (keyword-biased ASR/AST). No se dispone de informacion detallada sobre el uso de RLHF o DPO en el entrenamiento.
+Respecto a su predecesor (granite-speech-4.1-2b), mantiene el mismo numero de parametros pero incorpora mejoras en precision de transcripcion de voz corta en ingles, mayor robustez frente a ruido, reverberacion y microfonos lejanos, soporte de identificacion de idioma de entrada, mejor traduccion de voz conversacional y de formato largo, y listas de palabras clave ampliadas hasta 2000 terminos. Los detalles concretos sobre la funcion de perdida, tecnicas de RLHF/DPO o innovaciones especificas de atencion no estan disponibles en la informacion proporcionada.
+
+La cuantizacion GGUF de Xylolabs emplea imatrix y mantiene el codificador de audio en Q8_0. Los archivos van de 0.95 GB (Q3_K_M) a 1.96 GB (Q8_0), reduciendo el codificador de audio de 1.16 GB a 515 MB.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en ingles, frances, aleman, espanol, portugues y japones.
-- Traduccion automatica del habla bidireccional (AST): de cualquier idioma soportado a ingles y de ingles a los demas.
-- Prompting de identificacion de idioma de entrada para ASR multilingue.
-- ASR con sesgo de palabras clave (keyword-biased ASR) con listas de hasta 2000 terminos, tanto para ASR como para AST.
-- Transcripcion de habla de formato largo y conversacional.
-- Robustez frente a ruido, reverberacion y microfonos lejanos.
-- Generacion de texto con puntuacion y mayusculas adecuadas mediante instrucciones.
-- Interfaz compatible con endpoints de chat: la entrada de audio se envia como `input_audio` a `/v1/chat/completions`.
-- No se documentan capacidades de vision, audio generativo ni tool calling en la informacion disponible.
+- Reconocimiento automatico del habla multilingue en ingles, frances, aleman, espanol, portugues y japones.
+- Traduccion automatica del habla bidireccional (de cualquier idioma soportado al ingles y del ingles a los idiomas soportados).
+- Identificacion de idioma de entrada mediante prompting para ASR multilingue.
+- ASR con sesgo por palabras clave (keyword-biased ASR y AST) con listas de hasta 2000 terminos, util para vocabulario tecnico, nombres propios y dominios especializados.
+- Transcripcion de voz de formato largo y conversacional.
+- Robustez frente a ruido, reverberacion y captura con microfono lejano.
+- Generacion de texto a partir de audio mediante interfaz conversacional compatible con `/v1/chat/completions` (endpoints compatibles con OpenAI, segun los tags del Hub).
+- El modelo no es un asistente de texto generalista; sus capacidades se centran en tareas de voz a texto y traduccion de voz.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas multilingues: el modelo puede procesar audio de formato largo y conversacional en seis idiomas, generando transcripciones con puntuacion y mayusculas correctas mediante una instruccion simple, lo que lo hace adecuado para actas automaticas y resumenes posteriores.
-- Traduccion de habla en tiempo real para atencion al cliente: con soporte bidireccional X->En y En->X, puede integrarse en sistemas de atencion que reciben llamadas en espanol, frances o aleman y las traducen al ingles para el agente, o viceversa.
-- Sesgo de palabras clave en dominios tecnicos: con listas de hasta 2000 terminos, el modelo mejora la transcripcion de nombres propios, acronimos y terminologia especializada en entornos como medicina, legal o ingenieria.
-- Subtitulado y accesibilidad: la transcripcion con puntuacion y la traduccion integrada permiten generar subtitulos y pistas de audio traducidas para contenido audiovisual en los seis idiomas soportados.
-- Despliegue en hardware de consumo: las cuantizaciones GGUF, desde 0,95 GB (Q3_K_M) hasta 1,96 GB (Q8_0), permiten ejecutar el modelo en portatiles y equipos sin GPU dedicada mediante llama.cpp, con tasas de error cercanas al modelo BF16 hasta IQ4_XS.
-- Procesamiento de audio ruidoso en campo: la robustez frente a reverberacion y microfonos lejanos lo hace util para transcripcion de grabaciones de vigilancia, entrevistas en exteriores o dispositivos de sala.
-- Integracion en pipelines de ASR con vLLM o llama-server: al ser compatible con endpoints de chat y con el formato `input_audio`, puede desplegarse como servicio detras de una API compatible con OpenAI.
+- **Transcripcion de reuniones y actas**: el modelo puede procesar grabaciones de voz conversacional y de formato largo en ingles, frances, aleman, espanol, portugues o japones, generando transcripciones con puntuacion y mayusculas. Es adecuado por su soporte de voz conversacional y de microfono lejano.
+- **Subtitulado y doblaje automatizado**: puede transcribir y traducir simultaneamente contenido audiovisual en escenarios de traduccion bidireccional, reduciendo la necesidad de dos sistemas independientes (ASR y traductor).
+- **Atencion al cliente multilingue**: integrado via llama-server como endpoint compatible, permite transcribir llamadas en tiempo casi real y derivarlas al agente adecuado; el sesgo por palabras clave hasta 2000 terminos ayuda a reconocer nombres de productos y terminos de negocio.
+- **Documentacion clinica o legal dictada**: el ASR con sesgo por palabras clave permite incorporar terminologia especializada (diagnosticos, articulos legales) en la lista de biasing para mejorar la fidelidad de la transcripcion.
+- **Transcripcion de contenido de herramientas de accesibilidad**: al ejecutarse en GGUF sobre llama.cpp, puede desplegarse en equipos locales, portatiles o dispositivos con poca memoria, ampliando el acceso a transcripcion de voz sin depender de la nube.
+- **Analisis de grabaciones de call center a escala**: la cuantizacion Q4_K_M (1.14 GB) o IQ4_XS (1.05 GB) permite ejecutar transcripcion masiva en GPU de consumo o en servidores modestos manteniendo, segun la model card, una tasa de error equivalente al BF16.
+- **Traduccion de entrevistas y contenido de video**: la combinacion de ASR y AST en un unico modelo simplifica pipelines de localizacion para contenido en los seis idiomas soportados.
 
 ## Benchmarks y rendimiento
 
-La model card de la cuantizacion de Xylolabs reporta tasas de error de palabra (WER) sobre 60 clips de test de FLEURS en ingles, aleman, frances, espanol y portugues, y tasa de error de caracteres (CER) en japones, usando el codificador de audio Q8_0. El modelo BF16 con codificador BF16 obtiene 7,42% de WER y 6,50% de CER.
+La model card del repositorio GGUF publica la siguiente tabla con la tasa de error de palabras (WER) en 60 clips de prueba de FLEURS por idioma en ingles, aleman, frances, espanol y portugues, y tasa de error de caracteres (CER) en japones, usando el codificador de audio Q8_0. El modelo BF16 con su codificador BF16 obtiene un WER del 7,42 % y una CER del 6,50 %.
 
 | Cuantizacion | Tamano | WER | CER japones | Mean KL | Top-1 |
 |---|---:|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 1,96 GB | 7,21% | 6,50% | 0,0030 | 97,27% |
-| Xylolabs Q6_K | 1,51 GB | 7,23% | 6,74% | 0,0138 | 94,23% |
-| Xylolabs Q5_K_M | 1,32 GB | 7,25% | 6,44% | 0,0204 | 93,41% |
-| Xylolabs Q4_K_M | 1,14 GB | 7,19% | 6,47% | 0,0558 | 88,86% |
-| Xylolabs IQ4_XS | 1,05 GB | 7,34% | 6,47% | 0,0751 | 87,14% |
-| Xylolabs Q3_K_M | 0,95 GB | 7,53% | 6,88% | 0,2621 | 76,87% |
+| Xylolabs Q8_0 | 1.96 GB | 7.21% | 6.50% | 0.0030 | 97.27% |
+| Xylolabs Q6_K | 1.51 GB | 7.23% | 6.74% | 0.0138 | 94.23% |
+| Xylolabs Q5_K_M | 1.32 GB | 7.25% | 6.44% | 0.0204 | 93.41% |
+| Xylolabs Q4_K_M | 1.14 GB | 7.19% | 6.47% | 0.0558 | 88.86% |
+| Xylolabs IQ4_XS | 1.05 GB | 7.34% | 6.47% | 0.0751 | 87.14% |
+| Xylolabs Q3_K_M | 0.95 GB | 7.53% | 6.88% | 0.2621 | 76.87% |
 
-Las metricas KL y top-1 comparan el modelo de texto cuantizado con BF16 sobre WikiText-2, chat y texto reservado. Hasta IQ4_XS las tasas de error se mantienen al nivel del BF16 en esta prueba; Q3_K_M transcribe ligeramente peor.
+Donde KL y Top-1 comparan el modelo de texto cuantizado con BF16 sobre WikiText-2, datos de chat y texto no visto. El emisor senala que hasta IQ4_XS las tasas de error se mantienen al nivel de BF16, mientras que Q3_K_M transcribe ligeramente peor, y que las diferencias de unas decimas de punto estan dentro de lo que puede resolver una muestra tan pequena.
 
-El modelo original de IBM reporta evaluaciones en el Open ASR leaderboard (resultados oficiales a 21 de octubre de 2026), el FFASR leaderboard (18 de octubre de 2026), CommonVoice para ASR multilingue, CoVoST (X->En) y FLEURS (En->X) para traduccion del habla, y F1 de palabras clave en ASR con y sin sesgo de palabras clave. Los valores numericos concretos de estas graficas no se detallan en la informacion proporcionada.
+La model card del modelo base menciona evaluaciones en el Open ASR Leaderboard, el FFASR leaderboard, CommonVoice, CoVoST y FLEURS, pero solo en forma de graficas, sin cifras numericas explicitas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,95 GB (Q3_K_M) y 1,96 GB (Q8_0) para el modelo de lenguaje, mas 515 MB del codificador de audio en Q8_0. El total en Q4_K_M ronda 1,65 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre, como GTX 1650, RTX 3050, RTX 4060 o superiores; en servidores, A100, H100 o L40S para despliegues concurrentes.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 3 GB o mas de VRAM, y tambien en CPU mediante llama.cpp.
-- Opciones de despliegue: llama-server (comando `llama-server -hf Xylolabs/granite-speech-5.0-2b-GGUF:Q4_K_M`), llama.cpp y cualquier runtime compatible con GGUF y entrada `input_audio`; el modelo original admite vLLM y TGI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente entre 1 y 2,5 GB segun cuantizacion (archivos de 0.95 GB a 1.96 GB) mas el codificador de audio Q8_0 (515 MB) y memoria para el KV cache, cuyo tamano depende de la longitud de contexto no disponible.
+- Capaz de ejecutarse en GPU de consumo de gama media y baja (por ejemplo, tarjetas con 4-8 GB de VRAM, como RTX 3050, RTX 4060 o superiores), dado el reducido tamano de los archivos.
+- Tambien viable en CPU usando el backend de llama.cpp con los archivos Q4_K_M o IQ4_XS.
+- Opciones de despliegue documentadas: `llama-server` con `llama-server -hf Xylolabs/granite-speech-5.0-2b-GGUF:Q4_K_M`, que descarga automaticamente el codificador de audio. Al ser GGUF, es compatible con el ecosistema llama.cpp (llama.cpp, Ollama, etc.); la compatibilidad con vLLM o TGI no esta confirmada en la informacion proporcionada.
+- Interfaz: envio de audio como `input_audio` al endpoint `/v1/chat/completions` con un prompt como "transcribe the speech with proper punctuation and capitalization".
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---:|---|---|---|---|
-| Xylolabs/granite-speech-5.0-2b-GGUF | ~1,84 B | No disponible | en, fr, de, es, pt, ja | Apache-2.0 | GGUF | Cuantizacion del modelo de IBM; 6 tamanos de LLM |
-| ibm-granite/granite-speech-5.0-2b | ~1,84 B | No disponible | en, fr, de, es, pt, ja | Apache-2.0 | Safetensors (BF16) | Modelo original; referencia de calidad |
-| ibm-granite/granite-speech-4.1-2b | ~1,84 B | No disponible | No disponible | Apache-2.0 | Safetensors | Predecesor; menor precision y sin algunas capacidades |
-| Otros modelos ASR dedicados | No disponible | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos concretos en la informacion proporcionada |
+| Modelo | Parametros | Idiomas | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| granite-speech-5.0-2b (IBM) | 1.837M (aprox.) | en, fr, de, es, pt, ja | No disponible | Apache-2.0 | safetensors (BF16) | Hugging Face |
+| granite-speech-5.0-2b-GGUF (Xylolabs) | 1.837M (aprox.) | en, fr, de, es, pt, ja | No disponible | Apache-2.0 | GGUF (6 cuantizaciones) | Hugging Face |
+| granite-speech-4.1-2b (IBM) | Mismo numero de parametros que 5.0 | No disponible | No disponible | Apache-2.0 | No disponible | Hugging Face |
 
-La comparativa con modelos de otras familias (por ejemplo, Whisper o sistemas ASR dedicados) no puede elaborarse con datos concretos porque la informacion proporcionada no incluye sus especificaciones; la model card original menciona comparaciones frente a otros modelos de voz y sistemas ASR/AST dedicados en las graficas de evaluacion, pero sin valores numericos detallados.
+Predecesor (granite-speech-4.1-2b): mantiene el mismo recuento de parametros que la version 5.0, pero segun la model card del base no incorpora las mejoras de robustez frente a ruido, identificacion de idioma de entrada, listas de palabras clave de hasta 2000 terminos ni la mejora en traduccion de voz conversacional y de formato largo. No se dispone de datos adicionales de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al entrenarse con corpus publicos, es probable que herede sesgos de esos datos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; en tareas de traduccion y transcripcion de audio ruidoso puede producir texto plausible pero incorrecto.
-- Limitaciones de contexto: la longitud de contexto no esta documentada; el rendimiento en audio de muy larga duracion no se detalla.
-- Limitaciones de idioma: solo se soportan seis idiomas (en, fr, de, es, pt, ja); el resto no estan cubiertos.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia y el archivo NOTICE del repositorio.
-- Caveats para produccion: las evaluaciones de la cuantizacion se basan en solo 60 clips por idioma, por lo que diferencias de unas decimas de punto estan dentro del margen de resolucion de la prueba; Q3_K_M degrada ligeramente la transcripcion y su Mean KL (0,2621) y top-1 (76,87%) son notablemente peores que en cuantizaciones mayores.
-- El repositorio tiene muy pocas descargas (10) y ningun like en el momento de la consulta, lo que reduce la evidencia comunitaria sobre su uso en produccion.
-- El uso requiere un runtime que soporte entrada de audio como `input_audio` en `/v1/chat/completions`; no todos los clientes compatibles con OpenAI lo implementan.
+- **Idiomas limitados**: solo cubre ingles, frances, aleman, espanol, portugues y japones; no soporta otros idiomas.
+- **Riesgo de alucinacion**: como modelo de voz-lenguaje, puede generar texto no fiel al audio en condiciones de ruido extremo o audio de baja calidad; la model card indica mejoras en robustez, pero no cuantifica el riesgo.
+- **Muestra de benchmarks pequena**: los resultados de la comparativa de cuantizaciones provienen de 60 clips por idioma, lo que limita la precision estadistica de las diferencias entre cuantizaciones.
+- **Degradacion en Q3_K_M**: segun la model card, la cuantizacion Q3_K_M presenta un WER ligeramente peor (7,53 %) y un Top-1 de 76,87 %, con un Mean KL de 0,2621, muy superior al resto; no se recomienda para produccion sensible a la precision.
+- **Licencia**: Apache-2.0, que permite uso comercial sin restricciones adicionales conocidas, pero debe revisarse el archivo NOTICE incluido en el repositorio.
+- **Contexto no especificado**: no se dispone de longitud maxima de contexto, lo que dificulta planificar cargas de audio muy largas en produccion.
+- **Dependencia de la interfaz**: el uso recomendado pasa por llama.cpp y el endpoint compatible con OpenAI; otros frameworks (vLLM, TGI) no estan confirmados.
+- **Repositorio comunitario**: la cuantizacion la publica Xylolabs, no IBM; conviene verificar la fidelidad de los archivos frente al modelo base en despliegues criticos.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/Xylolabs/granite-speech-5.0-2b-GGUF
-- Modelo base original: https://huggingface.co/ibm-granite/granite-speech-5.0-2b
-- Modelo de lenguaje base: https://huggingface.co/ibm-granite/granite-4.0-1b-base
+- Repositorio GGUF: https://huggingface.co/Xylolabs/granite-speech-5.0-2b-GGUF
+- Modelo base: https://huggingface.co/ibm-granite/granite-speech-5.0-2b
+- Modelo de lenguaje de partida: https://huggingface.co/ibm-granite/granite-4.0-1b-base
 - Predecesor: https://huggingface.co/ibm-granite/granite-speech-4.1-2b
-- Open ASR leaderboard: https://huggingface.co/spaces/hf-audio/open_asr_leaderboard
-- FFASR leaderboard: https://huggingface.co/spaces/treble-technologies/ffasr
-- Archivos de benchmarks del repositorio: https://huggingface.co/Xylolabs/granite-speech-5.0-2b-GGUF/blob/main/BENCHMARKS.md y https://huggingface.co/Xylolabs/granite-speech-5.0-2b-GGUF/blob/main/accuracy-by-size.csv
+- Open ASR Leaderboard: https://huggingface.co/spaces/hf-audio/open_asr_leaderboard
+- FFASR Leaderboard: https://huggingface.co/spaces/treble-technologies/ffasr
 - Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks del repositorio GGUF: https://huggingface.co/Xylolabs/granite-speech-5.0-2b-GGUF/blob/main/BENCHMARKS.md
+- Datos de precision por tamano: https://huggingface.co/Xylolabs/granite-speech-5.0-2b-GGUF/blob/main/accuracy-by-size.csv
+- Referencias arXiv listadas en el repositorio: arxiv:2310.02943, arxiv:2505.08699, arxiv:2603.11243, arxiv:2604.12398, arxiv:2604.22817, arxiv:2604.11269, arxiv:2603.08397 (sin descripcion individual en la informacion proporcionada)

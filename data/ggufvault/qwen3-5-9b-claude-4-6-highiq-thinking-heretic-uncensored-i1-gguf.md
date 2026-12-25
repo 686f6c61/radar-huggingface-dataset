@@ -2,90 +2,89 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones GGUF del modelo Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED, un fine-tune de 9.410 millones de parametros derivado de la familia Qwen3.5. Lo publica el usuario ggufvault, que actua como cuantizador del modelo original de DavidAU, a su vez basado en trohrbaugh/Qwen3.5-9B-heretic-v2. La arquitectura declarada es Qwen3_5ForConditionalGeneration, con plantilla de chat ChatML preparada para modo thinking.
+Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED-i1-GGUF es un conjunto de cuantizaciones GGUF en formato IQ4 generadas por ggufvault a partir del ajuste fino DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED, cuya ascendencia es trohrbaugh/Qwen3.5-9B-heretic-v2. El modelo subyacente parte de la familia Qwen3.5 de Alibaba y ha sido afinado y modificado para eliminar rechazos (variante denominada "heretic") y potenciar escritura creativa, ficcion, generacion de tramas y continuacion de escenas. Los archivos estan pensados para ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El modelo esta orientado a generacion creativa y escritura de ficcion (tramas, subtramas, continuacion de escenas, storytelling) y ha sido sometido a un proceso de abliteracion o "heretic" que elimina las capas de rechazo del modelo base, de ahi la etiqueta "UNCENSORED". Se distribuye bajo licencia Apache 2.0, lo que permite uso comercial, y soporta ingles y chino.
+La arquitectura declarada es Qwen3_5ForConditionalGeneration, con 9,41B de parametros segun la model card y 8.953.803.264 parametros de peso segun los metadatos del Hub. El repositorio ocupa 12,8 GB e incluye cuantizaciones no lineales IQ4_NL e IQ4_XS con proteccion de tensores de entrada/salida en Q8_0, calibradas con el corpus bartowski_v6.
 
-La relevancia de esta ficha radica en que ofrece una via de despliegue local en hardware de consumo mediante llama.cpp, Ollama, LM Studio o Jan, con cuantizaciones IQ4_NL e IQ4_XS generadas con iMatrix y proteccion de tensores de salida y embeddings en Q8_0. El repo ocupa 12,8 GB e incluye todos los ficheros cuantizados.
+Su relevancia actual radica en que permite desplegar un modelo de casi 9.000 millones de parametros con plantilla ChatML "thinking-ready" y llamadas a herramientas en hardware de consumo, a costa de asumir un ajuste fino alternativo sin las garantias de seguridad de los modelos oficiales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer decoder-only, segun la nomenclatura del repo) |
-| Parametros totales | 8.953.803.264 (metadatos del Hub); la model card declara 9,41B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer denso, no se detalla si es hibrido) |
+| Parametros totales | 9,41B (model card); 8.953.803.264 pesos (metadatos Hub) |
+| Parametros activos | no disponible (no es MoE segun los datos disponibles) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL e IQ4_XS (iMatrix / i1-GGUF); las K-quants estaticas Q8_0, Q6_K, Q5_K_M y Q4_K_M estan en un repo separado |
+| Tipos de cuantizacion | GGUF: IQ4_NL e IQ4_XS (version i1-GGUF con iMatrix); Q8_0, Q6_K, Q5_K_M y Q4_K_M disponibles en repositorio hermano |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tambien etiquetado como transformers en el Hub) |
+| Formato de pesos | GGUF (quantized); lib transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de la familia Qwen3.5, con la clase Qwen3_5ForConditionalGeneration. La plantilla Jinja2 embebida en el GGUF incluye logica para contar imagenes y videos y para insertar tokens de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`), lo que sugiere que la arquitectura subyacente contempla entradas multimodales, aunque la model card no detalla si este fine-tune conserva esas capacidades.
+El modelo es un transformer denso de la familia Qwen3.5 con 9,41B de parametros y arquitectura `Qwen3_5ForConditionalGeneration`, segun los metadatos del repositorio. No se dispone de informacion sobre el numero de capas, dimensiones de atencion, mekanismo de atencion o longitud de contexto maxima. La model card menciona una plantilla Jinja2 de ChatML con campos opcionales de vision (`vision_start`, `image_pad`, `video_pad`), lo que sugiere que el linaje de la plantilla proviene de un modelo entrenable con capacidades multimodales, aunque los pesos de este repositorio son solo de texto.
 
-El modelo es un fine-tune en cascada: parte de trohrbaugh/Qwen3.5-9B-heretic-v2, pasa por DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED y finalmente se cuantiza en ggufvault. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset de fine-tune ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion emplea iMatrix con un corpus de calibracion hibrido (chat, tool calling, codigo y cadena de pensamiento) compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con 40 chunks de 512 tokens (unos 20.480 tokens de calibracion). Se aplica proteccion Q8_0 a los tensores de salida y de embeddings.
+El ajuste fino base (DavidAU) proviene de `trohrbaugh/Qwen3.5-9B-heretic-v2`, una modificacion que elimina restricciones de rechazo. No se documentan los datos de entrenamiento del ajuste fino ni si hubo RLHF o DPO. Para la cuantizacion, ggufvault emplea calibracion stratified con el corpus `bartowski_v6` (composicion declarada: Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k y iamtarun/python_code_instructions_18k_alpaca), con `--chunks 40` y `--chunk 512` (unos 20.480 tokens de calibracion). Se aplica proteccion de tensores de salida y embeddings en Q8_0 y cuantizacion no lineal IQ4 con iMatrix.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Escritura creativa y de ficcion: generacion de tramas, subtramas, continuacion de escenas y storytelling (segun los tags del repo).
-- Modo thinking: la plantilla de chat esta preparada para etiquetas think y el nombre del modelo incluye "THINKING".
-- Tool calling / function calling: la plantilla incluye un bloque `# Tools` con `<tools>` y formato `<tool_call>` con argumentos JSON.
-- Razonamiento multi-turno con plantilla ChatML (tokens de parada `<|im_end|>` y `<|im_start|>`).
-- Comportamiento sin censura (abliterated) en el modelo base, orientado a contenido que los modelos alineados suelen rechazar.
-- Capacidades de vision potenciales por los tokens de imagen y video en la plantilla, aunque no confirmadas para este fine-tune.
+- Generacion de texto conversacional en ingles y chino con plantilla ChatML.
+- Escritura creativa y de ficcion: generacion de tramas, subtramas, continuacion de escenas y storytelling, segun las etiquetas del repositorio.
+- Soporte de etiquetas think (modo de razonamiento) heredado de la plantilla "Thinking-Ready"; la model card no detalla parametros de control.
+- Soporte de tool calling / function calling mediante la plantilla Jinja2 y la etiqueta `tool_call`.
+- Capacidad de conversacion multi-turno con sistema, usuario y asistente.
+- No se documentan capacidades de codigo, matematicas ni vision mas alla de las menciones en los datos de calibracion y la plantilla.
 
 ## Casos de uso
 
-- Escritura de ficcion y narrativa: el modelo esta ajustado especificamente para generacion de tramas, subtramas y continuacion de escenas, por lo que es adecuado para asistir a autores en la redaccion de novelas o guiones con prompts de continuacion de escena.
-- Generacion de contenido creativo sin restricciones de filtro: gracias a la abliteracion, puede emplearse en proyectos editoriales que requieran tematicas adultas o violentas sin rechazos del modelo.
-- Asistente conversacional local en ingles y chino: con 9.410 millones de parametros y cuantizacion IQ4, cabe en GPUs de consumo y permite desplegar un chatbot privado con Ollama o LM Studio.
-- Integracion en pipelines de agentes con tool calling: la plantilla soporta el formato `<tool_call>` con argumentos JSON, lo que permite conectarlo a funciones externas en flujos automatizados.
-- Razonamiento con cadena de pensamiento: el modo thinking permite usarlo en tareas de resolucion de problemas paso a paso, aunque sin benchmarks publicados que confirmen su calidad en matematicas o codigo.
-- Prototipado de aplicaciones de escritura asistida: al ser un GGUF de 12,8 GB con variantes IQ4, se puede integrar en entornos de desarrollo locales (Jan, Open WebUI) para experimentar con generacion de historias antes de escalar a modelos mayores.
-- Educacion y experimentacion con modelos abliterated: util para investigadores que estudian el efecto de la eliminacion de capas de rechazo sobre el comportamiento del modelo.
+- Generacion de ficcion asistida: el modelo puede producir tramas, subtramas y continuaciones de escena con el ajuste "heretic", adecuado para escritores que necesitan borradores sin rechazos tematicos.
+- Continuacion de novelas y guiones: con la plantilla ChatML y soporte de razonamiento think, permite mantener contexto de escena y generar dialogos coherentes en chino e ingles.
+- Personajes conversacionales de rol: el ajuste sin restricciones permite mantener personajes con estilo consistente en interacciones multi-turno.
+- asistente local de escritura en Ollama/LM Studio: ejecutable en portatiles con GPU de consumo por el formato IQ4_NL e IQ4_XS.
+- Generacion de ideas y desarrollo de mundo: util para brainstorming de worldbuilding y desarrollo de personajes en talleres creativos.
+- Integracion como backend de chat en aplicaciones locales (Open WebUI, Jan): compatible con endpoints de chat completions y plantilla con tool calling para flujos simples de automatizacion.
+- Prototipado de agentes conversacionales con function calling en entornos donde no se requiere cumplimiento estricto de politicas de seguridad.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card solo documenta parametros de calibracion (corpus, chunks y tokens), no metricas de evaluacion tipo MMLU, HumanEval o GSM8K.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion IQ4_NL o IQ4_XS, un modelo de 9.410 millones de parametros suele requerir entre 5 y 6 GB de VRAM, mas overhead de contexto; el repo completo ocupa 12,8 GB porque incluye todos los ficheros.
-- GPU recomendadas: no se especifican en la informacion disponible; por tamano, una RTX 3060 de 12 GB o superior deberia poder ejecutar las variantes IQ4 con contexto moderado.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas para IQ4_XS y 12 GB o mas para contextos largos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card; el repo tambien indica compatibilidad con transformers.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: aproximadamente 5-6 GB para cuantizacion IQ4 (~4,5-5,5 bits por peso) con 9,41B de parametros; el repositorio ocupa 12,8 GB por incluir varias cuantizaciones.
+- GPU recomendadas: NVIDIA RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 12 GB, RTX 4080/4090, A10, A100 y H100 para mayor throughput.
+- Cabe en GPU de consumo: si, en tarjetas con 8-12 GB de VRAM con IQ4_XS/IQ4_NL y contexto corto; con 16 GB se puede ampliar contexto y caché KV.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; plantilla `--jinja` lista para tool calling.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED (i1-GGUF) | 9,41B (8.953.803.264 en metadatos) | no disponible | apache-2.0 | GGUF en Hugging Face |
-| DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED | 9,41B | no disponible | apache-2.0 | modelo base en Hugging Face |
-| trohrbaugh/Qwen3.5-9B-heretic-v2 | no disponible | no disponible | no disponible | modelo upstream en Hugging Face |
-| ggufvault/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED-GGUF | 9,41B | no disponible | apache-2.0 | K-quants estaticas (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este (ggufvault i1-GGUF) | 9,41B | no disponible | sin benchmarks publicados | apache-2.0 | GGUF en Hub |
+| DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED | 9,41B | no disponible | no disponible | apache-2.0 (segun repo) | Hugging Face |
+| trohrbaugh/Qwen3.5-9B-heretic-v2 | ~9B | no disponible | no disponible | no disponible | Hugging Face |
+| Versiones oficiales Qwen3.5-9B | ~9B | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo para elaborar una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido abliterated (eliminacion de capas de rechazo), lo que puede degradar la coherencia y la calidad en tareas que requieren juicio etico o seguridad, y aumenta el riesgo de generar contenido inapropiado.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factual.
-- Soporte linguistico limitado a ingles y chino; no se garantiza calidad en castellano.
-- La longitud de contexto no esta documentada, lo que dificulta planificar despliegues con ventanas largas.
-- El proceso de cuantizacion IQ4 introduce perdida de precision frente al modelo original en fp16/bf16, especialmente en tareas sensibles a matices.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base upstream (heretic-v2) no tiene licencia documentada en la informacion disponible, por lo que conviene verificar la cadena de licencias antes de un uso comercial.
-- El nombre del modelo referencia "Claude-4.6" y "HighIQ", etiquetas de marketing del autor del fine-tune sin respaldo tecnico verificable en la informacion disponible.
-- La plantilla de chat incluye logica de vision, pero no hay confirmacion de que este fine-tune conserve capacidades multimodales.
+- Sesgos conocidos: no documentados en la model card; al ser un ajuste "uncensored", puede producir contenido sensible, ofensivo o inapropiado sin filtros de rechazo.
+- Riesgo de alucinacion: no evaluado en los datos disponibles; el modo razonamiento no garantiza exactitud factual.
+- Limitaciones de contexto e idioma: solo se declaran en y zh; el contexto maximo no esta documentado.
+- Licencia: apache-2.0 declarada en este repositorio; conviene verificar la licencia y condiciones del modelo base y de los ajustes finos intermedios antes de uso comercial.
+- Caveats para produccion: no hay benchmarks, ni informes de seguridad; la ausencia de filtros de rechazo limita su uso en entornos con politicas de contenido. La plantilla incluye campos de vision/video aunque este repositorio es solo de texto.
+- Inestabilidad numerica posible: las cuantizaciones IQ4 no lineales pueden degradar el rendimiento en tareas de razonamiento o codigo frente al modelo original en bf16/fp16.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED-i1-GGUF
-- Modelo base: https://huggingface.co/DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED
-- Modelo upstream: https://huggingface.co/trohrbaugh/Qwen3.5-9B-heretic-v2
-- Repo de K-quants estaticas: https://huggingface.co/ggufvault/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED-GGUF
+- Hugging Face: https://huggingface.co/ggufvault/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED-i1-GGUF
+- Modelo base (ajuste fino): https://huggingface.co/DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED
+- Lineage: https://huggingface.co/trohrbaugh/Qwen3.5-9B-heretic-v2
+- Repositorio hermano (K-quants estandar): https://huggingface.co/ggufvault/Qwen3.5-9B-Claude-4.6-HighIQ-THINKING-HERETIC-UNCENSORED-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

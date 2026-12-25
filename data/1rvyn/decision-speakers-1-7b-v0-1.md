@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Decision Speakers 1.7B v0.1 es un adaptador LoRA publicado por el usuario 1rvyn sobre el modelo base PolyAI/Dialog-DCN-1-1.7B, orientado a la atribución de hablantes en audio. Su tarea principal es puntuar y ordenar candidatos de hablante para un enunciado corto, incluyendo la opción de "sin coincidencia" (no-match), lo que lo convierte en una pieza para sistemas de identificación de voz en dominios concretos como actas parlamentarias, vistas judiciales y reuniones públicas.
+Decision-Speakers-1.7B-v0.1 es un adaptador LoRA sobre el modelo base PolyAI/Dialog-DCN-1.7B, desarrollado por el usuario 1rvyn, orientado a la atribucion de hablantes en audio conversacional. Su funcion concreta es ordenar (rankear) posibles hablantes candidatos dada una locucion corta, incluyendo una opcion explicita de "sin coincidencia", lo que lo convierte en una pieza util para tareas de identificacion y seguimiento de hablantes en entornos con multiples participantes.
 
-El adaptador se entrenó sobre audio en inglés alineado con transcripciones de tribunales, parlamentos y reuniones públicas, e incluye tareas de voice matching, hablantes retenidos (withheld speakers) e identificación temprana de roles. El modelo base es Dialog-DCN-1-1.7B, un modelo de 1.700 millones de parámetros con componente de audio, y el adaptador congela el codificador de audio y ajusta únicamente las proyecciones Q/K/V/O de la atención del componente de lenguaje.
+El adaptador se entrena sobre audio y transcripciones alineadas de dominios institucionales en ingles: procedimientos judiciales, sesiones parlamentarias y reuniones publicas. El modelo base tiene 1.7B de parametros y procesa audio, si bien el encoder de audio permanece congelado durante el ajuste; solo se entrenan las proyecciones Q/K/V/O de la atencion del modulo de lenguaje mediante LoRA de rango 16 y alpha 32 en precision BF16.
 
-Es relevante como ejemplo de adaptación ligera (LoRA de rango 16) para tareas de speaker attribution sin reentrenar el backbone multimodal. La licencia es estrictamente de investigación y no comercial, y el repositorio no contiene los pesos completos sino solo los del adaptador.
+Es relevante ahora porque propone un enfoque ligero (solo pesos de adaptador, licencia Apache 2.0) para resolver atribucion de hablantes sin reentrenar un modelo multimodal completo, y porque documenta explicitamente que no se usaron ejemplos de EARS en el entrenamiento, lo que facilita evaluaciones fuera de dominio. El checkpoint seleccionado corresponde al paso 1600.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base multimodal (audio + lenguaje) Dialog-DCN-1-1.7B con adaptador LoRA en proyecciones Q/K/V/O de la atención del lenguaje |
-| Parametros totales | 1,7B en el modelo base; el adaptador LoRA no reporta cifra propia |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Dialog-DCN-1.7B; transformer multimodal con encoder de audio congelado |
+| Parametros totales | 1.7B en el modelo base; parametros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en BF16; el base admite las cuantizaciones que soporte su implementacion) |
-| Idiomas soportados | Inglés (audio y transcripciones de entrenamiento en inglés); no se declaran otros idiomas |
-| Licencia | research-only (no comercial) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
-| Rango LoRA | 16, alpha 32 |
-| Paso seleccionado | 1600 |
-| Libreria | peft |
+| Tipos de cuantizacion | No disponible (adaptador en BF16; cuantizacion del base no especificada) |
+| Idiomas soportados | No disponible (entrenamiento documentado en ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (PEFT/LoRA); el repositorio contiene unicamente los pesos del adaptador |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de precisión BF16, rango 16 y alpha 32, aplicado exclusivamente a las proyecciones Q, K, V y O de la atención del componente de lenguaje del modelo base PolyAI/Dialog-DCN-1-1.7B. El codificador de audio permanece congelado durante el entrenamiento, de modo que el adaptador aprende a reordenar y puntuar candidatos de hablante a partir de las representaciones ya extraídas por el backbone.
+El modelo base PolyAI/Dialog-DCN-1.7B es un modelo de dialogo multimodal con entrada de audio y un modulo de lenguaje de 1.7B de parametros. Sobre el se aplica un adaptador LoRA en precision BF16 con rango 16 y alpha 32, restringido a las proyecciones Q, K, V y O de la atencion del modulo de lenguaje. El encoder de audio se mantiene congelado. El checkpoint publicado corresponde al paso 1600 de entrenamiento.
 
-Los datos de entrenamiento consisten en audio en inglés alineado con transcripciones procedente de tribunales, parlamentos y reuniones públicas. Las tareas cubiertas incluyen voice matching, evaluación con hablantes retenidos y detección temprana de roles. La model card indica explícitamente que no se usaron ejemplos de EARS para el entrenamiento. No se detalla el número de tokens, la composición exacta del dataset ni si hubo fases de RLHF o DPO; esos datos no están disponibles.
+Los datos de entrenamiento son audio y transcripciones alineadas en ingles de procedimientos judiciales, sesiones parlamentarias y reuniones publicas. Las tareas cubiertas segun la model card incluyen coincidencia de voz, hablantes omitidos (withheld speakers) e identificacion temprana de roles. La model card declara explicitamente que no se emplearon ejemplos de EARS durante el entrenamiento. No se especifican el numero de tokens, la composicion exacta del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Puntuación y ordenación de candidatos de hablante para un enunciado de audio corto.
-- Opción explícita de no-match para descartar candidatos cuando ninguno corresponde al hablante.
-- Voice matching entre un fragmento de audio y un conjunto de hablantes candidatos.
-- Evaluación sobre hablantes retenidos (withheld speakers), es decir, no vistos durante el entrenamiento.
-- Identificación temprana de roles a partir de audio corto.
-- Integración con el pipeline de inferencia de audio del modelo base Dialog-DCN-1-1.7B.
-- No se declaran capacidades de tool calling, agentes, visión, matemáticas ni generación de texto general; el adaptador está especializado en atribución de hablante.
+- Ordenacion (ranking) de hablantes candidatos a partir de una locucion corta.
+- Opcion explicita de "no-match" para rechazar candidatos que no correspondan a ningun hablante conocido.
+- Coincidencia de voz (voice matching) entre fragmentos de audio.
+- Manejo de hablantes omitidos, es decir, identificar cuando el hablante real no esta en la lista de candidatos.
+- Identificacion temprana de roles a partir de audio y transcripcion.
+- Procesamiento de audio en ingles institucional (judicial, parlamentario, reuniones publicas).
+- Integracion via PEFT: carga del adaptador sobre el modelo base con `PeftModel.from_pretrained`.
+- Capacidades de generacion de texto, codigo, matematicas o tool calling: no documentadas para este adaptador.
 
 ## Casos de uso
 
-- Identificación de hablantes en actas parlamentarias: dado un fragmento de audio de una intervención, el adaptador ordena los diputados candidatos registrados y permite descartar coincidencias, facilitando el etiquetado automático de transcripciones con contexto de reunión pública.
-- Anonimización y trazabilidad de vistas judiciales: en grabaciones de audiencias, el modelo puntúa qué interviniente (juez, fiscal, testigo) corresponde a cada turno, lo que permite separar voces antes de aplicar redacción o control de acceso.
-- Diarización asistida en reuniones públicas: combinado con un sistema de segmentación de turnos, el adaptador asigna cada segmento a un hablante candidato del censo de participantes, reduciendo la revisión manual en horas de grabación.
-- Control de acceso por voz en entornos de investigación: verificación de si un enunciado corto corresponde a un hablante autorizado del conjunto, con opción de rechazo cuando no hay coincidencia.
-- Búsqueda de intervenciones por orador: indexación de archivos de audio por hablante para recuperar todas las intervenciones de una persona concreta sin transcripción previa.
-- Investigación en atribución de voz: banco de pruebas para comparar estrategias de adaptación LoRA sobre un backbone de audio-lenguaje, validando el efecto del rango y del paso de entrenamiento en hablantes retenidos.
-- Detección temprana de roles en flujos de reunión: al inicio de una sesión, el modelo puede inferir el rol probable del primer interviniente a partir de un enunciado corto, útil para inicializar etiquetas en sistemas de actas automáticas.
+- Transcripcion de vistas judiciales con atribucion de turnos: el adaptador permite asignar cada intervencion a un hablante candidato conocido o marcarlo como desconocido, lo que resulta util en grabaciones con participantes identificados previamente.
+- Actas de sesiones parlamentarias: dado un fragmento de audio, ordenar que diputados o miembros son compatibles con la voz y detectar intervenciones de personas no registradas.
+- Reuniones publicas con multiples participantes: separar y etiquetar intervenciones de una lista cerrada de asistentes, con rechazo explicito cuando aparece un hablante externo.
+- Identificacion temprana de roles en audio institucional: con locuciones cortas, inferir si un segmento corresponde a un rol concreto (por ejemplo, presidencia o ponente) siempre que exista evidencia en el modelo base.
+- Evaluacion de sistemas de diarizacion: usar el ranking de candidatos como modulo de verificacion para comprobar si los clusters de diarizacion corresponden a hablantes de una lista conocida.
+- Filtrado de audio no autorizado en repositorios de grabaciones: la opcion "no-match" permite descartar segmentos que no coinciden con ningun hablante registrado en un catalogo.
+- Prototipado rapido via PEFT: al ser un adaptador ligero sobre el base, se puede integrar en pipelines de investigacion con `PeftModel` sin redistribuir el modelo completo.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +54,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Como referencia, el modelo base de 1,7B en BF16 requiere del orden de 3,4 GB solo para pesos, más el codificador de audio y las activaciones; en cuantización de 8 bits o 4 bits el consumo baja sustancialmente, pero el adaptador se distribuye en BF16 y la cuantización del base no está documentada en la ficha.
-- GPU recomendadas: no se especifican. Un modelo de 1,7B en BF16 es viable en GPUs consumer con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) siempre que el codificador de audio y el pipeline de inferencia del base quepan en memoria.
-- Cabe en GPU consumer: previsiblemente sí, en tarjetas de 8 GB o más con el base en BF16; no confirmado por el autor.
-- Opciones de despliegue: la model card solo documenta la carga mediante `peft.PeftModel.from_pretrained` sobre el modelo base siguiendo las instrucciones de inferencia de audio de PolyAI/Dialog-DCN-1-1.7B. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible en la informacion proporcionada. El modelo base tiene 1.7B de parametros; como referencia orientativa, un modelo de ese tamano en BF16 requiere aproximadamente 3.4 GB solo para pesos, sin contar el encoder de audio ni buffers de activacion.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; por tamano del base (1.7B) es probable que quepa en GPUs de consumo con VRAM suficiente, pero no hay datos que lo confirmen.
+- Opciones de despliegue: carga mediante PEFT (`PeftModel.from_pretrained`) sobre PolyAI/Dialog-DCN-1.7B siguiendo las instrucciones de inferencia de audio del modelo base. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Decision Speakers 1.7B v0.1 (este) | 1,7B base + LoRA r16 | No disponible | Speaker attribution con no-match | research-only | Adaptador PEFT en Hugging Face |
-| PolyAI/Dialog-DCN-1-1.7B | 1,7B | No disponible | Modelo base audio-lenguaje | No disponible en la informacion proporcionada | Hugging Face |
-| Alternativas de speaker attribution | No disponible | No disponible | No disponible | No disponible | No disponible |
+| 1rvyn/Decision-Speakers-1.7B-v0.1 | 1.7B (base) + LoRA r16 | No disponible | Ranking de hablantes en audio | Apache 2.0 | Hugging Face (22 descargas) |
+| PolyAI/Dialog-DCN-1.7B | 1.7B | No disponible | Dialogo multimodal con audio | Pasarela/licencia no indicada en esta ficha | Hugging Face |
+| Alternativas especificas de speaker attribution | No disponible | No disponible | - | - | - |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con otros sistemas de atribución de hablante.
+No se dispone de datos de rendimiento del adaptador ni de modelos comparables dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia research-only: prohibido el uso comercial. Cualquier despliegue en producción requiere autorización expresa del autor.
-- El repositorio contiene únicamente los pesos del adaptador; es imprescindible descargar el modelo base PolyAI/Dialog-DCN-1-1.7B en la revisión indicada (014d2986c9a2f305f92824ab85ba97a83eeb9d03) y seguir sus instrucciones de inferencia de audio.
-- Las características externas de hablante, la calibración y la cabeza de opciones son opcionales y se han omitido; los scores deben validarse en el audio propio antes de interpretarlos.
-- Entrenado solo con audio en inglés de dominios institucionales (tribunales, parlamentos, reuniones públicas); el rendimiento en otros idiomas, acentos o dominios no está documentado.
-- Riesgo de alucinación de hablante: el modelo puntúa candidatos pero no garantiza identificación correcta; la opción no-match debe calibrarse por dominio.
-- Sesgos potenciales derivados de la composición del dataset (hablantes de instituciones públicas en inglés) no cuantificados.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria ni benchmarks publicados.
-- No se documentan longitudes máximas de audio de entrada ni de contexto.
+- El adaptador se entreno con audio institucional en ingles (judicial, parlamentario y reuniones publicas); su comportamiento en otros idiomas, acentos o dominios no esta documentado.
+- Al usar solo LoRA sobre las proyecciones de atencion del modulo de lenguaje, el encoder de audio permanece congelado, lo que puede limitar la adaptacion a caracteristicas acusticas nuevas.
+- Solo se incluyen los pesos del adaptador; las caracteristicas externas de hablante, la calibracion y la cabeza de opciones son opcionales y se han omitido. Las puntuaciones no estan calibradas por defecto.
+- La model card recomienda validar en audio propio antes de interpretar las puntuaciones; no hay metricas publicadas (ERR, EER, tasa de rechazo) que respalden su rendimiento.
+- Al ser un adaptador de ranking, no genera texto libre y carece de capacidades de razonamiento, codigo o tool calling documentadas.
+- El repositorio no incluye grabaciones ni transcripciones de entrenamiento, por lo que no es posible auditar la composicion del dataset.
+- No se declara explicitamente la relacion de licencia con el modelo base en la model card; el adaptador se publica bajo Apache 2.0, pero las condiciones del base deben verificarse en su propia ficha antes de uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/1rvyn/Decision-Speakers-1.7B-v0.1
-- Modelo base: https://huggingface.co/PolyAI/Dialog-DCN-1-1.7B
-- Revisión del modelo base usada: https://huggingface.co/PolyAI/Dialog-DCN-1-1.7B/tree/014d2986c9a2f305f92824ab85ba97a83eeb9d03
+- Modelo base: https://huggingface.co/PolyAI/Dialog-DCN-1.7B
+- Revision del base referenciada en la model card: https://huggingface.co/PolyAI/Dialog-DCN-1.7B/tree/014d2986c9a2f305f92824ab85ba97a83eeb9d03

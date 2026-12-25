@@ -2,86 +2,86 @@
 
 ## Resumen
 
-Jeveration-4B-mixed-2-3bit es una version cuantizada del modelo Jeveration, un sistema de generacion de imagenes texto-a-imagen (text-to-image) desarrollado por el usuario Thuul sobre el backbone congelado Qwen3.5-4B. El modelo original genera imagenes de 512 x 512 pixeles en un unico forward pass del modelo de lenguaje Qwen3.5-4B con un adaptador LoRA, y esta version reduce el peso de descarga de 13,6 GB a 3,97 GB mediante cuantizacion mixta de 2, 3, 4, 6 y 8 bits.
+Jeveration-4B-mixed-2-3bit es una version cuantizada del modelo de generacion de imagenes texto-a-imagen Jeveration, publicado por el usuario Thuul sobre el modelo base linlinlinlinsdada/Jeveration y sobre el backbone Qwen/Qwen3.5-4B. El modelo original genera imagenes de 512 x 512 pixeles en una sola pasada de avance (*forward pass*) de un Qwen3.5-4B congelado con un adaptador LoRA, y esta variante reduce la descarga de 13,6 GB a 3,97 GB manteniendo los pesos en un rango mixto de 2 a 8 bits.
 
-La relevancia de esta ficha radica en que ilustra una tecnica de compresion agresiva (pesos de 2 y 3 bits en las proyecciones MLP) combinada con un reentrenamiento por destilacion del adaptador LoRA para compensar la perdida de calidad. El modelo esta etiquetado como text-to-image, con licencia Apache 2.0, y solo soporta ingles. La cuantizacion usa el formato affine de MLX con grupo 64, pero no existe un runtime publico que cargue los pesos cuantizados directamente: el loader incluido en PyTorch expande los tensores a precision completa, por lo que solo ahorra disco y descarga, no memoria.
+La cuantizacion es agresiva: el modelo de lenguaje Qwen3.5-4B se almacena a 3 bits (proyecciones up y down del MLP a 2 bits, embedding de tokens a 4 bits), el generador de Jeveration a 6 y 8 bits, y el adaptador LoRA a 8 bits, retrenado por destilacion contra el modelo original para compensar el efecto del backbone cuantizado. El decodificador de imagen se incluye a precision completa (float32), sin cambios respecto al original. El modelo es solo texto-a-imagen: no soporta imagen-a-imagen ni prediccion densa.
+
+Su relevancia ahora es practica: demuestra un formato de pesos cuantizados (MLX affine layout, grupo 64) documentado en `FORMAT.md` y orientado a runtimes que calculen directamente sobre los pesos cuantizados. El ahorro de memoria solo se materializa con un motor de inferencia capaz de hacerlo (el motor de Thuul, no publico, con unos 3,4 GB residentes); el cargador PyTorch incluido expande los tensores y mantiene un pico de unos 28 GB, igual que el modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-4B congelado) con adaptador LoRA para generacion de imagenes; decoder de imagen de 512 px |
-| Parametros totales | 4B (backbone Qwen3.5-4B); parametros exactos del adaptador LoRA no disponibles |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: 2, 3, 4, 6 y 8 bits (linears MLP down/up a 2 bits, linears del LM a 3 bits, embedding a 4 bits, generador a 6/8 bits, LoRA a 8 bits); layout affine MLX, grupo 64 |
+| Arquitectura | Backbone transformer Qwen3.5-4B congelado con adaptador LoRA (rango 256) y generador de Jeveration; decodificador de imagen de 512 px |
+| Parametros totales | No disponible de forma explicita (backbone Qwen3.5-4B de 4B mas adaptador LoRA y generador) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Mixta: lineares del LM a 2/3 bits, embedding a 4 bits, generador a 6/8 bits, LoRA a 8 bits, decodificador en float32; layout MLX affine, grupo 64 |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (backbone.safetensors, backbone_dense.safetensors, jeveration.safetensors, decoder512.safetensors); loader en PyTorch |
+| Formato de pesos | safetensors (MLX affine layout) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen3.5-4B, un transformer de 4.000 millones de parametros que permanece congelado durante la generacion. Jeveration anade un adaptador LoRA de rango 256 que, en un unico forward pass del backbone, produce los codigos latentes que el decoder de 512 px (TA-TiTok) convierte en una imagen de 512 x 512. En esta version cuantizada, el backbone se almacena a 3 bits (con las proyecciones down y up de las capas MLP a 2 bits y el token embedding a 4 bits), el generador de Jeveration a 6 y 8 bits, y el adaptador LoRA a 8 bits.
+Jeveration genera una imagen de 512 x 512 en un unico forward pass de Qwen3.5-4B congelado con un adaptador LoRA (rango 256), seguido de un decodificador de imagen y un tokenizador de imagenes TA-TiTok. En esta variante, los lineares del modelo de lenguaje se cuantizan a 3 bits (2 bits para las proyecciones up y down del MLP) y el embedding de tokens a 4 bits; el generador de Jeveration queda en 6 y 8 bits. El decodificador de imagen (`decoder512.pt`) se conserva a precision completa en float32 y es identico al original.
 
-La innovacion tecnica clave es el reentrenamiento del adaptador LoRA por destilacion contra el modelo original, de modo que compense la degradacion introducida por la cuantizacion del backbone. Segun la model card, la distancia de la distribucion de codigos del modelo cuantizado respecto al original (divergencia KL) es del 45 % al 80 % de la que presenta el mismo backbone cuantizado con el adaptador original, dependiendo del conjunto de prompts y de la implementacion. No se realizo ningun estudio perceptual de calidad de imagen. El decoder de imagen se incluye a precision completa (float32), sin cuantizar.
+El adaptador LoRA se retreno por destilacion contra el modelo original para compensar el backbone cuantizado, y se almacena a 8 bits. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset. No se menciona uso de RLHF ni DPO. Como innovacion tecnica destaca el formato de pesos cuantizados documentado en `FORMAT.md` (layout MLX affine, grupo 64), pensado para que un runtime calcule directamente sobre los pesos cuantizados sin expandirlos.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen de 512 x 512 pixeles en un unico forward pass.
-- Generacion condicionada por prompt de texto en ingles.
-- No soporta image-to-image ni prediccion densa (dense prediction), segun la model card.
-- No hay soporte documentado de tool calling, function calling ni agentes.
-- No hay modo de razonamiento (thinking mode) documentado.
-- Capacidad multilingue limitada al ingles.
-- No dispone de capacidades de vision, audio ni otras modalidades de entrada.
+- Generacion de imagenes 512 x 512 exclusivamente a partir de texto (text-to-image).
+- Generacion en una sola pasada de avance del backbone con el adaptador LoRA.
+- Distribucion de codigos de imagen mas cercana al original que un backbone cuantizado sin destilacion: KL del 45 % al 80 % respecto al modelo original, segun el conjunto de prompts y la implementacion.
+- Carga mediante el cargador PyTorch incluido (`jeveration_loader.py`), que expande los tensores cuantizados y construye el pipeline original.
+- No soporta tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Prototipado rapido de imagenes en local: el modelo permite generar imagenes de 512 x 512 en un equipo Apple Silicon con el loader incluido, util para iterar prompts sin depender de servicios en la nube.
-- Investigacion sobre cuantizacion extrema: sirve como caso de estudio para evaluar el impacto de pesos de 2 y 3 bits en un modelo de difusion/transformer con adaptador LoRA reentrenado por destilacion.
-- Desarrollo de runtimes de inferencia cuantizada: el repositorio incluye FORMAT.md y golden_set.json para que terceros implementen lectores que calculen directamente sobre los pesos cuantizados, con el objetivo de reducir el consumo de memoria de 28 GB a unos 3,4 GB.
-- Evaluacion de tecnicas de destilacion de adaptadores: el par backbone cuantizado + LoRA destilado permite comparar la divergencia KL frente al modelo original en conjuntos de prompts controlados.
-- Generacion de assets de baja resolucion para prototipos de interfaz: imagenes de 512 x 512 adecuadas para mockups y pruebas de concepto donde no se requiere alta fidelidad.
-- Banco de pruebas de cuantizacion mixta: el modelo combina bits distintos por tipo de tensor (2, 3, 4, 6 y 8), lo que lo hace util para estudiar estrategias de asignacion de bits por capa.
+- Prototipado de generacion de imagenes en local: el modelo permita obtener imagenes 512 x 512 con un pipeline de PyTorch reduciendo la descarga de 13,6 GB a 3,97 GB, util en entornos con ancho de banda limitado.
+- Evaluacion de formatos de cuantizacion: `FORMAT.md`, `golden_set.json` y `scan_prompts.json` permiten implementar y validar lectores del layout MLX affine con codigos superiores esperados.
+- Investigacion sobre destilacion de adaptadores LoRA: el repositorio documenta la receta de cuantizacion (`quantization.json`, `lora_quantization.json`) y los cambios respecto al modelo original, util para estudios de compresion.
+- Despliegue en servidores con espacio de disco restringido: la huella de descarga de 3,97 GB frente a 13,6 GB facilita almacenar y distribuir el modelo en repositorios o nodos con cuotas menores.
+- Generacion de arte conceptual y prototipos visuales en ingles: el modelo produce imagenes de 512 x 512 a partir de prompts en ingles, adecuado para iterar ideas antes de pasar a modelos de mayor resolucion.
+- Benchmarking de motores de inferencia cuantizada: el repositorio aporta figuras de referencia (0,40 s medianos por imagen 512 x 512 en un M4 Max con 128 GB en el motor de Thuul) para comparar runtimes que calculen sobre pesos cuantizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de divergencia KL respecto al modelo original (45 % a 80 % de la distancia del backbone cuantizado con adaptador original) y tiempos de inferencia en el motor propietario de Thuul (mediana de 0,40 s por imagen de 512 x 512 en un Apple M4 Max con 128 GB), sin comparaciones con modelos de referencia como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. Como metricas propias del autor hay un registro de destilacion: la distancia KL de la distribucion de codigos respecto al original es del 45 % al 80 % de la de un backbone cuantizado equivalente con el adaptador original (45 % en el conjunto de validacion; 80 % en el conjunto de scan en el motor de Thuul). No se realizo un estudio de calidad perceptual de imagen.
 
 ## Requisitos de hardware
 
-- VRAM/memoria con el loader PyTorch incluido: aproximadamente 28 GB en Apple M4 Max (medido: 28,2 GB de pico en float32 con MPS); el modelo original necesita 27,6 GB en el mismo pipeline. El loader expande los tensores cuantizados a precision completa, por lo que solo ahorra disco y descarga.
-- Memoria con un runtime que calcule sobre pesos cuantizados: aproximadamente 3,4 GB residentes en el motor de inferencia de Thuul (no publico), con huella de proceso de hasta 4,9 GB en dos ejecuciones servidas y asignacion pico de MLX de 4,07 a 4,27 GB en un M4 Max con 128 GB.
-- GPU recomendadas: no hay datos para GPU NVIDIA; las mediciones disponibles son en Apple Silicon (M4 Max). No se ha medido en Mac de 16 o 24 GB.
-- Cabe en GPU consumer: no hay datos que lo confirmen; con el loader PyTorch actual (28 GB) no cabe en GPUs consumer de 16 o 24 GB. Con un runtime cuantizado hipotetico (3,4 GB) si cabria, pero dicho runtime no es publico.
-- Opciones de despliegue: el repositorio incluye un loader PyTorch (jeveration_loader.py) que reconstruye el pipeline original; no hay soporte publico para vLLM, llama.cpp, Ollama ni TGI. El formato esta documentado en FORMAT.md para implementar lectores propios.
-- Latencia y throughput: mediana de 0,40 s por imagen de 512 x 512 en el motor de Thuul sobre M4 Max con 128 GB (maquina no silenciosa); no hay datos de throughput para el loader PyTorch.
+- VRAM estimada: unos 28 GB en PyTorch (28,2 GB de pico medidos en un Apple M4 Max, MPS, float32), similar al original (27,6 GB). Unos 3,4 GB residentes (proceso 4,8 a 5,2 GB) con un runtime que calcule sobre pesos cuantizados, cifras del motor de Thuul en Apple silicon.
+- GPU recomendadas: no disponible; solo hay mediciones en Apple M4 Max (MPS y MLX).
+- Cabida en GPU de consumo: no medido en Mac de 16 o 24 GB; con el cargador PyTorch incluido se requiere aproximadamente la misma memoria que el modelo original.
+- Opciones de despliegue: cargador PyTorch incluido (`jeveration_loader.py`); no existe hoy ningun runtime publico que cargue estos ficheros cuantizados, aunque `FORMAT.md` describe el formato para escribir un lector.
+- Latencia y throughput: 0,40 s medianos por imagen 512 x 512 en un M4 Max con 128 GB no silencioso, medido con el motor de Thuul.
+- Dependencias adicionales no incluidas: tokenizador TA-TiTok (1,56 GB) y torre de texto CLIP (1,71 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Descarga |
 |---|---|---|---|---|---|
-| Jeveration-4B-mixed-2-3bit | 4B (backbone) | no disponible | Text-to-image cuantizado | Apache 2.0 | Hugging Face (este repo) |
-| Jeveration (original) | 4B (backbone) | no disponible | Text-to-image | no disponible en la informacion | Hugging Face (linlinlinlinsdada/Jeveration) |
-| Qwen3.5-4B | 4B | no disponible | LLM base | no disponible en la informacion | Hugging Face (Qwen/Qwen3.5-4B) |
+| Thuul/Jeveration-4B-mixed-2-3bit | Backbone de 4B + LoRA + generador | No disponible | 2 a 8 bits mixta | Apache 2.0 | 3,97 GB |
+| linlinlinlinsdada/Jeveration (original) | Backbone de 4B + LoRA + generador | No disponible | Precision original | No disponible | 13,6 GB en partes equivalentes (14,55 GB con ficheros completos) |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | No aplica | No disponible | Incluye torre de vision de 0,67 GB y capa de prediccion multi-token de 0,24 GB |
 
-No se dispone de datos de benchmarks ni de otros modelos texto-a-imagen comparables en la informacion proporcionada.
+No hay modelos comparables de la misma categoria publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta generacion texto-a-imagen; no admite image-to-image ni prediccion densa.
-- El idioma soportado es unicamente el ingles.
-- No existe un runtime publico que cargue los pesos cuantizados directamente; el loader PyTorch incluido expande los tensores a precision completa y consume aproximadamente 28 GB de memoria, por lo que la cuantizacion solo reduce el tamano de descarga y disco.
-- No se realizo ningun estudio perceptual de calidad de imagen; la evaluacion se limita a divergencia KL sobre codigos, y los detalles de las imagenes generadas difieren del modelo original (por ejemplo, se pierden detalles finos como el centro oscuro de un girasol).
-- La cuantizacion a 2 y 3 bits puede introducir artefactos y degradacion en composiciones complejas; la distancia KL es del 45 % al 80 % de la del backbone cuantizado con adaptador original, lo que implica una divergencia no nula respecto al modelo de referencia.
-- El modelo depende de componentes externos que no se incluyen en el repositorio: el tokenizador TA-TiTok (1,56 GB) y la torre de texto CLIP (1,71 GB), que deben obtenerse por separado.
-- Las mediciones de memoria reducida (3,4 GB) provienen del motor propietario de Thuul, no publico, y no han sido verificadas de forma independiente ni en equipos de 16 o 24 GB.
-- Riesgo de alucinacion y sesgos: no hay informacion disponible en la model card sobre sesgos conocidos ni sobre el dataset de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las licencias de los componentes derivados (Qwen3.5-4B y el modelo original Jeveration), cuyos terminos no se detallan completamente en la informacion disponible.
+- Solo texto-a-imagen: no soporta imagen-a-imagen ni prediccion densa.
+- El ahorro de memoria no se logra con el cargador PyTorch incluido, que expande los tensores cuantizados; solo un motor que calcule sobre pesos cuantizados lo aprovecha, y el de Thuul no es publico.
+- No hay runtime publico que cargue los ficheros cuantizados; hoy hay que escribir un lector a partir de `FORMAT.md`.
+- No se realizo estudio de calidad perceptual; los detalles difieren del original (por ejemplo, un girasol perdio su centro oscuro en las muestras).
+- Las mediciones de memoria y latencia son de un Apple M4 Max con 128 GB no silencioso; no se midieron Macs de 16 o 24 GB.
+- Soporte linguistico limitado a ingles (`language: [en]`).
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- Restricciones de licencia: Apache 2.0, con avisos de terceros en `LICENSE.Qwen3.5-4B`, `NOTICE` y `THIRD_PARTY_NOTICES.md`; revisionar estos ficheros antes de uso comercial.
+- El repositorio no incluye el tokenizador TA-TiTok ni la torre de texto CLIP, necesarios para ejecutar el pipeline.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thuul/Jeveration-4B-mixed-2-3bit
+- Modelo en Hugging Face: https://huggingface.co/Thuul/Jeveration-4B-mixed-2-3bit
 - Modelo original Jeveration: https://huggingface.co/linlinlinlinsdada/Jeveration
 - Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Paper referenciado (arXiv:2611.24738): https://arxiv.org/abs/2611.24738
+- Paper referenciado en tags: https://arxiv.org/abs/2611.24738

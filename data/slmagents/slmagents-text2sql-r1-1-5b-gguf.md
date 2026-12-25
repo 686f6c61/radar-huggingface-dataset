@@ -2,103 +2,106 @@
 
 ## Resumen
 
-SLMAgents-Text2SQL-R1-1.5B-GGUF es la distribucion cuantizada en formato GGUF (Q8_0, calibrada con imatrix) del modelo SLMAgents-Text2SQL-R1-1.5B, un modelo de lenguaje pequeno (SLM) de 1.543.714.304 parametros (~1,5B) especializado en traduccion de lenguaje natural a SQL (text-to-SQL / NL2SQL). Lo desarrolla slmagents y se deriva de la familia Qwen2.5-Coder, con un entrenamiento orientado a razonamiento estilo R1, autocorreccion mediante etiquetas think y tecnicas de weight-space programming.
+SLMAgents-Text2SQL-R1-1.5B-GGUF es la distribucion cuantizada en formato GGUF del modelo SLMAgents-Text2SQL-R1-1.5B, desarrollado por el proyecto slmagents y orientado especificamente a la generacion de consultas SQL a partir de lenguaje natural (text-to-SQL / NL2SQL). Se publica como un unico checkpoint Q8_0 calibrado con imatrix (1,65 GB), disenado para ejecutarse directamente en Ollama, LM Studio y llama.cpp sin friccion de conversion.
 
-El modelo resuelve un problema muy concreto: generar consultas SQL ejecutables y correctas a partir de un esquema de base de datos y una pregunta en lenguaje natural, con capacidad de diagnostico y correccion cuando la primera consulta falla al ejecutarse. Su relevancia actual radica en que ofrece un rendimiento declarado del 85,0% de Execution Accuracy y 100% de SQL valido ejecutable en benchmarks de ejecucion SQLite, con un peso de solo 1,65 GB, lo que permite desplegarlo en local o en el edge con Ollama, LM Studio o llama.cpp sin depender de APIs en la nube.
+El modelo parte de una base Qwen2.5-Coder de 1,5B parametros y se ha refinado con tecnicas de weight-space programming y un esquema de razonamiento con autocorreccion mediante etiquetas think. Su propuesta de valor es un modelo pequeno, local y sin dependencia de API, con una precision declarada del 85% en ejecucion SQL sobre Spider 1.0 Dev y sobre un benchmark propio de esquema de comercio electronico de 15 tablas, con un 100% de consultas SQL validas y ejecutables en ambos casos.
 
-La ficha se centra en la variante GGUF Q8_0, que es la unica que se distribuye en este repositorio y la que el autor identifica como "winning build" con una latencia declarada de 509 ms por consulta en el benchmark de comercio electronico.
+La relevancia actual es doble: por un lado, demuestra que un SLM de 1,5B puede igualar o superar en esta tarea concreta a APIs comerciales en la comparativa publicada por el autor; por otro, al ser GGUF de 1,65 GB cabe en GPU de consumo y even en CPU, lo que permite desplegar agentes SQL en entornos edge o con requisitos de privacidad de datos estrictos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivado de Qwen2.5-Coder (no disponible el detalle exacto de capas y dimensiones) |
+| Arquitectura | No disponible de forma explicita en la documentacion (el tag indica qwen2.5-coder como base, es decir, familia transformer decoder-only de codigo) |
 | Parametros totales | 1.543.714.304 (~1,5B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso fija n_ctx=4096) |
-| Tipos de cuantizacion | GGUF Q8_0 calibrado con imatrix (unico checkpoint incluido en este repo) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la ficha; el ejemplo de codigo usa n_ctx=4096 |
+| Tipos de cuantizacion | Unica cuantizacion publicada en este repo: Q8_0 con calibracion imatrix. Existen otros formatos del mismo modelo en otros repos (MLX 8-bit, ONNX INT4) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q8_0, ~1,65 GB) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only de ~1,5B parametros construido sobre Qwen2.5-Coder, una familia optimizada para generacion de codigo. Sobre esa base, slmagents aplica un entrenamiento especializado en text-to-SQL con un enfoque de razonamiento estilo R1: el modelo puede emitir etiquetas think antes de la respuesta final, lo que habilita un modo de autocorreccion en el que, ante un error de ejecucion SQL, se le puede realimentar el mensaje de error para que diagnostique el fallo de esquema y devuelva una consulta corregida. La model card menciona tambien weight-space programming como tecnica de entrenamiento, aunque no se detalla su implementacion.
+El modelo se construye sobre una base Qwen2.5-Coder de 1,5B parametros (segun los tags publicados). La documentacion del autor no describe en detalle el proceso de preentrenamiento ni el numero de tokens vistos; si menciona que el refinamiento se realiza mediante weight-space programming, una tecnica que ajusta los pesos directamente en lugar de aplicar un fine-tuning clasico, y que se incorpora un modo de razonamiento con autocorreccion que expone etiquetas think antes de emitir la consulta SQL final. Esta autocorreccion se aprovecha en inferencia mediante un bucle ejecutar-error-corregir: se ejecuta la SQL en la base de datos, se captura el error del motor (SQLite en el ejemplo) y se reenvia al modelo junto con el esquema para que diagnostique y reformule la consulta.
 
-Los datasets citados en la model card son trl-lab/SQaLe-text-to-SQL-dataset y xlangai/spider. No se especifica el numero total de tokens de entrenamiento ni la composicion exacta del dataset, ni si hubo fases de RLHF o DPO. La cuantizacion GGUF Q8_0 se ha calibrado con imatrix, lo que segun el autor permite conservar el rendimiento del checkpoint original (85,0% de Execution Accuracy) en un fichero de 1,65 GB.
+En cuanto a datos, la model card declara cuadros de entrenamiento sobre trl-lab/SQaLe-text-to-SQL-dataset y xlangai/spider. El autor reporta evaluacion zero-shot con "zero data leakage" sobre Spider 1.0 Dev (subconjunto estratificado de 100 consultas con seed=42) y sobre un benchmark propio de comercio electronico con 15 tablas. No se han proporcionado datos detallados del numero de tokens, composicion exacta del dataset, ni detalle de las etapas de RLHF o DPO; los resultados de cuantizacion se publique en el repo junto con el checkpoint Q8_0 que obtiene el mejor resultado del conjunto publicado.
 
 ## Capacidades
 
-- Generacion de consultas SQL a partir de esquema DDL y pregunta en lenguaje natural, orientada a SQLite, PostgreSQL, MySQL y DuckDB segun las etiquetas del modelo.
-- Razonamiento previo a la respuesta mediante etiquetas think (modo R1), util para consultas complejas con multiples tablas y agregaciones.
-- Autocorreccion: ante un error de ejecucion, el modelo puede recibir el mensaje de error y devolver una consulta corregida.
-- Soporte de conversaciones multi-turno (etiqueta conversational) para iterar sobre la consulta.
-- Capacidad de manejo de esquemas de produccion con claves foraneas no coincidentes, trampas de NULL y agregaciones multi-tabla, segun los benchmarks declarados por el autor.
-- Generacion de codigo en general, heredada de la base Qwen2.5-Coder, aunque el foco declarado es SQL.
-- No se declaran capacidades de vision, audio, tool calling explicito ni agentes multi-paso mas alla del bucle de autocorreccion.
+- Generacion de consultas SQL (SQLite, PostgreSQL, MySQL, DuckDB son los dialectos citados en los tags) a partir de esquema DDL y pregunta en lenguaje natural.
+- Razonamiento interno con etiquetas think antes de emitir la consulta final.
+- Autocorreccion de SQL a partir de errores de ejecucion: se le pasa el error devuelto por el motor y el modelo diagnostica y reescribe la consulta.
+- Salida restringida a SQL unico sin markdown cuando se le instruye correctamente en el prompt de sistema.
+- Integracion con bases de datos a traves de codigo (ejecucion real via sqlite3, etc.).
+- Uso como modelo local de tamano reducido (SLM) para entornos edge y agentes de codigo especializados.
+- Capacidades multilingues: no disponibles (el modelo esta etiquetado solo como ingles).
+- No se documentan otras capacidades como vision, audio, tool calling generalista o simulacion multi-agente fuera del flujo SQL descrito.
 
 ## Casos de uso
 
-- Asistentes de analitica de datos en local: el modelo recibe el DDL de un esquema y una pregunta de negocio y devuelve una consulta SQL ejecutable, con la ventaja de que corre en 1,65 GB sin enviar datos sensibles a la nube.
-- Generacion de SQL en pipelines de BI y ETL: integrado via llama-cpp-python o Ollama, puede transformar preguntas de analistas en consultas para SQLite, PostgreSQL, MySQL o DuckDB dentro de un flujo automatizado.
-- Autocorreccion de consultas en produccion: el bucle de realimentacion de errores de ejecucion descrito en la model card permite reintentar la generacion cuando la primera consulta falla, lo que reduce la tasa de fallos en entornos reales.
-- Despliegue en edge y dispositivos con recursos limitados: con 1,65 GB en Q8_0 y latencias declaradas de ~509 ms, es viable en portatiles, mini-PC o entornos sin GPU dedicada.
-- Educacion y formacion en SQL: el modo de razonamiento con etiquetas think permite mostrar el proceso de construccion de la consulta, util en herramientas de aprendizaje.
-- Prototipado rapido de interfaces de consulta en lenguaje natural sobre bases de datos internas, usando Ollama con un solo comando.
-- Evaluacion de esquemas y deteccion de ambiguedades: al recibir el DDL completo, el modelo puede senalar tablas o columnas relevantes antes de generar la consulta, aunque esta capacidad no esta documentada de forma explicita.
+- Asistentes de consulta sobre bases de datos internas: dado un DDL y una pregunta en lenguaje natural, el modelo genera la SQL y, si falla en la ejecucion, se reinyecta el error para que la corrija. El bucle de autocorreccion hace que la fiabilidad operativa sea alta (el autor reporta un 100% de SQL valida y ejecutable).
+- Chatbot de analisis self-service para equipos de negocio: se puede envolver en Ollama y servir en local, de modo que el usuario formule preguntas sobre un esquema normalizado de 15 tablas (como el benchmark E-Commerce del autor) y obtenga la consulta ejecutable correspondiente.
+- Integracion en pipelines CI/CD de datos: el modelo puede actuar como generador de consultas de validacion o de transformacion en tareas de test, donde se necesita SQL deterministico y ejecutable con la ejecucion como criterio de aceptacion.
+- Agente local de analitica sobre SQLite en dispositivos con recursos limitados: con el GGUF Q8_0 de 1,65 GB se puede desplegar en portatiles o incluso en entornos sin GPU, manteniendo los datos localmente y sin llamadas a APIs externas (preocupacion habitual en datos financieros o clinicos).
+- Generacion de SQL para prototipado rapido en herramientas de BI o notebooks: con llama-cpp-python o LM Studio se puede cargar el modelo y generar consultas sobre esquemas nuevos en segundos, con latencias del orden de cientos de milisegundos segun el propio autor (509 ms en Q8_0).
+- Soporte a ingenieria de datos para migraciones entre dialectos (por ejemplo, de SQLite a PostgreSQL): los tags declaran soporte para varios motores, y el usuario puede indicar en el prompt el dialecto objetivo; util para esbozar consultas antes de revisarlas manualmente.
+- Docencia de SQL y bases de datos: permite generar preguntas de ejemplo y soluciones ejecutables en tiempo real sin necesidad de conexion a un servicio en la nube, lo que facilita entornos de aula con hardware modesto.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (no verificados de forma independiente):
+Resultados declarados por el autor (no verificados por terceros; el model-index los marca con verified: false).
 
-| Modelo | Parametros / Tamano | E-Commerce 20 EX | E-Com Valid SQL | Spider Dev 100 EX | Spider Valid SQL | Spider Norm. Exact Match | Latencia media (E-Com) |
+| Modelo | Parametros / tamano | E-Commerce 20 EX | E-Commerce SQL valida | Spider Dev 100 EX | Spider SQL valida | Spider match exacto normalizado | Latencia media (E-Commerce) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | SLMAgents Text2SQL-R1-1.5B (Self-Correct + Exec-Vote) | 1,5B (1,65 GB) | 85,0% | 100,0% | 85,0% | 100,0% | 45,0% | 6624 ms |
 | SLMAgents Text2SQL-R1-1.5B-GGUF (Q8_0 Self-Correct) | 1,5B (1,65 GB) | 85,0% | 100,0% | 80,0% | 98,0% | 44,0% | 509 ms |
 | SLMAgents Text2SQL-R1-1.5B-MLX-8bit (1-Pass Greedy) | 1,5B (1,65 GB) | 75,0% | 90,0% | 80,0% | 97,0% | 44,0% | 602 ms |
 | SLMAgents Text2SQL-R1-1.5B-ONNX (Pure-CPU INT4 1-Pass) | 1,5B (998 MB) | 75,0% | 100,0% | 80,0% | 97,0% | 44,0% | 2566 ms |
-| OpenAI gpt-6-luna | Cloud API | 75,0% | 100,0% | 83,0% | 100,0% | 22,0% | 2346 ms |
-| OpenAI gpt-5.6-luna | Cloud API | 75,0% | 100,0% | 85,0% | 100,0% | 16,0% | 2256 ms |
-| OpenAI gpt-4.1-mini | Cloud API | 80,0% | 100,0% | 87,0% | 100,0% | 2 (dato truncado) | No disponible |
+| OpenAI gpt-6-luna | API | 75,0% | 100,0% | 83,0% | 100,0% | 22,0% | 2346 ms |
+| OpenAI gpt-5.6-luna | API | 75,0% | 100,0% | 85,0% | 100,0% | 16,0% | 2256 ms |
+| OpenAI gpt-4.1-mini | API | 80,0% | 100,0% | 87,0% | 100,0% | 2,0% | no disponible |
 
-Nota: la fila de gpt-4.1-mini aparece truncada en la informacion proporcionada; no se dispone del valor completo de Normalized Exact Match ni de la latencia. Los benchmarks de Spider Dev 100 se describen como un subconjunto estratificado de 100 consultas sobre las 19 bases SQLite de desarrollo (seed=42, sin solapamiento con entrenamiento). El benchmark E-Commerce 20 usa un esquema de produccion de 15 tablas no visto durante el entrenamiento. El autor declara que el build GGUF Q8_0 alcanza 85,0% de Execution Accuracy y 100% de SQL valido ejecutable en Spider 1.0 Dev segun el model-index.
+En el model-index de la Hub, el repositorio reporta los mismos datos agregados para la variante GGUF: 85,0% de Execution Accuracy y 100,0% de Valid Executable SQL en Spider 1.0 Dev validation, y los mismos valores en el benchmark SLMAgents Production E-Commerce 15-Table Benchmark (split test). No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,65 GB para los pesos en Q8_0, mas overhead de contexto (el ejemplo usa n_ctx=4096). En la practica, entre 2 y 3 GB de VRAM o memoria unificada son suficientes.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) puede ejecutarlo con todas las capas en GPU (n_gpu_layers=-1). En GPUs de datacenter (A100, H100) el modelo queda infrautilizado; es mas adecuado para edge.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4 GB o mas, y tambien en CPU pura (el autor reporta 2566 ms en la variante ONNX INT4 para CPU).
-- Opciones de despliegue: Ollama (ollama run hf.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF), LM Studio, llama.cpp y llama-cpp-python. No se mencionan vLLM ni TGI para esta variante GGUF.
-- Latencia y throughput estimados: el autor declara 509 ms de latencia media por consulta en el benchmark E-Commerce 20 con el build Q8_0 en modo Self-Correct, frente a 6624 ms del modelo base sin cuantizar en el mismo escenario. No se proporciona throughput (tokens/s).
+- El repo solo publica un unico GGUF Q8_0 de 1,65 GB. Para inferencia, ese tamanio cabe ampliamente en GPU de consumo y en CPU con RAM suficiente; no se publican requisitos oficiales de VRAM, pero como orden de magnitud se puede tomar el tamanio del archivo como cota inferior.
+- GPU recomendadas: no se especifican por el autor. Dado el tamano de 1,65 GB, cabe en practicamente cualquier GPU moderna con >= 2 GB de VRAM, incluidas RTX 3050, RTX 4060, RTX 3060, RTX 4090, y en portatiles con GPU integrada moderada; tambien funciona en CPU.
+- Opciones de despliegue documentadas: Ollama (el README incluye el comando directo "ollama run ..."), LM Studio, llama-cpp-python (ejemplo incluido en la model card). No se mencionan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput declarados por el autor: 509 ms de latencia media por consulta en la variante Q8_0 con bucle de autocorreccion sobre el benchmark E-Commerce; 6624 ms con el checkpoint no cuantizado + Self-Correct + Exec-Vote. No se especifica hardware de medicion ni throughput en tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SLMAgents-Text2SQL-R1-1.5B-GGUF | 1,5B | No disponible | 85,0% EX en E-Commerce 20 y Spider Dev 100 (autor) | Apache 2.0 | GGUF en Hugging Face, Ollama, LM Studio |
-| Defog SQLCoder-7B-2 | 7B | No disponible en la informacion | 70,0% EX en E-Commerce 20 (autor) | No disponible en la informacion | Hugging Face (4,1 GB) |
-| OpenAI gpt-6-luna | Cloud API | No disponible | 75,0% EX en E-Commerce 20, 83,0% en Spider Dev 100 (autor) | Propietaria | API en la nube |
-| OpenAI gpt-4.1-mini | Cloud API | No disponible | 80,0% EX en E-Commerce 20, 87,0% en Spider Dev 100 (autor) | Propietaria | API en la nube |
+No se dispone de una comparativa exhaustiva contra otros modelos open source en la informacion proporcionada. Los unicos terminos de comparacion publicados son las APIs propietarias de OpenAI (gpt-6-luna, gpt-5.6-luna, gpt-4.1-mini) y el SQLCoder-7B-2 de Defog, mencionado en la model card como referencia (+15,0 puntos y 2,5 veces menor tamanio a favor del SLMAgents 1.5B). La tabla anterior resume esos datos.
 
-El autor situa al modelo por delante de SQLCoder-7B-2 en +15,0 puntos de Execution Accuracy con un tamano 2,5 veces menor, y por delante de gpt-6-luna en +10,0 puntos con una latencia 4,6 veces menor en el benchmark E-Commerce 20. Estas comparaciones son declaraciones del autor y no han sido verificadas de forma independiente.
+| Modelo | Parametros | Contexto | Exec. Acc. E-Commerce | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| SLMAgents-Text2SQL-R1-1.5B-GGUF | 1,5B | no disponible (ejemplo usa 4096) | 85,0% | Apache-2.0 | Hugging Face, Ollama, LM Studio, llama.cpp |
+| OpenAI gpt-6-luna | API cerrada | no disponible | 75,0% | propietaria | API |
+| OpenAI gpt-5.6-luna | API cerrada | no disponible | 75,0% | propietaria | API |
+| OpenAI gpt-4.1-mini | API cerrada | no disponible | 80,0% | propietaria | API |
+| Defog SQLCoder-7B-2 | 7B | no disponible | 70,0% (segun la model card del autor) | no disponible en la informacion proporcionada | Hugging Face |
+
+Otros modelos comparables de la misma categoria (1B-4B, text-to-SQL) no se han evaluado en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y aparecen como no verificados (verified: false) en el model-index; conviene validarlos en el esquema y el dominio propios antes de confiar en ellos.
-- El modelo solo declara soporte de ingles; las preguntas en otros idiomas, incluido el castellano, pueden degradar la calidad de la consulta generada.
-- La longitud de contexto no esta documentada; el ejemplo de uso fija n_ctx=4096, por lo que esquemas muy grandes pueden no caber y requerir truncado o seleccion previa de tablas.
-- Riesgo de alucinacion de columnas, tablas o funciones SQL no presentes en el esquema, especialmente en esquemas con nombres poco descriptivos o sin claves foraneas explicitas.
-- El modo de autocorreccion depende de ejecutar la consulta y realimentar el error; en entornos sin acceso a la base de datos durante la generacion, la tasa de exito puede ser inferior a la reportada.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder tiene su propia licencia que conviene revisar antes de redistribuir.
-- El repositorio incluye solo el checkpoint Q8_0; no se ofrecen variantes mas pequenas (Q4, Q5) en este repo, lo que limita el despliegue en dispositivos con menos de 2 GB de memoria.
-- El rendimiento en motores distintos de SQLite (PostgreSQL, MySQL, DuckDB) se menciona en las etiquetas pero no se aportan benchmarks especificos para ellos.
-- La fecha de creacion del repositorio (diciembre de 2026) y el numero reducido de descargas (351) y likes (0) indican un modelo reciente con poca validacion comunitaria.
+- Los resultados de benchmark son declarados por el autor y no han sido verificados de forma independiente (asi consta en el model-index con verified: false). Las comparativas contra APIs comerciales deben tomarse con cautela.
+- El modelo esta etiquetado unicamente en ingles; no hay evidencia de soporte para instrucciones en castellano u otros idiomas.
+- No se documenta la longitud de contexto real del modelo: el ejemplo usa n_ctx=4096, y esquemas DDL grandes (muchas tablas o columnas) podrian exceder el contexto disponible.
+- La ficha no detalla datos de entrenamiento ni sesgos conocidos; al tratarse de un modelo derivado de Qwen2.5-Coder conviene asumir sesgos heredados de la base.
+- Riesgo de alucinacion en SQL: aunque el autor reporta un 100% de consultas validas ejecutables en sus pruebas, la correccion semantica final de la consulta frente a la intencion del usuario requiere validacion humana o un orquestador que ejecute y compruebe resultados.
+- Licencia Apache-2.0: permite uso comercial y modificacion, pero se recomienda revisar las obligaciones de atribucion y los terminos de la base Qwen2.5-Coder subyacente.
+- El repo publica unicamente la cuantizacion Q8_0; no hay variantes Q4/Q5 en este repo, lo que limita el ajuste fino del equilibrio entre precision y huella en memoria.
+- El bucle de autocorreccion implica multiples pasadas de inferencia por consulta, con el coste de latencia correspondiente; el valor de 509 ms corresponde a la variante Q8_0 con Self-Correct segun el autor, pero no se detalla el hardware.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF
-- Modelo base: https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B
+- Repositorio en Hugging Face: https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-GGUF
+- Modelo base (no cuantizado): https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B
 - Coleccion Text2SQL-R1: https://huggingface.co/collections/slmagents/slmagents-text2sql-r1-15b-6b2413bf5975c2e1610456c7
-- Documentacion del autor: https://www.slmagents.ai/sql.html
-- Dataset SQaLe text-to-SQL: https://huggingface.co/datasets/trl-lab/SQaLe-text-to-SQL-dataset
+- Documentacion del proyecto: https://www.slmagents.ai/sql.html
+- Dataset SQaLe (text-to-SQL): https://huggingface.co/datasets/trl-lab/SQaLe-text-to-SQL-dataset
 - Dataset Spider: https://huggingface.co/datasets/xlangai/spider
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

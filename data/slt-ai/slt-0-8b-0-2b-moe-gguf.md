@@ -2,87 +2,87 @@
 
 ## Resumen
 
-SLT-0.8B-A0.2B-MOE es un modelo de lenguaje experimental de tipo Mixture-of-Experts (MoE) bilingue ruso/ingles desarrollado por SLT-AI. Se construye sobre la arquitectura `PhimoeForCausalLM` (derivada de Phi-3.5) y cuenta con 802,6 millones de parametros totales, de los cuales aproximadamente 0,2B estan activos por token. Se distribuye en formato GGUF con 32 variantes de cuantizacion, desde F32 (2,99 GB) hasta IQ1_S (274,1 MB).
+SLT-0.8B-A0.2B-MOE-GGUF es la distribucion en formato GGUF del modelo SLT-0.8B-A0.2B-MOE, desarrollado por SLT-AI. Se trata de un modelo de generacion de texto con arquitectura de mezcla de expertos (MoE) esparsa, basada en la clase `PhimoeForCausalLM` de la libreria transformers. Cuenta con 802.543.616 parametros totales segun los metadatos del Hub, de los cuales se activan aproximadamente 0,2B por token (2 de 8 expertos), lo que reduce el coste computacional en inferencia respecto a un modelo denso del mismo tamano.
 
-El modelo ha sido entrenado mediante Continued Pre-Training (CPT) seguido de Full Fine-Tuning (FFT), sin uso de LoRA ni PEFT, con aproximadamente 126M tokens de CPT y unas 175.000 filas de datos de FFT empaquetadas en bloques de 1536 tokens. Es un checkpoint intermedio de investigacion: el propio autor advierte de que no es adecuado para produccion y que esta prevista una etapa adicional de FFT.
+El modelo esta orientado a un uso bilingue ruso-ingles, con licencia Apache 2.0, lo que facilita su integracion en productos comerciales. Su proposito principal es ofrecer generacion de texto con baja demanda de recursos: con solo 4 capas y un hidden size de 2048, esta disenado para ejecutarse en hardware modesto y para ser ajustado con facilidad (fine-tuning), segun indica el autor.
 
-Su relevancia actual radica en ser un ejemplo de MoE de muy bajo coste computacional (0,2B parametros activos) orientado a inferencia local rapida en hardware modesto, con una velocidad reportada de aproximadamente 109 tok/s en una GPU L4. La licencia MIT facilita su uso experimental y su integracion en pipelines de investigacion.
+El repositorio GGUF, con 9244 descargas en el momento de la consulta, es la variante cuantizada del modelo base SLT-AI/SLT-0.8B-0.2B-MOE-safetensors. El tamano del repositorio GGUF (111,3 GB) sugiere la inclusion de multiples archivos de cuantizacion, aunque la model card no detalla la lista de variantes disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts basada en Phi-3.5 (`PhimoeForCausalLM`) |
-| Parametros totales | 802,6M |
-| Parametros activos | Aproximadamente 0,2B por token |
-| Longitud de contexto | 1536 tokens (longitud maxima de secuencia en entrenamiento); ejemplos de uso con `-c 2048` |
-| Tipos de cuantizacion | F32, BF16, F16, Q8_0, Q6_K, Q5_K_M, Q5_1, Q5_K_S, Q5_0, Q4_K_M, Q4_1, Q4_K_S, IQ4_NL, Q4_0, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_S, Q3_K_S, IQ3_XS, IQ3_XXS, Q2_K, Q2_K_S, IQ2_M, TQ2_0, IQ2_S, IQ2_XS, IQ2_XXS, TQ1_0, IQ1_M, IQ1_S |
-| Idiomas soportados | Ruso (ru) e ingles (en) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (repo base en safetensors: SLT-AI/SLT-0.8B-0.2B-MOE-safetensors) |
+| Arquitectura | MoE esparsa (`PhimoeForCausalLM`, tipo phimoe), 4 capas, hidden size 2048, intermediate size 3200, 16 cabezas de atencion y 4 KV heads (GQA) |
+| Parametros totales | 802.543.616 (~0,8B); 8 expertos locales |
+| Parametros activos | ~0,2B por token (top-k = 2 de 8 expertos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF cuantizado; la model card no detalla las variantes concretas |
+| Idiomas soportados | rusoe ingles (ru, en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio GGUF); el modelo base se distribuye en safetensors en bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts derivada de Phi-3.5 (`PhimoeForCausalLM`), con 802,6M parametros totales y aproximadamente 0,2B activos por token. El entrenamiento se realizo en dos fases: Continued Pre-Training (CPT) con aproximadamente 126M tokens (checkpoint `slt_08b_a02b_cpt_a100_max/best`) y posteriormente Full Fine-Tuning (FFT) completo, sin LoRA ni PEFT, sobre unas 175.000 filas empaquetadas en bloques de 1536 tokens con mezcla de ruso, ingles, codigo y razonamiento.
+El modelo sigue la arquitectura PhiMoE: un transformer de mezcla de expertos con 4 capas (`num_hidden_layers`), hidden size de 2048, tamano intermedio de 3200, 16 cabezas de atencion y 4 cabezas KV (atencion con query grouping, GQA). El vocabulario tiene 32064 tokens. Incluye 8 expertos por capa, de los cuales se activan 2 por token (top-k = 2), lo que da lugar a aproximadamente 0,2B parametros activos sobre un total de ~0,8B.
 
-Los hiperparametros de la fase FFT incluyen 4000 pasos (`checkpoint-4000`), batch efectivo de 20 (4 x 5 de acumulacion de gradiente), learning rate de 2,5e-5 con schedule coseno, longitud maxima de secuencia de 1536 tokens y una loss de entrenamiento de aproximadamente 3,2 (en plateau). Las cuantizaciones GGUF se generaron con `llama-imatrix` donde fue aplicable. El token `eos_token_id` es 32000 y el fin de turno es `<|end|>` (id 32007), por lo que este ultimo debe configurarse siempre como stop string.
+Los pesos del modelo base estan en bfloat16. La model card no aporta informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal. El autor destaca que la arquitectura MoE proporciona inferencia rapida y requisitos bajos para fine-tuning.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ruso e ingles, con cambio de idioma segun el prompt.
-- Salida con formato Markdown (encabezados, listas, texto en negrita).
-- Inferencia rapida: aproximadamente 109 tok/s en una GPU L4.
-- Capacidad de ejecucion local en hardware modesto gracias a sus 0,2B parametros activos.
-- Compatibilidad con endpoints OpenAI a traves de `llama-server` y con Ollama, LM Studio y llama.cpp.
-- No dispone de tool calling, function calling, modo thinking, vision, audio ni capacidades de agente multi-paso documentadas.
-- El razonamiento semantico, matematicas, logica, codigo Python y hechos factuales son debiles segun las pruebas del autor.
+- Generacion de texto autorregresiva en ruso e ingles, con plantilla de chat basada en etiquetas especiales `<|user|>`, `<|end|>` y `<|assistant|>`.
+- Arquitectura MoE que reduce el coste de inferencia al activar solo 2 de 8 expertos por token.
+- Base ligera para fine-tuning y experimentacion en entornos con recursos limitados.
+- Compatible con el ecosistema transformers (clase `PhimoeForCausalLM`) y con el formato GGUF para inferencia local.
+- Etiqueta `endpoints_compatible` en el Hub, que indica compatibilidad con los endpoints de inferencia alojados.
+- Capacidades de tool calling, agentes, vision, audio o modo de razonamiento extendido: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Prototipado de investigacion sobre arquitecturas MoE de bajo coste: el modelo permite experimentar con un MoE de 0,2B parametros activos en una sola GPU consumer, evaluando tecnicas de CPT y FFT sin grandes presupuestos de computo.
-- Pruebas de inferencia local con llama.cpp u Ollama: sirve como banco de pruebas para validar pipelines de cuantizacion GGUF (de F32 a IQ1_S) y medir el impacto de la cuantizacion en un MoE pequeno.
-- Experimentos de cambio de idioma ruso/ingles: el modelo alterna entre ambos idiomas segun el prompt, lo que permite estudiar el comportamiento bilingue en modelos pequenos.
-- Generacion de texto con formato Markdown en entornos de prueba: puede producir encabezados, listas y negritas, util para validar plantillas de chat Phi-3.5 en herramientas como LM Studio o llama-server.
-- Benchmarking de velocidad de inferencia: con 109 tok/s en L4 y variantes desde 274 MB, es adecuado para comparar throughput entre cuantizaciones y configuraciones de servidor.
-- Educacion y divulgacion: como ejemplo didactico de un MoE completo con codigo y pesos abiertos bajo licencia MIT, util para explicar el funcionamiento de expertos enrutados y el proceso CPT + FFT.
+- Generacion de texto bilingue rusoe: el modelo puede redactar respuestas, resumenes y articulos breves en ruso e ingles, con una ventana de contexto no especificada por el autor.
+- Prototipado rapido de asistentes conversacionales: la plantilla de chat integrada permite levantar un chatbot en local con `AutoModelForCausalLM` y un model_id de GGUF en cuestión de minutos.
+- Experimentacion academica con MoE: su tamano (~0,8B totales, 0,2B activos) y su licencia Apache 2.0 lo hacen adecuado para estudiar tecnicas de enrutamiento de expertos y fine-tuning de bajo coste.
+- Fine-tuning en hardware modesto: segun el autor, la arquitectura esparsa reduce los requisitos de ajuste; sirve para tareas especificas de dominio (clasificacion, extraccion, generacion controlada) con datasets pequenos.
+- Inferencia local en entornos sin GPU dedicada: las cuantizaciones GGUF permiten ejecutar el modelo en CPU o GPU de gama media mediante llama.cpp u Ollama, aunque no se publican requisitos concretos.
+- Educacion y demostraciones: el repositorio GGUF permite a desarrolladores probar inferencia de un MoE sin descargar el modelo completo en bfloat16.
+- Relleno y generacion de texto en aplicaciones embebidas: por su tamano activo de 0,2B, encaja en escenarios con latencia y presupuesto de memoria reducidos, siempre que el contexto no sea muy largo.
+- Traduccion asistida ruso-ingles de frases cortas: su soporte bilingue lo hace util como interfaz ligera, aunque sin benchmarks publicados no hay garantias de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta observaciones cualitativas de pruebas manuales (checkpoint-4000, sin system prompt): cambio correcto de idioma, salida en Markdown y aproximadamente 109 tok/s en L4; debilidad en semantica, hechos, aritmetica, logica, codigo Python e instrucciones estrictas, con posibilidad de bucles en ceros o fragmentos de barra.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas con MMLU, HumanEval, GSM8K ni ninguna otra metrica estandar, ni comparaciones con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: desde aproximadamente 0,3 GB con IQ1_S (274,1 MB) hasta aproximadamente 3 GB con F32 (2,99 GB); Q4_K_M ocupa 516,4 MB y Q8_0 814,4 MB.
-- GPU recomendadas: el autor reporta aproximadamente 109 tok/s en una NVIDIA L4; por el tamano, cabe en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 1-2 GB de VRAM libre para cuantizaciones Q4 o superiores.
-- Opciones de despliegue: llama.cpp (CLI y `llama-server` con API compatible con OpenAI), Ollama (via Modelfile), LM Studio (plantilla Phi-3 y stop string `<|end|>`).
-- Latencia y throughput estimados: aproximadamente 109 tok/s en L4 segun el autor; no hay datos para otras GPU.
-- Nota del autor: con solo 0,2B parametros activos, se espera degradacion clara por debajo de Q4.
+- VRAM estimada para inferencia: no disponible de forma explicita; como referencia, un modelo de 0,8B en cuantizacion de 4 bits ocuparia del orden de 0,5-1 GB de memoria, pero el autor no publica cifras.
+- GPU recomendadas: no indicadas; por tamano, una GPU consumer de gama media seria suficiente para el modelo cuantizado, pero no hay especificacion oficial.
+- Compatibilidad con GPU consumer: no confirmada en la model card.
+- Opciones de despliegue: formato GGUF, compatible con llama.cpp, Ollama y otros motores GGUF; clase `PhimoeForCausalLM` para transformers; etiqueta `endpoints_compatible` en el Hub.
+- Latencia y throughput estimados: no disponibles; el autor afirma una inferencia rapida sin aportar numeros.
+- Tamano del repositorio: 111,3 GB (incluye multiples archivos, previsiblemente varias cuantizaciones, sin detalle en la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SLT-0.8B-A0.2B-MOE | 802,6M totales / ~0,2B activos | 1536 tokens | MIT | GGUF (32 variantes) y safetensors | Experimental, debil en semantica y codigo |
-| Phi-3.5-mini | 3,8B | 128k tokens | MIT | Safetensors, GGUF | Base arquitectonica del modelo; mucho mayor y mas capaz |
-| Qwen2.5-0.5B | 0,5B denso | 32k tokens | Apache 2.0 | Safetensors, GGUF | Denso, sin MoE; comparativa de tamano similar |
-| SmolLM2-360M | 0,36B denso | 8k tokens | Apache 2.0 | Safetensors, GGUF | Alternativa densa muy pequena para inferencia local |
+| Modelo | Parametros totales / activos | Contexto | Idiomas | Licencia | Formato | Datos de benchmarks |
+|---|---|---|---|---|---|---|
+| SLT-0.8B-A0.2B-MOE (este) | ~0,8B / ~0,2B (2 de 8 expertos) | no disponible | ru, en | Apache 2.0 | GGUF y safetensors | no publicados |
+| Modelos densos de ~0,8B (categoria general) | ~0,8B / ~0,8B | no disponible | variable | variable | safetensors, GGUF | no disponible para esta comparacion |
+| PhiMoE de referencia | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks para comparar el rendimiento numerico con estos modelos.
+No se dispone en la informacion proporcionada de datos de rendimiento ni de fichas tecnicas detalladas de alternativas concretas, por lo que la comparativa numerica queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental: el autor indica explicitamente que no es adecuado para produccion.
-- Debilidad semantica: no comprende de forma fiable el significado de las preguntas; falla en hechos, aritmetica, logica, codigo Python e instrucciones estrictas.
-- Riesgo de bucles: puede repetir ceros o fragmentos de barra.
-- Tokens de parada: es obligatorio configurar `<|end|>` (id 32007) como stop string; `eos_token_id` es 32000.
-- Contexto limitado a 1536 tokens de entrenamiento; los ejemplos usan `-c 2048`, pero no hay garantia de calidad mas alla de 1536.
-- Solo ruso e ingles; no hay soporte documentado de otros idiomas.
-- Degradacion esperada por debajo de Q4 debido a los 0,2B parametros activos.
-- Nota sobre RoPE: el autor menciona que `short_mscale` y `long_mscale` fueron eliminados (informacion truncada en la model card).
-- Licencia MIT: permite uso comercial, pero el estado experimental desaconseja su uso en produccion.
+- No se han publicado benchmarks, por lo que la calidad real del modelo no esta verificada de forma objetiva.
+- La model card del repositorio GGUF es un extracto de la del modelo safetensors; no detalla las cuantizaciones incluidas ni el contexto maximo soportado.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; cualquier modelo entrenado con datos web en ruso e ingles puede heredar sesgos, pero no hay documentacion al respecto.
+- Riesgo de alucinacion: no evaluado; al comportamiento de un modelo de ~0,8B sin datos de evaluacion publicados, debe tratarse con cautela en produccion.
+- Limitaciones de idioma: solo ruso e ingles; no hay datos sobre el comportamiento en castellano ni en otros idiomas.
+- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales documentadas.
+- Caveats de produccion: no hay informacion sobre plantilla de chat completa, tokens especiales adicionales, ni recomendaciones de sampling mas alla de `temperature=0.7, top_p=0.9` del ejemplo del autorepresentan.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-GGUF
-- Pesos completos en safetensors: https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-safetensors
+- Repositorio Hugging Face (GGUF): https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-GGUF
+- Modelo base (safetensors): https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-safetensors
+- Perfil del autor: https://huggingface.co/SLT-AI
+- Documentacion de transformers sobre PhiMoE: no disponible en la informacion proporcionada.

@@ -2,56 +2,55 @@
 
 ## Resumen
 
-Nested-MoE-Qwen4-35B-A3B es un fine-tune por destilación del modelo multimodal Qwen4-35B-A3B, publicado por el usuario Transl bajo el repositorio `Transl/Nested-MoE-Qwen4-35B-A3B`. Su singularidad no reside en una arquitectura nueva, sino en el método de exportación: el modelo permite escoger entre 16 y 256 expertos por capa enrutada sin reentrenar, manteniendo siempre 8 expertos activos por token. El checkpoint publicado corresponde a la exportación completa con 256 expertos por capa (104,24 GiB de pesos), pero la herramienta `nmoe` permite recortar el modelo a presupuestos menores, reduciendo el tamaño en disco hasta 47,96 GiB con 16 expertos.
+Nested-MoE-Qwen4-35B-A3B es un modelo derivado del Qwen4-35B-A3B de Alibaba, desarrollado por el autor Transl, que introduce una técnica de destilación y poda de expertos orientada a crear una familia de modelos con distintos presupuestos de memoria a partir de un único checkpoint MoE preentrenado. El modelo mantiene la arquitectura transformer con mezcla de expertos del Qwen4-35B-A3B original y su capacidad multimodal (entrada de imagen y texto), pero permite exportar checkpoints con entre 16 y 256 expertos por capa sin reentrenar, activando siempre 8 expertos por token.
 
-El modelo se destiló sobre 16.000 pares imagen-pregunta durante aproximadamente una época (125 pasos), partiendo del modelo base Qwen/Qwen4-35B-A3B. La relevancia práctica está en que ofrece un mecanismo de ajuste de presupuesto de cómputo y memoria a posteriori: el usuario elige cuántos expertos conservar por capa según su restricción de VRAM o disco, con una curva de rendimiento documentada en 15 tamaños evaluados. Con 128 de 256 expertos, los pesos bajan de 104,24 a 74,22 GiB y la media en nueve benchmarks se mantiene en el 97,3 % del profesor congelado (74,66 frente a 76,73).
+El modelo se ha destilado sobre 16.000 pares imagen-pregunta durante aproximadamente una época (125 pasos). Con 128 de 256 expertos por capa, los pesos ocupan 74,22 GiB y el modelo obtiene una media de 74,66 en nueve benchmarks, lo que supone el 97,3 % de la media del profesor congelado (76,73). La relevancia actual reside en que permite desplegar variantes del modelo con diferentes huellas de memoria (desde 47,96 GiB hasta 104,24 GiB) sin necesidad de reentrenar, lo que facilita la adaptación a distintos presupuestos de GPU.
 
-El modelo tiene 55.964.637.075 parámetros totales según los metadatos del Hub, pipeline `image-text-to-text`, licencia Apache 2.0 y se distribuye en formato safetensors compatible con `transformers`. No se han publicado datos sobre longitud de contexto, idiomas soportados ni cuantizaciones en la información disponible.
+Los pesos en el Hub suman 55.964.637.075 parámetros totales según los metadatos y el repositorio ocupa 111,9 GB. La licencia es Apache 2.0 y el formato de pesos es safetensors.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) anidada, tipo `qwen4_moe`, multimodal imagen-texto |
-| Parametros totales | 55.964.637.075 (metadatos del Hub); pesos del checkpoint completo: 104,24 GiB |
-| Parametros activos | 8 expertos activos por token (el número de parámetros activos no está disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE) anidada, multimodal (entrada de imagen y texto) |
+| Parámetros totales | 55.964.637.075 (según metadatos del Hub) |
+| Parámetros activos | No disponible (la model card indica que cada token activa 8 expertos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (el repositorio utiliza safetensors; la model card menciona exportación variable de expertos, sin detallar cuantizaciones) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 111,9 GB) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE multimodal de Qwen4-35B-A3B y añade el mecanismo Nested-MoE: en cada capa enrutada se ordenan los expertos y se destilan conjuntamente dos tamaños muestreados por paso durante 125 pasos. Las exportaciones más pequeñas conservan los primeros expertos del ranking de cada capa. El resultado es un conjunto de checkpoints anidados donde un mismo entrenamiento produce modelos de 16 a 256 expertos por capa, siempre con 8 expertos activos por token.
+El modelo parte del Qwen4-35B-A3B, un transformer con mezcla de expertos de tipo Qwen4 (tag `qwen4_moe`). La innovación de Nested-MoE consiste en ordenar los expertos dentro de cada capa y destilar conjuntamente dos tamaños muestreados por paso durante 125 pasos, de modo que las exportaciones más pequeñas conservan los primeros expertos de cada capa según su ranking. Este procedimiento permite exportar cualquier número entero de expertos por capa entre 16 y 256 sin volver a entrenar, manteniendo 8 expertos activos por token en todas las variantes.
 
-El entrenamiento se realizó sobre 16.000 pares imagen-pregunta durante aproximadamente una época. Se evaluaron 15 tamaños de exportación, ocho de ellos muestreados durante el entrenamiento y siete nunca vistos; en estos últimos, la media de cada tamaño quedó entre las de los dos tamaños muestreados vecinos (por ejemplo, 64, 80 y 96 expertos obtuvieron 63,04, 66,20 y 69,68 respectivamente). El checkpoint publicado con 256 expertos es el destilado; el profesor congelado obtiene una media de 76,73 frente a 78,01 del modelo destilado completo. No se detalla en la información disponible si hubo RLHF, DPO ni la composición exacta del dataset.
+El entrenamiento consistió en destilar al Qwen4-35B-A3B original sobre 16.000 pares imagen-pregunta durante aproximadamente una época. La model card no detalla la composición del dataset, el número total de tokens ni si se aplicaron técnicas de RLHF o DPO. Además de los ocho tamaños muestreados durante el entrenamiento, se evaluaron siete tamaños intermedios (como 64, 80 y 96 expertos) que no se habían visto durante el entrenamiento; cada uno quedó entre las puntuaciones de los tamaños vecinos muestreados (por ejemplo, 64, 80 y 96 expertos puntuaron 63,04, 66,20 y 69,68).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal imagen-texto (pipeline `image-text-to-text`).
-- Comprensión de imágenes y preguntas visuales: el ejemplo de la model card muestra una pregunta sobre un gráfico de barras con respuesta de opción múltiple.
-- Exportación ajustable de expertos por capa entre 16 y 256 sin reentrenamiento, con 8 expertos activos por token en todos los casos.
-- Inferencia en CPU mediante mapeo de memoria (`--mmap-ngram`) con una tabla n-gram de 38,15 GiB leída bajo demanda.
-- Verificación local del tokenizador y del código del procesador antes de cargarlos.
-- Soporte de `transformers` y de endpoints compatibles según las etiquetas del Hub.
-- No se documentan en la información disponible capacidades de tool calling, agentes, modo thinking, audio ni multilingüismo explícito.
+- Generación de texto y razonamiento multimodal: entrada de imagen y texto (pipeline `image-text-to-text`), con preguntas sobre imágenes como gráficos.
+- Mezcla de expertos con presupuesto variable: exportación de 16 a 256 expertos por capa sin reentrenamiento, con 8 expertos activos por token.
+- Capacidades multilingües: no disponibles (los idiomas no están especificados en la información).
+- Razonamiento y matemáticas: no hay datos específicos de estas capacidades publicados.
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidad especial: exportación dinámica de checkpoints con distintos presupuestos de memoria; la model card menciona una tabla de n-gramas de 38,15 GiB que se puede leer mediante memory mapping en CPU.
 
 ## Casos de uso
 
-- Despliegue con presupuesto de VRAM limitado: usando `nmoe export --experts 40` se obtiene un modelo de 53,58 GiB con media 56,24, adecuado para servidores con una sola GPU de 80 GB o para inferencia en CPU con mmap.
-- Evaluación de compromiso precisión-memoria: la curva de 15 tamaños permite elegir el punto de operación (por ejemplo, 96 expertos con 66,72 GiB y media 69,68) según el SLA de latencia y la memoria disponible.
-- Análisis de gráficos y documentos visuales: el pipeline imagen-texto permite responder preguntas sobre figuras, tablas o capturas, como en el ejemplo de la model card con un gráfico de barras.
-- Investigación sobre destilación de MoE: el repositorio incluye documentación de método y entrenamiento (`docs/METHODS.md`, `docs/TRAINING.md`) para reproducir el esquema de destilación anidada sobre datos propios.
-- Inferencia offline en CPU: con `nmoe run --device cpu --mmap-ngram` se puede ejecutar el modelo sin GPU, reservando RAM para la caché KV y la tabla n-gram.
-- Prototipado de asistentes visuales en entornos con `transformers`: al ser compatible con la librería y con safetensors, se integra en pipelines existentes de imagen-texto.
-- Validación de exportaciones antes de producción: `nmoe verify` comprueba la integridad de una exportación, útil en pipelines de CI que generan checkpoints recortados.
+- Despliegue multimodal en un presupuesto limitado de VRAM: exportar el checkpoint con 64 expertos (59,21 GiB) o 48 expertos (55,46 GiB) permite servir un modelo multimodal en GPUs de 80 GB o en configuraciones con memoria justa, reduciendo el tamaño de pesos de los 104,24 GiB originales.
+- Sistema de preguntas y respuestas sobre imágenes y gráficos: el modelo está destilado específicamente sobre pares imagen-pregunta y puede usarse, por ejemplo, para responder preguntas sobre gráficos de barras, como el ejemplo de la model card que pregunta por la barra más alta.
+- Selección de presupuesto según el coste: en una red de servicios con distintas GPUs, se pueden exportar distintos tamaños (16, 32, 64, 96, 128 expertos) para enrutar cargas según el presupuesto y la precisión requerida.
+- Evaluación offline en CPU: la model card propone ejecutar el modelo en CPU con memory mapping de la tabla de n-gramas de 38,15 GiB, útil para validación en entornos sin GPU.
+- Investigación sobre familias de modelos MoE: el método permite estudiar el compromiso entre tamaño de pesos y rendimiento (por ejemplo, 128 expertos retienen el 97,3 % de la media del profesor con el 71 % del tamaño original).
+- Doblaje y compresión de checkpoints existentes: reutilizar una exportación descargada para producir una más pequeña (por ejemplo, de 80 a 40 expertos) sin volver a descargar los pesos originales.
 
 ## Benchmarks y rendimiento
 
-La model card publica la media no ponderada de nueve benchmarks de precisión (escala 0-100) para 15 tamaños de exportación. No se detallan los nombres individuales de los nueve benchmarks en la información disponible.
+La model card proporciona la media no ponderada de nueve benchmarks (escala 0-100) para diferentes presupuestos de expertos, pero no detalla los nombres ni los resultados individuales de cada benchmark. Los datos disponibles son:
 
-| Expertos por capa | Pesos (GiB) | Media (0-100) | Muestreado en entrenamiento |
+| Expertos por capa | Pesos (GiB) | Media de nueve benchmarks | Muestreado en entrenamiento |
 |---:|---:|---:|:---:|
 | 16 | 47,96 | 43,08 | Sí |
 | 24 | 49,83 | 49,54 | No |
@@ -69,50 +68,49 @@ La model card publica la media no ponderada de nueve benchmarks de precisión (e
 | 224 | 96,74 | 77,74 | No |
 | 256 | 104,24 | 78,01 | Sí |
 
-Referencia del profesor congelado: media 76,73. El modelo con 128 expertos retiene el 97,3 % de esa media. No se han publicado resultados por benchmark individual (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El profesor congelado (Qwen4-35B-A3B original) obtiene una media de 76,73 en esos nueve benchmarks; la exportación de 128 expertos retiene el 97,3 %. Los resultados de benchmarks individuales (MMLU, HumanEval, GSM8K, etc.) no se detallan en la información proporcionada: "No se han publicado resultados de benchmarks individuales en la información disponible."
 
 ## Requisitos de hardware
 
-- Pesos en disco según exportación: 47,96 GiB (16 expertos) hasta 104,24 GiB (256 expertos); el checkpoint publicado ocupa 104,24 GiB en pesos y el repo 111,9 GB.
-- La primera exportación descarga 104,25 GiB, un shard cada vez; se recomienda reservar el espacio de la exportación objetivo más hasta 4,56 GiB para un shard temporal, además de metadatos y cachés.
-- Tabla n-gram de 38,15 GiB leída bajo demanda mediante mapeo de memoria, lo que permite inferencia en CPU con RAM adicional para la caché KV y el runtime.
-- No se especifican GPU recomendadas (A100, H100, RTX 4090) ni si cabe en GPU de consumo en la información disponible.
-- Opciones de despliegue: herramienta propia `nmoe` (`plan`, `download`, `verify`, `run`, `export`) con soporte de CPU y mmap; compatible con `transformers` y safetensors. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: varía según el presupuesto de expertos exportado: 47,96 GiB (16 expertos) hasta 104,24 GiB (256 expertos). Para 128 expertos, 74,22 GiB; para 80 expertos, 62,97 GiB.
+- GPU recomendadas: no se especifican en la información; por tamaño de pesos, caben en GPUs de 80 GB con presupuestos de hasta 96-128 expertos, y en configuraciones multi-GPU para presupuestos mayores.
+- Cabe en GPU de consumo: no disponible (los tamaños de pesos inferiores, 47,96 GiB, superan la memoria típica de GPUs de consumo individuales; no se indica soporte de cuantización para reducir más).
+- Opciones de despliegue: la model card propone la herramienta propia `nmoe` (comandos `plan`, `download`, `verify`, `run`, `export`) con instalación vía `pip install '.[hub,infer,vision]'`, soporte de inferencia en CPU con `--mmap-ngram` y memory mapping de la tabla de n-gramas de 38,15 GiB. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Espacio en disco: el repositorio ocupa 111,9 GB; una exportación concreta requiere espacio para los pesos exportados más hasta 4,56 GiB de un shard temporal, además de metadatos y cachés.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nested-MoE-Qwen4-35B-A3B (256 expertos) | 55,96 B totales, 8 activos | no disponible | Media 78,01 en 9 benchmarks | Apache 2.0 | Hugging Face, safetensors |
-| Nested-MoE-Qwen4-35B-A3B (128 expertos) | 8 activos, 128 expertos/capa | no disponible | Media 74,66 (97,3 % del profesor) | Apache 2.0 | Exportación con `nmoe` |
-| Qwen4-35B-A3B (profesor congelado) | no disponible | no disponible | Media 76,73 en 9 benchmarks | no disponible en la información | Hugging Face |
-| Qwen4-35B-A3B (base) | no disponible | no disponible | no disponible | no disponible en la información | Hugging Face |
+| Modelo | Parámetros totales | Contexto | Media benchmarks (nueve) | Licencia | Disponibilidad |
+|---|---|---|---|---:|---|
+| Nested-MoE-Qwen4-35B-A3B (128 expertos) | 55.964.637.075 (metadatos Hub) | No disponible | 74,66 | Apache 2.0 | Hugging Face (66 descargas, 1 like) |
+| Qwen4-35B-A3B (profesor) | No disponible | No disponible | 76,73 | No disponible | Hugging Face (referenciado como base) |
+| Nested-MoE-Qwen4-35B-A3B (80 expertos) | No disponible | No disponible | 66,20 | Apache 2.0 | Exportación local con `nmoe` |
 
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de otros modelos de la misma categoría (MoE multimodal) en la información proporcionada para ampliar la comparativa.
 
 ## Limitaciones y advertencias
 
-- La precisión cae de forma marcada al reducir expertos: de 78,01 con 256 expertos a 43,08 con 16, una pérdida de casi 35 puntos en la media de nueve benchmarks.
-- La model card advierte explícitamente de que la precisión puede degradarse en tamaños pequeños y recomienda probar la exportación en las tareas propias antes de desplegar.
-- El modelo es un fine-tune por destilación sobre 16.000 pares imagen-pregunta durante una época; el alcance del ajuste es limitado y no se documenta la composición del dataset, por lo que pueden existir sesgos heredados del profesor y del conjunto de destilación.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- No se documentan idiomas soportados ni longitud de contexto, lo que impide garantizar comportamiento multilingüe o conversaciones de contexto largo.
-- La licencia Apache 2.0 permite uso comercial, pero el fichero NOTICE describe una importación opcional de XGrammar en el tokenizador cuyos términos deben revisarse.
-- El despliegue requiere la herramienta `nmoe` y Python 3.11; no se documenta compatibilidad con servidores de inferencia estándar como vLLM u Ollama.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, sin historial de uso en producción.
+- La precisión puede caer en tamaños de exportación pequeños: la model card recomienda probar la exportación en las tareas propias antes de desplegarla.
+- Los benchmarks individuales no están detallados; solo se publica la media de nueve benchmarks, por lo que no se puede evaluar el rendimiento por tarea concreta.
+- El modelo se destila sobre 16.000 pares imagen-pregunta en 125 pasos; la cobertura y composición del dataset de destilación no se detallan, lo que limita la evaluación de sesgos y dominios.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingüe.
+- Riesgo de alucinación: no hay datos específicos publicados; como todo modelo generativo, existe riesgo, pero no se cuantifica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y cumplimiento de las condiciones de la licencia; la model card menciona un archivo NOTICE sobre la importación opcional de XGrammar en el tokenizador.
+- El despliegue requiere herramientas propias (`nmoe`), con una tabla de n-gramas de 38,15 GiB adicional que conviene tener en cuenta al planificar memoria y almacenamiento.
+- No se especifican los requisitos de GPU ni la latencia, por lo que hay que validar el rendimiento en el hardware objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Transl/Nested-MoE-Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/Transl/Nested-MoE-Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Paper: https://arxiv.org/abs/2612.37744
 - Repositorio de código: https://github.com/Transl9/Nested-MoE
 - Checkpoints: https://github.com/Transl9/Nested-MoE#checkpoints
-- Guía de despliegue: https://github.com/Transl9/Nested-MoE/blob/main/docs/INFERENCE.md
+- Documentación de despliegue: https://github.com/Transl9/Nested-MoE/blob/main/docs/INFERENCE.md
 - Guía de despliegue en chino: https://github.com/Transl9/Nested-MoE/blob/main/docs/INFERENCE.zh-CN.md
-- Método: https://github.com/Transl9/Nested-MoE/blob/main/docs/METHODS.md
-- Entrenamiento: https://github.com/Transl9/Nested-MoE/blob/main/docs/TRAINING.md
-- Memoria GPU: https://github.com/Transl9/Nested-MoE/blob/main/docs/MEMORY.md
+- Documentación de métodos: https://github.com/Transl9/Nested-MoE/blob/main/docs/METHODS.md
+- Documentación de entrenamiento: https://github.com/Transl9/Nested-MoE/blob/main/docs/TRAINING.md
+- Documentación de memoria: https://github.com/Transl9/Nested-MoE/blob/main/docs/MEMORY.md
 - Validación: https://github.com/Transl9/Nested-MoE/blob/main/docs/VALIDATION.md
-- Resultados Qwen4: https://github.com/Transl9/Nested-MoE/tree/main/results/qwen4
-- Resultados por presupuesto: https://github.com/Transl9/Nested-MoE/blob/main/results/budgets.csv
+- Resultados CSV de presupuestos: https://github.com/Transl9/Nested-MoE/blob/main/results/budgets.csv

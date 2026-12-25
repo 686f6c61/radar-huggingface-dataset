@@ -2,109 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-AppleSilicon-48GB-MLX es una cuantizacion en formato MLX del modelo Qwen4-35B-A3B, un mixto de expertos (MoE) de 35.000 millones de parametros con 3.000 millones activos por token, desarrollado originalmente por Qwen y adaptado por omko-ai para su ejecucion en Macs con Apple silicon mediante el runtime oMLX. El objetivo del build es ofrecer el modelo completo (texto, imagen y contexto de 32.768 tokens) en equipos con 48 GB de memoria unificada o mas, manteniendo 26,6 GB de pesos en memoria y leyendo 8,3 GB desde el SSD mediante la tecnica de offload N-gram.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Qwen, con 35.000 millones de parámetros totales y 3.000 millones activos por token. Esta ficha documenta la build cuantizada en MLX publicada por omko-ai, pensada específicamente para ejecutar el modelo en Macs con Apple silicon y 48 GB de memoria unificada o más, mediante el runtime oMLX.
 
-La relevancia de esta ficha radica en que demuestra que un MoE de 35B puede ejecutarse en hardware de consumo Apple con una deriva de calidad medida (KLD medio de 0,060 frente al modelo original, la mejor de las seis builds publicas comparadas) y un rendimiento de 84 tokens por segundo en un Mac mini con Apple M5 Pro de 48 GB. El repositorio ocupa 34,9 GB y se distribuye bajo licencia OOML, con soporte de decodificacion especulativa MTP activada automaticamente.
+La build ocupa 34,9 GB en disco y emplea cuantización de 3 bits (etiqueta `3-bit` en el repositorio) junto con offload SSD de n-gramas: según el autor, 26,6 GB de pesos permanecen en memoria y 8,3 GB se leen desde la unidad SSD. El modelo acepta entrada de texto e imagen y activa de forma automática el borrador MTP (multi-token prediction) para decodificación especulativa.
+
+Es relevante porque demuestra que un MoE de 35B con visión y 32.768 tokens de contexto puede ejecutarse de forma local en hardware de consumo de Apple, con una degradación medida de 0,060 de KLD medio respecto al modelo original y un 93,0 % de coincidencia en el token de mayor probabilidad. El autor lo compara con otras cinco builds públicas de tamaño similar, siendo la suya la de menor KLD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer, con MTP (multi-token prediction) para decodificacion especulativa |
+| Arquitectura | Mezcla de expertos (MoE); arquitectura concreta del transformer base no disponible |
 | Parametros totales | 35B (35.000 millones) |
 | Parametros activos | 3B (3.000 millones) por token |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | 3-bit (build de 34,9 GB); el repo incluye variantes de 24 GB, 36 GB y 48 GB |
-| Idiomas soportados | No disponible (la model card no detalla la lista de idiomas) |
-| Licencia | OOML (Other, con enlace a LICENSE en el repositorio) |
-| Formato de pesos | safetensors en formato MLX (libreria mlx) |
-| Tamano del repositorio | 34,9 GB |
-| Runtime recomendado | oMLX 0.8.5 o superior, macOS 15 o superior, Apple silicon |
-| Requisito de memoria | 48 GB o mas (26,6 GB en memoria + 8,3 GB desde SSD con SSD N-gram Offload) |
-| Modalidad de entrada | Texto e imagen (pipeline image-text-to-text) |
+| Tipos de cuantizacion | 3 bits (build MLX cuantizada; se desconoce si hay variantes adicionales en el repo) |
+| Idiomas soportados | no disponible |
+| Licencia | OOML (licencia personalizada, licencia declarada como "other") |
+| Formato de pesos | safetensors (formato MLX), etiqueta `mlx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo Mixture-of-Experts con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles.
+El modelo base Qwen4-35B-A3B es una mezcla de expertos (MoE) de 35.000 millones de parámetros con 3.000 millones activos por token, lo que permite ratios de cómputo por token propios de un modelo de 3B manteniendo la capacidad de un modelo de 35B. La model card no detalla el número de expertos, el mecanismo de enrutamiento ni si se trata de un transformer estándar o híbrido.
 
-La innovacion tecnica destacable de este build es la combinacion de tres mecanismos: cuantizacion a 3 bits en formato MLX para Apple silicon, decodificacion especulativa mediante MTP (multi-token prediction), que se activa automaticamente, y la tecnica SSD N-gram Offload de oMLX, que mantiene 26,6 GB de pesos en memoria unificada y lee 8,3 GB desde el SSD. Segun la model card, la receta de cuantizacion es "Omko Fit v1" y el build logra un KLD medio de 0,060 respecto al modelo original, con un 93,0 % de coincidencia en el token top respecto al original.
+La build de omko-ai aplica cuantización en 3 bits con una receta propia denominada "Omko Fit v1" (documentada en un changelog del autor) y soporta tres innovaciones de inferencia: offload SSD de n-gramas (`qwen4_ple_ssd_offload`, junto con ajustes heredados `deepseek_v41_engram_ssd_offload` y `hy4_engram_ssd_offload`), MTP (multi-token prediction) para decodificación especulativa, y entrada de texto e imagen. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Procesamiento de imagen junto con texto (pipeline image-text-to-text).
-- Contexto de 32.768 tokens, adecuado para conversaciones largas y documentos extensos.
-- Decodificacion especulativa MTP activada automaticamente para acelerar la generacion.
-- Compatibilidad con API compatible con OpenAI servida por oMLX en `http://localhost:8000/v1`, lo que facilita la integracion con agentes y aplicaciones.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (la model card no especifica idiomas).
-- Modo de razonamiento explicito (thinking mode): no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponible.
+- Generación de texto conversacional en modo multi-turno.
+- Entrada multimodal: texto e imagen (`image-text-to-text`), con soporte de visión activado en la build de 48 GB.
+- Decodificación especulativa mediante MTP activada automáticamente.
+- Contexto de 32.768 tokens para conversaciones y documentos largos.
+- Offload SSD de n-gramas para reducir la memoria residente requerida.
+- API compatible con OpenAI en oMLX (`http://localhost:8000/v1`), apta para agentes y aplicaciones externas.
+- No se han documentado de forma explícita capacidades de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistente local en Mac para desarrolladores: el modelo se ejecuta en un Mac con 48 GB de memoria unificada a 84 tokens por segundo, lo que permite usarlo como asistente de codigo y consultas tecnicas sin depender de la nube.
-- Procesamiento de documentos con imagenes: al aceptar texto e imagen, puede extraer informacion de capturas, diagramas o documentos escaneados dentro de un flujo de trabajo local.
-- Chat multi-turno con contexto largo: los 32.768 tokens de ventana permiten mantener conversaciones extensas o analizar documentos largos sin truncar el historial.
-- Integracion con agentes mediante API compatible con OpenAI: oMLX expone un endpoint en `http://localhost:8000/v1`, de modo que frameworks de agentes existentes pueden apuntar al modelo local sin cambiar su codigo.
-- Prototipado y evaluacion de MoE en Apple silicon: investigadores pueden comparar la calidad de este build (KLD 0,060) frente a otras builds publicas antes de decidir que cuantizacion desplegar.
-- Generacion de codigo en entornos con requisitos de privacidad: al ejecutarse completamente en local, el modelo evita el envio de codigo o datos sensibles a servicios externos.
-- Analisis de imagenes en flujos de accesibilidad o soporte: la combinacion texto-imagen permite describir o interpretar imagenes en aplicaciones de escritorio para macOS.
+- Asistentes locales con privacidad estricta: la build se ejecuta íntegramente en un Mac con Apple silicon y 48 GB, sin enviar datos a servicios en la nube, adecuada para documentos sensibles de empresa o investigación.
+- Análisis de documentos e imágenes en escritorio: el soporte de texto e imagen permite consultar capturas, diagramas o PDFs escaneados con 32.768 tokens de contexto en un flujo offline.
+- Desarrollo con agentes sobre API local: oMLX expone un endpoint compatible con OpenAI, por lo que herramientas que hablan con OpenAI pueden apuntarse a `localhost:8000` sin cambios de código.
+- Prototipado y experimentación en investigación: la comparativa de KLD entre builds permite elegir el equilibrio entre memoria (24, 36 o 48 GB), calidad (KLD de 0,241 a 0,060) y velocidad (75 a 89 tok/s).
+- Generación de texto y tareas dechat en producción de bajo volumen: con 84 tok/s en un Mac mini M5 Pro de 48 GB, es viable para tiradas interactivas y pipelines de contenido modestos.
+- Evaluación de cuantizaciones alternativas: el modelo sirve como referencia para comparar recetas de cuantización en Apple silicon usando como métricas KLD medio y coincidencia del token top.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si incluye una comparativa de calidad de cuantizacion medida como KLD medio respecto al modelo original, junto con la tasa de coincidencia del token top y la velocidad de generacion:
+No se han publicado resultados de benchmarks clásicos (MMLU, HumanEval, GSM8K y similares) en la información disponible. La model card publica métricas de fidelidad de la cuantización frente al modelo original:
 
-| Build | Tamano (GB) | KLD medio | Coincidencia token top | Velocidad (tok/s) |
-|---|---|---|---|---|
-| Shiftedx Quality | 33,33 | 0,184 | 87,7 % | no disponible |
-| Xylolabs MLX-4bit | 34,81 | 0,075 | 92,1 % | no disponible |
-| Omko MLX 48GB (este build) | 34,90 | 0,060 | 93,0 % | 84 |
-| Unsloth MLX-4bit | 34,90 | 0,067 | 92,8 % | no disponible |
-| mlx-community oQ4e-mtp | 35,20 | 0,080 | 92,0 % | no disponible |
-| VisualInference 4bit-36GB | 36,45 | 0,085 | 91,7 % | no disponible |
+| Build | Tamano (GB) | KLD medio | Coincidencia token top |
+|---|---|---|---|
+| Shiftedx Quality | 33,33 | 0,184 | 87,7 % |
+| Xylolabs MLX-4bit | 34,81 | 0,075 | 92,1 % |
+| Omko MLX 48GB (esta build) | 34,90 | 0,060 | 93,0 % |
+| Unsloth MLX-4bit | 34,90 | 0,067 | 92,8 % |
+| mlx-community oQ4e-mtp | 35,20 | 0,080 | 92,0 % |
+| VisualInference 4bit-36GB | 36,45 | 0,085 | 91,7 % |
 
-La velocidad de 84 tok/s se midio en un Mac mini con Apple M5 Pro de 48 GB ejecutando oMLX. En la tabla de builds por memoria del mismo autor, la variante de 36 GB alcanza 89 tok/s y la de 24 GB alcanza 75 tok/s en el mismo hardware.
+Además, la model card reporta 84 tokens por segundo en un Mac mini con Apple M5 Pro (48 GB) bajo oMLX. La propia build de 36 GB alcanza 89 tok/s y la de 24 GB, 75 tok/s.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 48 GB o mas para este build; 26,6 GB de pesos permanecen en memoria y 8,3 GB se leen desde el SSD con SSD N-gram Offload activado.
-- GPU recomendadas: Apple silicon con 48 GB o mas de memoria unificada (por ejemplo, Mac mini con M5 Pro de 48 GB, segun las mediciones del autor). No esta pensado para GPU NVIDIA ni AMD.
-- Cabe en GPU de consumo: si, en equipos Apple silicon de gama alta con 48 GB o mas; el autor publica tambien builds para 24 GB y 36 GB.
-- Opciones de despliegue: oMLX 0.8.5 o superior (aplicacion de escritorio o `omlx-cli serve`) sobre macOS 15 o superior; expone una API compatible con OpenAI en `http://localhost:8000/v1`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 84 tokens por segundo en un Mac mini con Apple M5 Pro de 48 GB; 89 tok/s con el build de 36 GB y 75 tok/s con el de 24 GB en el mismo equipo.
-- Requisitos adicionales: activar Trust Remote Code (el tokenizer es codigo Python) y SSD N-gram Offload en la configuracion del modelo.
+- Memoria unificada mínima: 48 GB en Mac con Apple silicon; 26,6 GB de pesos residentes en memoria y 8,3 GB leídos desde SSD con el offload SSD de n-gramas activado.
+- Disco: 34,9 GB de pesos.
+- GPU: Apple silicon exclusivamente; no es compatible con GPU NVIDIA ni AMD.
+- Consumer GPU: cabe en Macs de 48 GB o más. Existen builds alternativas para Macs de 36 GB y 24 GB (esta última solo texto), publicadas en repos separados por omko-ai.
+- Despliegue: oMLX 0.8.5 o superior sobre macOS 15 o posterior; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y rendimiento: 84 tok/s en Mac mini M5 Pro (48 GB); hay que activar "Trust Remote Code" y "SSD N-gram Offload", ya que el tokenizador es código Python y la memoria asumida depende del offload.
+- Servidor: oMLX ofrece API compatible con OpenAI en `http://localhost:8000/v1`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KLD) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | KLD medio | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Omko MLX 48GB (este build) | 35B totales / 3B activos | 32.768 | 0,060 | OOML | Hugging Face, runtime oMLX |
-| Xylolabs MLX-4bit | 35B / 3B activos | no disponible | 0,075 | no disponible | Hugging Face |
-| Unsloth MLX-4bit | 35B / 3B activos | no disponible | 0,067 | no disponible | Hugging Face |
-| mlx-community oQ4e-mtp | 35B / 3B activos | no disponible | 0,080 | no disponible | Hugging Face |
-| Omko MLX 36GB | 35B / 3B activos | 32.768 | 0,080 | OOML | Hugging Face |
-| Omko MLX 24GB | 35B / 3B activos | 32.768 | 0,241 | OOML | Hugging Face |
+| Qwen4-35B-A3B (original) | 35B MoE (3B activos) | 32.768 | 0 (referencia) | no disponible | no disponible |
+| Omko MLX 48GB | 35B MoE (3B activos) | 32.768 | 0,060 | OOML | Apple silicon 48 GB |
+| Omko MLX 36GB | 35B MoE (3B activos) | 32.768 | 0,080 | OOML | Apple silicon 36 GB |
+| Unsloth MLX-4bit | 35B MoE (3B activos) | 32.768 | 0,067 | no disponible | Apple silicon |
+| mlx-community oQ4e-mtp | 35B MoE (3B activos) | 32.768 | 0,080 | no disponible | Apple silicon |
 
-Todas las alternativas comparadas son cuantizaciones del mismo modelo base Qwen4-35B-A3B, por lo que comparten arquitectura y parametros; las diferencias estan en el tamano en disco, la deriva de calidad y el hardware objetivo. No se dispone de datos para comparar con modelos de otros autores o familias.
+Las alternativas de tamaño comparable son builds cuantizadas del mismo modelo base; la de omko-ai logra el menor KLD (0,060) y la mayor coincidencia de token top (93,0 %) de la comparativa. No se proporcionan datos de modelos comparables de la misma tarea y rango de parámetros fuera del ecosistema Qwen4.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser una cuantizacion del modelo base, hereda los sesgos de Qwen4-35B-A3B, pero la model card no los detalla.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la cuantizacion a 3 bits introduce una deriva medible (KLD 0,060) que puede aumentar el riesgo de respuestas incorrectas frente al modelo original.
-- Limitaciones de contexto e idioma: el contexto maximo es de 32.768 tokens; la lista de idiomas soportados no esta disponible en la model card.
-- Restricciones de licencia: la licencia es OOML ("other"), con un enlace a LICENSE en el repositorio; no se detallan en la informacion proporcionada las condiciones para uso comercial, por lo que debe revisarse el archivo LICENSE antes de desplegar en produccion.
-- Caveats para produccion: requiere oMLX 0.8.5 o superior y macOS 15 o superior; el tokenizer es codigo Python y exige activar Trust Remote Code, lo que implica ejecutar codigo remoto; el rendimiento depende de SSD N-gram Offload, que asume lectura de 8,3 GB desde el SSD; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI; el modelo solo se ejecuta en Apple silicon con 48 GB o mas.
-- El recuento de parametros de Hugging Face no esta verificado y no debe usarse para inferir el tamano de pesos ni la VRAM.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no disponible; el modelo no incluye datos de calibración de errores en la model card.
+- Idiomas: no se declaran idiomas soportados, por lo que el soporte multilingüe no está verificado.
+- Licencia: la licencia OOML (personalizada) puede restringir el uso comercial; hay que leer el archivo LICENSE antes de desplegar en producción. Además, el modelo base Qwen4-35B-A3B tiene su propia licencia que debe respetarse en cadena.
+- Dependencia de oMLX: el despliegue requiere oMLX 0.8.5 o posterior, "Trust Remote Code" activado (ejecuta tokenizador en Python) y offload SSD activo para cumplir la memoria declarada.
+- Cuantización agresiva: 3 bits con KLD de 0,060 implica cierta deriva frente al original; en tareas sensibles a exactitud conviene validar.
+- Plataforma: solo Apple silicon; no hay binarios ni soporte documentado para Linux o GPUs dedicadas.
+- Modelo reciente y con pocas descargas (612) y 0 likes: comunidad y validación externa limitadas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/omko-ai/Qwen4-35B-A3B-AppleSilicon-48GB-MLX
+- Modelo en Hugging Face: https://huggingface.co/omko-ai/Qwen4-35B-A3B-AppleSilicon-48GB-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime oMLX (GitHub): https://github.com/jundot/omlx
-- Descarga de oMLX 0.8.5 para macOS 26 o 27: https://github.com/jundot/omlx/releases/download/v0.8.5/oMLX-0.8.5-macos26-27.dmg
-- Descarga de oMLX 0.8.5 para macOS 15: https://github.com/jundot/omlx/releases/download/v0.8.5/oMLX-0.8.5-macos15-sequoia.dmg
-- Receta de cuantizacion Omko Fit v1: https://huggingface.co/spaces/omko-ai/README/blob/main/README.md#changelog
 - Build de 24 GB: https://huggingface.co/omko-ai/Qwen4-35B-A3B-AppleSilicon-24GB-MLX
 - Build de 36 GB: https://huggingface.co/omko-ai/Qwen4-35B-A3B-AppleSilicon-36GB-MLX
-- Instalador de uv: https://astral.sh/uv/install.sh
+- Runtime oMLX: https://github.com/jundot/omlx
+- Descarga oMLX 0.8.5 para macOS 26/27: https://github.com/jundot/omlx/releases/download/v0.8.5/oMLX-0.8.5-macos26-27.dmg
+- Descarga oMLX 0.8.5 para macOS 15: https://github.com/jundot/omlx/releases/download/v0.8.5/oMLX-0.8.5-macos15-sequoia.dmg
+- Utilidad uv: https://docs.astral.sh/uv/

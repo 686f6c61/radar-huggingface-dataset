@@ -2,84 +2,105 @@
 
 ## Resumen
 
-VLM2VLA_reproduced es un repositorio de Hugging Face publicado por el usuario EricLHK bajo licencia Apache 2.0. Por el identificador del repositorio, se trata de una reproduccion (reimplementacion) de un trabajo previo denominado VLM2VLA, orientado presumiblemente a la conversion de modelos de vision-lenguaje (VLM) en modelos de accion vision-lenguaje (VLA, vision-language-action), una categoria empleada en robotica y control embodied. El repositorio no incluye pipeline declarado, ni idiomas soportados, ni descripcion tecnica en la model card, que se limita a la linea de licencia.
+EricLHK/VLM2VLA_reproduced es un repositorio de adaptadores LoRA independientes para `google/gemma-3-12b-it` que reproducen el método VLM2VLA descrito en el artículo "Actions as Language: Fine-Tuning VLMs into VLAs Without Catastrophic Forgetting" (arXiv:2509.22195). No son los pesos originales de los autores, sino checkpoints de un trabajo de curso que convierten un modelo de visión-lenguaje de 12.000 millones de parámetros en un modelo de visión-lenguaje-acción (VLA) para robótica, manteniendo intactas las capacidades VQA del modelo base.
 
-No se dispone de informacion publicada sobre arquitectura, numero de parametros, longitud de contexto, datos de entrenamiento ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y las fechas de creacion y actualizacion son identicas, lo que sugiere un artefacto recien subido y sin mantenimiento posterior documentado.
+Se publican tres variantes entrenadas de forma independiente sobre los mismos 1.295.640 ejemplos del conjunto `AasherH/vlm2vla-data` durante una época: `VLM4VLA-reproduced` (acciones en metros en coma flotante), `ours-CompactMM` (acciones enteras en milímetros) y `ours-CompactMM+Count` (acciones en milímetros más el número de pasos). Con rango LoRA 16 y BF16, cada adaptador ocupa 0,4 GB y se carga sobre Gemma 3 12B con PEFT, sin necesidad de redistribuir los pesos base.
 
-Dado que la model card no aporta especificaciones, esta ficha se limita a reflejar los datos disponibles y a marcar explicitamente como "no disponible" todo aquello que no ha sido publicado. Cualquier uso en produccion requeriria inspeccionar directamente los archivos del repositorio (pesos, configuracion, scripts) para determinar su naturaleza real.
+Es relevante porque demuestra que es posible dotar a un VLM generalista de salida de acciones robóticas discretizadas como texto sin degradar significativamente las métricas de VQA: en los 11 benchmarks de la Tabla 1 del artículo, la media de las variantes reproducidas es 60,05–61,88 frente a 64,59 del modelo base oficial. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer multimodal vision-lenguaje (Gemma 3) con adaptadores LoRA (PEFT) |
+| Parametros totales | ~12.000 millones en el modelo base Gemma 3 12B IT; adaptador LoRA de 834 tensores, rango 16 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; el entrenamiento usó un límite de secuencia de 1024 tokens |
+| Tipos de cuantizacion | No disponible (entrenamiento e inferencia documentados en BF16) |
+| Idiomas soportados | No disponible en el repositorio; hereda los idiomas del modelo base Gemma 3 12B IT |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (adaptadores `adapter_model.safetensors` + `adapter_config.json` + `training_config.json`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El nombre del repositorio sugiere una relacion con la familia de modelos VLA (vision-language-action), que habitualmente combinan un backbone de vision-lenguaje con una cabeza de politica de acciones para robotica, pero no hay confirmacion documental de ello.
+El modelo es un adaptador LoRA sobre `google/gemma-3-12b-it` (revisión `96b6f1eccf38110c56df3a15bffe176da04bfd80`). El adaptador aplica LoRA de rango 16, alpha 32 y dropout 0,05 en las proyecciones q/k/v/o/up/down/gate. El entrenamiento se hizo en BF16 con SDPA, gradient checkpointing, DeepSpeed ZeRO-2 y límite de secuencia de 1024 tokens, usando AdamW con tasa de aprendizaje 5e-5 y decaimiento lineal sin warmup, sin weight decay y semilla 42. Se supervisan prompt y respuesta de texto enmascarando los tokens de imagen y de relleno, siguiendo la configuración de SFTTrainer de TRL.
 
-Tampoco se dispone de datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre el uso de tecnicas de alineacion como RLHF o DPO. No se han documentado innovaciones tecnicas como decodificacion especulativa, atencion lineal u otras.
+Las tres variantes vieron la misma cantidad de datos: 1.295.640 ejemplos publicados en una época, partiendo del modelo base oficial con parámetros LoRA recién inicializados (ninguna se inicializó desde otra). `VLM4VLA-reproduced` y `ours-CompactMM` se entrenaron con batch global 16 en 16 GPU A100 de 40 GB y finalizaron en la actualización 80.978; `ours-CompactMM+Count` usó batch global 32 en 32 GPU A100 y terminó en la actualización 40.489, introduciendo un confusor de tamaño de batch respecto a las otras dos. Las tres mantienen sin cambios las preguntas, imágenes y texto de razonamiento, y modifica únicamente la representación de la acción de bajo nivel: metros en coma flotante en la primera, milímetros enteros en las otras dos, y el conteo de pasos en la tercera.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay constancia de soporte de tool calling ni function calling.
-- No hay constancia de soporte para agentes o razonamiento multi-paso.
-- No se ha publicado informacion sobre capacidades multilingues.
-- No se ha publicado informacion sobre modos especiales (thinking mode, vision, audio u otros).
+- Conversión de observaciones visuales y texto en acciones robóticas secuenciales expresadas como lenguaje, en tres formatos: `[dx,dy,dz,gripper]` en metros, `[[dx,dy,dz,gripper], ...]` en milímetros enteros y `[N, [[dx,dy,dz,gripper], ...]]` con predicción del número de pasos.
+- Respuesta a preguntas visuales (VQA) manteniendo la capacidad del VLM base.
+- Comprensión de imagen y texto en entrada con salida de texto accionable (pipeline `image-text-to-text`).
+- Generación de listas de acciones de longitud variable, con decodificador específico por variante.
+- Mantenimiento de las preguntas, imágenes y razonamiento originales del modelo base Gemma 3 12B IT.
+- Capacidades de razonamiento, código y multilingüe heredadas del modelo base, aunque no evaluadas específicamente en el repositorio.
+- No se documenta soporte de tool calling ni de agentes.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y verificables sin informacion sobre las capacidades reales del modelo. A continuacion se indican unicamente escenarios hipoteticos derivados del nombre del repositorio, que deben validarse inspeccionando los archivos del proyecto:
-
-- Reproduccion de experimentos de investigacion: el repositorio podria servir como base para replicar resultados de un trabajo previo sobre conversion de VLM a VLA, siempre que los pesos y scripts esten disponibles.
-- Investigacion en robotica embodied: si el modelo implementa una politica de acciones, podria emplearse en entornos simulados para tareas de manipulacion, previa verificacion de la interfaz de entrada y salida.
-- Estudio de tecnicas de adaptacion VLM a VLA: util como referencia para comparar metodologias de adaptacion de backbones de vision-lenguaje a tareas de accion.
-- Docencia y formacion: como ejemplo practico de reimplementacion de un pipeline de investigacion, sujeto a la calidad de la documentacion del repositorio.
-- Evaluacion comparativa de reproducibilidad: util para medir hasta que punto una reproduccion independiente iguala los resultados del trabajo original.
-- Punto de partida para fine-tuning: si los pesos estan publicados, podria servir como inicializacion para tareas especificas, aunque no hay evidencia de que el modelo este entrenado.
+- **Generación de trayectorias para manipulación robótica**: dado un prompt de tarea y una imagen del estado actual, el modelo devuelve una secuencia de deltas Cartesianos y apertura de pinza, en metros (variante `VLM4VLA-reproduced`) o en milímetros compactos (`ours-CompactMM`), que un controlador puede ejecutar paso a paso.
+- **Planificación de horizonte variable**: la variante `ours-CompactMM+Count` predice primero el número de pasos y después la lista de acciones, adecuada cuando el horizonte no es fijo y debe validarse la consistencia entre `N` y la longitud real.
+- **Investigación sobre destructividad catastrófica en VLA**: permite comparar tres espacios de acción distintos manteniendo fijo el dataset y el modelo base, para medir cuánto afecta la codificación de la acción a las métricas de VQA heredadas.
+- **Base para fine-tuning adicional en simulación**: el autor indica que estos checkpoints deben seguirse afinando en simulador (los resultados de elevación de cubo del sitio web proceden de políticas adaptadas separadamente y no son zero-shot directo).
+- **Prototipado en laboratorio con un solo adaptador**: el repositorio entrega `adapter_config.json` con la ruta base pública fijada y el manifiesto con SHA-256, lo que facilita la reproducibilidad en un entorno de curso o de investigación.
+- **Validación de pipelines de evaluación multimodal**: permite comprobar cómo evolucionan 11 benchmarks porcentuales de VQA (MME reportado aparte) tras aplicar LoRA sobre Gemma 3 12B IT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Media de los 11 benchmarks VQA de la Tabla 1 (VLM4VLA-reproduced) | 60,05 |
+| Media de los 11 benchmarks VQA de la Tabla 1 (ours-CompactMM) | 61,08 |
+| Media de los 11 benchmarks VQA de la Tabla 1 (ours-CompactMM+Count) | 61,88 |
+| Media de los 11 benchmarks VQA del articulo original | 59,62 |
+| Media de los 11 benchmarks VQA del modelo base oficial evaluado por el autor | 64,59 |
+| MME | Reportado por separado en `docs/results.json`; no disponible en el repositorio |
+
+No se han publicado resultados desglosados por benchmark ni evaluaciones de política robótica reales en la información disponible. El diagnóstico de acciones de 270 ejemplos proviene de ejemplos de entrenamiento y no es una evaluación de política sobre conjunto reservado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros y el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se ha documentado ningun runtime compatible.
-- Latencia y throughput estimados: no disponible.
+- El adaptador pesa 0,4 GB para las tres variantes, pero requiere cargar el modelo base Gemma 3 12B IT en BF16, aproximadamente 24 GB de VRAM antes de cuantizar.
+- GPU recomendadas: A100 40 GB (fue la GPU usada en entrenamiento), H100 o cualquier acelerador con más de 24 GB en BF16.
+- En GPU de consumo, RTX 4090 de 24 GB permite carga en BF16 justa o cuantizada del modelo base; el adaptador añade un coste mínimo. GPUs de 16 GB requieren cuantización del modelo base, aunque el autor no documenta opciones de cuantización para el adaptador.
+- Opciones de despliegue: `transformers` + `peft` con `AutoModelForImageTextToText` y `AutoProcessor`, tal como muestra el ejemplo del repositorio. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- El autor recuerda que el acceso al modelo base debe obtenerse del editor y que el repositorio no redistribuye pesos base ni tokenizador.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para identificar modelos comparables de forma rigurosa. El repositorio no documenta arquitectura, tamano ni tarea, por lo que cualquier comparativa seria especulativa.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VLM2VLA_reproduced | no disponible | no disponible | Apache 2.0 | Repositorio HF publico, 0 descargas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Media 11 benchmarks VQA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma 3 12B IT (base oficial) | ~12.000 millones | No disponible | 64,59 | Gemma | Publico |
+| VLM2VLA original (articulo) | No disponible | No disponible | 59,62 | No disponible | No publicado por los autores en este repositorio |
+| VLM4VLA-reproduced | ~12.000 millones (LoRA r=16) | No disponible | 60,05 | Gemma | Publico |
+| ours-CompactMM | ~12.000 millones (LoRA r=16) | No disponible | 61,08 | Gemma | Publico |
+| ours-CompactMM+Count | ~12.000 millones (LoRA r=16) | No disponible | 61,88 | Gemma | Publico |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos de entrenamiento ni evaluacion, lo que impide validar su comportamiento.
-- Riesgo de alucinacion: no evaluable al no existir benchmarks ni documentacion de entrenamiento.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no documentadas; el repositorio no declara idiomas soportados.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; sin embargo, la ausencia de documentacion sobre el origen de los datos de entrenamiento impide descartar obligaciones adicionales de terceros.
-- Cero descargas y cero likes: no hay evidencia de uso comunitario ni de validacion externa.
-- Fechas de creacion y actualizacion identicas: no se observa mantenimiento posterior a la publicacion inicial.
-- No se ha declarado pipeline en Hugging Face, por lo que la carga automatica mediante la libreria `transformers` no esta garantizada.
-- Para cualquier uso en produccion seria imprescindible inspeccionar manualmente el repositorio (archivos de pesos, configuracion, scripts de evaluacion) antes de considerarlo.
+- No son los pesos publicados por los autores del artículo, sino una reproducción de curso; las comparaciones con el original no son exactas.
+- Existe un único seed de entrenamiento por variante; medias similares no implican rendimiento equivalente por benchmark.
+- `ours-CompactMM+Count` presenta un confusor de tamaño de batch (32 frente a 16) respecto a las otras dos variantes, que puede explicar parte de la diferencia en resultados.
+- Los resultados de simulación del sitio web proceden de políticas adaptadas adicionalmente y no son rendimiento zero-shot de estos checkpoints.
+- No se reprodujeron experimentos con robot físico.
+- El diagnóstico de acciones de 270 ejemplos usa ejemplos de entrenamiento, no un conjunto reservado.
+- El adaptador no incluye estado de optimizador, planificador, generador aleatorio ni cargador de datos; no sirve para reanudar entrenamiento.
+- Es obligatorio usar el decodificador de acciones específico de la variante; no se debe truncar ni rellenar silenciosamente la lista generada para igualar `N` en `ours-CompactMM+Count`.
+- La licencia Gemma impone las condiciones del editor del modelo base, incluida la política de uso prohibido; el uso comercial está sujeto a dicha licencia y al acuerdo de acceso al modelo base.
+- Riesgo de alucinación en la predicción de acciones y de sesgos heredados del modelo base; no hay evaluación publicada sobre estos extremos.
+- Idiomas e impacto de la cuantización no documentados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/EricLHK/VLM2VLA_reproduced
-- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion disponible.
+- Hugging Face: https://huggingface.co/EricLHK/VLM2VLA_reproduced
+- Articulo original: https://arxiv.org/abs/2509.22195
+- Codigo y documentacion: https://github.com/Germany321/VLA-coursework
+- Sitio web de resultados: https://vlm2vla-coursework-lhxk.appealingleaf4.chatgpt.site/
+- Manifiesto de release: https://huggingface.co/EricLHK/VLM2VLA_reproduced/resolve/main/release_manifest.json
+- Dataset: https://huggingface.co/datasets/AasherH/vlm2vla-data/tree/4d3e215c7ab07f3a21323de4cffc6f0386f7ec8b
+- Codigo de los autores del articulo: https://github.com/irom-princeton/vlm2vla/tree/27da5ad142e9d92d027db84a2d2c520ceace91e2
+- Resultados completos: https://github.com/Germany321/VLA-coursework/blob/main/docs/results.json
+- Decodificador de acciones: https://github.com/Germany321/VLA-coursework/blob/main/action_codec.py
+- Modelo base: https://huggingface.co/google/gemma-3-12b-it

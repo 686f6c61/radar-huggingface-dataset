@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "Lokai-Sovereign/lokai-mlf-catalog",
+  "slug": "lokai-sovereign-lokai-mlf-catalog",
+  "author": "Lokai-Sovereign",
+  "url": "https://huggingface.co/Lokai-Sovereign/lokai-mlf-catalog",
+  "created_at": "2026-03-10T23:27:33.000Z",
+  "updated_at": "2026-12-25T16:32:15.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "lokai-public-runtime",
+  "languages": [],
+  "tags": [
+    "lokai-public-runtime",
+    "lokai",
+    "public-runtime",
+    "model-catalog",
+    "mlf",
+    "rust-engine",
+    "local-first",
+    "lan-swarm",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 254581056998,
+  "storage_human": "254.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Find Your Balance With Inspirational Bracelets | Lokai",
+      "url": "https://lokai.com/",
+      "snippet": "Inspired by the legend of the Deathly Hallows, wear the black and gold Deathly Hallows Lokai as a daily reminder that true strength …Read more"
+    },
+    {
+      "title": "Shop All – Lokai",
+      "url": "https://lokai.com/collections/shop-all-1",
+      "snippet": "You're not just choosing a Lokai; you're choosing a lifestyle. A lifestyle that believes in balance, in giving back, and in the power of a …Read more"
+    },
+    {
+      "title": "Lokai — Investis dans ton quartier",
+      "url": "https://lokai.fr/",
+      "snippet": "Lokai relie les habitants d'un quartier aux commerces qui veulent y ouvrir. Investis dès 10 €, ou finance ton ouverture avec ton …Read more"
+    },
+    {
+      "title": "Lokai (company) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Lokai_(company)",
+      "snippet": "Lokai is a New York -based jewelry brand that markets itself as a \"socially responsible lifestyle brand.\" The company is best known …Read more"
+    }
+  ]
+}

@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT es un ajuste fino del modelo base Qwen/Qwen3-0.6B (aproximadamente 0,6 B de parametros, 751.632.384 segun los metadatos del Hub) desarrollado por reaperdoesntknow, asociado a Convergent Intelligence LLC. El autor lo presenta como un modelo de 0,6 B construido en dos etapas: destilacion de conocimiento desde un profesor de 30 B de tipo Thinking (Qwen3-30B-A3B-Thinking-2507) para establecer un esqueleto de razonamiento estructurado, seguida de un SFT sobre datos de instrucciones legales. La tesis del autor es ensenar primero "como razonar" (destilacion) y despues "sobre que razonar" (SFT legal).
+Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT es un ajuste fino del modelo Qwen/Qwen3-0.6B, desarrollado por reaperdoesntknow (Convergent Intelligence LLC), que aplica un pipeline de dos etapas: primero destilacion de conocimiento (knowledge distillation) desde el profesor Qwen3-30B-A3B-Thinking-2507, un MoE de 30.000 millones de parametros totales y unos 3.000 millones activos, para construir una base de razonamiento estructurado con trazas de cadena de pensamiento (chain-of-thought); y despues un ajuste supervisado (SFT) sobre datos de instrucciones legales de Alignment-Lab-AI/Lawyer-Instruct.
 
-La relevancia practica del modelo es su huella: el autor declara una compresion de 50x respecto al profesor, menos de 500 MB en cuantizacion y capacidad de ejecucion en un telefono. Esto lo situa en la categoria de modelos para edge y entornos con recursos muy limitados, con licencia Apache 2.0 y formato safetensors compatible con transformers. El contexto de entrenamiento declarado es de solo 1024 tokens, y el unico idioma declarado es ingles.
+El modelo cuenta con 751.632.384 parametros totales (unos 0,6B), una arquitectura Qwen3 causal con RoPE y GQA, y una longitud de contexto de entrenamiento de 1024 tokens. Su propuesta es demostrar que un estudiante de 0,6B puede absorber estructura de razonamiento de un profesor Thinking de 30B (un factor de compresion de 50x) y ejecutarse en dispositivos de borde, con versiones cuantizadas por debajo de 500 MB segun el autor.
+
+La relevancia actual radica en su enfoque de destilacion con perdida ponderada por derivaciones (Proof-Weighted Cross-Entropy) combinada con divergencia KL a temperatura 2.0, y en su orientacion a STEM (matematicas, fisica, ingenieria, biologia) y razonamiento legal. El repositorio registra 2.535 descargas y 2 me gusta en el Hub, con licencia Apache 2.0 y actualizacion el 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (causal LM, RoPE, GQA) |
-| Parametros totales | 751.632.384 (0,6 B segun el autor) |
-| Parametros activos | No aplica (modelo denso; el profesor era MoE con ~3 B activos) |
-| Longitud de contexto | 1024 tokens (entrenamiento) |
-| Tipos de cuantizacion | No disponible (el autor menciona <500 MB cuantizado sin especificar esquema) |
+| Arquitectura | Qwen3 causal LM con RoPE y GQA |
+| Parametros totales | 751.632.384 (unos 0,6B) |
+| Parametros activos | No aplica (modelo denso; el profesor Qwen3-30B-A3B-Thinking-2507 era MoE con unos 3B activos) |
+| Longitud de contexto | 1024 tokens (entrenamiento); longitud maxima nativa no disponible |
+| Tipos de cuantizacion | No disponible en la informacion; el autor afirma version cuantizada por debajo de 500 MB |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers; repo de 1,5 GB) |
+| Formato de pesos | safetensors (transformers); repo de 1,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B, un transformer causal denso con RoPE y GQA. La etapa 1 es una destilacion de conocimiento desde Qwen3-30B-A3B-Thinking-2507 (MoE de 30 B totales y ~3 B activos, variante Thinking) sobre 6.122 muestras de chain-of-thought STEM en 12 dominios (fisica 2.254, algebra lineal 667, ecuaciones diferenciales 636, electromagnetismo 580, matematicas 576, ingenieria 574, mecanica clasica 343, mecanica teorica 307, calculo avanzado 268, fisica moderna 177, fisiologia 114 y biologia molecular 71), con semilla 42 y particion 95/5. La funcion de perdida combina cross-entropy ponderada por prueba (55 %, con peso 2,5x sobre tokens de derivacion que decae a 1,5x) y divergencia KL de destilacion (45 %, T=2,0 escalada por T²). Hiperparametros: 1 epoca, 5.815 muestras, batch efectivo 8, LR 1,5e-5 a 1e-6 coseno, bf16.
+El modelo hereda la arquitectura Qwen3 de su base Qwen/Qwen3-0.6B: transformer causal con decodificacion autoregresiva, embeddings rotatorios (RoPE) y atencion con query grouping (GQA). El entrenamiento se organizo en dos etapas secuenciales. La etapa 1 realizo destilacion de conocimiento desde Qwen3-30B-A3B-Thinking-2507 sobre 6.122 muestras STEM de cadena de pensamiento repartidas en 12 dominios: fisica (2.254), algebra lineal (667), ecuaciones diferenciales (636), electromagnetismo (580), matematicas (576), ingenieria (574), mecanica clasica (343), mecanica teorica (307), calculo avanzado (268), fisica moderna (177), fisiologia (114) y biologia molecular (71), todas del autor 0xZee, con barajado seed 42 y particion 95/5 train/eval (5.815 muestras de entrenamiento). La funcion de perdida combino Cross-Entropy ponderada por pruebas (55%), con peso 2,5x decreciente hasta 1,5x en los tokens de derivacion, y divergencia KL de destilacion (45%) a temperatura T=2.0 escalada por T². Hiperparametros: 1 epoca, batch efectivo de 8, tasa de aprendizaje de 1,5e-5 a 1e-6 con decaimiento coseno, precision bf16.
 
-La etapa 2 aplica SFT con TRL SFTTrainer sobre Alignment-Lab-AI/Lawyer-Instruct, con formato de instruccion/respuesta, 1 epoca, batch efectivo 8, LR 5e-6 (mas bajo para preservar el backbone), gradient checkpointing y bf16. El autor justifica el orden por la isomorfia estructural entre razonamiento legal y matematico (identificacion de premisas, encadenamiento logico, tratamiento de excepciones). No se menciona RLHF ni DPO.
+La etapa 2 aplico SFT con TRL SFTTrainer sobre Alignment-Lab-AI/Lawyer-Instruct durante 1 epoca, batch efectivo de 8, tasa de aprendizaje de 5e-6 (menor que la etapa 1 para preservar la base) y gradient checkpointing activado, con plantilla de formato `### Instruction:` / `### Response:`. La racionalidad declarada por el autor es que el razonamiento legal es estructuralmente isomorfo al matematico (identificacion de premisas, encadenamiento logico, manejo de excepciones y argumentacion estructurada). No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento paso a paso en formato de derivacion rigurosa (chain-of-thought).
-- Razonamiento matematico y STEM en los 12 dominios del dataset de destilacion.
-- Instrucciones y analisis en dominio legal (formato Instruction/Response).
-- Formato conversacional basico; no se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso con herramientas.
-- Capacidades multilingues: solo ingles declarado.
-- No se declara vision, audio ni modo thinking explicito con etiquetas think; el razonamiento se induce mediante el formato de derivacion del prompt.
+- Generacion de texto autoregresiva en ingles.
+- Razonamiento de cadena de pensamiento y derivaciones rigurosas en problemas STEM (matematicas, fisica, ingenieria, biologia) gracias a la plantilla de "Proof:" / "Final Answer:".
+- Seguimiento de instrucciones de tipo leal (Ley de la Estrategia Legal): identificacion de premisas y argumentacion estructurada segun el formato de la etapa 2.
+- Razonamiento matematico y resolucion de problemas con pasos intermedios.
+- Capacidad conversacional y de instrucciones en formato `### Instruction:` / `### Response:`.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento extendido explicito en la informacion proporcionada.
 
 ## Casos de uso
 
-- Tutoria STEM en dispositivos moviles: el modelo cabe en menos de 500 MB cuantizado y puede generar derivaciones paso a paso de problemas de fisica o calculo en un telefono, util para entornos sin conectividad.
-- Asistencia legal de primer nivel en ingles: con el formato Instruction/Response puede redactar explicaciones sobre conceptos juridicos basicos (por ejemplo, diferencias entre felony y misdemeanor) en herramientas de consulta offline.
-- Generacion de explicaciones educativas en pipelines de bajo coste: al ser un modelo de 0,6 B, permite servir respuestas de razonamiento en CPU o GPU de gama baja con latencia baja.
-- Prototipado de asistentes de estudio: integrable via transformers en cuadernos o scripts para generar resoluciones de ejercicios con estructura Proof/Final Answer.
-- Filtrado y clasificacion de consultas tecnicas: su backbone STEM permite etiquetar o resumir preguntas de fisica, matematicas e ingenieria en pipelines de preprocesado.
-- Investigacion sobre destilacion: sirve como caso reproducible de destilacion Thinking-a-denso con perdida ponderada por prueba, util para experimentos academicos sobre transferencia de razonamiento a modelos pequenos.
-- Despliegue en edge con requisitos de privacidad: al ejecutarse localmente y sin dependencias de red, es adecuado para entornos donde los datos no pueden salir del dispositivo.
+- Tutoria de matematicas y fisica en el borde: el modelo puede resolver problemas con derivaciones paso a paso e integrarse en una aplicacion movil o local sin conexion gracias a su tamaño de 751M parametros y al perfil cuantizado inferior a 500 MB declarado.
+- Asistencia en calculo y algebra para estudiantes: apropiado como generador de pasos intermedios de ecuaciones diferenciales, algebra lineal y calculo avanzado, usando la plantilla de derivacion de la etapa 1.
+- Analisis legal basico y clasificacion de instrucciones: con la plantilla de la etapa 2 puede responder a preguntas introductorias de derecho (por ejemplo, diferencia entre delito grave y falta) en ingles, aunque con las advertencias de licencia legal indicadas abajo.
+- Generacion de datos sinteticos de cadena de pensamiento para destilacion posterior: el modelo puede actuar como estudiante o generador intermedio en pipelines de destilacion de bajo coste en configuraciones de investigacion.
+- Despliegue de bajo consumo en dispositivos de borde (edge): aplicable a asistentes locales en moviles, Raspberry Pi o portatiles sin GPU, mediante cuantizacion de 8 o 4 bits estimada y llama.cpp/Ollama.
+- Evaluacion comparativa de destilacion: la documentacion del pipeline (perdida ponderada por derivacion, temperature 2.0, particion 95/5) lo hace util como referencia reproducible en experimentos de compresion 50x de un profesor Thinking a un estudiante de 0,6B.
+- Prototipado rapido de conversacion en ingles: con el formato de instrucciones, sirve para demos y pruebas de seguimiento de instrucciones en entornos limitados de memoria.
 
 ## Benchmarks y rendimiento
 
@@ -51,32 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1,5 GB en bf16 (coincide con el tamano del repo); menos de 500 MB segun el autor en cuantizacion (esquema no especificado).
-- GPU recomendadas: cualquier GPU consumer con >=2 GB de VRAM para bf16; ejecucion viable en CPU y en telefonos segun el autor.
-- Cabe en GPU consumer: si, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores; tambien en Apple Silicon via MPS.
-- Opciones de despliegue: transformers (soporte declarado), text-generation-inference y endpoints compatibles segun los tags del Hub; llama.cpp/Ollama no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en bf16: aproximadamente 1,5 GB solo para pesos (751,6M parametros x 2 bytes) mas overhead de contexto y activaciones; en float32 se duplicaria a unos 3 GB.
+- VRAM estimada en cuantizacion de 8 bits: unos 0,8 GB; en 4 bits: unos 0,4 GB (el autor afirma menos de 500 MB cuantizado).
+- GPU recomendadas: cualquier GPU de consumo con 4-8 GB o mas como RTX 4090, RTX 3060 12 GB o RTX 4060; en entorno profesional, A100 o H100 no son necesarias, pero pueden usarse para lotes grandes.
+- Cabe en GPU de consumo: si, incluso en GPU integradas o modelos de gama baja con 4 GB; segun el autor, cabe en telefono.
+- Opciones de despliegue: transformers (documentado por el autor), text-generation-inference (etiqueta TGI), endpoints compatibles del Hub; llama.cpp, Ollama y vLLM son opciones plausibles pero no estan documentadas oficialmente en la ficha.
+- Latencia y throughput: no disponibles. Se puede inferir que la latencia es baja dado el tamaño, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT | 0,6 B | 1024 (entrenamiento) | Apache 2.0 | Destilado de profesor Thinking 30B-A3B + SFT legal; solo ingles |
-| Qwen/Qwen3-0.6B (base) | 0,6 B | No disponible en la informacion | Apache 2.0 | Modelo base oficial; multilingue segun Qwen |
-| Qwen/Qwen3-30B-A3B-Thinking-2507 (profesor) | 30 B totales, ~3 B activos | No disponible en la informacion | Apache 2.0 | MoE Thinking; 50x mas grande que el estudiante |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT | 751.632.384 | 1024 tokens (entrenamiento) | No disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B (base) | unos 0,6B | No disponible en esta ficha | No disponible | Apache 2.0 | Hugging Face (modelo base) |
+| Qwen/Qwen3-30B-A3B-Thinking-2507 (profesor) | 30B totales, ~3B activos (MoE) | No disponible en esta ficha | No disponible | No disponible en esta ficha | Hugging Face (modelo profesor) |
+| Otros estudiantes de destilacion de 0,5B a 1B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento numerico entre estas alternativas.
+La comparativa mas directa es con el modelo base Qwen/Qwen3-0.6B y con el profesor Qwen3-30B-A3B-Thinking-2507; el repositorio no proporciona tablas de rendimiento que permitan comparar resultados.
 
 ## Limitaciones y advertencias
 
-- Contexto de entrenamiento de solo 1024 tokens: inadecuado para conversaciones largas o documentos extensos.
-- Solo ingles declarado; el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion elevado por el tamano (0,6 B) y por el dominio legal, donde errores factuales pueden tener consecuencias graves.
-- El SFT legal procede de un unico dataset (Lawyer-Instruct); posible sobreajuste a su estilo y sesgos.
-- No se declara soporte de tool calling ni de agentes; no asumir capacidades de funcionamiento autonomo.
-- La cuantizacion mencionada (<500 MB) no especifica esquema ni perdida de calidad asociada.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el profesor tienen sus propias condiciones que deben verificarse.
-- No hay benchmarks publicados que respalden las afirmaciones de calidad del autor.
+- Contexto de entrenamiento muy limitado (1024 tokens), lo que restringe conversaciones multiturno largas y documentos extensos.
+- Solo ingles; no hay soporte multilingue declarado.
+- Riesgo de alucinacion relevante tanto en problemas STEM como, especialmente, en derecho: el modelo puede generar citas, articulos o premisas legales incorrectas; no debe usarse como sustituto de asesoria legal profesional.
+- El SFT legal se realizo con un unico conjunto de instrucciones (Alignment-Lab-AI/Lawyer-Instruct) y una epoca; no hay evaluacion publicada de calidad legal ni de seguridad.
+- Sin datos publicados de sesgos, evaluaciones de seguridad ni tasas de alucinacion.
+- Licencia Apache 2.0: permite uso comercial, pero los datos de entrenamiento proceden de terceros (0xZee y Alignment-Lab-AI) cuyas condiciones deben verificarse por separado.
+- No se documenta soporte de tool calling, function calling ni agentes, por lo que no es apto para pipelines de automatizacion con herramientas externas sin verificar su comportamiento.
+- El autor declara que el modelo cabe en un telefono y tiene menos de 500 MB cuantizado; no se especifica el método de cuantizacion ni la perdida de calidad asociada.
 
 ## Enlaces
 
@@ -84,5 +87,5 @@ No se dispone de datos de benchmarks que permitan comparar rendimiento numerico 
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
 - Profesor: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507
 - Dataset legal: https://huggingface.co/datasets/Alignment-Lab-AI/Lawyer-Instruct
-- Autor de datasets STEM: https://huggingface.co/0xZee
-- Convergent Intelligence LLC: https://convergentintel.com
+- Datasets STEM (cuenta 0xZee): https://huggingface.co/0xZee
+- Organizacion: https://convergentintel.com

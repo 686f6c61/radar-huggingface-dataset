@@ -2,96 +2,116 @@
 
 ## Resumen
 
-Flâneur (anteriormente Posibrain) es una política de navegación y búsqueda en reinforcement learning diseñada para ejecutarse en microcontroladores de la clase ESP32. El modelo lo desarrolla Erdem Aslan y se distribuye bajo licencia Apache 2.0. Resuelve un problema de TinyML: dotar a un dron de bajo coste de capacidad de exploración autónoma en un entorno simulado de bosque y pantano de 1 km x 1 km, sin conocer de antemano la ubicación de la persona a rescatar.
+Flâneur (anteriormente Posibrain) es una familia de políticas de navegación autónoma entrenadas mediante aprendizaje por refuerzo (PPO) y empaquetadas como modelos TFLite de precisión completa INT8 para microcontroladores ESP32. Las desarrolla Erdem Aslan (usuario inviolus en Hugging Face) y están orientadas a drones y robots de búsqueda y rescate con recursos muy limitados: los ficheros pesan entre 21,2 KB y 60,5 KB.
 
-La arquitectura es una CNN pequeña que combina un parche local del mapa, una máscara global de zonas exploradas y un vector de escalares, entrenada con PPO en TensorFlow sobre GPU. El modelo completo tiene 52.420 parámetros y se cuantiza a int8 con un tamaño de 60,2 KB; existe además una variante "nano" de anchura 0,5 con 13.656 parámetros y 21,2 KB en int8. En una placa ESP32-P4 real (rev v1.3) el modelo completo ejecuta en 1,655 ms con 12,0 KB de arena de memoria, y la variante nano en 0,888 ms con 10,9 KB.
+El modelo resuelve el problema de dotar de capacidad de navegación y búsqueda autónoma a hardware sin GPU ni sistema operativo, usando únicamente operadores INT8 nativos de `esp-tflite-micro` con batch estático igual a 1. Emite 12 acciones discretas (movimiento en 8 direcciones, escaneo, subir/bajar altitud e informe) y admite acondicionamiento opcional FiLM sobre telemetría escalar (batería, altitud, rumbo, deriva o viento y detección).
 
-Su relevancia actual radica en que demuestra que una política RL entrenada desde cero en simulación puede superar ligeramente a una regla heurística bien ajustada (84,2 % float frente a 80,6 % de la mejor regla) dentro de un presupuesto de memoria y cómputo propio de un microcontrolador, un régimen donde la mayoría de modelos de IA no caben.
+Su relevancia actual radica en que ofrece métricas medidas en silicio real (ESP32-P4, ESP32-S3 y ESP32-C6) con latencias de 0,889 a 12,925 ms y tasas de control de 77 a 1.125 Hz, además de resultados de política en simulación con intervalos de confianza Wilson del 95 %. El autor declara explícitamente que no se ha volado en un dron real y que los mejores resultados se obtienen en el entorno Offshore.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN pequeña (parche local del mapa + máscara global explorada + vector de escalares), entrenada con PPO |
-| Parametros totales | 52.420 (versión completa); 13.656 (versión nano, anchura 0,5) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; el "contexto" es el estado del mapa y los escalares de observación) |
-| Tipos de cuantizacion | Full-int8 (entrada/salida int8); también se evalúa en float |
-| Idiomas soportados | No disponible (el modelo no procesa lenguaje) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (int8), float para evaluación |
+| Arquitectura | Política de aprendizaje por refuerzo (PPO con actor-crítico asimétrico), red compacta con acondicionamiento FiLM opcional; inferencia en TFLite Micro con operadores INT8 nativos |
+| Parametros totales | No disponible (el tamaño del artefacto varía entre 21,2 KB y 60,5 KB en INT8) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; política de control por paso) |
+| Tipos de cuantizacion | INT8 completo (full-INT8) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | Apache 2.0 (código y pesos) |
+| Formato de pesos | TFLite (`.tflite`), batch estático 1 |
 
 ## Arquitectura y entrenamiento
 
-El agente es una CNN pequeña que recibe tres entradas: un parche local del mapa, una máscara global de zonas ya exploradas y un vector de escalares (batería, altitud, etc.). Se entrena con PPO (Proximal Policy Optimization) en TensorFlow sobre GPU (WSL Ubuntu), mientras el simulador corre en CPU con numba. El entorno es un mundo de bosque/pantano generado proceduralmente, de 1 km x 1 km con celdas de 10 m, con nueva topografía y nueva ubicación aleatoria de la persona en cada episodio.
+Flâneur es una política de navegación entrenada con PPO en entornos de simulación escritos en Numba. El entrenamiento emplea un esquema actor-crítico asimétrico y, de forma opcional, modulación FiLM (Feature-wise Linear Modulation) condicionada por cinco variables escalares de telemetría: batería, altitud, rumbo, viento o deriva y detección. La salida es un espacio discreto de 12 acciones: movimiento en 8 direcciones, escaneo, ascenso, descenso e informe.
 
-El agente dispone de 12 acciones: movimiento en 8 direcciones, escaneo (hover), subir altitud, bajar altitud y "report". La recompensa principal proviene de un report correcto (posición a menos de 50 m de la persona); las falsas alarmas (los pájaros generan detecciones falsas) se penalizan, y hay un pequeño coste energético por segundo. La altitud es un compromiso real: a gran altitud el barrido es amplio pero el dosel del bosque oculta mucho más a las personas; a baja altitud es preciso pero estrecho. No se menciona RLHF ni DPO (no aplica a un agente RL).
+El modelo se distribuye en dos tamaños principales (Nano, en torno a 21-25 KB, y Full, en torno a 60 KB) y en variantes con y sin FiLM. En el ablation controlado de 2x2 km con múltiples semillas (500 iteraciones), FiLM elevó la media del mejor resultado del 43,4 % al 51,7 % (+8,3 puntos) y la media del último resultado del 28,4 % al 48,4 % (+20,0 puntos), evitando el colapso tardío del entrenamiento. No se mencionan datos de RLHF ni DPO, ya que no es un modelo de lenguaje.
 
 ## Capacidades
 
-- Navegación autónoma y exploración en un mapa procedural de 1 km x 1 km con celdas de 10 m.
-- Búsqueda de una persona sin pista previa de su ubicación, partiendo de la esquina "home" con batería completa.
-- Gestión del compromiso de altitud (barrido amplio vs. precisión) como parte de la política aprendida.
-- Detección y descarte de falsas alarmas (pájaros que generan detecciones falsas).
-- Emisión de un "report" cuando estima que está a menos de 50 m de la persona.
-- Ejecución en microcontrolador ESP32 (P4, C6) con cuantización int8 completa.
-- No dispone de tool calling, ni capacidades multilingües, ni visión, ni audio, ni modo de razonamiento: es una política de control, no un modelo de lenguaje.
+- Navegación autónoma y búsqueda en entornos simulados de 1x1 km y 2x2 km (Offshore, Subsea y Terra).
+- Emisión de 12 acciones discretas de control: movimiento en 8 direcciones, escaneo, subida y bajada de altitud e informe.
+- Acondicionamiento opcional con FiLM sobre telemetría escalar (batería, altitud, rumbo, viento/deriva, detección).
+- Ejecución en microcontroladores ESP32-P4, ESP32-S3 y ESP32-C6 con `esp-tflite-micro`.
+- Inferencia con operadores INT8 nativos y batch estático 1, sin dependencia de GPU.
+- Tasas de control en silicio real de hasta 1.125 Hz (ESP32-P4) y 221 Hz en ESP32-C6 para la variante Nano.
+- Soporte de tool calling, agentes multi-paso, capacidades multilingües, visión, audio y razonamiento de texto: no disponibles (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Búsqueda y rescate en exteriores: el dron explora un área de 1 km x 1 km sin conocer la posición de la persona y emite un report cuando está a menos de 50 m; el modelo cabe en 60,2 KB y corre en 1,655 ms en un ESP32-P4, lo que permite operar en hardware de bajo coste y bajo consumo.
-- Exploración de terreno desconocido: la política aprende a gestionar la máscara de zonas exploradas y a cubrir el mapa de forma eficiente, superando a un barrido en franjas ajustado (84,2 % frente a 80,6 %).
-- Vigilancia y patrulla con misión intercambiable: según la model card, la misión (búsqueda y rescate, exploración, patrulla) es intercambiable, por lo que el mismo cerebro embebido puede reentrenarse o reconfigurarse para otras tareas de cobertura.
-- Integración en drones de bajo coste con ESP32: al ejecutarse en SRAM interna del ESP32-P4 (12,0 KB de arena para la versión completa; 10,9 KB para la nano), es viable en placas sin acelerador externo.
-- Prototipado de políticas RL en simulación antes de volar: el simulador en CPU con numba permite entrenar y evaluar miles de episodios (se reportan 2.000 episodios de test con seeds 2.000.000+) antes de desplegar en hardware real.
-- Investigación en TinyML y RL embebido: el repositorio conserva deliberadamente los experimentos fallidos (multi-dron, cabeza de probabilidad de éxito, poda), lo que lo convierte en material de referencia para estudiar qué no funciona en este régimen de recursos.
-- Evaluación de cuantización int8 en políticas de control: el modelo reporta la pérdida de rendimiento al cuantizar (84,2 % float frente a 83,2 % int8, aproximadamente 1 punto, dentro del ruido), útil como caso de estudio de cuantización en agentes RL.
+- Búsqueda y rescate marítimo con dron: la política Offshore Nano FiLM alcanza un 98,4 % de éxito en semillas no vistas en el entorno simulado de 1x1 km y se ejecuta en 1,069 ms en ESP32-P4, lo que permite integrarla en el lazo de control de un dron con microcontrolador.
+- Exploración subacuática con vehículos no tripulados: la variante Subsea Full Asym obtiene un 97,3 % con 60,5 KB de peso, adecuada para plataformas con poca memoria donde no cabe un modelo de mayor tamaño.
+- Inspección de terreno con restricciones de cómputo: la variante Terra 2x2 km Nano obtiene un 60,7 % frente al 34,0 % de la mejor regla ajustada, con un artefacto de solo 21,5 KB.
+- Control embebido de alta frecuencia: en ESP32-S3 la Nano alcanza 1.053 Hz de tasa de control (0,95 ms por paso), suficiente para bucles de control de navegación en tiempo real.
+- Prototipado en hardware de bajo coste sin PSRAM: la variante Nano cabe en ESP32-C6 con 4,0 KB de SRAM y una latencia de 4,529 ms (221 Hz), útil para maquetas y pruebas de concepto.
+- Integración en cadenas con TinyML: los ficheros TFLite INT8 se pueden cargar con `esp-tflite-micro` y evaluar en el sandbox WebGL Three.js incluido en el repositorio (arena3d) antes de desplegar en placa.
 
 ## Benchmarks y rendimiento
 
-Resultados en test held-out (seeds 2.000.000+, 2.000 episodios, intervalos de confianza de Wilson al 95 %). Los checkpoints se eligieron en seeds distintas (1.000.000+). Una sola ejecución de entrenamiento por configuración, por lo que la varianza entre ejecuciones no está medida.
+Resultados de política (INT8 completo, semillas retenidas no vistas):
 
-| Política | Tasa de éxito (IC 95 %) | Tamano int8 |
-|---|---|---|
-| Vuelo aleatorio | 27,4 % (25,5 - 29,4) | - |
-| Barrido en franjas, altitud media (regla) | 74,9 % (72,9 - 76,7) | - |
-| Barrido en franjas, altitud alta (mejor regla) | 80,6 % (78,8 - 82,3) | - |
-| Flâneur, float (52.420 params) | 84,2 % (82,5 - 85,7) | - |
-| Flâneur, full-int8 I/O (1,655 ms, 12,0 KB arena en ESP32-P4) | 83,2 % (81,5 - 84,8) | 60,2 KB |
-| Flâneur nano anchura 0,5, float (13.656 params) | 82,0 % (80,2 - 83,6) | - |
-| Flâneur nano anchura 0,5, full-int8 I/O (0,888 ms, 10,9 KB arena en ESP32-P4) | 80,7 % (78,9 - 82,4) | 21,2 KB |
+| Entorno y política | Tamano | Mejor regla ajustada | Full-INT8 (IC Wilson 95 %) | Delta frente a regla |
+|---|---:|---:|---:|---:|
+| Offshore 1x1 km, Nano FiLM | 24,9 KB | 89,6 % | 98,4 % (97,4-99,0) | +8,8 pts |
+| Offshore 1x1 km, Nano sin FiLM | 21,5 KB | 89,6 % | 97,8 % (96,7-98,5) | +8,2 pts |
+| Subsea 1x1 km, Full Asym | 60,5 KB | no disponible | 97,3 % (96,1-98,1) | no disponible |
+| Subsea 1x1 km, Nano | 21,5 KB | no disponible | 97,1 % (95,9-98,0) | no disponible |
+| Terra 2x2 km, Nano (batch 2.400 s) | 21,5 KB | 34,0 % | 60,7 % (57,6-63,7) | +26,7 pts |
+| Terra 2x2 km, Full | 60,5 KB | 34,0 % | 53,2 % (50,1-56,3) | +19,2 pts |
+| Terra 1x1 km, Full Asym (n=2.000) | 60,2 KB | 80,6 % | 83,2 % (81,5-84,8) | +2,6 pts |
+| Terra 1x1 km, Nano (n=2.000) | 21,2 KB | 80,6 % | 80,7 % (78,9-82,4) | +0,1 pts |
 
-Lectura de los resultados según el autor: la política float supera a la mejor regla en unos 3,6 puntos, pero los intervalos de confianza apenas se separan (82,5 frente a 82,3), por lo que la conclusión justa es "ligeramente mejor que una regla ajustada en este simulador". La cuantización int8 pierde aproximadamente 1 punto, dentro del ruido. La red de media anchura (nano) está a la par de la regla con menos de 22 KB. El autor señala que una versión anterior del benchmark comparaba contra una regla débil (barrido a altitud media, 74,4 %) y que una regla simple de "volar alto" puntuaba 93,5 % en la primera calibración del simulador, lo que mostró que no había un compromiso real de altitud; recalibró con una penalización del dosel dependiente de la altitud y los números anteriores son los del simulador corregido. La ejecución de la primera calibración se conserva en `results/runs/t1_1km` y está marcada como superada.
+Rendimiento en silicio real (ESP-IDF v5.3.5, `esp-tflite-micro`, `-O3`):
 
-Experimentos fallidos documentados por el autor: multi-dron (2 y 4 drones) no resuelto (2 drones alcanzan 58,1 % frente a 80,1 % de la regla; 4 drones puntúan 0 %); cabeza de probabilidad de éxito mal calibrada (Brier 0,285 frente a 0,179 de un predictor constante) y empeora la política (77,2 % float); la poda estructurada a anchura 0,5 no supera al entrenamiento desde cero (74,1 % tras 300 iteraciones de fine-tuning frente a 82,0 % con 800 iteraciones desde cero, con presupuestos no iguales).
+| Objetivo | Modelo | Flash | Arena | Latencia media | Tasa de control |
+|---|---|---:|---:|---:|---:|
+| ESP32-P4 (360 MHz, ESP-NN) | Flâneur Nano | 21,2 KB | 10,9 KB SRAM | 0,889 ms | 1.125 Hz |
+| ESP32-P4 (360 MHz, ESP-NN) | Offshore Nano FiLM | 24,9 KB | 12,5 KB SRAM | 1,069 ms | 935 Hz |
+| ESP32-S3 N16R8 (240 MHz, esp-nn 1.6.0) | Flâneur Nano | 21,2 KB | 26,7 KB PSRAM | 0,95 ms | 1.053 Hz |
+| ESP32-S3 N16R8 (240 MHz, esp-nn 1.6.0) | Offshore Nano FiLM | 24,9 KB | 28,4 KB PSRAM | 1,72 ms | 581 Hz |
+| ESP32-S3 (240 MHz, SRAM) | Offshore Nano FiLM | 24,9 KB | 6,3 KB SRAM | 1,648 ms | 607 Hz |
+| ESP32-C6 (160 MHz, XIP Flash, 0 PSRAM) | Flâneur Nano | 21,2 KB | 4,0 KB SRAM | 4,529 ms | 221 Hz |
+| ESP32-C6 (160 MHz, XIP Flash, 0 PSRAM) | Offshore Nano FiLM | 24,9 KB | 5,6 KB SRAM | 5,382 ms | 186 Hz |
+| ESP32-C6 (160 MHz, XIP Flash, 0 PSRAM) | Flâneur Full 1 km | 60,2 KB | 4,8 KB SRAM | 12,925 ms | 77 Hz |
+
+No se han publicado resultados de benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo corre en SRAM interna del microcontrolador. En ESP32-P4 (rev v1.3) la versión completa int8 usa 12,0 KB de arena y la nano 10,9 KB.
-- GPU recomendadas: no disponible para inferencia (el despliegue objetivo es un microcontrolador). El entrenamiento se realizó en GPU con TensorFlow sobre WSL Ubuntu, sin especificar modelo de GPU.
-- Cabe en consumer GPU: sí, trivialmente; también cabe en microcontroladores ESP32-P4 y ESP32-C6.
-- Opciones de despliegue: TFLite (formato de pesos del repo); el simulador de entrenamiento/evaluación corre en CPU con numba. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: 1,655 ms por inferencia para la versión completa int8 y 0,888 ms para la nano, medidos en ESP32-P4 real (rev v1.3). No se reporta throughput en otros dispositivos.
+- No requiere GPU; el objetivo son microcontroladores ESP32-P4, ESP32-S3 y ESP32-C6 con operadores INT8 nativos de `esp-tflite-micro`.
+- Arena de memoria: desde 4,0 KB de SRAM (ESP32-C6 con Nano) hasta 28,4 KB de PSRAM (ESP32-S3 con Offshore Nano FiLM).
+- Espacio en flash: entre 21,2 KB y 60,5 KB según variante.
+- Latencia medida: 0,889 ms (ESP32-P4, Nano) a 12,925 ms (ESP32-C6, Full 1 km).
+- Tasa de control medida: de 77 Hz (ESP32-C6, Full 1 km) a 1.125 Hz (ESP32-P4, Nano).
+- Despliegue: `esp-tflite-micro` sobre ESP-IDF v5.3.5; arena de pruebas interactiva en Three.js WebGL con `.\arena3d\run_arena.ps1` y descarga vía `huggingface_hub`.
+- No cabe en GPU de consumo en el sentido habitual porque no está orientado a inferencia acelerada en escritorio; el público objetivo son placas ESP32.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos de la misma categoría en la información disponible. El propio autor compara contra reglas heurísticas (barrido en franjas a altitud media y alta) y contra vuelo aleatorio, que son los únicos baselines reportados. No hay datos de otros modelos TinyML de navegación RL para comparar parámetros, contexto, rendimiento o licencia.
+| Modelo | Tipo | Tamano | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Flâneur (Nano FiLM, Offshore) | Política RL TinyML INT8 | 24,9 KB | 98,4 % (IC 97,4-99,0) | Apache 2.0 | Hugging Face y GitHub (ErdemWilkinson/Flaneur) |
+| Flâneur (Nano sin FiLM, Offshore) | Política RL TinyML INT8 | 21,5 KB | 97,8 % (IC 96,7-98,5) | Apache 2.0 | Hugging Face |
+| OrdoCairn | Política determinista (reglas) | No disponible | Usada para misiones multi-dron y enjambres terrestres | No disponible | Hugging Face (inviolus/OrdoCairn) |
+| Mejor regla ajustada (baseline) | Reglas hechas a mano | No aplica | 89,6 % (Offshore), 34,0 % (Terra 2x2 km) | No disponible | Referencia interna del propio benchmark |
+
+No se dispone de otros modelos TinyML de navegación RL directamente comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento y evaluación en simulación: la batería, la velocidad, las probabilidades de detección, el pantano y los pájaros son suposiciones del simulador. El modelo no ha volado todavía en un dron real.
-- Las mediciones de velocidad y RAM sí son reales, pero sobre una placa ESP32-P4 (rev v1.3), no sobre un dron en vuelo.
-- Una sola ejecución de entrenamiento por configuración: la varianza entre ejecuciones no está medida y la evaluación durante el entrenamiento oscila decenas de puntos entre checkpoints.
-- La ventaja sobre la mejor regla heurística es pequeña (3,6 puntos, con intervalos de confianza que apenas se separan), por lo que no debe asumirse una superioridad robusta.
-- Multi-dron no resuelto: con 2 drones la política alcanza 58,1 % frente a 80,1 % de la regla, y con 4 drones puntúa 0 %.
-- La cabeza de probabilidad de éxito no está calibrada (Brier 0,285 frente a 0,179 de un predictor constante); el repositorio no ofrece probabilidades calibradas.
-- La poda estructurada no supera al entrenamiento desde cero, aunque el autor advierte que los presupuestos no son iguales y es un negativo débil.
-- No hay acción de "return home" en el mapa Terra: `env_offshore.py` impone una reserva RTH, pero Terra no.
-- No hay datos de idiomas ni de sesgos: el modelo no procesa lenguaje, por lo que las categorías de sesgo lingüístico y alucinación no aplican en el sentido habitual; el riesgo análogo es una detección falsa o un report erróneo, que el entrenamiento penaliza pero no elimina.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución y aviso correspondientes (ver `LICENSE` y `NOTICE` del repositorio).
+- Entrenamiento y puntuaciones de política son exclusivamente en simulación (entornos Numba); no se ha volado en un dron real.
+- Prueba de estrés realista Terra GPS + VoxHOD (23/12/2026): con falsas alarmas del detector y deriva GPS realistas, Terra 1 km baja del 84,4 % al 75,2 % (McNemar p=0,074, no significativo frente a la línea base). Causa: `sim/env.py` carece de despeje de falsas alarmas a baja altitud (`clear_region`) y de rocas señuelo estáticas.
+- Para misiones multi-dron y enjambres terrestres se recomienda la política determinista OrdoCairn; el RL solo se recomienda actualmente para Offshore (98,4 %).
+- PPO compartido multi-dron fallido: 58,1 % frente al 80,1 % de la regla con 2 drones y 0 % con 4 drones.
+- Cabeza auxiliar P(success) fallida: Brier 0,285 frente a 0,179 del predictor constante, además de degradar la política al 77,2 %.
+- Poda estructurada con anchura 0,5 rindió peor que el entrenamiento desde cero (74,1 % frente a 82,0 %).
+- Licencia Apache 2.0: es obligatorio conservar el fichero NOTICE y la atribución "Flâneur (formerly Posibrain) by Erdem Aslan".
+- No es un modelo de lenguaje: no tiene capacidades de texto, visión, audio, tool calling ni agentes multi-paso.
+- No se declaran idiomas soportados ni sesgos conocidos distintos de los propios de la simulación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/inviolus/Posibrain
-- Hugging Face (nombre actual): https://huggingface.co/inviolus/Flaneur
+- Hugging Face (nuevo nombre): https://huggingface.co/inviolus/Flaneur
 - GitHub: https://github.com/ErdemWilkinson/Flaneur
+- Hugging Face (modelo determinista relacionado): https://huggingface.co/inviolus/OrdoCairn

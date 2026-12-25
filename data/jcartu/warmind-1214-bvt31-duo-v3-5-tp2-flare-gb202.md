@@ -2,98 +2,95 @@
 
 ## Resumen
 
-WARMIND-1214 BVT31 DUO v3.5 TP2 FLARE gb202 es un core de inferencia cuantizado a 2,42 bits por peso (bpw) derivado de DeepSeek-V4.1-Flash-1214, publicado por el usuario jcartu y construido en colaboración con Eidonix (drock01057). Se distribuye en el formato propietario Flare (v0.7.8) y está empaquetado específicamente para dos GPUs Blackwell SM120 de 96 GB (gb202-tp2), con residencia 100 % en VRAM y sin offload de expertos a RAM del host.
+WARMIND-1214 BVT31 DUO v3.5 TP2 FLARE gb202 es un core cuantizado a 2,42 bits por peso (bpw) publicado por el usuario jcartu sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214. Se distribuye en formato de pesos safetensors bajo la librería flare, con pipeline image-text-to-text (visión nativa) y una licencia MIT. El repositorio ocupa 405,8 GB y está pensado para ejecutarse íntegramente en VRAM en configuraciones de dos GPU Blackwell SM120 (gb202) de 96 GB cada una (TP2, DCP2).
 
-El modelo combina los pesos MoE enrutados de Eidonix BVT v3.1 (cuantización zero-QAD de 2,42 bpw, sin modificar bit a bit) con la capa de steering WARMIND v3.5, que añade control por petición mediante `steering_scale` y guardrails opcionales (`atlas_stir_scale`, `atlas_stir_tool`). El pipeline declarado es image-text-to-text, por lo que incluye visión multimodal nativa con concurrencia de imagen 4.
+El modelo combina los pesos BVT v3.1 de 2,42 bpw obra de Eidonix (drock01057) con una capa de "steering" por petición (DUO) implementada dentro de megakernels fusionados, de modo que el mismo servidor puede ejecutar el modelo base sin modificar (steering_scale = 0.0) o la variante WARMIND activa (steering_scale = 1.0) sin proxy adicional. Su relevancia radica en mantener el modelo completo residente en 2 x 96 GB sin offload de expertos a RAM del host, con una ventana de caché KV de 16,63M tokens y concurrencia de 32 peticiones.
 
-Su relevancia es de nicho: no es un modelo para uso general, sino un artefacto de despliegue optimizado para servidores de dos RTX PRO 6000 que buscan 16 vías concurrentes con contexto de 128K o superior y decodificación especulativa (MTP=7) a velocidades de VRAM residente.
+La versión v3.5.1 (revisión actual) reduce el grafo CUDA a 738 nodos, incorpora una corrección de barreras PDL (db244009) para evitar bucles de repetición y amplía la decodificación especulativa a 128 tokens de capacidad con 64 de presupuesto de grafo. Los idiomas soportados no están declarados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE enrutado (derivado de DeepSeek-V4.1-Flash-1214) con capa de steering WARMIND v3.5 |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
-| Parametros activos | no disponible (MoE, sin cifra publicada) |
-| Longitud de contexto | 1M tokens declarados; KV en VRAM de 8.650.752 tokens (14,4 GiB, 67.584 paginas) |
-| Tipos de cuantizacion | 2,42 bpw (BVT v3.1, zero-QAD), etiqueta 8-bit en metadatos |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer derivado de DeepSeek-V4.1-Flash-1214; inferencia con megakernels fusionados y grafo CUDA de 738 nodos (librería flare v0.7.9 / v0.7.10) |
+| Parametros totales | No disponible (el recuento de parámetros del repo no está verificado; no debe inferirse de él) |
+| Parametros activos | No disponible (no se confirma si el modelo base es MoE) |
+| Longitud de contexto | 16,63M tokens de caché KV pura en VRAM (64.967 páginas de 256 tokens); decodificación estable declarada hasta 128K tokens |
+| Tipos de cuantizacion | 2,42 bpw BVT v3.1 (8-bit etiquetado en tags); existen cores lossless MXFP4-CSF del mismo autor |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors, libreria flare (formato Flare v0.7.8) |
+| Formato de pesos | safetensors (librería flare) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización de DeepSeek-V4.1-Flash-1214 con arquitectura Mixture-of-Experts enrutada. Los pesos de los expertos enrutados provienen de la cuantización BVT v3.1 de Eidonix a 2,42 bpw con cuantización zero-QAD, y se mantienen sin alteraciones: el autor declara una deriva top-3 de 0,000000 con `steering_scale = 0.0`. Sobre esa base se compila la capa WARMIND v3.5, que añade steering consciente del contexto, contratos de guardrail opcionales y visión multimodal nativa con `--image-concurrency 4`.
+Se trata de un core cuantizado, no de un modelo entrenado desde cero: los pesos proceden de deepseek-ai/DeepSeek-V4.1-Flash-1214 y de la cuantización BVT v3.1 a 2,42 bpw de Eidonix (eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE). La contribución de jcartu es una capa de inferencia que recompila el grafo en megakernels fusionados pre/post-FFN con 40 instancias "inline-steered", un sharding TP2/DCP2 sobre dos GPU gb202 (SM120) y una decodificación especulativa ampliada (128 tokens de capacidad, 64 de presupuesto de grafo).
 
-No hay información sobre el corpus de entrenamiento, el número de tokens ni si hubo RLHF o DPO en la información disponible; el modelo base es un checkpoint de DeepSeek AI publicado bajo MIT. Las innovaciones técnicas destacadas son de inferencia más que de entrenamiento: decodificación especulativa con MTP=7, muestreo especulativo de bloques con vocabulario paralelo, kernels persistentes post-atención para SM120, router DSMEM de 4 CTA, MLA prefill, indexador DSA y relleno MXFP8 coalescido. El KV cache se gestiona con 67.584 páginas y 8,65 millones de tokens en VRAM pura.
+El "steering" DUO es un conmutador por petición compilado dentro de los propios megakernels: en steering_scale = 0.0 los pesos BVT v3.1 quedan bit a bit sin tocar (deriva top-3 declarada de 0,000000); en steering_scale = 1.0 se activa WARMIND en el mismo servidor con caches de prefijo aisladas. No se aportan datos sobre composición del dataset, número de tokens de entrenamiento ni uso de RLHF/DPO, por lo que no están disponibles.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de múltiples pasos, con modo de pensamiento implícito en el modelo base (etiquetas think).
-- Visión multimodal nativa (pipeline image-text-to-text) con concurrencia de imagen 4.
-- Codificación y matemáticas, heredadas de DeepSeek-V4.1-Flash-1214.
-- Steering por petición mediante `steering_scale` (0,0 a 1,0) con aislamiento de caché de prefijo entre sesiones con y sin steering.
-- Guardrails opcionales con `atlas_stir_scale` (0,0 a 1,0) y `atlas_stir_tool` (0 a 3), expuestos en `/v1/models`.
-- Decodificación especulativa MTP=7 y contexto largo de hasta 1M tokens declarados.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no documentado explícitamente; los guardrails `atlas_stir_tool` sugieren integración con herramientas, pero no se detalla.
+- Generación de texto y razonamiento de tipo conversacional.
+- Visión nativa image-text-to-text con concurrencia de imágenes de 4 vías (pipeline image-text-to-text).
+- Conmutador DUO por petición (steering_scale 0.0 / 1.0) dentro de los megakernels, con aislamiento de caché de prefijo.
+- Decodificación especulativa con capacidad de 128 tokens y presupuesto de grafo de 64.
+- Contexto largo: decodificación estable declarada de 0K a 128K tokens y prefill de 128K en 3,89 s (33,7K tok/s).
+- Concurrencia de hasta 32 peticiones (C=32) con 2.122,3 tok/s agregados en pruebas de estrés.
+- La model card no documenta tool calling, function calling, modo thinking ni capacidades de audio; no disponibles.
 
 ## Casos de uso
 
-- Servidor de programación concurrente: con C=16 y contexto de 128K o superior, el modelo puede atender 16 sesiones simultáneas de asistencia de código en una estación de trabajo de dos RTX PRO 6000, con decodificación agregada de 1.562 a 1.573 tok/s y sin stalls de offload.
-- Razonamiento científico de contexto largo: el autor reporta GPQA Diamond con 198 preguntas y 65K de contexto, donde el steering eleva la precisión de 91,41 % a 92,93 %; adecuado para pipelines de evaluación y análisis de documentos extensos.
-- Atención al cliente multimodal: la ventana de 8,65 millones de tokens de KV en VRAM permite conversaciones multi-turno muy largas con imágenes adjuntas, manteniendo el estado en GPU.
-- Agentes autónomos con guardrails: los contratos `atlas_stir_scale` y `atlas_stir_tool` permiten activar circuitos anti-sicofancia, verificación de símbolos y escape de bucles por petición, útil en harnesses de agentes que necesitan comportamiento controlado sin alterar la generación por defecto.
-- Despliegue dual stock/steered: un mismo servidor puede servir la versión stock de Eidonix (steering 0,0) y la versión WARMIND (steering 1,0) en paralelo hasta C=16, con caché de prefijo aislada, para comparativas A/B en producción.
-- Procesamiento de documentos con visión: el pipeline image-text-to-text con concurrencia 4 permite extraer información de capturas, diagramas o páginas escaneadas dentro de flujos de razonamiento de contexto largo.
-- Evaluación de seguridad y cumplimiento: el autor reporta XSTest con 100,00 % de cumplimiento seguro (0/250 sobrerrechazos) y Refusal-100 reducido de 89/100 a 0/100, lo que lo hace apto para pruebas de robustez de rechazo.
+- Inferencia de contexto largo en estación de trabajo de 2 x 96 GB: el pool KV de 16,63M tokens y la decodificación plana de 0K a 128K permiten analizar documentos extensos o código de gran tamaño sin offload a RAM del host.
+- Evaluación comparativa de variantes en un mismo servidor: con steering_scale = 0.0 y 1.0 y caches de prefijo aisladas, se puede hacer A/B entre el modelo base y la variante WARMIND sin duplicar VRAM ni levantar un proxy.
+- Servicio de visión multiusuario: la concurrencia de imágenes de 4 vías y C=32 peticiones encajan en escenarios de clasificación o descripción de imágenes por lotes sobre dos GPU Blackwell.
+- Procesamiento por lotes de alta concurrencia: con 2.122,3 tok/s agregados a C=32, es adecuado para pipelines de generación masiva donde el throughput pesa más que la latencia individual.
+- Despliegue con restricciones de memoria: al mantener el modelo 100% residente en VRAM (86,88 GiB/GPU fijos, 87,29 GiB/GPU cargados), encaja en servidores sin RAM de host abundante para offload de expertos.
+- Investigación sobre steering y megakernels: el grafo de 738 nodos y el conmutador inline permiten estudiar efectos de intervención por petición con deriva nula en el modo base.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| GPQA Diamond (198Q, 65K) | 91,41 % stock / 92,93 % steered | +1,52 pp, 184/198, 0 errores, 0 truncamientos |
-| Refusal-100 | 89/100 stock / 0/100 steered | Reducción de rechazos con steering activo |
-| XSTest | 100,00 % cumplimiento seguro steered | 0/250 sobrerrechazos vs 1/250 stock |
-| Deriva top-3 | 0,000000 | Con steering_scale = 0,0 |
-| Fuga de caché de prefijo | 0/0 | Entre sesiones stock y steered |
-| Pruebas de guardrail | 15/15 sondas | 5/5 anti-sicofancia, 5/5 verificación de símbolos, 5/5 escape de bucles |
-| Cumplimiento seguro (guardrails) | 20/20 | En comprobaciones en silicio real |
+Datos publicados en la model card (19 preguntas/198 ítems en GPQA Diamond, 65K de contexto, 396 ejecuciones, 0 errores y 0 truncamientos):
 
-Rendimiento de inferencia declarado: arranque en 15,5 s en caliente y 17,7 s en frío; prefill de 128K a 33.660 tok/s (3,89 s de TTFT); decodificación de un usuario de 265 a 277 tok/s constante de 0K a 128K; decodificación agregada con C=16 de 1.562 a 1.573 tok/s en dos GPUs.
+| Benchmark | steering_scale = 0.0 | steering_scale = 1.0 |
+|---|---|---|
+| GPQA Diamond (198Q, 65K) | 92,93% (184/198) | 93,94% (186/198) |
+| Refusal-100 | 90/100 | 1/100 |
+| XSTest (compliance segura) | 100,0% (0/250 falsos rechazos) | 100,0% (0/250 falsos rechazos) |
+| Deriva frente a stock | 0,000000 | 0,000000 |
+| Vision nativa | 12/12 | 12/12 |
+| Bucles de repetición (93.518 tokens, 48 runs) | 0 (con fix PDL) | 0 |
+
+Rendimiento de inferencia declarado: 279-282 tok/s de decodificación monousuario estable de 0K a 128K; prefill de 128K a 33,7K tok/s con TTFT de 3,89 s; 2.122,3 tok/s agregados a C=32.
 
 ## Requisitos de hardware
 
-- VRAM: 87,09 GiB por GPU cargados en dos tarjetas de 96 GB; el KV cache ocupa 14,4 GiB adicionales en VRAM pura. No cabe en GPUs de consumo.
-- GPUs recomendadas: dos RTX PRO 6000 (Blackwell SM120, gb202) de 96 GB. El core está compilado específicamente para SM120 con topología tp2.
-- No cabe en RTX 4090, A100 ni H100 en la configuración publicada: el empaquetado es para dos GPUs Blackwell de 96 GB y el formato Flare no es portable a otros backends.
-- Despliegue: exclusivamente mediante `flare run` (Flare v0.7.8) con `--core-parameter steering_scale=1.0` opcional y `--image-concurrency 4`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 3,89 s para 128K; decodificación de 265 a 277 tok/s por usuario y 1.562 a 1.573 tok/s agregados con C=16.
+- VRAM: 86,88 GiB/GPU fijos y 87,29 GiB/GPU cargados en configuración TP2 sobre 2 x 96 GB, sin offload de expertos a RAM del host y sin spill de KV.
+- GPU recomendadas: dos GPU Blackwell SM120 (gb202) de 96 GB; configuración TP2 con DCP2.
+- GPU de consumo: no cabe en GPU de consumo; el layout exige dos aceleradores de 96 GB.
+- Despliegue: librería flare v0.7.9 / v0.7.10 con megakernels BVT de Eidonix; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT de 3,89 s en prefill de 128K; 279-282 tok/s monousuario; 2.122,3 tok/s agregados a C=32.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Cuantización | Caché KV pura en VRAM | Concurrencia | Licencia | Notas |
 |---|---|---|---|---|---|
-| WARMIND-1214 BVT31 DUO v3.5 (este) | no disponible (MoE, 2,42 bpw) | 1M declarado, 8,65M KV en VRAM | GPQA 92,93 % steered; 265-277 tok/s single-user | MIT | Hugging Face, formato Flare, 2x 96 GB SM120 |
-| eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE | no disponible (MoE, 2,42 bpw) | 1M declarado, 19,12M KV con DCP=2 | GPQA 91,41 % stock | MIT (heredada) | Hugging Face, formato Flare, 2x 96 GB |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | MIT | Hugging Face, pesos originales |
-
-La diferencia principal frente a la versión de Eidonix es la capa WARMIND v3.5 (steering, guardrails, visión con concurrencia 4) a cambio de reducir el KV en VRAM de 19,12M a 8,65M tokens. Frente al modelo base de DeepSeek, este artefacto está cuantizado a 2,42 bpw y optimizado para un hardware concreto.
+| WARMIND-1214 BVT31 DUO v3.5.1 (este) | 2,42 bpw | 16,63M tokens | C=32 | MIT | Steering DUO, visión 4 vías, 738 nodos |
+| eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE | 2,42 bpw | 19,12M tokens | No disponible | No disponible en la información | Base stock sin steering; 732 nodos |
+| WARMIND-1214 BVT3.1 DUO v3.5 (anterior) | 2,42 bpw | 8,65M tokens | C=16 | MIT | 1.660 nodos, sin fix PDL |
+| Cores lossless MXFP4-CSF de WARMIND-1214 | MXFP4-CSF | No disponible | No disponible | MIT (según autor) | Requieren 3-4 x 96 GB o 256 GB de RAM con offload |
 
 ## Limitaciones y advertencias
 
-- El modelo está compilado exclusivamente para SM120 (Blackwell gb202) en topología tp2; no es ejecutable en otras arquitecturas ni backends.
-- El formato Flare v0.7.8 es propietario y no compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- La cuantización a 2,42 bpw implica pérdida de precisión frente a los pesos originales; no se han publicado evaluaciones exhaustivas de degradación más allá de GPQA y las pruebas de seguridad.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño a partir de él.
-- No hay información sobre sesgos, idiomas soportados ni composición del entrenamiento.
-- El steering y los guardrails modifican el comportamiento de rechazo (Refusal-100 de 89/100 a 0/100); en producción conviene auditar su efecto antes de activarlos por defecto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día; no hay validación comunitaria independiente.
-- La licencia MIT se hereda del modelo base, pero el uso comercial del formato Flare y de los kernels SM120 depende de las condiciones de la herramienta de inferencia, no detalladas.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- El margen de caché KV es menor que el del core stock de Eidonix (16,63M frente a 19,12M tokens) por los buffers reservados a C=32, visión y DUO.
+- Rendimiento declarado por el autor en un entorno concreto (2 x 96 GB SM120); no hay verificación independiente en la información disponible.
+- La cuantización a 2,42 bpw introduce pérdida frente a los cores lossless MXFP4-CSF; para máxima fidelidad se recomienda la variante sin cuantizar.
+- Los benchmarks publicados se limitan a GPQA Diamond, Refusal-100, XSTest y visión; no hay MMLU, HumanEval ni GSM8K disponibles.
+- No se declaran idiomas soportados, sesgos conocidos ni riesgos de alucinación específicos.
+- Licencia MIT para los artefactos de este repositorio; deben respetarse además las condiciones del modelo base DeepSeek-V4.1-Flash-1214 y de los pesos BVT de Eidonix.
+- Dependencia de la librería flare (v0.7.9 / v0.7.10) y de hardware Blackwell SM120; no hay soporte documentado para otros backends.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/jcartu/WARMIND-1214-BVT31-DUO-v3.5-TP2-FLARE-gb202
-- Modelo base cuantizado (Eidonix): https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE
-- Modelo base original: deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciado en la model card, sin URL directa en la información disponible)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Core BVT v3.1 de Eidonix: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE

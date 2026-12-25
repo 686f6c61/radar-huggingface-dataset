@@ -2,87 +2,95 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-Nano-9B-v2-MLX-w8 es una version cuantizada a 8 bits del modelo nvidia/NVIDIA-Nemotron-Nano-9B-v2, publicada por el usuario mlboydaisuke en Hugging Face. Se trata de una conversion para la libreria MLX de Apple, pensada para ejecutar inferencia en Mac con Apple silicon mediante mlx-lm. La cuantizacion emplea cuantizacion afina (affine quantization) con 8 bits y group_size 32 en todas las capas lineales del cuerpo, en el token embedding y en el output head, mientras que los tensores pequenos como las normalizaciones (219 tensores) se mantienen en bfloat16.
+NVIDIA-Nemotron-Nano-9B-v2-MLX-w8 es una version cuantizada a 8 bits en formato MLX del modelo nvidia/NVIDIA-Nemotron-Nano-9B-v2, publicada por el usuario mlboydaisuke. La ficha corresponde a un repositorio derivado: no es un modelo entrenado desde cero, sino una conversion del modelo base de NVIDIA (revision 6533e8de) realizada con mlx-lm 0.32.2 para su ejecucion en Apple Silicon y en CPU x86_64 mediante la libreria MLX.
 
-El modelo base pertenece a la familia Nemotron Nano v2 de NVIDIA y esta etiquetado con la arquitectura nemotron_h, que corresponde a un diseno hibrido con atencion y capas de estado recurrente (Mamba-2). El objetivo de esta publicacion concreta es servir de referencia en el benchmark edge-llm-bench, que compara runtimes solo cuando el cuerpo, el embedding y la cabeza de salida comparten el mismo ancho de cuantizacion. Su relevancia practica radica en que ofrece pesos de 8 bits compatibles con MLX cuyo esquema de cuantizacion coincide con el del archivo int8 de LiteRT y con el Q8_0 de GGUF de bartowski, lo que permite comparaciones justas entre runtimes sobre el mismo modelo.
+El proposito declarado es servir como referencia reproducible en el proyecto edge-llm-bench, que compara runtimes sobre el mismo modelo solo cuando cada runtime almacena el cuerpo, el token embedding y la cabeza de salida con la misma anchura de cuantizacion. Con ese criterio, esta version iguala las anchuras de litert-community/NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm y de bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF (Q8_0).
+
+Por su tamano (repo de 10,0 GB), su licencia NVIDIA Open Model License y su soporte de generacion de texto en formato conversacional, es relevante para desarrolladores que quieran evaluar el modelo base de NVIDIA en entornos locales Mac y comparar su rendimiento frente a otras cuantizaciones de 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nemotron_h (hibrida, segun el tag del modelo base) |
-| Parametros totales | no disponible (el nombre del modelo base indica 9B, dato no verificado en esta ficha) |
+| Arquitectura | Nemotron-H (texto, transformer hibrido segun el config del modelo base; tipo declarado `nemotron_h`) |
+| Parametros totales | 9B (segun el nombre y el modelo base NVIDIA-Nemotron-Nano-9B-v2; el recuento de parametros del repo no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (affine, group_size 32) en cuerpo, embedding y output head; bfloat16 en 219 tensores pequenos (normas) |
+| Longitud de contexto | no disponible (no figura en la informacion proporcionada) |
+| Tipos de cuantizacion | 8 bits (group_size 32) en toda capa linear del cuerpo, token embedding y output head; tensores pequenos como las normas (219) en bfloat16 |
 | Idiomas soportados | no disponible |
-| Licencia | nvidia-open-model-license (NVIDIA Open Model License Agreement, ultima modificacion 24 de octubre de 2025) |
-| Formato de pesos | safetensors (formato MLX) |
+| Licencia | NVIDIA Open Model License (last modified 24 de octubre de 2025) |
+| Formato de pesos | safetensors en formato MLX (`mlx`, `custom_code`) |
+| Libreria de inferencia | mlx-lm 0.32.2 |
+| Tamano del repositorio | 10,0 GB |
+| Modelo base | nvidia/NVIDIA-Nemotron-Nano-9B-v2 (revision 6533e8de2c68e4536bf7c411d7a3ce5734111476) |
+| Pipeline | text-generation |
+| Descargas / likes | 162 / 0 (a fecha de actualizacion 2026-12-23) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en los tags es nemotron_h, que en la familia Nemotron Nano v2 de NVIDIA corresponde a un modelo hibrido que combina capas de atencion con capas de estado recurrente (Mamba-2). Esta publicacion no reentrena el modelo: parte de los archivos de nvidia/NVIDIA-Nemotron-Nano-9B-v2 en la revision 6533e8de2c68e4536bf7c411d7a3ce5734111476 y aplica una conversion con mlx-lm 0.32.2 usando cuantizacion afina a 8 bits con group_size 32.
+El modelo es una cuantizacion post-entrenamiento del checkpoint nvidia/NVIDIA-Nemotron-Nano-9B-v2, no un entrenamiento nuevo. El tipo declarado en los tags es `nemotron_h`, con `custom_code`, lo que implica que la clase de arquitectura debe cargarse desde el codigo del repositorio o del propio mlx-lm. No se dispone en la informacion proporcionada de detalles sobre la arquitectura interna (atencion, modulos hibridos, atencion lineal, decodificacion especulativa, etc.), ni sobre el dataset de entrenamiento, numero de tokens, composicion ni tecnicas de alineamiento como RLHF o DPO.
 
-La innovacion tecnica de esta ficha es exclusivamente el proceso de cuantizacion: el predicado de cuantizacion aplica 8 bits y group_size 32 de forma uniforme a backbone.embeddings, lm_head y todas las capas lineales con metodo to_quantized, dejando las normas y otros tensores pequenos en bfloat16. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO, ya que la model card de esta publicacion no lo detalla.
+La innovacion tecnica de esta ficha es exclusivamente la conversion a MLX. Se genera con `mlx_lm.convert` aplicando cuantizacion afin de 8 bits con `group_size=32` a traves de un predicado (`quant_predicate`) que cuantiza todas las capas con `to_quantized`, incluyendo explicitamente `backbone.embeddings` y `lm_head`. Los tensores pequenos, como las 219 normas, se mantienen en bfloat16. El autor verifica la equivalencia de anchuras de bits con las cuantizaciones int8 de LiteRT y GGUF Q8_0 publicadas por terceros.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun el pipeline text-generation y los tags conversational.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base, no verificadas de forma especifica en esta publicacion.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; los idiomas del modelo no estan declarados.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
-- Ejecucion en Apple silicon mediante mlx-lm y, segun la model card, tambien en CPU Linux x86_64 con mlx-lm 0.32.2, donde respondio correctamente a cuatro preguntas cortas en una comprobacion funcional basica.
+- Generacion de texto en formato conversacional (pipeline `text-generation`, tag `conversational`).
+- Ejecucion local en Apple Silicon mediante MLX y en CPU Linux x86_64 con mlx-lm 0.32.2 (el autor reporta una comprobacion funcional con cuatro preguntas cortas respondidas correctamente en CPU).
+- Compatibilidad con la CLI de mlx-lm (`mlx_lm.generate`) para prompting y generacion con `max-tokens` configurable.
+- Cuantizacion uniforme de 8 bits en cuerpo, embedding y output head, pensada para benchmarks reproducibles entre runtimes.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues, modo thinking, vision o audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple silicon: el modelo se ejecuta con mlx-lm 0.32.2 mediante `mlx_lm.generate`, lo que permite generar texto en un portatil o sobremesa Apple sin GPU dedicada, aprovechando la memoria unificada del chip.
-- Comparacion de runtimes en edge-llm-bench: al compartir ancho de cuantizacion (8 bits) con el archivo int8 de LiteRT y el Q8_0 de GGUF, este modelo sirve para medir throughput y latencia de MLX frente a LiteRT y llama.cpp sobre pesos equivalentes.
-- Prototipado de asistentes conversacionales en local: el pipeline text-generation y la etiqueta conversational permiten desplegar un chatbot de pruebas en un Mac sin enviar datos a la nube.
-- Validacion de cuantizacion: los desarrolladores pueden usar esta ficha como referencia para comprobar si la cuantizacion a 8 bits con group_size 32 degrada la calidad respecto al modelo base en tareas cortas de generacion.
-- Pruebas de integracion en CI con CPU Linux: la model card indica que el modelo funciona en CPU x86_64 con mlx-lm 0.32.2, lo que permite incluirlo en comprobaciones funcionales basicas de pipelines de integracion.
-- Evaluacion comparativa de modelos hibridos: al estar basado en nemotron_h, permite estudiar el comportamiento de arquitecturas hibridas atencion-Mamba cuantizadas a 8 bits en hardware de consumo.
+- Evaluacion de runtimes en Apple Silicon: usar el modelo como punto de comparacion en edge-llm-bench frente a LiteRT int8 y GGUF Q8_0, gracias a que todas las cuantizaciones comparten anchura de 8 bits en cuerpo, embedding y head.
+- Tipificacion de rendimiento en Mac portatiles: ejecutar `mlx_lm.generate` sobre chips Apple Silicon para medir consumo de memoria, latencia y throughput en tareas cortas de texto.
+- Prototipado de asistentes conversacionales locales: integrar el modelo via mlx-lm en aplicaciones de escritorio macOS que requieran generacion de texto sin conexion.
+- Validacion funcional en CPU: emplear el modelo como prueba rapida de pipelines en Linux x86_64 (el autor verifico cuatro respuestas correctas) antes de pasar a GPU.
+- Pruebas de cuantizacion: medir el impacto de 8 bits frente a otros formatos (GGUF, LiteRT) sobre el mismo modelo base para decidir el formato de despliegue.
+- Documentacion y reproducibilidad de experimentos: servir como referencia publica con receta de conversion reproducible (snapshot, revision y comando de `convert` incluidos en la model card).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona una comprobacion funcional basica en CPU Linux x86_64 con mlx-lm 0.32.2, en la que el modelo respondio correctamente a cuatro preguntas cortas, sin cifras de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible. (El tag `benchmark` del repo se refiere al uso en edge-llm-bench; no hay tablas de MMLU, HumanEval, GSM8K ni similares.) La unica referencia cuantitativa es que el modelo respondio correctamente a cuatro preguntas cortas en una comprobacion funcional en CPU Linux x86_64 con mlx-lm 0.32.2.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada; el tamano del repositorio es de 10.0 GB, dato que incluye los pesos en 8 bits y los tensores en bfloat16, pero no se infiere VRAM a partir de el.
-- GPU recomendadas: no disponible; el modelo esta orientado a Apple silicon mediante MLX, no a GPU NVIDIA o AMD.
-- Cabe en consumer GPU: no disponible; el formato MLX esta disenado para memoria unificada de Apple silicon, no para VRAM de GPU dedicada.
-- Opciones de despliegue: mlx-lm 0.32.2 (comando `mlx_lm.generate`), tanto en Apple silicon como en CPU Linux x86_64 segun la model card.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el repositorio ocupa 10,0 GB, con lo que la inferencia en memoria ronda ese orden de magnitud en funcion del overhead de runtime; el recuento de parametros no esta verificado y no se deben inferir tamanos.
+- GPU recomendadas: no hay recomendaciones explicitas; el destino principal es Apple Silicon (MLX). El modelo puede ejecutarse en CPU Linux x86_64 segun la model card.
+- Compatibilidad con consumer GPU: no se indica soporte para GPU NVIDIA/AMD en esta cuantizacion (formato MLX); para ese caso existen las versiones LiteRT int8 y GGUF Q8_0 enlazadas.
+- Despliegue: mlx-lm 0.32.2 (comando `mlx_lm.generate`). No se describen opciones como vLLM, TGI, llama.cpp u Ollama para este repo MLX.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantizacion | Runtime | Licencia | Disponibilidad |
+| Modelo | Formato / cuantizacion | Tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NVIDIA-Nemotron-Nano-9B-v2-MLX-w8 (esta ficha) | 8 bits, group_size 32 | MLX (mlx-lm) | nvidia-open-model-license | Hugging Face, 92 descargas |
-| NVIDIA-Nemotron-Nano-9B-v2_int8.litertlm (litert-community) | 8 bits | LiteRT | nvidia-open-model-license (heredada del base) | Hugging Face |
-| nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q8_0.gguf (bartowski) | Q8_0 (8 bits) | llama.cpp | nvidia-open-model-license (heredada del base) | Hugging Face |
-| nvidia/NVIDIA-Nemotron-Nano-9B-v2 (modelo base) | sin cuantizar | no disponible | nvidia-open-model-license | Hugging Face |
+| mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8 | MLX, 8 bits (group_size 32) | 10,0 GB en repo | NVIDIA Open Model License | Hugging Face, 162 descargas |
+| litert-community/NVIDIA-Nemotron-Nano-9B-v2 (`*_int8.litertlm`) | LiteRT, int8 (mismas anchuras de bits) | no disponible | no disponible en la informacion | Hugging Face |
+| bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF (`Q8_0.gguf`) | GGUF, Q8_0 | no disponible | no disponible en la informacion | Hugging Face |
+| nvidia/NVIDIA-Nemotron-Nano-9B-v2 | safetensors (original) | no disponible en la informacion | NVIDIA Open Model License | Hugging Face |
 
-Los tres modelos cuantizados comparten el mismo esquema de 8 bits en cuerpo, embedding y output head, lo que los hace directamente comparables en rendimiento entre runtimes. No se dispone de datos de benchmarks para establecer diferencias de calidad entre ellos.
+Los tres derivados cuantizados comparten anchura de 8 bits en cuerpo, embedding y output head, lo que permite comparar runtimes sobre el mismo modelo. No hay datos de rendimiento publicados para establecer diferencias de calidad entre ellos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; la model card no documenta sesgos del modelo base ni de la cuantizacion.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; al ser una cuantizacion a 8 bits, puede introducir degradacion adicional respecto al modelo base, no medida.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan declarados en esta publicacion.
-- Restricciones de licencia: la NVIDIA Open Model License Agreement exige que los redistribuidores entreguen una copia del acuerdo y el archivo NOTICE con la atribucion. Si se elude, desactiva o reduce la eficacia de cualquier limitacion tecnica, salvaguarda de seguridad, cifrado, DRM o mecanismo de autenticacion sin una salvaguarda equivalente, los derechos bajo el acuerdo terminan automaticamente. El uso debe ser coherente con los terminos Trustworthy AI de NVIDIA.
-- Caveat para produccion: esta ficha es una conversion de terceros (mlboydaisuke), no una publicacion oficial de NVIDIA; la calidad y el soporte dependen del autor de la conversion.
-- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
-- La model card solo reporta una comprobacion funcional de cuatro preguntas cortas; no hay evaluacion exhaustiva de calidad.
+- Modelo derivado: cualquier comportamiento, sesgo o alucinacion proviene del modelo base nvidia/NVIDIA-Nemotron-Nano-9B-v2; esta ficha no documenta evaluaciones de seguridad ni de sesgo.
+- Licencia restrictiva: NVIDIA Open Model License exige copia de NOTICE y del acuerdo a los redistribuidores; el incumplimiento de guardrails de seguridad o la elusion de controles tecnicos termina automaticamente los derechos de uso. Uso sujeto a los terminos Trustworthy AI de NVIDIA. Revisar antes de uso comercial.
+- Restriccion de formato: al ser MLX, no es directamente desplegable en stacks CUDA/TensorRT sin conversion previa; para GPU NVIDIA se recomiendan las versiones LiteRT int8 o GGUF Q8_0.
+- Contexto desconocido: no se documenta longitud de contexto en la informacion disponible; no asumir ventanas largas sin consultar la model card original.
+- Idiomas: no disponibles; no se debe asumir soporte multilingue.
+- Capacidades no verificadas: no hay informacion sobre tool calling, agentes, reasoning ni multimodalidad.
+- Estado del repositorio: 162 descargas y 0 likes; sin evaluaciones de la comunidad ni resultados de benchmarks publicos.
+- La columna "Parametros totales" proviene del nombre del modelo y de su relacion con el modelo base; el recuento del repo no esta verificado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8
+- Licencia del repo: https://huggingface.co/mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8/blob/main/LICENSE
+- NOTICE: https://huggingface.co/mlboydaisuke/NVIDIA-Nemotron-Nano-9B-v2-MLX-w8/blob/main/NOTICE
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2
-- Revision del modelo base usada: https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2/blob/6533e8de2c68e4536bf7c411d7a3ce5734111476/README.md
-- Benchmark edge-llm-bench: https://github.com/john-rocky/edge-llm-bench
-- Version LiteRT int8: https://huggingface.co/litert-community/NVIDIA-Nemotron-Nano-9B-v2
-- Version GGUF Q8_0 de bartowski: https://huggingface.co/bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF
+- Model card del modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Nano-9B-v2/blob/6533e8de2c68e4536bf7c411d7a3ce5734111476/README.md
+- Proyecto edge-llm-bench: https://github.com/john-rocky/edge-llm-bench
+- Cuantizacion LiteRT: https://huggingface.co/litert-community/NVIDIA-Nemotron-Nano-9B-v2
+- Cuantizacion GGUF: https://huggingface.co/bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF
 - Terminos Trustworthy AI de NVIDIA: https://www.nvidia.com/en-us/agreements/trustworthy-ai/terms/

@@ -2,100 +2,103 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-NVFP4 es una cuantizacion en NVFP4 (formato de 4 bits de punto flotante nativo de NVIDIA) del modelo openbmb/MiniCPM5-15B-A2.5B, realizada por Xylolabs. Se trata de un modelo de lenguaje de tipo Mezcla de Expertos (MoE) con 15.000 millones de parametros totales y 2.500 millones activos, disenado para generacion de texto conversacional y publicado bajo licencia Apache-2.0.
+MiniCPM5-15B-A2.5B-NVFP4 es una version cuantizada en formato NVFP4 del modelo openbmb/MiniCPM5-15B-A2.5B, publicada por Xylolabs. Se trata de un modelo de generacion de texto con arquitectura MoE (mixture of experts) de la familia MiniCPM5, con 15.000 millones de parametros totales y 2.500 millones activos por token, segun el propio identificador del modelo. La cuantizacion NVFP4 comprimida a traves de compressed-tensors reduce el repositorio a 10,28 GB repartidos en dos shards, lo que permite servir el modelo en una unica GPU de centro de datos como la NVIDIA H200 con vLLM 0.35.0.
 
-La relevancia de esta version radica en que reduce el peso del modelo a aproximadamente 10,28 GB repartidos en dos shards, manteniendo una fidelidad alta respecto al modelo original en BF16: la divergencia KL media en WikiText-2 es de 0,032656 y la coincidencia top-1 del 91,42%, con una tasa de acierto de 36/40 frente a 38/40 del BF16 en la comprobacion de respuestas. Esto permite desplegar un MoE de 15B en una unica GPU NVIDIA H200 con vLLM 0.35.0 y una ventana de contexto de 32.768 tokens, algo inviable en precision completa con ese presupuesto de memoria.
+El problema que resuelve es doble: por un lado, ofrece una variante de pesos en FP4 de 4 bits con granularidad de grupo 16 para los expertos del MoE, manteniendo atencion, embeddings, lm_head, routers y normalizaciones en BF16/FP32; por otro, los datos publicados por el autor muestran que la perdida de calidad frente al modelo BF16 es muy contenida (KL de 0,032656 en WikiText-2 y concordancia top-1 del 91,42 %, con 36/40 aciertos en una comprobacion de respuestas frente a 38/40 en BF16). Es relevante ahora porque demuestra que es viable cuantizar a 4 bits un MoE de este tamano sin degradar gravemente el rendimiento, facilitando despliegues en produccion con vLLM y una licencia permisiva Apache-2.0.
+
+La informacion disponible es limitada: procede de la model card del cuantizador y de los metadatos de Hugging Face, sin datos detallados del modelo base sobre datos de entrenamiento, contexto maximo nativo ni benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base MiniCPM5-15B-A2.5B, tipo `minicpm5_moe`) |
-| Parametros totales | 15B (segun el nombre del modelo base) |
-| Parametros activos | 2,5B (segun el nombre del modelo base) |
-| Longitud de contexto | 32.768 tokens (configurado en el ejemplo de despliegue con `--max-model-len 32768`) |
-| Tipos de cuantizacion | NVFP4 (grupo de 16, `compressed-tensors`); pesos en FP4 y activaciones en W4A16 / W4A4 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer con MoE (27 capas MoE, segun la model card); tipo de modulo minicpm5_moe |
+| Parametros totales | 15B (segun denominacion del modelo; recuento sin verificar) |
+| Parametros activos | 2.5B (segun denominacion del modelo; recuento sin verificar) |
+| Longitud de contexto | No disponible de forma nativa; el ejemplo de despliegue usa --max-model-len 32768 |
+| Tipos de cuantizacion | NVFP4 (FP4, grupo 16) para MLP de la capa 0 y expertos compartidos y enrutados de las 27 capas MoE; atencion, embeddings, lm_head, routers y normas en BF16/FP32; etiquetas: nvfp4, compressed-tensors, 8-bit |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (2 shards, 10,28 GB en total); compatible con transformers y vLLM |
+| Formato de pesos | safetensors (2 shards, 10,28 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mezcla de Expertos con 27 capas MoE. La cuantizacion NVFP4 aplica FP4 por grupo de 16 a la MLP de la capa 0 y a los expertos compartidos y enrutados de las 27 capas MoE; las bloques de atencion, los embeddings, la `lm_head`, los routers y las normalizaciones permanecen en BF16/FP32. Esta mezcla de precisiones busca concentrar el ahorro de memoria en las matrices de mayor tamano (los expertos) sin degradar las componentes sensibles a la cuantizacion.
+El modelo base openbmb/MiniCPM5-15B-A2.5B es un transformer de tipo MoE con 15B de parametros totales y 2,5B activos, segun la nomenclatura del identificador. La model card de esta variante cuantizada detalla que existen 27 capas MoE, cada una con expertos compartidos y expertos enrutados, y que el MLP de la capa 0 tambien se cuantiza. La cuantizacion NVFP4 emplea FP4 con grupo de 16 en los modulos MLP y MoE, mientras que los bloques de atencion, los embeddings, el lm_head, los routers y las capas de normalizacion se conservan en BF16/FP32 para preservar precision. Los pesos se empaquetan con compressed-tensors en dos shards que suman 10,282 GB.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base; esos datos no aparecen en la model card proporcionada. La model card de la cuantizacion incluye evaluaciones de fidelidad frente al BF16 en WikiText-2, chat y texto reservado (held-out), con metricas de divergencia KL y coincidencia top-1.
+No hay informacion disponible en el material proporcionado sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni innovaciones tecnicas del modelo base. La model card remite a la card del modelo upstream para completar detalles.
 
 ## Capacidades
 
-- Generacion de texto conversacional (la libreria y el pipeline son `text-generation` y la etiqueta incluye `conversational`).
-- Razonamiento y generacion de codigo: no hay documentacion especifica en la model card, pero son capacidades habituales de la familia MiniCPM5; no disponible como dato verificado.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (los idiomas no estan declarados).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional, con pipeline text-generation y etiqueta conversational.
+- Razonamiento y respuesta a instrucciones, inferido del uso conversacional declarado; no se aportan detalles sobre modo de pensamiento ni etiquetas think.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision, audio u otras modalidades: no disponible; el modelo es solo de texto.
+- Inferencia en vLLM con cuantizacion NVFP4 nativa (W4A4 y W4A16 segun la model card) y compatible con endpoints de Hugging Face (etiqueta endpoints_compatible).
+- Ejecucion con ventana de hasta 32.768 tokens en el ejemplo de servicio proporcionado.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 15B en una sola GPU H200: la cuantizacion NVFP4 reduce el peso a 10,28 GB, lo que permite servir el modelo con vLLM 0.35.0 y `--max-model-len 32768 --max-num-seqs 64` sin necesidad de tensor parallelism.
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 32.768 tokens de contexto, suficiente para historiales largos de cliente y documentacion de soporte.
-- Generacion de texto en produccion con requisitos de memoria ajustados: al ocupar aproximadamente 10,3 GB en disco y en VRAM, es adecuado para entornos donde el BF16 (unos 30 GB) no cabe en el presupuesto de memoria.
-- Procesamiento de documentos largos: la ventana de 32K tokens permite resumir, extraer informacion o responder preguntas sobre contratos, informes o articulos extensos en una sola pasada.
-- Evaluacion y prototipado de la familia MiniCPM5: al mantener una coincidencia top-1 superior al 91% respecto al BF16, sirve para validar pipelines antes de pasar a la version completa.
-- Chatbots de dominio especifico con fine-tuning ligero: la licencia Apache-2.0 permite uso comercial y modificacion, y el formato `compressed-tensors` es compatible con el ecosistema transformers y vLLM.
-- Inferencia en entornos con GPU Blackwell o Hopper: NVFP4 es un formato nativo de las GPU NVIDIA recientes, por lo que el modelo esta orientado a despliegues en H100, H200 o B200.
+- Servicio de chat e instrucciones a escala: el modelo se puede desplegar en vLLM con una unica GPU H200 y hasta 32.768 tokens de contexto, lo que permite atender conversaciones multi-turno con contexto amplio y lotes de hasta 64 secuencias concurrentes.
+- Asistentes tecnicos internos: el MoE de 2,5B parametros activos reduce el coste por token respecto a un modelo denso de 15B, adecuado para responder consultas sobre documentacion con baja latencia en hardware de centro de datos.
+- Procesamiento por lotes de resumenes y clasificacion: la cuantizacion a 10,3 GB permite cargar el modelo en una sola GPU, lo que simplifica pipelines de inferencia offline con throughput elevado.
+- Evaluacion de cuantizaciones: el repositorio publica comparativas de divergencia KL y concordancia top-1 frente a BF16, por lo que sirve como referencia para equipos que estudian la viabilidad de FP4 en MoE antes de cuantizar sus propios modelos.
+- Prototipado de agentes y aplicaciones conversacionales: la licencia Apache-2.0 y la integracion con vLLM permiten iterar en entornos de desarrollo sin restricciones comerciales de licencia.
+- Despliegue en entornos con memoria VRAM limitada: frente a un BF16 de 15B (que requiere del orden de 30 GB solo para pesos), los 10,3 GB de NVFP4 dejan mas espacio para clave-valor y lotes mayores en GPUs de 80 GB o superiores.
 
 ## Benchmarks y rendimiento
 
-Datos de fidelidad de la cuantizacion frente al modelo BF16, medidos en NVIDIA H200 con PyTorch (`transformers 5.27.0`, W4A16):
+La model card publica medidas de calidad de la cuantizacion frente a BF16, realizadas en NVIDIA H200 con PyTorch y transformers 5.27.0 en modo W4A16:
 
-| Metrica | Xylolabs NVFP4 |
-|---|---|
-| Tamano | 10,282 GB |
-| WikiText-2 KL | 0,032656 |
-| WikiText-2 top-1 | 91,42% |
-| Chat KL | 0,073943 |
-| Chat top-1 | 91,66% |
-| Held-out KL | 0,033454 |
-| Held-out top-1 | 91,77% |
-| Answer check | 36/40 (BF16: 38/40) |
+| Metrica | Valor NVFP4 | Referencia BF16 |
+|---|---|---|
+| Tamano | 10,282 GB | No disponible |
+| WikiText-2 KL | 0,032656 | No disponible |
+| WikiText-2 top-1 | 91,42 % | No disponible |
+| Chat KL | 0,073943 | No disponible |
+| Chat top-1 | 91,66 % | No disponible |
+| Held-out KL | 0,033454 | No disponible |
+| Held-out top-1 | 91,77 % | No disponible |
+| Answer check | 36/40 | 38/40 |
+| W4A4 answer check | 37/40 | 38/40 |
 
-La model card menciona ademas resultados W4A4 de 37/40 en la comprobacion de respuestas, con detalles en `BENCHMARKS.md` y `accuracy-by-size.csv`. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 10,3 GB solo para pesos en NVFP4; con cache KV y overhead de ejecucion, el despliegue de referencia se ha validado en una unica NVIDIA H200.
-- GPU recomendadas: NVIDIA H200 (validada en la model card); por el formato NVFP4, se espera soporte en GPU Hopper y Blackwell (H100, B200), aunque solo H200 esta documentada.
-- GPU de consumo: no disponible; NVFP4 requiere hardware NVIDIA con soporte nativo de FP4, por lo que no se garantiza su funcionamiento en RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: vLLM 0.35.0 (comando documentado: `vllm serve Xylolabs/MiniCPM5-15B-A2.5B-NVFP4 --max-model-len 32768 --max-num-seqs 64`); tambien compatible con transformers. No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: los pesos ocupan 10,282 GB en dos shards; hay que anadir la memoria de clave-valor, el buffer de activaciones y overhead del runtime. El autor indica que el comando de ejemplo arranca en una NVIDIA H200 con --max-model-len 32768 y --max-num-seqs 64.
+- GPU recomendadas: NVIDIA H200 segun la model card (vLLM 0.35.0). No se especifican otras GPU; la compatibilidad NVFP4 depende del soporte nativo de FP4 del hardware, por lo que no es una cuantizacion universal para cualquier GPU.
+- Cabe en GPU de consumo: no se acredita en la informacion disponible; el modo NVFP4 no es compatible con arquitecturas consumer tipicas y no se aportan datos para RTX 4090 u similares.
+- Opciones de despliegue: vLLM (documentado con el comando vllm serve Xylolabs/MiniCPM5-15B-A2.5B-NVFP4 --max-model-len 32768 --max-num-seqs 64); tambien transformers con compressed-tensors (etiqueta transformers y library_name). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/MiniCPM5-15B-A2.5B-NVFP4 | 15B totales / 2,5B activos | 32.768 | NVFP4 (10,28 GB) | Apache-2.0 | Hugging Face, vLLM 0.35.0 |
-| openbmb/MiniCPM5-15B-A2.5B | 15B totales / 2,5B activos | no disponible | BF16 | Apache-2.0 | Hugging Face |
-| Otras cuantizaciones del mismo base | 15B totales / 2,5B activos | no disponible | no disponible | Apache-2.0 | no disponible |
+| Xylolabs/MiniCPM5-15B-A2.5B-NVFP4 | 15B totales, 2,5B activos (sin verificar) | 32.768 en el ejemplo de vLLM | NVFP4, 10,28 GB | Apache-2.0 | Hugging Face, vLLM |
+| openbmb/MiniCPM5-15B-A2.5B | 15B totales, 2,5B activos (sin verificar) | No disponible | BF16 sin cuantizar | No disponible en la informacion | Hugging Face |
+| Otros modelos MoE de la familia MiniCPM5 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al modelo base y a esta cuantizacion; no se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos del modelo base ni de alternativas equivalentes en el material proporcionado para establecer comparativas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una degradacion medible: la coincidencia top-1 baja al 91,42-91,77% y la comprobacion de respuestas pasa de 38/40 a 36/40 respecto al BF16.
-- El formato NVFP4 depende de hardware NVIDIA con soporte nativo de FP4; no es portable a GPU de consumo ni a aceleradores de otros fabricantes.
-- No se documentan los idiomas soportados ni el comportamiento multilingue; no se debe asumir cobertura de espanol u otros idiomas.
-- No se documentan capacidades de tool calling, agentes ni modo thinking; no se deben asumir en produccion sin validacion.
-- Riesgo de alucinacion: no disponible como dato especifico; aplica el riesgo general de los modelos de lenguaje.
-- Sesgos conocidos: no disponible.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar `LICENSE` y `NOTICE` del repositorio.
-- El recuento de parametros no esta verificado y no se debe inferir el tamano de pesos ni la VRAM a partir de el.
+- La cuantizacion introduce degradacion medible: KL de 0,032656 en WikiText-2 y 36/40 frente a 38/40 en las comprobaciones de respuestas; conviene validar la calidad en el caso de uso concreto.
+- Al ser una cuantizacion W4A16/W4A4 dependiente de NVFP4, el soporte de hardware y de version de runtime es restrictivo; la model card cita vLLM 0.35.0 y transformers 5.27.0 sobre H200.
+- El recuento de parametros no esta verificado en los metadatos de Hugging Face; no debe usarse para estimar VRAM directamente.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni datos de entrenamiento del modelo base, lo que impide evaluar riesgos de alucinacion o sesgo de forma fundamentada.
+- El modelo es solo de texto; no incluye vision ni audio.
+- La licencia Apache-2.0 permite uso comercial con atribucion y conservacion del LICENSE y NOTICE; aun asi, la card no detalla condiciones adicionales sobre el modelo upstream.
+- El repositorio tiene pocas descargas (446) y ninguna interaccion en el momento de la consulta, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-NVFP4
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Guia de despliegue (Model Zoo): https://modelzoo.xylolabs.com/m/minicpm5-15b-a2.5b-nvfp4/
-- vLLM: https://github.com/vllm-project/vllm
-- Repositorio de herramientas de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/minicpm5-15b-a2.5b-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio de referencia de cuantizacion (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-NVFP4/blob/main/accuracy-by-size.csv

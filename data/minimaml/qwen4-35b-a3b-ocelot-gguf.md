@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-OCELOT-GGUF es una cuantizacion en 4 bits del modelo Qwen4-35B-A3B, desarrollada por MinimaML (Minima Machine Learning) bajo el metodo OCELOT (Optimised Compression, Experts Locked, Others Tuned). El objetivo es replicar el comportamiento del modelo original en 16 bits con la menor divergencia posible, manteniendo un formato GGUF estandar compatible con llama.cpp sin modificaciones.
+MinimaML/Qwen4-35B-A3B-OCELOT-GGUF es una cuantización a 4 bits (Q4_K_M) del modelo Qwen4-35B-A3B, desarrollada por Minima Machine Learning (MinimaML) y publicada en formato GGUF para su uso directo en llama.cpp. El modelo base, de arquitectura MoE (Mixture of Experts) y unos 56.376 millones de parámetros totales según los metadatos del Hub, plantea una relación de 35B totales y 3B activos en su denominación.
 
-El modelo base es un transformer de tipo Mixture of Experts (MoE) de 35B parametros totales con 3B activos por token, publicado por el equipo Qwen bajo licencia Apache-2.0. La cuantizacion OCELOT Q4_K_M ocupa 23,59 GB en la primera parte, mas una segunda parte de 21,76 GB que contiene la tabla n-gram del modelo en 8 bits. Segun los datos del autor, esta version queda un 8,8% mas cerca del modelo de 16 bits que la cuantizacion UD-Q4_K_M de Unsloth, medida en divergencia KL.
+La propuesta diferencial de esta cuantización es la fidelidad al modelo original en 16 bits: el autor reporta un KL de 0,0367 frente al modelo de referencia, un 8,8 % mejor que la cuantización UD-Q4_K_M de Unsloth en la misma configuración, con velocidades de lectura y escritura similares. Para lograrlo se combinan expertos redondeados con cuidado y entrenamiento de componentes pequeños para imitar la salida del modelo 16-bit.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 35B en GPUs de consumo (16 GB de VRAM) manteniendo una calidad cercana al original, con soporte de decodificacion especulativa MTP y un rendimiento en benchmarks (AIME 91,1, GPQA 85,2, LiveCodeBench 62,3) muy proximo al modelo sin cuantizar.
+Es relevante ahora porque ofrece una alternativa compacta (23,59 GB la primera parte, más una segunda parte de 21,76 GB con la tabla de n-gramas en 8 bits) que corre en llama.cpp estándar y puede ejecutarse en una GPU de consumo de 16 GB como la RTX 5080 repartiendo expertos en RAM, manteniendo resultados de razonamiento próximos al modelo original en benchmarks como AIME, GPQA y LiveCodeBench.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer |
-| Parametros totales | 35B (56.376.690.560 segun metadatos del Hub, incluyendo tabla n-gram) |
-| Parametros activos | 3B |
-| Longitud de contexto | 16.384 tokens en la configuracion de ejemplo (soportado por llama.cpp) |
-| Tipos de cuantizacion | Q4_K_M (OCELOT), con tabla n-gram en 8 bits |
+| Arquitectura | MoE (Mixture of Experts), modelo base Qwen/Qwen4-35B-A3B |
+| Parámetros totales | 56.376.690.560 (según metadatos del Hub); denominación comercial 35B |
+| Parámetros activos | no disponible (la denominación A3B sugiere 3B activos, sin dato confirmado) |
+| Longitud de contexto | 16.384 tokens en la configuración de referencia; no disponible la ventana máxima del modelo base |
+| Tipos de cuantización | GGUF Q4_K_M (4 bits), imatrix, con tabla n-grama en 8 bits en la parte 2 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dividido en dos partes: 23,59 GB + 21,76 GB) |
+| Formato de pesos | GGUF (sharded en dos ficheros, 00001-of-00002 y 00002-of-00002) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts con 35B parametros totales y 3B activos por token, lo que permite un coste de inferencia equivalente a un modelo denso de 3B. La cuantizacion OCELOT aplica un proceso de compresion en 4 bits con "expertos bloqueados" (experts locked) y el resto de pesos ajustados (others tuned), disenado para minimizar la divergencia respecto al modelo en 16 bits.
+El modelo base Qwen4-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE) y una capa MTP (Multi-Token Prediction), tomada sin cambios del GGUF de Unsloth (Apache-2.0), que se utiliza para decodificación especulativa en llama.cpp. La cuantización Q4_K_M aplica una matriz de importancia (imatrix) y un proceso de redondeo y entrenamiento de componentes pequeños para reducir la divergencia respecto al modelo en 16 bits.
 
-Segun la model card, el ajuste y redondeo de la cuantizacion se realizaron con muestras de github-code-clean, OpenCodeInstruct, OpenCodeReasoning, OpenMathReasoning (NVIDIA, CC BY 4.0), Magicoder-OSS-Instruct, trayectorias de SWE-smith y SWE-Gym, UltraChat 200k (MIT), Glaive function calling v2, NuminaMath-CoT (Apache-2.0), y respuestas generadas por el propio Qwen4-35B-A3B a prompts de esos conjuntos. Se eliminaron muestras solapadas con benchmarks comunes. La capa MTP (multi-token prediction) se toma sin cambios del GGUF de Unsloth (Apache-2.0).
+Los datos usados para el redondeo y el entrenamiento incluyen github-code-clean (ficheros con licencias permisivas), OpenCodeInstruct, OpenCodeReasoning, OpenMathReasoning (NVIDIA, CC BY 4.0), Magicoder-OSS-Instruct, trayectorias de SWE-smith y SWE-Gym, UltraChat 200k (MIT), Glaive function calling v2, NuminaMath-CoT (Apache-2.0) y respuestas generadas por el propio Qwen4-35B-A3B a prompts de estos conjuntos. Se eliminaron muestras solapadas con benchmarks comunes. La evaluación de fidelidad se realizó con KL sobre 45 ventanas de 8.192 tokens de respuestas del modelo 16-bit con modo thinking activado, cubriendo código, matemáticas y texto general no usado en entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional, con soporte de etiquetas think para razonamiento extendido.
-- Razonamiento matematico y cientifico (evaluado en AIME y GPQA).
-- Generacion de codigo y resolucion de problemas de programacion (evaluado en LiveCodeBench).
-- Soporte de function calling / tool calling (el modelo base incluye datos de Glaive function calling v2 en el ajuste de cuantizacion).
-- Razonamiento multi-paso y uso en agentes (datos de trayectorias SWE-smith y SWE-Gym).
-- Decodificacion especulativa mediante MTP (multi-token prediction) integrada en llama.cpp con `--spec-type draft-mtp`.
-- Capacidades multilingues: no disponible (no se especifican idiomas en la informacion proporcionada).
+- Generación de texto conversacional y razonamiento en modo thinking.
+- Resolución de problemas de matemáticas y ciencia (evaluado en AIME y GPQA).
+- Generación y razonamiento sobre código (evaluado en LiveCodeBench).
+- Soporte de function calling (datos de entrenamiento de Glaive function calling v2).
+- Capacidad de agentes y trayectorias de código en varios pasos (datos de SWE-smith y SWE-Gym).
+- Decodificación especulativa mediante la capa MTP con `--spec-type draft-mtp`.
+- Capacidad multilingüe: no disponible (sin documentar en la model card).
+- Compatible con endpoints (`endpoints_compatible`) y servidor llama.cpp con plantilla `--jinja`.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo soporta tool calling y razonamiento multi-paso, y puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y resolucion de issues, con un rendimiento en LiveCodeBench de 62,3 puntos.
-- Asistentes de razonamiento matematico y cientifico: con AIME 91,1 y GPQA 85,2, es adecuado para tutoria automatizada, resolucion de problemas paso a paso y verificacion de calculos en entornos educativos o de investigacion.
-- Agentes autonomos con contexto largo: la ventana de 16K tokens en la configuracion recomendada permite mantener conversaciones multi-turno y tareas de varios pasos con historial extenso.
-- Despliegue en GPU de consumo: al ocupar 23,59 GB en Q4_K_M y permitir descargar parte de los expertos a RAM (`-ncmoe 24`), puede ejecutarse en una RTX 5080 de 16 GB con velocidades de 93,1 tok/s de escritura y 696 tok/s de lectura.
-- Servidor de inferencia local con llama.cpp: el formato GGUF estandar y el flag `--jinja` permiten desplegarlo como servidor compatible con endpoints sin modificar llama.cpp.
-- Prototipado rapido de aplicaciones de IA generativa: la cuantizacion reduce el coste de hardware frente al modelo de 16 bits manteniendo una divergencia KL de 0,0367, adecuada para desarrollo y pruebas antes de pasar a produccion.
+- Despliegue en GPU de consumo: con `-ncmoe 24` el modelo cabe en una GPU de 16 GB como la RTX 5080 dejando expertos en RAM, con 16K de contexto y MTP activado; útil para experimentación local sin clúster.
+- Razonamiento matemático asistido: para resolver problemas de nivel competición (AIME), donde la cuantización obtiene 91,1 frente a 93,1 del 16-bit, con una degradación mínima.
+- Preguntas científicas de alto nivel: GPQA en 85,2 (superior al 16-bit en esa evaluación), adecuado para asistentes de estudio o revisión técnica de ciencias.
+- Generación de código en pipelines locales: LiveCodeBench 62,3 con soporte de function calling, integrable en flujos de CI/CD o asistentes de editor que requieran ejecución en hardware propio.
+- Agentes de ingeniería de software: entrenado con trayectorias de SWE-smith y SWE-Gym permite uso como base para agentes que resuelven issues o parchean repositorios de forma iterativa.
+- Servicio de chat con contexto largo: 16K tokens de contexto en la configuración de referencia, adecuado para conversaciones multi-turno y análisis de documentos extensos.
+- Evaluación comparativa de cuantizaciones: como referencia para investigadores que quieran medir fidelidad (KL) de variantes GGUF frente al original 16-bit en su propio hardware.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, con thinking activado y limite de 60.000 tokens, mismas preguntas para todos los modelos:
+Thinking activado, límite de 60.000 tokens, mismas preguntas para todos los modelos:
 
 | Modelo | AIME | GPQA | LiveCodeBench | Media |
 |---|---|---|---|---|
-| Original, 16 bits | 93,1 | 83,8 | 64,1 | 80,3 |
-| OCELOT Q4_K_M | 91,1 | 85,2 | 62,3 | 79,5 |
+| Original, 16-bit | 93,1 | 83,8 | 64,1 | 80,3 |
+| MinimaML Q4_K_M | 91,1 | 85,2 | 62,3 | 79,5 |
 | Unsloth UD-Q4_K_M | 90,8 | 86,5 | 64,1 | 80,5 |
 
-Metricas de fidelidad y velocidad (RTX 5080 16 GB, llama.cpp b13171, MTP activado, 24 capas de expertos en RAM, contexto 16K):
+Métricas de fidelidad y velocidad (RTX 5080 16 GB, llama.cpp b13171, MTP on, 24 capas de expertos en RAM, contexto 16K):
 
-| Archivo | Tamano (parte 1) | KL | Velocidad escritura | Velocidad lectura |
+| Fichero | Tamaño (parte 1) | KL | Velocidad de escritura | Velocidad de lectura |
 |---|---|---|---|---|
-| OCELOT Q4_K_M | 23,59 GB | 0,0367 | 93,1 tok/s [91,9; 93,6] | 696 tok/s [656; 701] |
+| MinimaML Q4_K_M | 23,59 GB | 0,0367 | 93,1 tok/s [91,9; 93,6] | 696 tok/s [656; 701] |
 | Unsloth UD-Q4_K_M | 23,66 GB | 0,0403 | 94,5 tok/s [93,3; 95,3] | 671 tok/s [631; 680] |
 
-La divergencia KL se midio sobre 45 ventanas de 8.192 tokens de respuestas del modelo de 16 bits con thinking activado (codigo, matematicas y texto general, ponderados por igual), con texto no usado en el entrenamiento. OCELOT queda un 8,8% mas cerca del modelo de 16 bits que UD-Q4_K_M (rango del 95%: 5,2% a 12,7%): codigo 15%, matematicas 8%, texto general 5%. Una segunda comprobacion sobre 24 respuestas largas (tokens 4.000 a 32.000) dio entre un 8% y un 11% de mejora frente a UD-Q4_K_M (ciencia solo 3% a 6%).
+Menor KL significa mayor cercanía al 16-bit. La mejora de KL reportada es del 8,8 % (rango 95 % de 5,2 % a 12,7 %): código 15 %, matemáticas 8 %, texto general 5 %. Una segunda comprobación sobre 24 respuestas largas (tokens 4.000 a 32.000) dio entre un 8 % y un 11 % de mejora, con ciencia en el rango 3 %-6 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 23,59 GB para la parte 1 en Q4_K_M; con `-ncmoe 24` se descargan 24 capas de expertos a RAM, permitiendo ejecucion en 16 GB de VRAM.
-- GPU recomendadas: RTX 5080 de 16 GB (configuracion de referencia del autor); con mas VRAM se puede reducir o eliminar `-ncmoe` para mantener todos los expertos en GPU.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB como la RTX 5080 con la configuracion indicada.
-- Opciones de despliegue: llama.cpp (llama-server) con los flags `-ngl 99 -ncmoe 24 -c 16384 --jinja --spec-type draft-mtp --spec-draft-n-max 2`.
-- Latencia y throughput estimados: 93,1 tok/s de escritura y 696 tok/s de lectura en RTX 5080 16 GB con MTP activado (mediana de 4 ejecuciones intercaladas).
-- Nota: la parte 2 (21,76 GB) contiene la tabla n-gram del modelo en 8 bits y debe descargarse junto con la parte 1 en la misma carpeta.
+- VRAM estimada: en configuración de referencia, una RTX 5080 de 16 GB con `-ncmoe 24` (24 capas de expertos en RAM) y 16K de contexto. Con más VRAM puede reducirse o eliminarse `-ncmoe`.
+- GPU recomendadas: RTX 5080 16 GB (configuración probada por el autor); con GPUs de mayor memoria (A100, H100) los expertos permanecen en VRAM.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB o superiores con reparto de expertos en RAM.
+- Opciones de despliegue: llama.cpp (`llama-server` con `-ngl 99`, `--jinja`, `--spec-type draft-mtp --spec-draft-n-max 2`), referenciado como compatible con endpoints.
+- Latencia y rendimiento: 93,1 tok/s de escritura y 696 tok/s de lectura en RTX 5080 en la configuración descrita.
+- Almacenamiento: descargar las dos partes (23,59 GB y 21,76 GB, repo total 45,4 GB) en la misma carpeta y abrir la primera.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (media benchmarks) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Fidelidad / Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OCELOT Q4_K_M (este) | 35B totales / 3B activos | 16K (config. ejemplo) | 79,5 | Apache-2.0 | GGUF, llama.cpp |
-| Qwen4-35B-A3B original 16 bits | 35B totales / 3B activos | no disponible | 80,3 | Apache-2.0 | Pesos originales |
-| Unsloth UD-Q4_K_M | 35B totales / 3B activos | 16K (config. ejemplo) | 80,5 | Apache-2.0 | GGUF, llama.cpp |
-
-OCELOT Q4_K_M ofrece una fidelidad superior al modelo de 16 bits (KL 0,0367 frente a 0,0403 de Unsloth), con una media de benchmarks ligeramente inferior (79,5 frente a 80,5) y velocidad de escritura similar (93,1 frente a 94,5 tok/s).
+| MinimaML Qwen4-35B-A3B Q4_K_M | 56,38B totales | 16K (config. de referencia) | KL 0,0367; media 79,5 en AIME/GPQA/LiveCodeBench | Apache-2.0 | GGUF en HF |
+| Unsloth Qwen4-35B-A3B UD-Q4_K_M | 56,38B totales | 16K (config. de referencia) | KL 0,0403; media 80,5 en AIME/GPQA/LiveCodeBench | Apache-2.0 | GGUF en HF |
+| Qwen4-35B-A3B original (16-bit) | 56,38B totales | no disponible | media 80,3 en AIME/GPQA/LiveCodeBench | Apache-2.0 | pesos en HF |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion en 4 bits introduce divergencia respecto al modelo original: KL de 0,0367, con mayor impacto en codigo (15% de mejora frente a UD_Q4_K_M, pero aun por debajo del 16 bits).
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de tasas de alucinacion para esta cuantizacion.
-- Idiomas soportados: no disponible; no se especifica cobertura multilingue.
-- Licencia Apache-2.0: permite uso comercial con atribucion, pero es una version modificada del modelo base de Qwen y debe cumplirse la licencia original.
-- La configuracion de referencia requiere descargar 24 capas de expertos a RAM (`-ncmoe 24`), lo que incrementa la latencia frente a mantener todo en VRAM.
-- El modelo requiere descargar dos archivos (parte 1 y parte 2) y abrir solo el primero; la parte 2 contiene la tabla n-gram en 8 bits.
-- Los datos de benchmarks y velocidad provienen del propio autor y se midieron en una unica configuracion de hardware (RTX 5080, llama.cpp b13171); no hay validacion independiente disponible.
+- Riesgo de alucinación propio de modelos generativos; la cuantización introduce divergencia adicional respecto al 16-bit (KL 0,0367).
+- Idiomas soportados no documentados en la model card; no se garantiza calidad multilingüe fuera del inglés.
+- Restricciones de licencia: Apache-2.0 (igual que el modelo base), uso comercial permitido con atribución; la capa MTP proviene del GGUF de Unsloth bajo la misma licencia.
+- El formato está shardeado: hay que descargar ambas partes en la misma carpeta y cargar la primera; el segundo fichero (21,76 GB) contiene la tabla n-grama en 8 bits.
+- En GPUs con menos de 16 GB será necesario repartir más expertos en RAM, lo que previsiblemente degradará la velocidad (no se reportan medidas para esa configuración).
+- Los resultados de benchmarks se obtuvieron con thinking activado y límite de 60.000 tokens; sin esas condiciones el rendimiento puede variar.
+- El nombre comercial "35B-A3B" del modelo base indica 35B totales, mientras que los metadatos del Hub reportan 56,38B parámetros en los pesos; no se aclara la discrepancia en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MinimaML/Qwen4-35B-A3B-OCELOT-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- GGUF de Unsloth (capa MTP): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Sitio del autor: https://minimaml.com
-- Contacto: contact@minimaml.com
+- [MinimaML/Qwen4-35B-A3B-OCELOT-GGUF en Hugging Face](https://huggingface.co/MinimaML/Qwen4-35B-A3B-OCELOT-GGUF)
+- [Modelo base Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Licencia del modelo base](https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE)
+- [Unsloth Qwen4-35B-A3B GGUF (origen de la capa MTP)](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF)
+- [Sitio de Minima Machine Learning](https://minimaml.com)

@@ -2,93 +2,89 @@
 
 ## Resumen
 
-GameScaling-2B-S3 es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por THUSI-Lab, derivado de Qwen/Qwen3.5-2B mediante entrenamiento continuado (continued pretraining) y especializado en agentes de juego y agentes encarnados (embodied agents) que interactuan con entornos mediante teclado y raton. Esta ficha corresponde a la version cuantizada en GGUF publicada por ggufvault, que convierte los pesos originales a formatos K-Quant (Q5_K_M y Q4_K_M) para su despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+GameScaling-2B-S3-GGUF es la versión cuantizada en formato GGUF del modelo multimodal THUSI-Lab/GameScaling-2B-S3, publicada por el usuario ggufvault. Se trata de un modelo de 2,72 mil millones de parámetros (2.390.384.448 según los metadatos del Hub), construido sobre la arquitectura Qwen3_5ForConditionalGeneration, que procesa entradas de texto e imagen (pipeline image-text-to-text) y está orientado a tareas de agente en videojuegos y agentes encarnados, con soporte para control mediante teclado y ratón.
 
-El modelo cuenta con 2.390.384.448 parametros segun los metadatos del Hub (la model card indica 2,72B), una arquitectura Qwen3_5ForConditionalGeneration y una plantilla de chat ChatML compatible con modo thinking y con llamadas a herramientas. Su relevancia actual radica en que ofrece un modelo de vision-lenguaje de tamano compacto (2-3B) orientado a tareas de control de entornos interactivos, cuantizado para ejecutarse en hardware de consumo.
+El modelo nace de un proceso de continued pretraining sobre Qwen/Qwen3.5-2B y se distribuye en cuantizaciones K-quant estáticas (Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, lo que permite ejecutarlo localmente en Ollama, llama.cpp, LM Studio, Jan y Open WebUI sin necesidad de GPU de gama alta. La versión i-quant (IQ4_NL, IQ4_XS, IQ3_M, entre otras) se publica en un repositorio separado.
 
-La publicacion se realizo el 22 de diciembre de 2026 y, en el momento de redactar esta ficha, el repositorio registra 0 descargas y 0 likes, con un tamano de 4,4 GB.
+Su relevancia radica en que combina un tamaño reducido (apto para equipos de consumo), capacidades de visión y un entrenamiento específico para agentes que interactúan con entornos de juego, un nicho donde la mayoría de los modelos multimodales disponibles superan ampliamente los 7B. La licencia Apache 2.0 y el formato GGUF facilitan su integración en pipelines de inferencia locales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con vision) |
-| Parametros totales | 2.390.384.448 (metadatos Hub) / 2,72B (model card) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, base Qwen3.5-2B) |
+| Parámetros totales | 2,72B (2.390.384.448 según metadatos del Hub) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_K_M, Q4_K_M (edicion estatica K-Quants); IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantización | Q6_K, Q5_K_M, Q4_K_M (estáticas); IQ4_NL, IQ4_XS, IQ3_M en repositorio i1 separado |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (con proyector mmproj para visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base THUSI-Lab/GameScaling-2B-S3 parte de Qwen/Qwen3.5-2B y emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal con codificador de vision y proyector (mmproj) que acepta imagenes y video como entrada junto con texto. La plantilla Jinja2 embebida en el GGUF gestiona tokens especiales de vision (`<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`, `<|vision_end|>`) y una plantilla ChatML de Qwen con soporte de modo thinking y de llamadas a herramientas mediante bloques `<tool_call>`.
+El modelo emplea la arquitectura Qwen3_5ForConditionalGeneration, una arquitectura transformer multimodal que acepta texto, imágenes y vídeo como entrada, con marcadores especiales de visión (`<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`, `<|vision_end|>`) gestionados en la plantilla de chat. El modelo base THUSI-Lab/GameScaling-2B-S3 procede de un continued pretraining sobre Qwen/Qwen3.5-2B, orientado a tareas de agente en juegos (game-agent, embodied-agent, keyboard-mouse).
 
-Segun las etiquetas y la model card, el entrenamiento incluyo continued pretraining orientado a agentes de juego y agentes encarnados con control por teclado y raton, sobre el linaje Qwen3.5-2B. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion se realizo con llama.cpp mediante conversion estatica K-Quant (Q8_0, Q6_K, Q5_K_M, Q4_K_M) usando el corpus de calibracion bartowski_v6 Hybrid (chat multi-turno, tool calling, CoT matematico y codigo, combinando Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca).
+La cuantización se ha realizado mediante conversión K-quant estática con llama.cpp, calibrada sobre el corpus bartowski_v6 (GGUFVault v6 Hybrid), que combina datos de chat multiturno, llamada a herramientas, razonamiento matemático de cadena de pensamiento y código (Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca). La plantilla de chat es ChatML con capacidad de razonamiento y está embebida en los metadatos del GGUF (tokenizer.chat_template). No se detallan en la información disponible el número de tokens de entrenamiento, la composición completa del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla ChatML.
-- Comprension de imagenes y video (pipeline image-text-to-text, con fichero mmproj para el proyector de vision).
-- Razonamiento en modo thinking (la plantilla original inyecta etiquetas think; la plantilla CPT permissiva las elimina).
-- Llamadas a herramientas y funciones mediante bloques `<tool_call>` con JSON de argumentos.
-- Control de entornos interactivos: agentes de juego y agentes encarnados con acciones de teclado y raton.
-- Razonamiento multi-paso orientado a agentes.
-- Capacidades multilingues limitadas al ingles.
-- No se documentan capacidades de audio.
+- Generación de texto conversacional multiturno con plantilla ChatML (Qwen, thinking-ready).
+- Comprensión de imágenes y vídeo (image-text-to-text), con proyector mmproj incluido en el repositorio.
+- Soporte de tool calling y function calling mediante bloques `<tool_call>` con argumentos en JSON.
+- Razonamiento en cadena de pensamiento (modo thinking) y matemáticas (datos de calibración incluyen gsm8k).
+- Generación de código (datos de calibración incluyen instrucciones de Python).
+- Orientación específica a agentes de juego y agentes encarnados: control mediante teclado y ratón.
+- Capacidades de agente multiturno en entornos interactivos (OmniGameArena, según la demo del modelo base).
+- Idioma: inglés únicamente.
 
 ## Casos de uso
 
-- Agentes de juego automatizados: el modelo puede recibir capturas de pantalla del juego como imagen y emitir acciones de teclado y raton, adecuado por su entrenamiento especifico en entornos como OmniGameArena.
-- Investigacion en agentes encarnados: permite prototipar politicas de control visual en simuladores sin depender de APIs externas, gracias a su tamano compacto y a la cuantizacion Q4_K_M.
-- Asistentes locales de vision: con mmproj y llama.cpp u Ollama, se puede desplegar en un portatil para describir imagenes o responder preguntas sobre capturas de pantalla.
-- Automatizacion de tareas de escritorio con tool calling: el modelo puede invocar funciones JSON para ejecutar acciones sobre una interfaz, integrándose en pipelines de agentes.
-- Evaluacion comparativa de cuantizaciones: al ofrecer Q5_K_M y Q4_K_M (y variantes i1-GGUF), sirve para medir la perdida de calidad frente al modelo base en tareas de vision y control.
-- Chat multi-turno con contexto de imagenes: util para analisis de sesiones de juego o registros visuales donde se alternan imagenes y texto.
-- Prototipado en entornos sin GPU dedicada: el formato GGUF permite ejecutar el modelo en CPU o en GPU de consumo con Ollama o LM Studio.
+- Agente de juego automatizado: el modelo puede actuar como controlador de un personaje en entornos de videojuego, interpretando capturas de pantalla (entrada de imagen) y emitiendo acciones de teclado y ratón, gracias a su entrenamiento específico en keyboard-mouse y game-agent.
+- Investigación en agentes encarnados: sirve como base ligera para experimentos de embodied-agent en simuladores, donde su tamaño de 2,72B permite iterar rápido en GPU de consumo.
+- Asistente de juego con visión: puede analizar capturas del estado del juego y responder preguntas del usuario sobre estrategia, gracias a su pipeline image-text-to-text y la ventana de visión con mmproj.
+- Integración en pipelines de agentes con herramientas: su soporte de tool calling permite conectarlo a APIs externas (por ejemplo, control de emuladores o scripts) mediante herramientas declaradas en el prompt.
+- Despliegue local en estaciones de trabajo: al estar en GGUF, puede ejecutarse en Ollama o LM Studio para prototipos de agentes que necesiten privacidad y baja latencia sin depender de la nube.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece Q6_K, Q5_K_M y Q4_K_M, útil para estudiar el compromiso entre calidad y tamaño en tareas de visión y agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una imagen de demostracion del modelo combatiendo enemigos en OmniGameArena, pero no incluye tablas numericas de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la información disponible. La model card cita cifras y una demo del modelo base THUSI-Lab/GameScaling-2B-S3 (imagen de OmniGameArena), pero sin tabla numérica de benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2-3 GB en Q4_K_M y 3-4 GB en Q5_K_M para los pesos de texto; hay que sumar el proyector de vision (mmproj) y la cache KV, cuyo tamano depende de la longitud de contexto no documentada.
-- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM o mas; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son suficientes, aunque para un modelo de 2-3B las GPU de consumo son el objetivo principal.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM en Q4_K_M; tambien puede ejecutarse en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo incluye plantilla Jinja2 compatible con `--jinja` y etiqueta endpoints_compatible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con Q4_K_M, aproximadamente 1,5-2 GB para los pesos más el proyector mmproj y la caché KV (el repositorio completo pesa 6,6 GB con varias cuantizaciones). Con Q6_K, en torno a 2,5-3 GB de pesos.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090); en profesionales, A100, H100 o L40S son sobradas para este tamaño.
+- Cabe en GPU consumer: sí, en modelos con 4-8 GB de VRAM; también puede ejecutarse en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y transformers (la model card indica endpoints_compatible y librería transformers).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GameScaling-2B-S3 (GGUF) | 2,39B (2,72B segun card) | no disponible | si (imagen y video) | apache-2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-2B | ~2B | no disponible | no disponible | no disponible | Hugging Face |
-| THUSI-Lab/GameScaling-2B-S3 | 2,39B | no disponible | si | apache-2.0 | safetensors en Hugging Face |
+| GameScaling-2B-S3-GGUF | 2,72B | no disponible | sí (mmproj) | Apache 2.0 | GGUF en HF |
+| Qwen/Qwen3.5-2B (base) | ~2B | no disponible | no disponible en la información | Apache 2.0 | HF |
+| THUSI-Lab/GameScaling-2B-S3 (original) | 2,72B | no disponible | sí | Apache 2.0 | HF (safetensors) |
 
-La comparativa con otros modelos de agentes de juego o VLM de 2-3B no esta disponible en la informacion proporcionada.
+La comparativa se limita al linaje directo porque no se dispone de datos de rendimiento ni especificaciones de contexto para modelos alternativos de la misma categoría (agentes de juego multimodales de ~2B).
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles; el rendimiento en castellano no esta garantizado.
-- Longitud de contexto no documentada, lo que dificulta planificar tareas de contexto largo.
-- Riesgo de alucinacion inherente a modelos de 2-3B, especialmente en descripciones de imagenes y en la generacion de acciones de juego.
-- La plantilla CPT permissiva elimina la inyeccion de etiquetas think y la asercion de "user query" de la plantilla original de Qwen3.5, lo que puede alterar el comportamiento en modo thinking respecto al modelo base.
-- La cuantizacion introduce perdida de precision; no hay benchmarks que cuantifiquen esa perdida en tareas de vision o control.
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y del linaje Qwen3.5.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia comunitaria de calidad ni de estabilidad en produccion.
-- El control por teclado y raton esta entrenado para entornos concretos (OmniGameArena); su generalizacion a otros juegos no esta documentada.
-- No se documentan sesgos conocidos ni datos de composicion del dataset de entrenamiento.
+- Solo soporta inglés; no hay evidencia de capacidades multilingües.
+- No se han publicado benchmarks numéricos, por lo que el rendimiento real en tareas de agente o visión no está cuantificado en esta ficha.
+- Al ser una cuantización K-quant, puede haber degradación de calidad respecto al modelo base, especialmente en Q4_K_M; conviene validar en la tarea concreta.
+- El modelo está especializado en agentes de juego y agentes encarnados; su comportamiento fuera de ese dominio no está documentado.
+- Riesgo de alucinación inherente a modelos de 2B; no se han publicado evaluaciones de seguridad o sesgos.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales del modelo base THUSI-Lab.
+- La plantilla de chat incluye mecanismos de razonamiento; debe respetarse el formato ChatML y los tokens de parada (`<|im_end|>`, `<|im_start|>`) para evitar salidas mal formadas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/GameScaling-2B-S3-GGUF
+- Repositorio i-quant: https://huggingface.co/ggufvault/GameScaling-2B-S3-i1-GGUF
 - Modelo base: https://huggingface.co/THUSI-Lab/GameScaling-2B-S3
-- Linaje Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Variante i1-GGUF (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/GameScaling-2B-S3-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Modelo Qwen base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Organización ggufvault: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio GameScaling (THUSI-Lab): https://github.com/THUSI-Lab/GameScaling
-- Demo OmniGameArena: https://raw.githubusercontent.com/THUSI-Lab/GameScaling/d7b8c8299dc6af0af53ea51f525173f1c8265734/assets/demos/omnigamearena-monster-shoot.webp
+- Demo OmniGameArena (imagen en GitHub de THUSI-Lab): https://raw.githubusercontent.com/THUSI-Lab/GameScaling/d7b8c8299dc6af0af53ea51f525173f1c8265734/assets/demos/omnigamearena-monster-shoot.webp

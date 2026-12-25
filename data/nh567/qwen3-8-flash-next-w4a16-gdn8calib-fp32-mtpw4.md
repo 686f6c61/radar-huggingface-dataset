@@ -2,116 +2,116 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4 es un checkpoint de cuantizacion publicado por el usuario nh567 que actua como delta overlay sobre el modelo base Intel/Qwen3.8-Flash-Next-W4A16-AutoRound. El modelo subyacente pertenece a la familia Qwen3.8-Flash-Next, orientada a tareas multimodales de imagen-texto a texto, y este checkpoint aplica cuantizacion hibrida para reducir el consumo de VRAM sin degradar la precision de razonamiento.
+Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4 es una superposición delta cuantizada del modelo multimodal Qwen3.8-Flash-Next, publicada por el usuario nh567 y construida sobre la cuantización AutoRound de Intel (Intel/Qwen3.8-Flash-Next-W4A16-AutoRound). El repositorio no contiene el modelo completo, sino los artefactos modificados que deben combinarse con dos shards BF16 del modelo base; el pipeline declarado es image-text-to-text y la librería de despliegue es vLLM.
 
-La propuesta tecnica es un empaquetado de cuantizacion en dos niveles: los expertos de draft MTP-3 pasan a 4 bits W4A16 con group_size 128, mientras que las matrices de atencion hibrida (GatedDeltaNet y QSA) se cuantizan a 8 bits W8A16 mediante GPTQ con escalas calibradas. El resultado son unos 67,80 GiB de VRAM cargada en una unica GPU de 80 GB, con capacidad para 135.971 tokens de KV en GPU y sin offload de expertos por PCIe.
+La relevancia de esta ficha está en su objetivo de ingeniería: reducir la huella de memoria de un modelo multimodal de gran tamaño para servirlo con 128K de contexto en una única GPU de 80 GB, con 67,80 GiB de VRAM cargados y sin offload de expertos por PCIe. Para ello combina cuantización W4A16 en los expertos de draft MTP (3,47 GiB ahorrados), W8A16 con GPTQ calibrado por Cholesky en las proyecciones de atención GatedDeltaNet y QSA (2,43 GiB ahorrados) y una tabla N-gram de 51.200 millones de parámetros que puede residir en host RAM o en NVMe.
 
-Su relevancia actual reside en que permite servir un modelo multimodal con ventana de 128K en hardware de gama alta pero de una sola tarjeta, combinando decodificacion especulativa MTP-3 con cuantizacion calibrada. La evaluacion emparejada publicada muestra una precision global practicamente identica al checkpoint base (86,94 % frente a 86,90 % en 8 benchmarks oficiales), lo que convierte esta variante en una alternativa de despliegue mas que en un modelo nuevo.
+El resultado declarado por el autor es una precisión prácticamente idéntica al W4A16 de Intel sin tocar la atención (86,94 % frente a 86,90 % en 8 benchmarks oficiales, N = 2.343, p = 1,0000) y un rendimiento de 136,5 tok/s con batch 1 y 349,5 tok/s con batch 8 sobre una A100 80GB PCIe. Se trata de un artefacto muy especializado, orientado a operadores que ya tienen el modelo base y necesitan maximizar el contexto servible por GPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con GatedDeltaNet (SSM) y QSA (sparse attention), mas expertos MTP-3 para decodificacion especulativa |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 128K (ventana de servicio documentada con 0 truncamientos) |
-| Tipos de cuantizacion | W4A16 (grupo 128, simetrico, 25 puntos [-8, +7]) en expertos MTP-3; W8A16 GPTQ simetrico con escalas calibradas (grupo 128) en atencion hibrida; modulos restantes en 16/32 bits |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiqueta `license: other`) |
-| Formato de pesos | safetensors (libreria vllm) |
+| Arquitectura | Híbrida multimodal con GatedDeltaNet (state-space) y QSA (atención), más expertos MTP para decodificación especulativa; familia Qwen3.8-Flash-Next |
+| Parámetros totales | No disponible (la tabla N-gram incorporada declara 51.200 millones de parámetros) |
+| Parámetros activos | No disponible (el modelo base emplea expertos enrutados y expertos draft MTP; el número exacto no se indica) |
+| Longitud de contexto | 128.000 tokens (128K), con 0 truncamientos en la evaluación emparejada declarada |
+| Tipos de cuantización | W4A16 (grupo 128, simétrico, 25 puntos en rango [-8, +7]) en expertos MTP; W8A16 GPTQ Cholesky (grupo 128, escalas en bfloat16) en proyecciones GatedDeltaNet y QSA; FP8 y NVFP4 opcionales solo para la tabla N-gram; capas visuales, gates, indexer, shared_expert, embed_tokens y lm_head en 16/32 bits |
+| Idiomas soportados | No disponibles |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en los metadatos) |
+| Formato de pesos | safetensors (delta overlay; requiere el modelo base para su ensamblaje) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina capas de GatedDeltaNet, un mecanismo de tipo SSM con compuertas de recurrencia, con bloques QSA de atencion dispersa. Sobre esa columna vertebral se anaden 512 expertos enrutados MTP-3 destinados a decodificacion especulativa, lo que permite generar varios tokens por paso de verificacion. Los modulos de vision (`visual.*`) y el `embed_tokens`/`lm_head` permanecen en 16/32 bits, igual que los parametros de compuerta de recurrencia (`in_proj_a/b`, `A_log`, `dt_bias`, `conv1d`), el indexador disperso de QSA, el `shared_expert` y las conexiones `hyper_connection*`.
+El modelo subyacente es un transformer híbrido multimodal de la familia Qwen3.8-Flash-Next: combina capas GatedDeltaNet (atención lineal con compuertas de decaimiento tipo state-space) con capas QSA de atención, e incorpora un módulo de predicción multi-token (MTP) con 512 expertos enrutados que actúa como draft para decodificación especulativa de tres tokens. La ruta visual se mantiene en precisión de 16 bits. El repositorio es un delta: debe ensamblarse con los shards BF16 model-00016-of-00017.safetensors y model-00017-of-00017.safetensors de Intel/Qwen3.8-Flash-Next-W4A16-AutoRound (revisión 4c67bf686b7f7fd386bae6b07ab59e8ff1d5b897, 162,9 GiB en total), lo que ahorra 72,2 GiB respecto a la descarga completa del upstream.
 
-El proceso de cuantizacion es un delta overlay: no se redistribuyen los shards sin cambios del upstream (00016 con la tabla de embeddings N-gram y 00017 con `embed_tokens`, `lm_head` y `visual.*`), sino que se sustituyen unicamente los tensores cuantizados. Los expertos MTP-3 se comprimen de 4,86 a 1,39 GiB (ahorro de 3,47 GiB) con una SNR de pesos de 19,23 dB y una tasa de aceptacion de codigo del 54,0 %. Las 108 matrices de GatedDeltaNet y las 48 de QSA se reducen de 4,98 a 2,55 GiB (ahorro de 2,43 GiB) con una SNR media de salida de capa de 50,42 dB, calibradas sobre 256 muestras multimodales publicas deduplicadas del split `train`.
+El entrenamiento o ajuste asociado a este delta es de cuantización, no de preentrenamiento. La calibración de las proyecciones de atención se realizó con GPTQ simétrico mediante Cholesky sobre 256 muestras multimodales públicas deduplicadas del split train, con escalas redondeadas a bfloat16 y una SNR media de capa de 50,42 dB en held-out. Los 512 expertos MTP se cuantizaron con búsqueda MSE de 25 puntos y alcanzan 19,23 dB de SNR de pesos y una tasa de aceptación de codificación del 54,0 %. La tabla N-gram de 51.200 millones de parámetros puede servirse en BF16 (95,4 GiB), en FP8 (47,7 GiB) o en NVFP4 (26,8 GiB), o residir en NVMe con disk_offload; el modo FP8 usa el mismo layout F8_E4M3 que Qwen/Qwen3.8-Flash-Next-FP8 (amax/448). Se recomienda ejecutar con mamba-ssm-cache-dtype float32 para los estados SSM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (entrada de imagen y texto, salida de texto).
-- Razonamiento de nivel alto con `reasoning_effort="xhigh"` y nivel medio con `medium`.
-- Generacion y comprension de codigo, con resultados competitivos en LiveCodeBench v6.
-- Matematicas de competicion: AIME 2025 y AIME 2026 con precision cercana al 100 % en el checkpoint.
-- Tool calling y function calling, evaluado con BFCL v4 Live.
-- Seguimiento de instrucciones estricto y laxo, evaluado con IFBench e IFEval.
-- Razonamiento de contexto largo hasta 128K, evaluado con RULER en 32K, 64K y 112K y con LongBench-v2.
-- Capacidad de video: evaluacion de temporalidad sobre clips MP4.
-- Decodificacion especulativa nativa mediante cabezas MTP-3 cuantizadas a 4 bits.
-- Soporte de etiquetas think para modos de razonamiento extendido.
+- Generación de texto y razonamiento multimodal image-text-to-text, con soporte de imágenes y de vídeo (la evaluación incluye la tarea Video MP4 Temporal).
+- Razonamiento de largo alcance: evaluado en RULER 32K/64K/112K con 0 truncamientos a 128K de ventana.
+- Uso de herramientas y function calling: evaluado en BFCL v4 Live (76 ítems).
+- Seguimiento de instrucciones: evaluado en IFBench (50 ítems).
+- Razonamiento científico y matemático: GPQA Diamond (40 ítems) y AIME 2026 (30 ítems).
+- Generación de código: LiveCodeBench v6 (40 ítems).
+- Comprensión de documentos largos: LongBench-v2 short (30 ítems).
+- Decodificación especulativa nativa mediante expertos MTP cuantizados a 4 bits (MTP-3, tres tokens por paso de draft).
+- Modos de esfuerzo de razonamiento configurables (medium y xhigh en la evaluación declarada).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo acepta imagenes y texto en conversaciones multi-turno con hasta 128K tokens de contexto, lo que permite adjuntar capturas, facturas o documentacion extensa sin truncar el historial.
-- Analisis de documentos tecnicos con imagenes: para revisiones de planos, diagramas o tablas escaneadas, el modelo combina comprension visual con razonamiento de contexto largo, evaluado en RealWorldQA con un 86,67 %.
-- Generacion de codigo asistida en produccion: con tool calling y un 89,71 % en LiveCodeBench v6, puede integrarse en pipelines de revision o generacion de parches donde el modelo invoque herramientas externas.
-- Agentes con razonamiento multi-paso: la combinacion de BFCL v4 Live, modo `xhigh` y decodificacion especulativa MTP-3 permite orquestar cadenas de llamadas a herramientas con menor latencia por token generado.
-- Resolucion de problemas matematicos y cientificos: con un 91,92 % en GPQA Diamond y resultados casi perfectos en AIME, es adecuado para tutoria o generacion de soluciones verificables en entornos educativos y de investigacion.
-- Analisis de video corto: la evaluacion de temporalidad MP4 muestra que puede responder preguntas sobre secuencias de video, util en moderacion de contenido o resumen de clips.
-- Servicio en una unica GPU de 80 GB: al caber en 67,80 GiB con 135.971 tokens de KV en GPU y sin offload de expertos por PCIe, es viable para despliegues on-premise con una A100 80GB.
+- Servicio multimodal interactivo en una sola A100 80GB: el delta permite cargar 67,80 GiB con 135.971–143.321 tokens de caché KV en GPU, lo que habilita conversaciones multi-turno con imágenes y contexto de hasta 128K sin offload de expertos por PCIe.
+- Atención al cliente con documentos e imágenes adjuntas: con 128K de ventana y 0 truncamientos verificados en RULER hasta 112K, el modelo puede analizar contratos, capturas o informes extensos en una única pasada.
+- Agentes con function calling en producción: el soporte de BFCL v4 Live y el modo xhigh permiten cadenas de llamadas a herramientas con varios pasos, y el MTP-3 eleva el throughput a 349,5 tok/s con batch 8.
+- Asistentes de programación con contexto de repositorio: LiveCodeBench v6 y la ventana de 112K+ lo hacen apto para revisión de código y generación en pipelines de CI/CD con contexto de múltiples ficheros.
+- Análisis de vídeo y series temporales visuales: la ruta visual se conserva en 16 bits y la evaluación incluye Video MP4 Temporal, por lo que sirve para inspección de metraje o vigilancia con descripciones temporales.
+- Evaluación científica y matemática asistida: GPQA Diamond y AIME 2026 forman parte del conjunto evaluado, lo que lo hace utilizable en tutoría técnica y verificación de derivaciones.
+- Despliegue con presupuesto de RAM ajustado: en hosts de 64–96 GiB con NVMe, la tabla N-gram en SSD mantiene exactamente la misma precisión (84,31 % en el subconjunto de 306 ítems) con solo 40,9 GiB de RAM de contenedor.
 
 ## Benchmarks y rendimiento
 
-Evaluacion emparejada a 128K de contexto, 0 truncamientos, `reasoning_effort="xhigh"` salvo indicacion. La columna "Este checkpoint" corresponde a la variante cuantizada con MTP-3.
+Evaluación emparejada declarada por el autor bajo EvalScope, escala 0–100 %, ventana de 128K y 0 truncamientos:
 
-| Benchmark (N) | Esfuerzo | Qwen3.8-Flash-Next BF16 oficial | Intel W4A16 (128K) | Este checkpoint (128K + MTP-3) | McNemar p |
-|---|---|---:|---:|---:|---:|
-| IFBench (300, strict / loose) | xhigh | 81,3 % | 74,33 % / 81,33 % | 74,00 % / 81,33 % | 1,0000 |
-| GPQA Diamond (198) | xhigh | 91,7 % | 91,41 % | 91,92 % | 1,0000 |
-| LiveCodeBench v6 (175) | xhigh | 91,9 % | 88,57 % | 89,71 % | 0,7266 |
-| RealWorldQA (765) | xhigh | 88,5 % | 86,41 % | 86,67 % | 0,8877 |
-| MathVision testmini (304, sin interprete de codigo) | xhigh | 90,6 % | 86,84 % | 85,86 % | 0,7011 |
-| AIME 2025 / AIME 2026 (30 cada uno) | xhigh | no disponible | 100,00 % / 100,00 % | 100,00 % / 96,67 % | 1,0000 |
-| IFEval (541, strict / loose) | xhigh | no disponible | 90,94 % / 94,09 % | 91,13 % / 93,35 % | 1,0000 |
-| BFCL v4 Live (76) | xhigh | no disponible | 76,32 % | 72,37 % | 0,6291 |
-| LongBench-v2 (30, subset short) | xhigh | no disponible | 53,33 % | 66,67 % | 0,2188 |
-| RULER (32K / 64K / 112K, 36) | xhigh | no disponible | 88,89 % | 91,67 % | 1,0000 |
-| Video MP4 Temporal (4) | xhigh | no disponible | 75,00 % | 75,00 % | 1,0000 |
-| Suite de 5 benchmarks en `medium` (236) | medium | no disponible | 86,44 % | 86,86 % | 1,0000 |
+| Conjunto | Este modelo (GDN8Calib) | Intel W4A16 sin tocar atención | Diferencia | McNemar p |
+|---|---:|---:|---:|---:|
+| 8 benchmarks oficiales completos (xhigh, N = 2.343) | 86,94 % | 86,90 % | +0,04 pp (IC 95 % [-1,03, +1,12]) | 1,0000 |
+| Subconjunto pareado de 306 ítems (BF16) | 258/306 (84,31 %) | — | — | baseline |
+| Subconjunto pareado de 306 ítems (FP8) | 251/306 (82,03 %) | — | — | 0,3105 |
+| Subconjunto pareado de 306 ítems (NVFP4) | 256/306 (83,66 %) | — | — | 0,8450 |
 
-Agregados publicados: 8 benchmarks oficiales completos (2.343 items) con 2.037/2.343 (86,94 %) frente a 2.036/2.343 (86,90 %) del base, diferencia de +0,04 pp con IC 95 % emparejado de Wald [-1,03, +1,12] pp. Todas las evaluaciones emparejadas (2.725 items) dan 2.353/2.725 (86,35 %) frente a 2.349/2.725 (86,20 %), +0,15 pp con IC 95 % [-0,91, +1,20] pp.
+El subconjunto de 306 ítems cubre BFCL v4 Live (76), IFBench (50), GPQA Diamond (40), LiveCodeBench v6 (40) y AIME 2026 (30) en modo medium, más RULER 32K/64K/112K (36), LongBench-v2 short (30) y Video MP4 Temporal (4) en modo xhigh.
 
-Evaluacion teacher-forced de log-probabilidades a 80K (191.902 tokens): perplejidad 3,51496 en el base frente a 3,51009 en este checkpoint (-0,14 %); en el rango 48K-80K+ la perplejidad pasa de 4,16050 a 4,16159. La coincidencia top-1 de token es del 96,31 % (184.826/191.902).
+Rendimiento y perplejidad medidos en 1 × NVIDIA A100 80GB PCIe con vLLM v0.35.0 y 0 GiB de offload de expertos:
+
+| Modo de tabla N-gram | RAM de contenedor | Tokens KV en GPU | bs=1 (tok/s) | bs=8 (tok/s) | PPL 80K | Δ PPL |
+|---|---:|---:|---:|---:|---:|---:|
+| BF16 por defecto (cpu_offload) | 266,6 GiB | 135.971 | 136,5 | 349,5 | 3,5101 | baseline |
+| FP8 opcional | 170,2 GiB | 139.646 | 150,0 | 367,4 | 3,5117 | +0,04 % |
+| NVFP4 local | 93,5 GiB | 140.871 | 145,1 | 365,8 | 3,5262 | +0,46 % |
+| BF16 en SSD (disk_offload) | 40,9 GiB | 143.321 | 131,7 | 340,1 | 3,5101 | 0,00 % |
+
+La PPL de 80K se calcula sobre 191.902 tokens, con 96,18 % de acuerdo top-1 para FP8 y 95,31 % para NVFP4. La latencia media por paso de decodificación es prácticamente idéntica entre BF16 y FP8 (16,48 frente a 16,49 ms/paso con bs=1; 25,58 frente a 25,98 ms/paso con bs=8); las diferencias de tok/s brutos atribuidas a FP8 y NVFP4 proceden de la varianza de aceptación de MTP-3 en ejecuciones individuales (45,4 % a 54,2 % con bs=1). En el lote de 20 prompts medium, con 90–91 % de aceptación, FP8 queda ligeramente por debajo de BF16 (619,9 frente a 635,7 tok/s con bs=8). La compresión de la tabla reduce la RAM de host sin acelerar el paso de decodificación.
 
 ## Requisitos de hardware
 
-- VRAM cargada: 67,80 GiB, de los cuales 7,10 GiB corresponden a 135.971 tokens de KV en GPU y 0 GiB a offload de expertos por PCIe.
-- Memoria host: al menos 262 GiB de RAM activa con 95,37 GiB de offload de la tabla N-gram en CPU y `--kv-offloading-size 128`; se recomiendan 320-384 GiB, o reducir `--kv-offloading-size` proporcionalmente.
-- GPU objetivo documentada: una unica NVIDIA A100 80GB PCIe, con binding local de memoria NUMA.
-- No cabe en GPUs de consumo: el requisito de 67,80 GiB de VRAM y mas de 262 GiB de RAM descarta tarjetas como RTX 4090 (24 GB) o RTX 5090.
-- Opciones de despliegue: vLLM v0.35.0 con Marlin para los pesos cuantizados y `--mamba-ssm-cache-dtype float32`. El checkpoint esta publicado con `library_name: vllm`, por lo que el soporte se centra en ese motor.
-- Throughput: el benchmark `vllm bench serve` con `len8k`, concurrencia 8 y `reasoning_effort="xhigh"` alcanza 150,8 en el checkpoint base; el dato de esta variante queda truncado en la informacion disponible.
-- Requiere el modelo base Intel/Qwen3.8-Flash-Next-W4A16-AutoRound en la revision 4c67bf686b7f7fd386bae6b07ab59e8ff1d5b897; no es un checkpoint autonomo.
+- VRAM: 67,80 GiB cargados en el arranque, de los cuales 7,10–7,33 GiB corresponden a 135.971–143.321 tokens de caché KV en GPU; encaja en una A100 80GB con 79,25 GiB de VRAM utilizable sin overflow.
+- GPU recomendadas: NVIDIA A100 80GB PCIe es la plataforma de referencia medida. No se indica compatibilidad probada con H100, H200 ni GPUs consumer en el material proporcionado.
+- GPU de consumo: no disponible; con 67,80 GiB de VRAM cargada y una tabla N-gram de 51.200 millones de parámetros, no cabe en tarjetas de 24–48 GB en la configuración declarada.
+- Host RAM: cuatro niveles verificados, 40,9 GiB (tabla BF16 en NVMe con disk_offload y lazy), 93,5 GiB (tabla NVFP4), 170,2 GiB (tabla FP8) y 266,6 GiB (tabla BF16 + 128 GiB de KV en host). La tabla de precisión de 2.725 evaluaciones se declaró con un mínimo de 262 GiB de RAM de host o 64–96 GiB de NVMe.
+- Almacenamiento: 122,4 GB para este delta, más los shards BF16 del modelo base salvo los dos shards incluidos en el delta; descarga total de 162,9 GiB si se parte del upstream completo.
+- Opciones de despliegue: vLLM (v0.35.0 en las mediciones), con Marlin para los kernels W4A16 y mamba-ssm-cache-dtype float32; soporte de cuantización AutoRound/GPTQ. No se mencionan llama.cpp, Ollama ni TGI en la documentación disponible.
+- Latencia y throughput: 16,48 ms por paso de decodificación con bs=1 y 25,58 ms con bs=8; 136,5 tok/s con bs=1 y 349,5 tok/s con bs=8 en el modo BF16 con tabla en host RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Precisión declarada | Licencia | Notas de disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next (BF16 oficial) | no disponible | 128K | GPQA Diamond 91,7 %; LiveCodeBench v6 91,9 %; RealWorldQA 88,5 % | qwen-community-1.0 | Hugging Face (Qwen/Qwen3.8-Flash-Next) |
-| Intel/Qwen3.8-Flash-Next-W4A16-AutoRound | no disponible | 128K | 86,90 % en 8 benchmarks oficiales (2.036/2.343) | qwen-community-1.0 | Hugging Face (modelo base) |
-| Este checkpoint (nh567) | no disponible | 128K | 86,94 % en 8 benchmarks oficiales (2.037/2.343) | qwen-community-1.0 | Hugging Face y ModelScope |
+| nh567/Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4 | No disponible (tabla N-gram de 51,2 B) | 128K | 86,94 % en 8 benchmarks oficiales (N = 2.343) | qwen-community-1.0 | Delta de 122,4 GB; requiere el modelo base de Intel |
+| Intel/Qwen3.8-Flash-Next-W4A16-AutoRound | No disponible | 128K | 86,90 % en el mismo conjunto (baseline) | qwen-community-1.0 | Modelo base completo, 162,9 GiB |
+| Qwen/Qwen3.8-Flash-Next-FP8 | No disponible | No disponible | No disponible | qwen-community-1.0 | Referenciado por el layout F8_E4M3 de la tabla N-gram |
+| Qwen/Qwen3.8-Flash-Next (BF16) | No disponible | No disponible | No disponible en esta ficha | qwen-community-1.0 | Modelo de referencia de la familia |
 
-Frente al BF16 oficial, ambas variantes cuantizadas a 4 bits pierden entre 4 y 5 puntos en GPQA Diamond y LiveCodeBench v6, pero conservan el comportamiento global. Frente al checkpoint de Intel, la diferencia es estadisticamente indistinguible (p = 1,0000 en el agregado de 8 benchmarks), con mejoras puntuales en LongBench-v2 (66,67 % frente a 53,33 %) y RULER (91,67 % frente a 88,89 %). No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmark públicos de las variantes FP8 ni BF16 en la información proporcionada, por lo que la comparación de rendimiento se limita al par evaluado por el autor.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere descargar el checkpoint base Intel/Qwen3.8-Flash-Next-W4A16-AutoRound en una revision concreta y reutiliza sus shards 00016 y 00017, ademas del tokenizer. El shard 00002 no existe en el upstream.
-- Requisitos de memoria muy altos en host (262 GiB minimo, 320-384 GiB recomendados), lo que restringe su despliegue a servidores de gama alta.
-- Dependencia estricta de vLLM v0.35.0 y de Marlin; no hay soporte documentado para llama.cpp, Ollama o TGI.
-- La cuantizacion introduce perdidas medibles: MathVision cae de 86,84 % a 85,86 %, BFCL v4 Live de 76,32 % a 72,37 % y AIME 2026 de 100 % a 96,67 % respecto al checkpoint de Intel. Aunque las diferencias no son significativas con McNemar, la direccion de la degradacion es consistente en tareas de tool calling.
-- La perplejidad en el rango 48K-80K+ empeora ligeramente (4,16050 a 4,16159), lo que sugiere un efecto leve en contextos muy largos.
-- Licencia `qwen-community-1.0` con etiqueta `license: other`: es necesario revisar los terminos del enlace de licencia antes de cualquier uso comercial.
-- Los idiomas soportados no estan documentados en la informacion disponible.
-- El checkpoint tiene 0 descargas y 0 likes, sin validacion independiente por parte de la comunidad.
-- Riesgo de alucinacion y sesgos: no se han publicado analisis especificos para esta variante cuantizada; los riesgos son los heredados del modelo base.
-- El repositorio ocupa 71,2 GB, lo que implica un coste de almacenamiento y transferencia considerable.
+- El repositorio no es un modelo autónomo: es un delta de cuantización que depende de los shards BF16 concretos de Intel/Qwen3.8-Flash-Next-W4A16-AutoRound en la revisión 4c67bf686b7f7fd386bae6b07ab59e8ff1d5b897; usar otra revisión puede romper el ensamblaje.
+- La licencia qwen-community-1.0 es una licencia comunitaria con condiciones propias distintas de Apache 2.0 o MIT; el uso comercial y la redistribución están sujetos al texto de la licencia enlazado en el modelo base.
+- El requisito de memoria de host es elevado: 266,6 GiB con tabla BF16 o 170,2 GiB con la tabla FP8 opcional; con 40,9 GiB de RAM solo es viable mediante disk_offload sobre NVMe, con el rendimiento asociado (131,7 tok/s con bs=1).
+- La tabla N-gram comprimida a NVFP4 incrementa la perplejidad un 0,46 % y reduce el acierto en el subconjunto de 306 ítems un 0,65 pp (256 frente a 258 correctos); la variante FP8 baja 2,28 pp (251 correctos), aunque con p = 0,3105 no significativa.
+- Las ganancias de tok/s con FP8 y NVFP4 no se sostienen en lotes mayores (619,9 frente a 635,7 tok/s con bs=8 en el lote medium de 20 prompts) y proceden en parte de la varianza de aceptación de MTP-3.
+- No hay información sobre idiomas soportados; no debe asumirse cobertura multilingüe más allá de los datos de evaluación disponibles.
+- Riesgo de alucinación no medido: no hay evaluación de factualidad ni de tasas de error en los datos proporcionados.
+- La evaluación de precisión es autoinformada por el autor del repositorio y se centra en comparar contra el W4A16 de Intel, no contra el modelo BF16 completo; no es una evaluación independiente.
+- Compatibilidad de hardware no declarada fuera de la A100 80GB PCIe con vLLM v0.35.0; en particular, no se especifican otros modelos de GPU ni versiones anteriores de vLLM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nh567/Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4
-- Modelo base en Hugging Face: https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Repositorio de codigo y benchmarks: https://github.com/walle2077/qwen38-flash-quant
-- Mirror en ModelScope: https://modelscope.cn/models/QoHpKY/Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4
-- README en chino: README_zh.md dentro del repositorio del modelo
+- https://huggingface.co/nh567/Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4
+- https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound
+- https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
+- https://github.com/walle2077/qwen38-flash-quant
+- https://modelscope.cn/models/QoHpKY/Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4

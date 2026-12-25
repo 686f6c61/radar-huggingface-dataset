@@ -2,47 +2,49 @@
 
 ## Resumen
 
-HYDRA-1-FLASH-DERISKED-i1-GGUF es una coleccion de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base HYDRA-1-FLASH-DERISKED, publicado por Blackfrost-Research. Se trata de un modelo de aproximadamente 262 millones de parametros (segun los metadatos del Hub) distribuido en un repositorio de 1,0 GB que incluye multiples variantes de cuantizacion (Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, IQ1, IQ2, IQ3, IQ4, entre otras).
+HYDRA-1-FLASH-DERISKED-i1-GGUF es la version cuantizada en formato GGUF, generada con el metodo i1 (imatrix) por mradermacher, del modelo HYDRA-1-FLASH-DERISKED de Blackfrost-Research. Se trata de un modelo experimental de tipo MoE (mixture of experts) de aproximadamente 320.759 millones de parametros totales, publicado originalmente en FP8 y etiquetado con fines de razonamiento, ciberseguridad y ambito legal, ademas de llevar asociadas tecnicas de "soft-derisking" y eliminacion de sesgos segun los metadatos.
 
-El interes de esta ficha radica en que ofrece versiones cuantizadas con imatrix (importance matrix) para ejecucion en hardware de consumo mediante llama.cpp y derivados (Ollama, LM Studio, etc.). Al tratarse de un modelo pequeno (262M), es adecuado para entornos con recursos muy limitados, prototipado rapido y despliegue en CPU o GPUs de gama baja.
+El modelo resuelve, en principio, la necesidad de ejecutar localmente un modelo de gran tamano con requisitos de infraestructura reducidos gracias a las cuantizaciones de 1 a 6 bits (IQ1_M hasta Q6_K), lo que permite pasar de pesos de cientos de GB a rangos de entre 79 GB y varios cientos de GB segun la variante. Es relevante ahora porque su publicacion es muy reciente (22 de diciembre de 2026) y aparece en el ecosistema de pesos abiertos bajo licencia MIT, algo inusual para un modelo de este tamano y con etiquetas relacionadas con ciberseguridad.
 
-La informacion disponible sobre el modelo base es muy escasa: no se han publicado datos sobre arquitectura, contexto, licencia, idiomas ni benchmarks en la informacion proporcionada, por lo que muchos campos de esta ficha se marcan como "no disponible".
+La model card de la version GGUF es esencialmente una ficha de cuantizacion: no aporta informacion detallada sobre la arquitectura interna, datos de entrenamiento ni longitudes de contexto, por lo que la mayoria de especificaciones finas quedan marcadas como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 262.348.394 (~262M) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | MoE (mixture of experts), segun etiquetas del modelo; detalles internos no disponibles |
+| Parametros totales | 320.759.404.382 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, IQ4_XS, IQ4_NL (small) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones de un modelo base en formato HF/safetensors segun convert_type: hf) |
+| Tipos de cuantizacion | IQ1_M, IQ2_XXS, IQ2_XS, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XS, IQ3_S, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (metodo i1/imatrix) |
+| Idiomas soportados | Ingles (etiqueta language: en); no disponibles otros idiomas |
+| Licencia | MIT |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); modelo base en FP8 segun etiquetas |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base HYDRA-1-FLASH-DERISKED en los datos disponibles. Los metadatos del repositorio indican `convert_type: hf`, lo que sugiere que el modelo original estaba en formato Hugging Face (probablemente safetensors) y fue convertido a GGUF. El sufijo "i1" en el nombre del repositorio y la etiqueta `quantize_version: 2` indican que las cuantizaciones se generaron con la herramienta de cuantizacion de llama.cpp en su version 2, empleando matrices de importancia (imatrix) para mejorar la calidad de las cuantizaciones de baja precision.
+Los metadatos indican que se trata de un modelo MoE, derivado de pesos originales en FP8 del modelo base Blackfrost-Research/HYDRA-1-FLASH-DERISKED. Las etiquetas tambien apuntan a un modelo multimodal o de vision, ya que la model card advierte que, si existen ficheros mmproj, estos se encontraran en el repositorio de cuantizaciones estaticas. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni sobre innovaciones especificas (atencion lineal, decodificacion especulativa, etc.).
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, si se aplico RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas especificas. El nombre "DERISKED" sugiere que el modelo base podria ser una variante "desriesgada" (por ejemplo, con capas de seguridad o filtros eliminados), pero esto no se confirma en la documentacion proporcionada.
+El proceso de cuantizacion aplicado por mradermacher consiste en conversion a GGUF seguida de cuantizacion con imatrix (i1), generando hasta 23 variantes con tamanos que van desde 79,1 GB en i1-IQ1_M hasta cientos de GB en las variantes mas grandes. Las etiquetas mencionan tecnicas de "soft-derisking", "bias-removal" y "baked-weights", pero no se detalla su implementacion. Tampoco hay informacion sobre datos de entrenamiento del modelo base fuera de las etiquetas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (capacidad basica inferida de un modelo de lenguaje, aunque no se detalla en la informacion).
-- No se dispone de informacion sobre soporte de tool calling o function calling.
-- No se dispone de informacion sobre capacidades de agentes o razonamiento multi-paso.
-- No se dispone de informacion sobre capacidades multilingues.
-- No se dispone de informacion sobre modos especiales (thinking mode, vision, audio, etc.).
+- Generacion de texto conversacional (etiqueta conversational).
+- Razonamiento, segun las etiquetas reasoning.
+- Ambito legal y ciberseguridad, segun las etiquetas legal y cybersecurity.
+- Posible soporte de vision, segun la advertencia sobre ficheros mmproj.
+- Capacidad de ejecucion local mediante llama.cpp y otros motores compatibles con GGUF.
+- No disponible informacion sobre tool calling, function calling, agentes o razonamiento multi-paso.
+- No disponible informacion sobre capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Prototipado en local con recursos minimos: al tener ~262M de parametros, el modelo cabe en cualquier GPU de consumo e incluso en CPU. Se puede usar para probar pipelines de inferencia con llama.cpp antes de escalar a modelos mayores.
-- Despliegue en dispositivos edge: con cuantizaciones Q4_K_M o Q5_K_M, el modelo ocupa unos cientos de MB, lo que permite ejecutarlo en Raspberry Pi, moviles o navegadores (via WebGPU/WASM) para tareas de generacion de texto simple.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye mas de 20 variantes de cuantizacion, lo que permite medir el impacto de la precision en la calidad de salida (perplejidad, coherencia) para un modelo concreto.
-- Filtrado o clasificacion ligera de texto: modelos pequenos como este se usan habitualmente como clasificadores o generadores de etiquetas en pipelines de preprocesado, aunque no se confirma su calidad en estas tareas.
-- Educacion e investigacion: util como ejemplo didactico para estudiar el proceso de cuantizacion con imatrix y el formato GGUF, ya que el repositorio expone los metadatos de cuantizacion.
-- Pruebas de integracion con llama.cpp/Ollama: sirve para validar la compatibilidad de herramientas de inferencia con modelos GGUF de tamano reducido antes de pasar a modelos de mayor escala.
+- Asistencia juridica interna: el modelo esta etiquetado para ambito legal y, siendo de pesos abiertos con licencia MIT, puede desplegarse en infraestructura propia para tareas de resumen y analisis de documentos sin exponer datos a terceros.
+- Analisis de seguridad y revision de codigo: la etiqueta cybersecurity sugiere su uso en tareas de revision de vulnerabilidades o analisis de logs, aunque debe validarse empiricamente dado que no hay benchmarks publicados.
+- Experimentacion con cuantizaciones extremas: las variantes IQ1_M e IQ2 permiten investigar el impacto de cuantizaciones agresivas en modelos MoE de gran tamano, con ficheros de entre 79 y 110 GB.
+- Despliegue en servidores con multiples GPU: las variantes Q3/Q4 permiten ejecutar el modelo en nodos con varias A100 o H100, aprovechando la licencia MIT para uso comercial sin restricciones.
+- Investigacion sobre eliminacion de sesgos: las etiquetas bias-removal y soft-derisking hacen del modelo un candidato para estudios comparativos de alineacion y sesgos.
+- Evaluacion de modelos MoE de nueva generacion: con mas de 320.000 millones de parametros totales, sirve como objeto de estudio para tecnicas de enrutamiento y sparsity, aunque la falta de documentacion limita el analisis.
 
 ## Benchmarks y rendimiento
 
@@ -50,34 +52,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de ~262M de parametros, las cuantizaciones Q4_K_M ocupan del orden de 150-200 MB y las Q8/Q6 en torno a 250-350 MB. La cuantizacion Q2_K puede bajar de 100 MB. Estas cifras son estimaciones basadas en el tamano de parametros, no datos publicados.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente (GTX 1050, RTX 3050, RTX 4090, A100, H100). El modelo es tan pequeno que la GPU no sera el cuello de botella.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU de consumo de los ultimos 10 anos, y tambien en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que se requeriria conversion a safetensors o uso de backends especificos.
-- Latencia y throughput estimados: no disponibles. Para un modelo de 262M en una GPU moderna, el throughput suele ser de cientos a miles de tokens por segundo, pero no hay datos publicados.
+- VRAM estimada: aproximadamente 79,1 GB para i1-IQ1_M; 91,0 GB para IQ2_XXS; 100,6 GB para IQ2_XS; 110,7 GB para IQ2_M; ~118 GB para Q2_K; ~140 GB para IQ3_M; ~158 GB para Q3_K_M; las variantes Q4, Q5 y Q6 requieren varios cientos de GB (el repositorio completo ocupa 2502,4 GB).
+- GPU recomendadas: para las variantes mas pequenas, nodos con 2 o 3 A100 80GB o H100 80GB; las variantes medianas y grandes requieren configuraciones multi-GPU con NVLink.
+- Consumer GPU: no cabe en GPUs consumer como RTX 4090 (24 GB); ni siquiera la cuantizacion mas agresiva se aproxima a ese rango.
+- Opciones de despliegue: llama.cpp y derivados (LM Studio, Ollama con importacion manual, llama-server); tambien posible uso con vLLM o TGI en la version original FP8 si el modelo base lo soporta.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| HYDRA-1-FLASH-DERISKED-i1-GGUF (este) | ~262M | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Modelo base HYDRA-1-FLASH-DERISKED | ~262M | no disponible | no disponible | HF/safetensors | Hugging Face (Blackfrost-Research) |
-| Qwen2.5-0.5B-Instruct (referencia de tamano similar) | ~494M | 32K | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| SmolLM2-360M-Instruct (referencia de tamano similar) | ~362M | 8K | Apache 2.0 | safetensors, GGUF | Hugging Face |
-
-La comparativa con modelos de referencia como Qwen2.5-0.5B o SmolLM2-360M es orientativa: no se dispone de datos de rendimiento del modelo HYDRA para comparar calidad. La principal diferencia es que este repositorio ofrece un abanico amplio de cuantizaciones GGUF con imatrix, mientras que los modelos de referencia suelen tener menos variantes publicadas por el autor original.
+No disponible. No se ha proporcionado informacion sobre modelos comparables de tamano o categoria similares, por lo que no es posible establecer una comparativa fiable sin inventar datos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. Al no haber informacion sobre el dataset de entrenamiento, no se pueden evaluar sesgos.
-- Riesgo de alucinacion: no evaluado. En modelos de ~262M de parametros el riesgo de alucinacion y de incoherencia suele ser alto, especialmente en tareas de conocimiento factual.
-- Limitaciones de contexto o idioma: no disponibles. No se conoce la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia para uso comercial: no disponible. La ausencia de licencia explicita en el repositorio impide confirmar si el uso comercial esta permitido; se recomienda contactar con el autor del modelo base (Blackfrost-Research) antes de usarlo en produccion.
-- Caveats para produccion: el modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido validado por la comunidad. No hay benchmarks publicados. El nombre "DERISKED" podria indicar que se han eliminado capas de seguridad o filtros del modelo original, lo que implicaria riesgos adicionales en despliegues publicos.
-- El repositorio incluye mas de 20 cuantizaciones, lo que puede confundir al usuario; se recomienda elegir Q4_K_M o Q5_K_M para un equilibrio entre tamano y calidad, o Q2_K/IQ2 para entornos extremadamente limitados.
+- La model card es solo una ficha de cuantizacion; no hay informacion sobre arquitectura detallada, contexto, datos de entrenamiento ni evaluacion.
+- Modelo experimental con relieve de riesgo ("soft-derisking") declarado: existe incertidumbre sobre su comportamiento en produccion y sobre la eficacia real de la eliminacion de sesgos.
+- Riesgo de alucinacion no evaluado: no hay benchmarks ni evaluaciones publicadas.
+- Idioma limitado al ingles segun la etiqueta; rendimiento en castellano no verificado.
+- Las cuantizaciones IQ1/IQ2 son de calidad muy baja (la propia ficha indica "mostly desperate" para IQ1_M y "very low quality" para Q2_K_S).
+- Tamano del repositorio muy elevado (2502,4 GB), lo que dificulta el despliegue en entornos con ancho de banda o almacenamiento limitados.
+- Licencia MIT: permite uso comercial sin restricciones, pero no exime de responsabilidad legal ante fallos del modelo en areas sensibles (legal, ciberseguridad).
+- Ficheros mmproj para vision, si existen, solo estan en el repositorio estatico; deben descargarse por separado.
+- No se dispone de informacion sobre longitud de contexto, por lo que no se puede garantizar el manejo de conversaciones largas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/HYDRA-1-FLASH-DERISKED-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/HYDRA-1-FLASH-DERISKED-i1-GGUF
 - Modelo base: https://huggingface.co/Blackfrost-Research/HYDRA-1-FLASH-DERISKED
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/HYDRA-1-FLASH-DERISKED-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#HYDRA-1-FLASH-DERISKED-i1-GGUF
+- Referencia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

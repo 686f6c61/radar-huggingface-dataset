@@ -2,104 +2,101 @@
 
 ## Resumen
 
-pplx-embed-v2-late-0.6b es la versión en formato LiteRT (`.tflite`) del codificador de texto del modelo de recuperación de Perplexity AI `perplexity-ai/pplx-embed-v2-late-0.6b`. Se trata de un modelo de embeddings basado en interacción tardía (late interaction, estilo ColBERT) que produce un vector de 128 dimensiones por cada token del texto de entrada, en lugar de un único vector por documento. La puntuación entre consulta y documento se calcula mediante MaxSim: para cada vector de la consulta se toma el producto escalar máximo contra los vectores del documento y se suman esos máximos.
+`litert-community/pplx-embed-v2-late-0.6b` es la exportación a LiteRT (`.tflite`, pesos en fp16) del codificador de texto del modelo de recuperación de Perplexity `perplexity-ai/pplx-embed-v2-late-0.6b`. El modelo original es un recuperador de interacción tardía (late interaction, estilo ColBERT) que opera sobre texto, imágenes y documentos visuales; esta exportación contiene únicamente la parte textual y está pensada para inferencia en dispositivo (on-device), incluyendo móviles Android.
 
-Este repositorio, mantenido por la comunidad litert-community, contiene únicamente el lado de texto del modelo original (que también cubre imágenes y documentos visuales) exportado a LiteRT con pesos en fp16, pensado para inferencia on-device. El archivo único `pplx-embed-v2-late-0.6b_fp16.tflite` ocupa 990.215.008 bytes (aproximadamente 1 GB) y expone cuatro firmas con longitudes fijas de 64, 128, 256 y 512 tokens.
+El modelo no genera texto: produce, para cada posición de la secuencia de entrada, un vector de 128 dimensiones en float32 junto con una máscara de puntuación, de modo que la relevancia entre consulta y documento se calcula con MaxSim (producto escalar máximo por vector de consulta, sumado). Su relevancia actual radica en que permite ejecutar recuperación densa de tipo ColBERT completamente en local, sin GPU, con fidelidad prácticamente idéntica al modelo original en fp32 (coseno mínimo de 0,99999995 y diferencias de MaxSim del orden de 1e-4).
 
-Su relevancia radica en que permite ejecutar un recuperador de calidad sobre interacción tardía en dispositivos móviles Android sin GPU ni NPU, con una fidelidad numérica prácticamente idéntica al modelo original en fp32 (coseno mínimo de 0,99999995 y diferencias de MaxSim del orden de 1,13e-4). Está publicado bajo licencia MIT.
+La exportación expone cuatro firmas (`embed_64`, `embed_128`, `embed_256`, `embed_512`) que fijan la longitud máxima de secuencia, con un límite práctico de 512 tokens por texto, muy por debajo de los 4.096 tokens que configura el modelo original para documentos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder con salida de interacción tardía (ColBERT); exportado a LiteRT (`.tflite`) |
-| Parámetros totales | no disponible (el nombre indica 0,6b; el archivo pesa 990.215.008 bytes en fp16) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens por texto en esta exportación (firmas `embed_64`, `embed_128`, `embed_256`, `embed_512`); el modelo original configura un límite de documento de 4.096 tokens |
-| Tipos de cuantización | fp16 (pesos); entradas int32, salidas float32 e int32 |
-| Idiomas soportados | no disponible (la model card no los enumera; las pruebas incluyen pasajes en inglés) |
+| Arquitectura | Transformer codificador con interacción tardía (ColBERT / late interaction); exportado a LiteRT (`.tflite`) |
+| Parametros totales | 0,6B (según el nombre del modelo; no se detalla el desglose en la información disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens máximo en esta exportación (firmas de 64, 128, 256 y 512); el modelo original configura 4.096 tokens para documentos |
+| Tipos de cuantizacion | Pesos en fp16 en el archivo `.tflite`; salidas en float32 e int32 |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas; los ejemplos de validación son en inglés) |
 | Licencia | MIT |
-| Formato de pesos | `.tflite` (LiteRT) |
-| Dimensión de embedding | 128 por token |
+| Formato de pesos | LiteRT (`.tflite`), archivo único `pplx-embed-v2-late-0.6b_fp16.tflite` de 990.215.008 bytes |
+| Dimension de embedding | 128 por token |
+| Firmas de entrada | `embed_64`, `embed_128`, `embed_256`, `embed_512` |
 | Entradas | `input_ids` int32 [1, S] y `attention_mask` int32 [1, S] |
 | Salidas | `vectors` float32 [1, S, 128] y `scoring_mask` int32 [1, S] |
-| Tokenizador | no incluido en el archivo; debe usarse el del modelo original |
-| Librería | `ai-edge-litert` (probado con 2.4.1) |
+| Funcion de puntuacion | MaxSim sobre los vectores marcados por `scoring_mask` |
+| Libreria | `litert` (`ai-edge-litert`) |
+| Tamano del repo | 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un codificador de texto para recuperación con esquema de interacción tardía tipo ColBERT: en lugar de comprimir cada documento en un solo vector, emite una matriz de vectores por token (128 dimensiones cada uno) y puntúa la relevancia con MaxSim, sumando para cada vector de consulta su mejor coincidencia contra los vectores del documento. Este esquema suele ofrecer mayor precisión que la similitud coseno sobre embeddings densos únicos, a cambio de mayor coste de almacenamiento y puntuación.
+La información disponible no describe la arquitectura interna del modelo original más allá de su naturaleza de recuperador de interacción tardía (ColBERT): el codificador transforma cada token de la consulta y del documento en un vector de 128 dimensiones, y la puntuación de relevancia se obtiene mediante MaxSim, es decir, para cada vector de consulta se toma el producto escalar máximo contra los vectores del documento y se suman esos máximos. La exportación a LiteRT conserva esta semántica mediante la máscara `scoring_mask`, que indica qué posiciones deben puntuarse.
 
-La exportación a LiteRT fija cuatro firmas de longitud estática (64, 128, 256 y 512 tokens) para evitar formas dinámicas en el runtime. Las entradas se rellenan por la derecha con el id del token `<|endoftext|>` del tokenizador original y la máscara de atención marca con 1 todos los tokens reales (incluido el marcador de rol) y con 0 el relleno. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La conversión se realizó desde la revisión `7bba8e7cf2075dec747fa8557f41eb90e70361ed` del modelo original.
+Tampoco se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de ajuste con RLHF o DPO. Lo que sí se documenta es el proceso de conversión: el archivo se generó a partir de `perplexity-ai/pplx-embed-v2-late-0.6b` en la revisión `7bba8e7cf2075dec747fa8557f41eb90e70361ed`, con pesos en fp16 y cuatro firmas de longitud fija. La validación compara las salidas de esta exportación con el modelo original en fp32 sobre 20 consultas y 20 pasajes (más nueve pasajes largos en inglés), obteniendo un coseno mínimo de 0,99999995 en tokens no de relleno, una diferencia máxima absoluta de MaxSim de 1,13e-4 y un ranking idéntico en 20/20 consultas, tanto en CPU x86-64 Linux como en CPU arm64 de un Galaxy S26.
 
 ## Capacidades
 
-- Generación de embeddings de texto por token para recuperación de información (retrieval) y búsqueda semántica.
-- Puntuación de relevancia consulta-documento mediante MaxSim sobre interacción tardía.
-- Distinción explícita de roles: las consultas deben prefijarse con `[Q] ` y los documentos con `[D] ` (con espacio final) antes de tokenizar.
-- Producción de una máscara `scoring_mask` que indica qué vectores deben considerarse al puntuar, lo que permite manejar el relleno de forma limpia.
-- Ejecución on-device en CPU de dispositivos Android (probado en Galaxy S26, arm64) y en CPU x86-64 con el runtime LiteRT.
-- Extracción de características (`feature-extraction`) como tarea de pipeline.
-- No incluye capacidades de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni agentes; es exclusivamente un codificador de recuperación.
-- El modelo original cubre texto, imágenes y documentos visuales, pero esta exportación solo contiene el lado de texto.
+- Generación de embeddings de texto a nivel de token (128 dimensiones por posición), no generación de texto.
+- Recuperación densa mediante interacción tardía (MaxSim), apta para ranking de pasajes y búsqueda semántica.
+- Procesamiento de consultas y documentos con marcadores explícitos `[Q] ` y `[D] ` al inicio del texto.
+- Soporte de cuatro longitudes de secuencia fijas (64, 128, 256 y 512 tokens) seleccionables por firma.
+- Ejecución en dispositivo (on-device) mediante LiteRT, con API de Python (`Interpreter`) y API de C.
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Tool calling, agentes, razonamiento multi-paso, visión y audio: no disponibles; esta exportación solo cubre el lado textual del modelo original.
 
 ## Casos de uso
 
-- Búsqueda semántica on-device en aplicaciones Android: el modelo puede ejecutarse en la CPU del teléfono para puntuar consultas contra un índice local de pasajes, sin enviar datos a la nube, gracias a su formato `.tflite` y a su huella de aproximadamente 1 GB.
-- Recuperación aumentada (RAG) en el borde: indexar fragmentos de documentos en un dispositivo y recuperar los pasajes más relevantes con MaxSim antes de pasarlos a un modelo generador local o remoto.
-- Búsqueda en aplicaciones de notas o correo: codificar cada nota con el marcador `[D] ` y la consulta del usuario con `[Q] `, usando las firmas de 64 o 128 tokens para pasajes cortos y reducir latencia.
-- Filtrado de candidatos en pipelines de búsqueda empresarial: usar la puntuación MaxSim como re-ranker ligero sobre un primer conjunto recuperado por un índice BM25 o denso.
-- Asistentes de atención al cliente con base de conocimiento local: recuperar fragmentos relevantes de una FAQ o manual en el propio dispositivo para respuestas con contexto acotado.
-- Aplicaciones de investigación legal o documental: la propia model card demuestra la puntuación de pasajes sobre estatutos, un escenario adecuado para búsqueda de cláusulas o referencias normativas.
-- Detección de duplicados o similitud entre pasajes: comparar matrices de embeddings por token con MaxSim para medir cercanía semántica entre textos.
+- Búsqueda semántica local en aplicaciones móviles: integrar el `.tflite` en una app Android (validado en Galaxy S26, arm64) para indexar y recuperar pasajes sin conexión, usando MaxSim sobre los vectores de 128 dimensiones.
+- Recuperación aumentada (RAG) en el borde: dividir documentos en fragmentos de hasta 512 tokens, codificarlos con `[D] ` y almacenar los vectores; en consulta, codificar con `[Q] ` y rankear con MaxSim antes de pasar el contexto a un LLM local.
+- Búsqueda en bases de conocimiento privadas con requisitos de privacidad: al ejecutarse en CPU sin GPU, los textos no salen del dispositivo, lo que encaja en entornos sanitarios, legales o corporativos.
+- Ranking de resultados en motores de búsqueda internos: usar el modelo como re-ranker de segunda fase sobre los candidatos devueltos por un índice léxico (BM25), aprovechando la interacción tardía para capturar coincidencias a nivel de término.
+- Filtrado y deduplicación de corpus: codificar pasajes y comparar sus representaciones para detectar duplicados o passages casi idénticos antes de construir un índice.
+- Asistentes de documentación técnica en portátiles: ejecutar el modelo en CPU de Apple Silicon o x86-64 (el ejemplo de la model card se ejecutó en un Mac con Python 3.12 y `ai-edge-litert` 2.4.1) para responder preguntas sobre manuales internos.
+- Clasificación de relevancia en pipelines de compliance: puntuar pares consulta-documento y aplicar un umbral sobre el score MaxSim (en el ejemplo de la model card, 5,6496 frente a 5,4065) para decidir si un documento debe revisarse.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MTEB, etc.) en la información disponible. La model card sí incluye una validación de fidelidad frente al modelo original en fp32:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta la validación de fidelidad frente al modelo original en fp32:
 
-| Ejecución | Runtime | Coseno mínimo (tokens no de relleno) | Diferencia máxima de MaxSim (absoluta) | Mismo ranking |
-|---|---|---:|---:|---|
-| Linux x86-64 CPU | LiteRT Python `Interpreter` y API C de LiteRT | 0,99999995 | 1,13e-4 | 20/20 consultas |
-| Galaxy S26 (SM-S942Q, SM8850), Android arm64 CPU | API C de LiteRT | 0,99999995 | 1,13e-4 (dato truncado en la información) | no disponible en el extracto |
-
-El conjunto de prueba consta de 20 consultas y 20 pasajes evaluados en cada firma, más tres pasajes largos en inglés por cada firma de 128, 256 y 512 tokens (nueve en total). No se midió la velocidad en el teléfono.
+| Entorno | Runtime | Coseno mínimo (tokens no de relleno) | Diferencia máxima absoluta de MaxSim | Mismo ranking |
+|---|---|---:|---:|---:|
+| Linux x86-64, CPU | LiteRT Python `Interpreter` y API C | 0,99999995 | 1,13e-4 | 20/20 consultas |
+| Galaxy S26 (SM-S942Q, SM8850), Android arm64, CPU | LiteRT API C | 0,99999995 | 1 (valor truncado en la información disponible) | No disponible |
 
 ## Requisitos de hardware
 
-- Memoria: pico de memoria residente de 6,111 GiB con el `Interpreter` de Python y 6,095 GiB con la API C de LiteRT en Linux x86-64; 6,029 GiB con la API C de LiteRT en la CPU del Galaxy S26, en cada caso con una firma por proceso.
-- GPU: no probado. La model card indica explícitamente que no se ha testeado GPU ni NPU.
-- iPhone: no probado.
-- Cabe en dispositivos de consumo: sí, en teléfonos Android de gama alta (validado en Galaxy S26); no se documenta su comportamiento en equipos con menos de aproximadamente 6 GB de RAM libre.
-- Opciones de despliegue: runtime LiteRT (`ai-edge-litert` en Python o API C), con firmas estáticas `embed_64`, `embed_128`, `embed_256` y `embed_512`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: no medidos en la información disponible.
+- VRAM: no aplica; la inferencia documentada se ejecuta en CPU. En memoria, el pico residente medido es de hasta 6,111 GiB en Linux x86-64 con el `Interpreter` de Python y 6,095 GiB con la API C de LiteRT (cada firma en un proceso nuevo).
+- En Galaxy S26 (arm64, API 36), el pico residente medido con la API C de LiteRT es de hasta 6,029 GiB.
+- GPU recomendadas: no disponibles; la model card indica explícitamente que GPU, NPU e iPhone no se han probado.
+- Cabe en hardware de consumo: sí, en CPU de móviles Android de gama alta (validado en Galaxy S26) y en CPU de Apple Silicon y x86-64; no se han publicado requisitos de VRAM para GPU.
+- Opciones de despliegue: `ai-edge-litert` (Python `Interpreter` o API C) es la única vía documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no medidos en el teléfono según la model card; no disponibles para el resto de plataformas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos de benchmarks frente a otros recuperadores (por ejemplo, modelos ColBERT o embeddings densos de tamaño similar) en la información proporcionada.
+No se dispone de datos de modelos comparables en la información proporcionada. Como referencia estructural, la única comparación documentada es contra el propio modelo original `perplexity-ai/pplx-embed-v2-late-0.6b` en fp32:
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| pplx-embed-v2-late-0.6b (LiteRT, este repo) | no disponible (etiqueta 0,6b) | 512 tokens (exportación); 4.096 en el original | `.tflite` fp16 | MIT | Solo texto; on-device |
-| perplexity-ai/pplx-embed-v2-late-0.6b (original) | no disponible (etiqueta 0,6b) | 4.096 tokens para documentos | no disponible | MIT (según este repo) | Texto, imágenes y documentos visuales |
-| Alternativas ColBERT / recuperadores densos | no disponible | no disponible | no disponible | no disponible | Sin datos comparativos en la información disponible |
+| `litert-community/pplx-embed-v2-late-0.6b` | 0,6B | 512 tokens (exportación) | `.tflite` fp16 | MIT | Solo texto; on-device; coseno 0,99999995 frente al original |
+| `perplexity-ai/pplx-embed-v2-late-0.6b` | 0,6B | 4.096 tokens (documentos) | No disponible | No disponible en la información | Original; cubre texto, imágenes y documentos visuales |
 
 ## Limitaciones y advertencias
 
-- Solo codifica texto: el modelo original cubre imágenes y documentos visuales, pero esta exportación no.
-- Límite estricto de 512 tokens por texto, marcador de rol incluido; los textos más largos deben dividirse antes de codificar. El original admite documentos de hasta 4.096 tokens.
-- El tokenizador no está incluido en el archivo; es obligatorio usar el del modelo original (revisión `7bba8e7cf2075dec747fa8557f41eb90e70361ed`).
-- Los prefijos `[Q] ` y `[D] ` con espacio final son obligatorios; omitirlos altera la puntuación. La model card señala que PyLate inserta el marcador en segunda posición en el original.
-- Consumo de memoria elevado para un dispositivo móvil: alrededor de 6 GiB de pico residente, lo que puede excluir a terminales con poca RAM.
-- No probado en GPU, NPU ni iPhone; el rendimiento y la latencia en esos entornos son desconocidos.
-- No se han medido la velocidad ni el throughput en el teléfono.
-- No se documentan sesgos, comportamiento multilingüe ni tasas de alucinación (el modelo no genera texto, por lo que el riesgo de alucinación se traslada al sistema que consuma los resultados).
-- Licencia MIT: permite uso comercial, pero conviene verificar los términos del modelo base original antes de desplegarlo en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- Límite estricto de 512 tokens por texto, marcador incluido; los textos más largos deben trocearse antes de codificar. El modelo original admite hasta 4.096 tokens por documento.
+- El tokenizador no está incluido en el archivo: es obligatorio descargar `tokenizer.json` del repositorio original (revisión `7bba8e7cf2075dec747fa8557f41eb90e70361ed`) y usar el token de relleno `<|endoftext|>`.
+- Los marcadores `[Q] ` y `[D] ` deben ir al inicio del texto con su espacio final; la model card advierte que PyLate los inserta en segunda posición en el modelo original.
+- Solo se ha validado el lado textual; el modelo original cubre también imágenes y documentos visuales, que no están en esta exportación.
+- GPU, NPU e iPhone no han sido probados; la velocidad en el teléfono no se ha medido.
+- Consumo de memoria elevado para un modelo de 0,6B: hasta ~6,1 GiB de pico residente en CPU, lo que puede ser problemático en dispositivos con poca RAM.
+- No se declaran idiomas soportados ni sesgos conocidos; los ejemplos de validación son en inglés, por lo que el comportamiento en castellano no está verificado.
+- Riesgo de alucinación: no aplica directamente al ser un modelo de embeddings, pero los scores MaxSim no son probabilidades calibradas y requieren umbrales ajustados por caso de uso.
+- Licencia MIT: permite uso comercial, pero conviene verificar la licencia y condiciones del modelo original del que deriva.
+- El repositorio tiene solo 45 descargas y 0 likes en el momento de la consulta; es una exportación comunitaria, no oficial de Perplexity.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/litert-community/pplx-embed-v2-late-0.6b
-- Modelo base original: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b
-- Revisión del modelo base usada en la conversión: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/tree/7bba8e7cf2075dec747fa8557f41eb90e70361ed
-- Archivo de modelo: `pplx-embed-v2-late-0.6b_fp16.tflite` (SHA-256 `dc8c694cb418f0318602d636667176fb7795e92643428a384ab5d6dfe2576dc6`)
-- Runtime LiteRT: paquete `ai-edge-litert` (https://pypi.org/project/ai-edge-litert/)
+- Repositorio Hugging Face: https://huggingface.co/litert-community/pplx-embed-v2-late-0.6b
+- Modelo original: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b
+- Revisión del modelo original usada en la conversión: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b/tree/7bba8e7cf2075dec747fa8557f41eb90e70361ed
+- Resultados de búsqueda web: no se encontraron enlaces relevantes al modelo (los resultados devueltos corresponden a NBC News y no guardan relación).

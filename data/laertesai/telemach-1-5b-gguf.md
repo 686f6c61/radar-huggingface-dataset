@@ -2,91 +2,101 @@
 
 ## Resumen
 
-Telemach-1.5B-GGUF es la distribucion en formato GGUF del modelo Telemach-1.5B, desarrollado por LaertesAI. Se trata de un modelo de lenguaje de 1.543.714.304 parametros orientado a generacion de codigo y ejecucion local, afinado mediante tecnicas de aprendizaje por refuerzo con recompensas verificables (RLVR) y GRPO sobre una base Qwen2.5-Coder-1.5B. La model card lo describe como un "worker de codigo local" con un ahorro declarado del 91,4 % de tokens en la nube.
+Telemach-1.5B-GGUF es el repositorio de cuantizaciones oficiales en formato GGUF del modelo LaertesAI/Telemach-1.5B, un modelo de generacion de codigo de 1.543.714.304 parametros desarrollado por LaertesAI y afinado con tecnicas de RLVR (RL con verificacion de recompensa) y GRPO. El modelo se presenta como un "trabajador local de codigo" orientado a ejecutarse en hardware de consumo con llama.cpp, Ollama y LM Studio, reduciendo de forma notable el uso de tokens en la nube.
 
-El modelo esta pensado para integrarse en flujos de trabajo de agentes locales mediante el harness Penelope (escrito en Rust), y se distribuye con cuantizaciones listas para Ollama, LM Studio y llama.cpp. Su relevancia radica en que ofrece un modelo pequeno (1,5B) con licencia Apache 2.0, ejecutable en hardware de consumo, y especializado en generacion de codigo y uso de herramientas.
+La ficha original describe el modelo como derivado de Qwen2.5-Coder-1.5B y cuantizado oficialmente por el propio autor para su uso con el harness de agentes Penelope, escrito en Rust. El repositorio incluye cuatro cuantizaciones (F16, Q8_0, Q6_K y Q4_K_M) cuyo tamano en disco va de 2,88 GB a 940 MB.
 
-La ficha se centra en la version GGUF; los detalles completos de entrenamiento y benchmarks se remiten a la model card del modelo base en BF16.
+Su relevancia actual radica en la combinacion de tamano minimo, licencia Apache 2.0 permisiva y soporte nativo de flujos de agente y generacion de codigo local, lo que permite desplegar un worker de codigo autonomo en maquinas sin GPU de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen2.5-Coder-1.5B; detalles arquitectonicos completos no disponibles) |
-| Parametros totales | 1.543.714.304 (1,5B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-1.5B) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16 (2,88 GB), Q8_0 (1,53 GB), Q6_K (1,19 GB), Q4_K_M (940 MB) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q4_K_M |
 | Idiomas soportados | ingles (en), aleman (de) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en BF16 |
+| Formato de pesos | GGUF (safetensors en el repositorio base BF16) |
+
+Tamano de cada cuantizacion disponible:
+
+| Archivo | Cuantizacion | Tamano |
+|---|---|---:|
+| Telemach-1.5B-F16.gguf | F16 | 2,88 GB |
+| Telemach-1.5B-Q8_0.gguf | Q8_0 | 1,53 GB |
+| Telemach-1.5B-Q6_K.gguf | Q6_K | 1,19 GB |
+| Telemach-1.5B-Q4_K_M.gguf | Q4_K_M | 940 MB |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que Telemach-1.5B parte de Qwen2.5-Coder-1.5B y ha sido afinado mediante RLVR (Reinforcement Learning with Verifiable Rewards) y GRPO (Group Relative Policy Optimization), tecnicas de aprendizaje por refuerzo orientadas a mejorar la generacion de codigo con recompensas verificables. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO.
+La model card del repositorio de cuantizaciones identifica como base del modelo a Qwen2.5-Coder-1.5B, por lo que la arquitectura subyacente es un transformer decoder-only de tipo Qwen2, con 1.543.714.304 parametros segun los metadatos del Hub. Esta ficha cubre la version GGUF, que no anade cambios arquitectonicos respecto al original en BF16: solo aplica compresion de pesos mediante el formato de cuantizacion de llama.cpp.
 
-El repositorio GGUF no aporta innovaciones tecnicas propias mas alla de la cuantizacion: los ficheros F16, Q8_0, Q6_K y Q4_K_M son conversiones del modelo base BF16 para su ejecucion con llama.cpp, Ollama y LM Studio. La model card menciona el harness Penelope (Rust) como parte del ecosistema de agentes que acompana al modelo.
+Segun la descripcion del autor, el afinado se realizo mediante RLVR y GRPO (Group Relative Policy Optimization) sobre el modelo base, un esquema de aprendizaje por refuerzo con verificacion automatica de recompensa orientado a tareas de codigo. El repositorio forma parte de un ecosistema compuesto por tres modelos (Nostos 0.6B, Telemach 1.5B y Telemach 7B) y por el harness de agentes Penelope, implementado en Rust. No se han publicado en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y codigo en ingles y aleman.
-- Generacion de codigo especializada (etiquetas del repositorio: code-generation, coding).
-- Capacidades de agente y uso de herramientas, segun la model card ("agent-harness", "agent trio").
-- Ejecucion local en Ollama, LM Studio y llama.cpp.
-- Afinado con RLVR/GRPO para tareas de codigo con recompensas verificables.
-- Soporte conversacional (tag "conversational").
-- No se mencionan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Generacion de texto y codigo: modelo orientado a tareas de programacion, con la etiqueta code-generation y coding en la model card.
+- Soporte de agentes: el repositorio menciona agent-harness y el harness de agentes Penelope, lo que indica integracion con flujos de agente y ejecucion multi-paso.
+- Tool calling: la existencia de una demo de tool calling en el ecosistema LaertesAI y la etiqueta endpoints_compatible sugieren soporte de llamada a herramientas, aunque la model card de la version GGUF no detalla el formato exacto.
+- Multilingue: ingles y aleman segun los idiomas declarados.
+- Modo conversacional: etiqueta conversational en los metadatos del Hub.
+- Ejecucion local: compatible con llama.cpp, Ollama y LM Studio, lo que permite su uso sin conexion.
 
 ## Casos de uso
 
-- Autocompletado y generacion de codigo en IDE local: el modelo puede ejecutarse con llama.cpp u Ollama en una maquina de desarrollo y ofrecer sugerencias de codigo sin enviar datos a la nube, gracias a su tamano de 1,5B y a las cuantizaciones de 940 MB a 1,53 GB.
-- Agente de codigo local con Penelope: la model card vincula el modelo al harness Rust Penelope para tareas de agente; se usaria como motor de generacion dentro de un bucle de herramientas ejecutado en local.
-- Pipelines de CI/CD con generacion de parches: al ser un modelo pequeno y con licencia Apache 2.0, puede desplegarse en runners para proponer cambios o tests sobre repositorios en ingles o aleman.
-- Asistente de programacion en entornos con restricciones de privacidad: la ejecucion 100 % local con llama.cpp evita el envio de codigo propietario a servicios externos.
-- Prototipado rapido en LM Studio: la model card indica que el modelo se puede buscar directamente en LM Studio y seleccionar la cuantizacion Q8_0 para pruebas interactivas.
-- Evaluacion de tecnicas RLVR/GRPO en modelos pequenos: investigadores pueden reproducir la inferencia del modelo afinado con recompensas verificables en hardware de consumo.
-- Despliegue en dispositivos con poca VRAM: la cuantizacion Q4_K_M (940 MB) permite ejecutar el modelo en GPUs de gama de entrada o incluso en CPU.
+- Asistente de codigo local en el editor: el modelo puede generar autocompletado y explicaciones de fragmentos de codigo ejecutandose con la cuantizacion Q4_K_M (940 MB), lo que permite integrarlo en entornos de desarrollo sobre portatiles sin GPU dedicada.
+- Worker de agente en pipelines de CI: gracias a la integracion con el harness Penelope en Rust, se puede usar como agente que resuelve tareas acotadas de refactorizacion o generacion de tests en un contenedor generico, con el aliciente de un consumo estimado de recursos de memoria inferior a 2 GB.
+- Revisoria de codigo automatizada: el modelo puede consumir diffs y producir comentarios de revision, ejecutado con Q8_0 (1,53 GB) para preservar la mayor fidelidad respecto al BF16.
+- Generacion de scripts de automatizacion: tareas de escritura de scripts de shell o Python de dominio acotado, donde el modelo se lanza mediante Ollama y la API de linea de comandos de llama.cpp.
+- Chat de ayuda tecnica en aplicaciones de escritorio: el modelo puede sostener conversaciones multi-turno gracias a la etiqueta conversational y a su soporte de ingles y aleman.
+- Evaluacion comparativa de codigo en entornos research locales: investigadores pueden desplegar F16 (2,88 GB) para reproducir experimentos de RLVR o comparar el efecto del afinado GRPO frente a Qwen2.5-Coder-1.5B sin necesidad de infraestructura en la nube.
+- Pruebas de concepto de tool calling en llama.cpp: el modelo puede probarse como endpoint local con llamadas a funciones, aprovechando la etiqueta endpoints_compatible y el harness Penelope del ecosistema LaertesAI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio GGUF remite a la model card del modelo base (LaertesAI/Telemach-1.5B) para los benchmarks completos, pero no incluye cifras en este repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card de este repositorio remite a la ficha del modelo base (LaertesAI/Telemach-1.5B) para obtener los benchmarks completos, pero dichos datos no estan incluidos en la informacion proporcionada. La unica cifra numerica que aparece en la descripcion es la referencia de marketing del modelo base a "-91,4% cloud tokens", sin detallar la metodologia ni el comparador empleado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB con Q4_K_M (940 MB de pesos), 1,2 GB con Q6_K, 1,5-1,7 GB con Q8_0 y 2,9-3,2 GB con F16, mas el overhead de la ventana de contexto.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060) es suficiente para las cuantizaciones Q4_K_M y Q8_0; GPUs de datacenter como A100 o H100 no son necesarias para un modelo de 1,5B.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna, y tambien en CPU mediante llama.cpp.
-- Opciones de despliegue: Ollama (`ollama run hf.co/LaertesAI/Telemach-1.5B-GGUF:Q8_0`), llama.cpp (`llama-cli -hf LaertesAI/Telemach-1.5B-GGUF:Q8_0`), LM Studio (buscar `LaertesAI/Telemach-1.5B-GGUF` y seleccionar Q8_0).
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada en funcion de la cuantizacion: aproximadamente 2,9-3,5 GB con F16, 1,6-2,1 GB con Q8_0, 1,2-1,7 GB con Q6_K y 1,0-1,5 GB con Q4_K_M, considerando pesos y ventana de contexto adicional.
+- Cabe en GPU de consumo: es compatible con tarjetas de 4 GB o superiores (por ejemplo, NVIDIA GTX 1650 o superiores); tambien puede ejecutarse en CPU exclusivamente, aunque la longitud de contexto disponible y el rendimiento efectivo no estan documentados en la model card.
+- GPU recomendadas: no disponible, porque la ficha no publica metricas para modelos concretos (A100, H100, RTX 4090, etc.).
+- Opciones de despliegue: llama.cpp (llama-cli), Ollama (ollama run hf.co/LaertesAI/Telemach-1.5B-GGUF:Q8_0), LM Studio (busqueda directa del repo) y el harness de agentes Penelope en Rust.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Telemach-1.5B-GGUF | 1,5B | no disponible | Apache 2.0 | GGUF | Afinado con RLVR/GRPO sobre Qwen2.5-Coder-1.5B |
-| Qwen2.5-Coder-1.5B | 1,5B | no disponible en la informacion proporcionada | Apache 2.0 | safetensors, GGUF | Modelo base del que deriva Telemach |
-| Nostos-0.6B (LaertesAI) | 0,6B | no disponible | no disponible | BF16, GGUF | Modelo hermano del mismo autor, orientado a tool calling |
-| Telemach-7B (LaertesAI) | 7B | no disponible | no disponible | BF16, GGUF | Version mayor del mismo autor |
+| Telemach-1.5B-GGUF | 1,54 B | no disponible | en, de | Apache 2.0 | GGUF |
+| Qwen2.5-Coder-1.5B | 1,5 B | no disponible | en, multilingue (segun la ficha oficial) | Apache 2.0 en su publicacion oficial | safetensors, GGUF |
+| Nostos 0.6B (LaertesAI) | 0,6 B | no disponible | no disponible | no disponible | BF16, GGUF |
+| Telemach 7B (LaertesAI) | 7 B (aproximado, no documentado) | no disponible | no disponible | no disponible | BF16, GGUF |
 
-La comparativa se limita a los datos disponibles en la informacion proporcionada; no se dispone de cifras de rendimiento para contrastar.
+La comparativa tecnica con cifras de benchmarks no esta disponible en la informacion proporcionada. Telemach-1.5B comparte base con Qwen2.5-Coder-1.5B y se presenta como su variante afinada con RLVR/GRPO y empaquetada con el harness Penelope.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas; al ser un modelo de 1,5B, la generacion de codigo y texto puede contener errores factuales o sintacticos.
-- Limitaciones de idioma: solo se declaran ingles y aleman; no hay soporte declarado para castellano.
-- Limitaciones de contexto: la longitud de contexto no esta documentada en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene revisar las obligaciones de la licencia en produccion.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion; los benchmarks no estan publicados en este repositorio y se remiten al modelo base.
-- El modelo esta etiquetado como derivado de Qwen2.5-Coder-1.5B; las limitaciones del modelo base pueden heredarse.
+- Sesgos conocidos: no documentados en la model card; por herencia de un modelo base de codigo en ingles, es esperable un sesgo hacia contenido tecnico en ese idioma, pero no hay evidencia publicada en esta ficha.
+- Riesgo de alucinacion: con 1,54 B de parametros y orientado a generacion de codigo, el riesgo de producir APIs o llamadas inexistentes es relevante en el uso sin verificacion; el autor propone un esquema con verificacion automatica (RLVR) durante el entrenamiento, pero no detalla la tasa de error en produccion.
+- Limitaciones de idioma: solo se declaran ingles y aleman; el resto de idiomas no estan soportados de forma oficial.
+- Longitud de contexto: la model card no publica el valor, lo que supone una limitacion importante para planificar tareas de agente que requieran ventanas largas.
+- Restricciones de licencia: licencia Apache 2.0, permisiva para uso comercial con las obligaciones habituales (mantener avisos de copyright y de licencia).
+- Caveats de produccion: no se han publicado benchmarks, no hay datos de estabilidad ni de latencia; la integracion de tool calling no esta detallada en el repositorio, por lo que requiere validacion empirica en cada despliegue antes de llevarlo a produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/LaertesAI/Telemach-1.5B-GGUF
+- Repositorio Hugging Face (esta ficha): https://huggingface.co/LaertesAI/Telemach-1.5B-GGUF
 - Modelo base BF16: https://huggingface.co/LaertesAI/Telemach-1.5B
 - Harness Penelope (Rust): https://github.com/LaertesAI/Penelope
-- Demo de tool calling (Nostos 0.6B): https://huggingface.co/spaces/LaertesAI/Nostos-0.6B-Tool-Calling-Demo
+- Demo de tool calling en Hugging Face Spaces: https://huggingface.co/spaces/LaertesAI/Nostos-0.6B-Tool-Calling-Demo
 - Nostos 0.6B BF16: https://huggingface.co/LaertesAI/Nostos-0.6B
 - Nostos 0.6B GGUF: https://huggingface.co/LaertesAI/Nostos-0.6B-GGUF
 - Telemach 7B BF16: https://huggingface.co/LaertesAI/Telemach-7B
 - Telemach 7B GGUF: https://huggingface.co/LaertesAI/Telemach-7B-GGUF
+- Imagen de portada del autor: https://huggingface.co/LaertesAI/Telemach-1.5B-GGUF/resolve/main/assets/telemach-1.5b-hero.png

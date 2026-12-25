@@ -2,110 +2,121 @@
 
 ## Resumen
 
-`Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-MTP-GGUF` es una cabeza de decodificacion especulativa (MTP, Multi-Token Prediction) en formato GGUF publicada por `junikimm717`. No es un modelo completo, sino un modulo auxiliar (`blk.40`, con `output.weight` y `token_embd.weight`) que se acopla a `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF` en su cuantizacion `AD-IQ2_XS` para acelerar la generacion mediante decodificacion especulativa en `llama.cpp`.
+Este repositorio no contiene un modelo completo, sino un conjunto de cabezales de borrador («draft heads») de predicción multi-token (MTP) en formato GGUF `Q8_0`, diseñados para decodificación especulativa en `llama.cpp` sobre el modelo cuantizado a 2 bits `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF`. El autor, junikimm717, destila estos cabezales (bloque `blk.40`) para alinearlos con la distribución de salida del modelo objetivo de 2 bits, en lugar de con el modelo original en BF16, con el que los cabezales MTP estándar de Unsloth presentan cerca de un 20 % de desajuste en top-1.
 
-El problema que resuelve es concreto: las cabezas MTP originales de Unsloth se entrenaron contra el modelo en BF16, por lo que presentan en torno a un 20 % de desajuste en la distribucion top-1 cuando se emparejan con pesos cuantizados a 2 bits. Esta version V2 cierra esa brecha mediante destilacion EAGLE-3 desenrollada con K=4 sobre rollouts on-policy generados por el propio modelo cuantizado, con una perdida de entropia cruzada y divergencia Jensen-Shannon sobre todo el vocabulario, muestreada con los mismos parametros del sampler (`top_k=20`, `top_p=0.95`).
+La versión recomendada, `mtp-Qwen4-35B-A3B-AD-IQ2_XS-Q8_0-v3-ko.gguf`, se entrenó con destilación tipo EAGLE-3 desenrollada a K=4 sobre rollouts on-policy del propio modelo de 2 bits, con pérdida CE sobre el vocabulario completo y JSD, replicando el muestreo (`top_k=20`, `top_p=0.95`). El foco de la V3 es coreano y traducción multilingüe (EN↔KO, ES↔KO, ES→EN), sin degradar inglés ni código.
 
-La relevancia es practica: la cabeza ocupa 1,91 GiB en `Q8_0` y mejora la tasa de aceptacion de borradores y el rendimiento de decodificacion sin alterar la distribucion de salida del modelo objetivo. El repositorio tiene 145 descargas y 0 likes en el momento de la consulta.
+La relevancia práctica es acotada pero concreta: permite aplicar decodificación especulativa real a un MoE de 35B totales y 3B activos ya cuantizado a 2 bits, con ganancias medidas de hasta +15,7 puntos porcentuales de aceptación en coreano y +10,2 % de velocidad de decodificación en 18 casos de traducción sobre L40S. El repositorio, de 4,0 GB, incluye también informes de evaluación en JSON.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza MTP (Multi-Token Prediction) estilo EAGLE-3, bloque `blk.40`, sobre modelo base MoE Qwen4-35B-A3B |
-| Parametros totales | 857,3 M parametros entrenables en `blk.40` (cabeza de borrador); el modelo objetivo es Qwen4-35B-A3B |
-| Parametros activos | No disponible para la cabeza de borrador; el modelo objetivo es MoE con 3B activos segun su nomenclatura |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `Q8_0` (unica variante publicada en este repo) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`mtp-Qwen4-35B-A3B-AD-IQ2_XS-Q8_0.gguf`, 1,91 GiB) |
+| Arquitectura | No es un modelo completo: cabezales de borrador MTP (predicción multi-token) estilo EAGLE-3, bloque `blk.40`, para decodificación especulativa en `llama.cpp`. El modelo objetivo es Qwen4-35B-A3B, un MoE (mixture of experts) con 35B parámetros totales y 3B activos, según el nombre del repositorio |
+| Parametros totales | No disponible (el recuento del repositorio corresponde al cabezal MTP, no al modelo objetivo: 2 cabezales de 1,91 GiB cada uno en Q8_0) |
+| Parametros activos | No disponible (el modelo objetivo indica 3B activos en su denominación A3B) |
+| Longitud de contexto | No disponible en la información proporcionada; los benchmarks usan contextos de hasta 4096 tokens (`-c 4096`) |
+| Tipos de cuantizacion | Cabezales MTP en `Q8_0` (GGUF). El modelo objetivo base está cuantizado en 2 bits con el esquema `AD-IQ2_XS` |
+| Idiomas soportados | Inglés, coreano, español y multilingüe (etiquetas: `en`, `ko`, `es`, `multilingual`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (`q8_0` para los cabezales MTP; compatible con `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-La cabeza de borrador se inicializa desde la V1 destilada, que a su vez partia de `unsloth/Qwen4-35B-A3B-GGUF/MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf`. Se entrenan 857,3 M parametros en `blk.40` con pesos maestros en FP32 y autocast en BF16, manteniendo congelados `token_embd.weight` y `output.weight` en BF16, siguiendo el esquema EAGLE-3. El profesor es el propio modelo cuantizado `AtomicChat/Qwen4-35B-A3B-Uncensored-AD-IQ2_XS` (revision `49f35b4c`), del que se extraen estados ocultos `h_nextn` de 8192 dimensiones y probabilidades top-64 exactas (masa media top-64 de 0,953).
+Los archivos son cabezales de predicción multi-token que se usan como borradores en decodificación especulativa de tipo EAGLE-3, desenrollados a K=4 pasos. Los cabezales estándar (por ejemplo, `mtp-Qwen4-35B-A3B-Q8_0.gguf` de Unsloth) se entrenaron frente al modelo en BF16 completo, por lo que, al emparejarlos con pesos cuantizados a 2 bits `AD-IQ2_XS`, presentan un desajuste de top-1 cercano al 20 %, mayor aún en coreano y en traducción con razonamiento desactivado. La destilación busca cerrar esa brecha on-policy.
 
-El corpus de entrenamiento suma 25,73 M de tokens: 14,0 M de rollouts on-policy generados directamente por el modelo cuantizado (60 % con etiquetas think de razonamiento y 40 % directo, segun la plantilla de chat de Qwen4) sobre prompts de razonamiento, codigo, chat y texto general, mas 12,0 M de tokens off-policy como ancla para evitar colapso de modos. El objetivo combina destilacion multi-paso desenrollada con K=4 y pesos por paso `[1.0, 0.7, 0.5, 0.35]`, entropia cruzada sobre todo el vocabulario mas 0,35 de divergencia Jensen-Shannon frente a una mezcla 0,65/0,35 de probabilidades del sampler (`top_k=20`, `top_p=0.95`) y probabilidades top-64 brutas, y 0,05 de SmoothL1 para alineacion de estados ocultos. La optimizacion se hizo con 4 GPU NVIDIA L40S en DDP, 2.400 pasos de optimizador (39,3 M token-steps, batch efectivo de 32 secuencias de 512 tokens), AdamW con `lr=4e-5` y decaimiento coseno hasta `4e-6`, y exportacion final a `Q8_0` GGUF.
+La versión V3-KO parte del punto de control V2 y se entrenó durante 2.600 pasos de optimizador (42,6 millones de token-steps) con DDP sobre 4× NVIDIA L40S, usando una mezcla de 28,0 millones de tokens: 14,0M de rollouts on-policy frescos generados por `AD-IQ2_XS` (coreano con razonamiento activado en código, chat, matemáticas y razonamiento, y con razonamiento desactivado —etiquetas think vacías— en traducción y prosa coreana), 4,6M de tokens ancla off-policy en coreano y paralelos EN↔KO, y 10,0M de tokens de repetición ancla de V2 en inglés, código y razonamiento (en torno al 36 % de la mezcla). La función de pérdida combina entropía cruzada sobre todo el vocabulario e información de Jensen-Shannon, con muestreo casado con `top_k=20` y `top_p=0.95`.
 
 ## Capacidades
 
-- Generacion de borradores multi-token para decodificacion especulativa en `llama.cpp` (`--spec-type draft-mtp`).
-- Combinable con el modo `ngram-mod` de `llama.cpp` para decodificacion especulativa hibrida.
-- Preserva la distribucion de salida del modelo objetivo cuando se usa `--spec-draft-sampling probabilistic` con muestreo por rechazo.
-- Ajustada especificamente a la cuantizacion `AD-IQ2_XS` de `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF`; no es una cabeza generica.
-- Soporta prompts con etiquetas think mediante `--reasoning-format deepseek` y plantilla Jinja (`--jinja`).
-- No aporta capacidades propias de generacion, vision, audio, tool calling ni agentes: esas capacidades dependen exclusivamente del modelo objetivo.
+- Aceleración por decodificación especulativa: los cabezales proponen hasta 4 tokens por paso (`--spec-draft-n-max 4`) que el modelo objetivo verifica, reduciendo la latencia de generación en `llama.cpp`.
+- Ajuste específico a pesos de 2 bits: reduce el desajuste de distribución respecto a los cabezales MTP de stock cuando el modelo objetivo es `AD-IQ2_XS`.
+- Coreano reforzado: la versión V3-KO mejora la aceptación en generación y traducción coreana respecto a V2 y a los cabezales de referencia.
+- Traducción multilingüe en modo sin razonamiento: paradas EN↔KO, EN↔ES y KO↔ES evaluadas en 18 casos.
+- Inglés, código y razonamiento: la mezcla de repetición ancla evita regresiones en inglés y código, con mejora marginal en aceptación.
+- Compatibilidad con modo razonamiento activado y desactivado (etiquetas think presentes o vacías en los rollouts).
+- Integración con el ecosistema `llama.cpp` y modelos GGUF; el repositorio está marcado como compatible con endpoints conversacionales.
 
 ## Casos de uso
 
-- Servidor de inferencia local con `llama-server`: acoplar esta cabeza al modelo `AD-IQ2_XS` en un servidor `llama.cpp` para aumentar los tokens por segundo en decodificacion manteniendo la distribucion exacta del objetivo gracias al muestreo por rechazo probabilistico.
-- Despliegue en hardware de consumo: en un Apple M4 Pro de 24 GB la cabeza V2 alcanza 105,63 tok/s de media en `main_tg_tps` frente a 100,70 tok/s de la cabeza original de Unsloth, lo que la hace adecuada para estaciones de trabajo con memoria unificada.
-- Agentes conversacionales interactivos: en una sesion real de chat con `pi` TUI (3.088 tokens de salida, `reasoning=high`) la cabeza V2 logra 82,7 tok/s con un 70,2 % de aceptacion de borradores, frente a 79,7 tok/s y 56,6 % de la original, lo que reduce la latencia percibida en turnos largos de razonamiento.
-- Edicion de codigo asistida: el modo `edit` del benchmark alcanza 194,7 tok/s de media (201,8 en T0 y 187,6 en T1), el mejor resultado de las tres cabezas comparadas, apropiado para herramientas de edicion interactiva de codigo.
-- Evaluacion y benchmarking de decodificacion especulativa: el repositorio incluye `eval_report.json` con la evaluacion de 40 prompts on-policy y el banco de servidor en L40S, util para reproducir comparativas de aceptacion entre cabezas MTP.
-- Optimizacion de pipelines de generacion en produccion con presupuesto de VRAM ajustado: al ser un modulo `Q8_0` de 1,91 GiB, se puede anadir a un despliegue existente de `llama.cpp` sin cambiar el modelo objetivo ni el espacio de salida.
+- Traducción EN↔KO y con español como idioma puente en un servidor `llama.cpp`: usar el cabezal V3-KO con `--reasoning off` reduce el tiempo mediano total de los 18 casos evaluados a 398,9 ms en L40S, frente a 441,8 ms con V2 y 421,3 ms con stock.
+- Atención al cliente en coreano con respuestas de baja latencia: la aceptación codiciosa en 40 prompts coreanos y bilingües sube al 80,96 %, lo que da una media de 1,590 tokens aceptados por paso y reduce el número de verificaciones del modelo objetivo.
+- Generación de código asistida en inglés: la aceptación en 40 prompts en inglés alcanza el 87,01 % (2,050 tokens aceptados por paso), lo que hace viable la compleción de código interactiva sobre el modelo de 2 bits.
+- Despliegue en hardware de consumo: con 24 GB de memoria unificada (Apple M4 Pro), la decodificación en los 18 casos de traducción pasa de 93,1 a 98,3 tok/s con V3-KO.
+- Pipelines de traducción documental por lotes en coreano: el caso «Parrafo» sube de 92,8 a 100,5 tok/s en M4 Pro con un tiempo mediano cercano a 710 ms por fragmento.
+- Evaluación y ajuste de infraestructura de decodificación especulativa: los informes `eval_report_v3_ko.json` y `eval_report.json` permiten reproducir la comparación entre cabezales stock, V2 y V3-KO con prompts coreanos, ingleses y españoles.
+- Servidores de inferencia con endpoints compatibles: el repo está etiquetado como `endpoints_compatible`, de modo que puede emparejarse con el GGUF objetivo para exponer una API conversacional con velocidad de decodificación superior (127,6 tok/s de media en la prueba de servidor en inglés sobre L40S).
 
 ## Benchmarks y rendimiento
 
-Velocidad de decodificacion en `llama-server` (Apple M4 Pro 24 GB, A/B intercalado a 3 rondas, `--spec-draft-n-max 4 --spec-draft-p-min 0.6 --spec-draft-sampling probabilistic --temp 1.0 --top-p 0.95 --top-k 20`):
+Validación interna held-out on-policy (selección de 40 prompts, L40S, `n_draft=4`, `p_min=0,6`):
 
-| Cabeza MTP | `main_tg_tps` (media) | think T0 / T1 | prose T0 / T1 | write T0 / T1 | edit T0 / T1 (media) |
-|---|---:|---:|---:|---:|---:|
-| Unsloth MTP original (`Q8_0`) | 100,70 | 98,7 / 95,6 | 94,8 / 83,6 | 122,2 / 109,3 | 203,5 / 171,6 (187,6) |
-| V1 destilada (KL off-policy) | 102,87 | 101,2 / 92,9 | 96,8 / 90,1 | 121,6 / 114,8 | 201,4 / 155,1 (178,2) |
-| V2 destilada (este modelo) | 105,63 (+4,9 % vs original) | 104,9 / 97,6 | 100,4 / 91,6 | 125,6 / 113,9 | 201,8 / 187,6 (194,7) |
+| Conjunto de validación | Metrica | V2 | V3-KO | Variacion |
+|---|---|---:|---:|---:|
+| Coreano y traduccion (`val_ko`) | Weighted KL | 1,6488 | 1,0437 | -36,7 % |
+| Coreano y traduccion (`val_ko`) | Weighted JSD | 0,2405 | 0,1870 | -22,3 % |
+| Coreano y traduccion (`val_ko`) | Mean Top-1 (k=1..4) | 56,93 % | 63,89 % | +6,96 pp |
+| Coreano y traduccion (`val_ko`) | Aceptacion exacta TVD | 56,11 % | 62,95 % | +6,84 pp |
+| Inglés y codigo (`val_en`) | Mean Top-1 (k=1..4) | 71,80 % | 71,88 % | +0,08 pp |
+| Inglés y codigo (`val_en`) | Aceptacion exacta TVD | 70,96 % | 71,11 % | +0,15 pp |
 
-Evaluacion de aceptacion on-policy con 40 prompts (`n_draft=4`, `p_min=0.6`, NVIDIA L40S):
+Aceptación TVD por paso en `val_ko` (k=1..4): 63,8 / 56,8 / 53,1 / 50,7 % en V2 frente a 69,5 / 63,6 / 60,4 / 58,3 % en V3-KO.
 
-| Cabeza MTP | Tasa de aceptacion greedy | Aceptacion por paso greedy (k=1..4) | Tasa de aceptacion probabilistica (T=1, k=20, p=0.95) | Aceptacion por paso probabilistica (k=1..4) |
-|---|---:|---|---:|---|
-| Unsloth MTP original | 78,48 % | 89,8 / 89,0 / 88,2 / 85,2 % | 73,18 % | 84,3 / 86,2 / 87,2 / 84,6 % |
-| V1 destilada | 83,64 % | 91,9 / 90,7 / 89,4 / 90,0 % | 79,78 % | 88,9 / 86,7 / 88,9 / 85,8 % |
-| V2 destilada (este modelo) | 86,43 % (+8,0 pp) | 92,3 / 91,9 / 94,3 / 92,1 % | 81,88 % (+8,7 pp) | 90,5 / 88,4 / 88,7 / 91,2 % |
+18 casos de traducción sin razonamiento (`temp=0,7`, `top_p=0,8`, L40S):
 
-Chat interactivo real con agente (`pi` TUI, 3.088 tokens de salida, `reasoning=high`):
+| Cabezal MTP | Objetivo KO: aceptacion / tok/s | Objetivo EN: aceptacion / tok/s | Objetivo ES: aceptacion / tok/s | Todos los 18 casos: aceptacion / tok/s / mediana total |
+|---|---|---|---|---|
+| Stock Unsloth | 51,7 % / 103,1 | 74,2 % / 162,0 | 51,1 % / 115,9 | 57,4 % / 120,6 / 421,3 ms |
+| V2 destilado | 51,3 % / 101,0 | 82,0 % / 157,3 | 59,9 % / 123,1 | 62,4 % / 121,3 / 441,8 ms |
+| V3-KO destilado | 67,0 % / 131,5 | 77,2 % / 153,1 | 58,9 % / 124,2 | 66,5 % / 133,7 / 398,9 ms |
 
-| Cabeza MTP | Tokens por segundo | Aceptacion de borradores |
-|---|---:|---:|
-| Unsloth MTP original | 79,7 | 56,6 % |
-| V1 destilada | 81,0 | 68,8 % |
-| V2 destilada (este modelo) | 82,7 (pico de 85,0) | 70,2 % |
+40 prompts on-policy (`n_draft=4`, `p_min=0,6`, L40S):
 
-Progreso de validacion en conjunto retenido 100 % on-policy (V1 paso 0 a V2 paso 2.400): KL ponderada de 0,8067 a 0,6615 (-18,0 %), acuerdo top-1 medio (k=1..4) de 68,05 % a 71,81 % (+3,76 pp) y aceptacion TVD exacta (k=1..4) de 67,21 % a 70,96 % (+3,75 pp).
+| Cabezal MTP | KO+bilingue aceptacion codiciosa (media acc/paso) | KO+bilingue aceptacion probabilistica | Inglés aceptacion codiciosa (media acc/paso) | Inglés aceptacion probabilistica (media acc/paso) |
+|---|---:|---:|---:|---:|
+| Stock Unsloth | 65,35 % (1,368) | 62,08 % | 78,48 % (2,081) | 73,18 % (1,778) |
+| V2 destilado | 74,54 % (1,331) | 72,33 % | 86,43 % (1,958) | 81,88 % (1,781) |
+| V3-KO destilado | 80,96 % (1,590) | 73,03 % | 87,01 % (2,050) | 81,05 % (1,809) |
+
+Servidor en inglés de extremo a extremo (L40S, modos razonamiento, prosa y escritura, T0 y T1): stock 121,8 tok/s, V2 123,3 tok/s, V3-KO 127,6 tok/s (+4,8 % frente a stock).
+
+Apple M4 Pro 24 GB, `llama.cpp` con `--spec-draft-n-max 4 --spec-draft-p-min 0,5 --spec-draft-sampling probabilistic --temp 0,7 --top-p 0,8`, 2 rondas intercaladas (18 casos EN/KO/ES): en objetivo KO, V2 obtiene 80,6 tok/s (43,5 % de aceptación) y V3-KO 90,0 tok/s (48,9 %); en objetivo EN, 111,9 frente a 120,5 tok/s (65,6 % frente a 71,6 %); en objetivo ES, 95,6 frente a 95,8 tok/s; en total de los 18 casos, 93,1 tok/s (mediana 506,6 ms) frente a 98,3 tok/s (mediana 441 ms según el informe, sección «Parrafo» con 710 ms).
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- La cabeza de borrador ocupa 1,91 GiB en `Q8_0` y se suma a la memoria del modelo objetivo `AD-IQ2_XS` de 35B en 2 bits, repartido en dos ficheros (`-00001-of-00002.gguf`).
-- Entrenada y evaluada en 4 GPU NVIDIA L40S; el banco de servidor se ejecuto en L40S.
-- Verificada en Apple M4 Pro con 24 GB de memoria unificada, donde alcanza 105,63 tok/s de media en decodificacion.
-- No se dispone de datos de VRAM total ni de latencia en GPU de consumo concreta (RTX 4090, etc.) en la informacion disponible.
-- Despliegue mediante `llama-server` de `llama.cpp` con `-md` para la cabeza de borrador, `-ngl 999`, `-fa on`, `-ctk f16`, `-ctv f16`, `--lazy-mode on`, `--spec-type draft-mtp,ngram-mod`, `--spec-draft-n-max 4`, `--spec-draft-p-min 0.6`, `--spec-draft-sampling probabilistic`, `--spec-ngram-mod-n-match 24`, `--spec-ngram-mod-n-min 48`, `--spec-ngram-mod-n-max 64`, `--jinja` y `--reasoning-format deepseek`.
-- No hay soporte documentado para vLLM, TGI ni Ollama en la informacion disponible.
+- Memoria del repositorio: 4,0 GB, correspondiente a dos cabezales GGUF `Q8_0` de 1,91 GiB cada uno, más los informes JSON. Esta cifra no es el tamaño del modelo objetivo ni permite inferir su VRAM.
+- Modelo objetivo: los cabezales acompañan a `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF` en cuantización de 2 bits (`AD-IQ2_XS`); la VRAM total depende de ese modelo, dato no disponible en la información proporcionada.
+- GPU de servidor: los benchmarks se realizaron en NVIDIA L40S; el informe menciona DDP sobre 4× L40S durante el entrenamiento.
+- GPU de consumo: probado en Apple M4 Pro con 24 GB de memoria unificada, con 90,0 tok/s en coreano y 98,3 tok/s en los 18 casos de traducción.
+- Opciones de despliegue: `llama.cpp` con decodificación especulativa (`--spec-draft-n-max`, `--spec-draft-p-min`, `--spec-draft-sampling probabilistic`), contexto probado de 4096 tokens y modo razonamiento desactivable (`--reasoning off`). Se indica compatibilidad con endpoints; no se documentan soportes explícitos de vLLM, Ollama o TGI.
+- Latencia y rendimiento medidos: 398,9 ms de mediana total en los 18 casos de traducción (L40S, V3-KO); 127,6 tok/s de media en servidor en inglés (L40S); 98,3 tok/s en M4 Pro 24 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo / cabezal | Rol | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Este modelo (V2 destilada, `AD-IQ2_XS`) | Cabeza MTP `Q8_0` | 857,3 M entrenables | No disponible | 105,63 tok/s; 86,43 % aceptacion greedy; 81,88 % probabilistica | Apache 2.0 | Hugging Face, 145 descargas |
-| Unsloth MTP original (`Q8_0`) | Cabeza MTP `Q8_0` | No disponible | No disponible | 100,70 tok/s; 78,48 % aceptacion greedy; 73,18 % probabilistica | No disponible en la informacion | `unsloth/Qwen4-35B-A3B-GGUF/MTP/` |
-| V1 destilada (KL off-policy) | Cabeza MTP `Q8_0` | No disponible | No disponible | 102,87 tok/s; 83,64 % aceptacion greedy; 79,78 % probabilistica | No disponible en la informacion | No disponible como repo independiente |
+| `junikimm717/...AD-IQ2_XS-Q8_0-v3-ko` (este repo) | Cabezal MTP destilado para objetivo de 2 bits | Cabezal de 1,91 GiB Q8_0 | Contexto probado 4096 | Aceptación KO+bilingüe 80,96 %; 133,7 tok/s en traducción (L40S) | Apache-2.0 | Hugging Face, GGUF |
+| `mtp-Qwen4-35B-A3B-AD-IQ2_XS-Q8_0.gguf` (V2) | Cabezal MTP destilado, foco inglés/código/razonamiento | Cabezal de 1,91 GiB Q8_0 | Contexto probado 4096 | Aceptación KO+bilingüe 74,54 %; 121,3 tok/s en traducción | Apache-2.0 (según etiquetas del repo) | Hugging Face, GGUF |
+| `unsloth/Qwen4-35B-A3B-GGUF/MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf` | Cabezal MTP de stock, entrenado contra BF16 | Cabezal Q8_0 | No disponible | Aceptación KO+bilingüe 65,35 %; 120,6 tok/s en traducción | No disponible | Hugging Face, GGUF |
+| `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF` | Modelo objetivo cuantizado (2 bits) | 35B totales / 3B activos según denominación; cuantizado a 2 bits | No disponible | No aplica (es el objetivo) | No disponible | Hugging Face, GGUF |
 
 ## Limitaciones y advertencias
 
-- Es una cabeza de borrador, no un modelo autonomo: sin el modelo objetivo `AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF` en cuantizacion `AD-IQ2_XS` (revision `49f35b4c`) no genera texto por si sola.
-- El ajuste esta especializado en esa cuantizacion concreta; con otros cuantizados o con el modelo en BF16 el beneficio de aceptacion puede degradarse.
-- Los mejores resultados documentados se obtienen con `--spec-draft-n-max 4` y `--spec-draft-p-min 0.6`; otros valores no estan evaluados en la informacion disponible.
-- El modelo base es una variante "uncensored", lo que implica que las salvaguardas de contenido del modelo objetivo pueden ser mas laxas; el autor no documenta evaluaciones de seguridad ni de sesgos.
-- No hay datos de idiomas soportados ni de comportamiento multilingue de la cabeza de borrador.
-- La decodificacion especulativa con muestreo probabilistico preserva la distribucion del objetivo, pero con muestreo greedy o sin rechazo probabilistico la salida puede diferir de la del modelo objetivo.
-- No se han publicado evaluaciones de latencia ni de memoria en GPU de consumo distintas de la L40S.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano de pesos ni la VRAM.
+- Los archivos son solo cabezales de borrador MTP (`blk.40`): no funcionan como modelo independiente y deben emparejarse con la revisión concreta del modelo objetivo (`AD-IQ2_XS`, revisión `49f35b4c`) para la que fueron destilados. Con otro cuantizado o revisión, la ganancia en aceptación no está garantizada.
+- El entrenamiento se centró en inglés, coreano y algo de español; no hay datos de evaluación para el resto de idiomas etiquetados como multilingües.
+- Las ganancias en coreano son notables, pero en el objetivo español la aceptación de V3-KO (58,9 %) apenas supera a V2 (59,9 %) y queda por encima de stock (51,1 %); no hay mejora consistente registrada en esta dirección.
+- En inglés, la aceptación probabilística de V3-KO (81,05 %) es ligeramente inferior a la de V2 (81,88 %), aunque la codiciosa mejora.
+- Todos los datos de rendimiento son internos del autor (aceptación especulativa, KL/TVD y tok/s), no benchmarks estándar de capacidad. No hay resultados de MMLU, HumanEval o GSM8K publicados en la información disponible.
+- No se detalla el contenido del dataset ni si hubo filtros de seguridad o de contenido dañino; el modelo objetivo se denomina «Uncensored», lo que implica ausencia de alineamiento de rechazo y exige controles propios en producción.
+- La licencia Apache-2.0 se aplica a este repositorio; las licencias y restricciones de los modelos base (AtomicChat y Unsloth) no están detalladas en la información proporcionada y conviene verificarlas antes de uso comercial.
+- Riesgo de alucinación y sesgos: no hay evaluaciones al respecto en la información disponible.
+- El autor es un usuario individual sin verificación institucional; el repositorio tiene 388 descargas y 0 «likes» en el momento de la ficha, lo que limita la evidencia comunitaria de su fiabilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/junikimm717/Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-MTP-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/junikimm717/Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-MTP-GGUF
 - Modelo base cuantizado: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo base original en GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Cabeza MTP original de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf
-- Fichero de la cabeza de borrador: https://huggingface.co/junikimm717/Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-MTP-GGUF/blob/main/mtp-Qwen4-35B-A3B-AD-IQ2_XS-Q8_0.gguf
-- Informe de evaluacion: https://huggingface.co/junikimm717/Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-MTP-GGUF/blob/main/eval_report.json
+- Cabezales MTP de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la búsqueda web disponible.

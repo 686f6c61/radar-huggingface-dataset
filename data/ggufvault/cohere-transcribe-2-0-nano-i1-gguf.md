@@ -2,89 +2,80 @@
 
 ## Resumen
 
-`ggufvault/cohere-transcribe-2.0-nano-i1-GGUF` es una cuantización en formato GGUF del modelo `CohereLabs/cohere-transcribe-2.0-nano`, un modelo de reconocimiento automático del habla (ASR) y transcripción desarrollado por Cohere Labs. El modelo original emplea la arquitectura `CohereAsrV2ForConditionalGeneration` (familia `cohere_asr_v2`) con 456 millones de parámetros, y esta versión ha sido cuantizada por ggufvault con el perfil i1 (iMatrix), pensado para ejecutarse en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+`ggufvault/cohere-transcribe-2.0-nano-i1-GGUF` es una colección de cuantizaciones GGUF en formato iMatrix (perfiles `IQ4_NL`, `IQ4_XS` e `IQ3_M`) del modelo `CohereLabs/cohere-transcribe-2.0-nano`, un modelo de reconocimiento automático del habla (ASR) y transcripción desarrollado por Cohere Labs. La cuantización la realiza el usuario ggufvault con llama.cpp y está pensada para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo de transcripción multilingüe (árabe, alemán, griego, inglés, español, francés, italiano y japonés) en hardware de consumo, con cuantizaciones IQ4_NL, IQ4_XS e IQ3_M que reducen el peso del repositorio a unos 0,2 GB. Además de la transcripción, el modelo soporta marcas de tiempo por palabra y alineamiento forzado, lo que lo hace útil para pipelines de subtitulado y análisis de audio.
+El modelo base resuelve transcripción de audio multilingüe con marcas de tiempo a nivel de palabra y alineación forzada, además de ofrecer modos de transcripción `verbatim` y `clean` (limpieza de muletillas y puntuación). Su relevancia actual radica en que ofrece una alternativa compacta (456 M de parámetros según la model card; 83.901.440 parámetros en los metadatos del Hub) con licencia Apache 2.0, apta para ejecutarse en hardware de consumo sin depender de APIs en la nube.
 
-Es importante señalar que, aunque la model card etiqueta el pipeline como `text-generation`, el modelo base es de ASR: el prompt se construye con tokens especiales de contexto, transcripción y lengua, y la salida es texto transcrito, no generación libre de texto.
+La arquitectura es `CohereAsrV2ForConditionalGeneration` (`cohere_asr_v2`), con plantilla de chat Jinja2 embebida que codifica el idioma y el modo de transcripción en tokens especiales. La cuantización aplica protección de tensores de salida y embeddings en `Q8_0` y calibración con el corpus híbrido `bartowski_v6`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CohereAsrV2ForConditionalGeneration (`cohere_asr_v2`) |
-| Parametros totales | 456M (metadatos del Hub: 83.901.440) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (perfil i1 / iMatrix); K-quants estándar Q8_0, Q6_K, Q5_K_M, Q4_K_M en repositorio separado |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja (la plantilla de chat admite además ko, nl, pl, pt, vi, zh) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado con llama.cpp) |
+| Arquitectura | `CohereAsrV2ForConditionalGeneration` (`cohere_asr_v2`) |
+| Parámetros totales | 456 M según model card; 83.901.440 según metadatos del Hub |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | `IQ4_NL`, `IQ4_XS`, `IQ3_M` (con protección `Q8_0` en salida y embeddings); los K-Quants estáticos (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) están en el repo separado `ggufvault/cohere-transcribe-2.0-nano-GGUF` |
+| Idiomas soportados | Los del repo: ar, de, el, en, es, fr, it, ja. La plantilla reconoce además: ko, nl, pl, pt, vi, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (destinado a llama.cpp / Ollama / LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base utiliza la arquitectura `CohereAsrV2ForConditionalGeneration`, una arquitectura de tipo encoder-decoder orientada a reconocimiento automático del habla dentro de la familia `cohere_asr_v2`. El modelo se expone con una plantilla Jinja2 de chat (embebida en los `.gguf` y compatible con `--jinja`) que construye el prompt mediante tokens especiales: `<|startofcontext|>`, `<|startoftranscript|>`, `<|pnc|>`, `<|verbatim|>` o `<|clean|>` y el token de lengua (`<|en|>`, `<|es|>`, etc., o `<|unklang|>` para detección automática). El token de fin de secuencia es `<|endoftext|>`.
+El modelo sigue la arquitectura `cohere_asr_v2`, implementada como `CohereAsrV2ForConditionalGeneration`. El prompt de decodificación se construye con tokens especiales (`<|startofcontext|>`, `<|startoftranscript|>`, `<|pnc|>`, token de modo `verbatim`/`clean` y token de idioma o `<|unklang|>` para detección automática). El modelo base incluye marcas de tiempo a nivel de palabra y alineación forzada, y la plantilla exige exactamente un bloque de texto de usuario que contenga el idioma y el modo de transcripción; en caso contrario lanza una excepción.
 
-La cuantización se realizó con llama.cpp usando un perfil i1 con protección de tensores de salida y embeddings en Q8_0 (`sota_protect`), calibrado sobre el corpus `bartowski_v6` (mezcla híbrida de chat, tool calling, código y CoT: `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`), con `--chunks 40` y `--chunk 512` (unos 20.480 tokens de calibración). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset del modelo original ni si se aplicó RLHF o DPO.
+El entrenamiento del modelo base no está documentado en la información disponible. La cuantización iMatrix de ggufvault usa calibración con el corpus `bartowski_v6` (mezcla híbrida de chat, herramientas, código y cadena de pensamiento), compuesto por `bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (unos 20.480 tokens de calibración). No se indica si el modelo base pasó por RLHF o DPO.
 
 ## Capacidades
 
-- Transcripción automática del habla (ASR) en ocho idiomas declarados: árabe, alemán, griego, inglés, español, francés, italiano y japonés.
-- Detección automática de idioma mediante `<|unklang|>` o selección explícita de lengua en el prompt.
-- Dos modos de transcripción: `verbatim` (transcripción literal) y `clean` (transcripción depurada).
-- Marcas de tiempo por palabra (word-timestamps) y alineamiento forzado (forced-alignment).
-- Puntuación y capitalización controladas mediante el token `<|pnc|>`.
-- Soporte de plantilla de chat Jinja2 con `--jinja` para integración en runtimes de llama.cpp.
-- Compatibilidad con endpoints y despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
-- No se documentan capacidades de tool calling, agentes, visión ni razonamiento multi-paso en la información disponible.
+- Reconocimiento automático del habla y transcripción en ocho idiomas del repo (ar, de, el, en, es, fr, it, ja), con soporte adicional en la plantilla para ko, nl, pl, pt, vi y zh.
+- Detección automática de idioma mediante el token `<|unklang|>`.
+- Dos modos de transcripción: `verbatim` (fiel, con muletillas) y `clean` (texto limpio con puntuación).
+- Marcas de tiempo a nivel de palabra y alineación forzada (*forced alignment*).
+- Puntuación automática (`<|pnc|>`).
+- Compatible con llama.cpp, Ollama, LM Studio, Jan y Open WebUI; el tag `endpoints_compatible` sugiere compatibilidad con endpoints.
+- No hay evidencia en la información disponible de tool calling, agentes ni razonamiento multi-paso. El pipeline del repo está etiquetado como `text-generation` y el tag `conversational` aparece, pero la funcionalidad principal es ASR.
 
 ## Casos de uso
 
-- Subtitulado automático de vídeo y audio: el modelo genera transcripciones con marcas de tiempo por palabra, lo que permite construir ficheros SRT o VTT directamente en pipelines de postproducción sin depender de servicios en la nube.
-- Actas y notas de reuniones: transcripción de grabaciones multilingües (español, inglés, francés, alemán, etc.) con modo `clean` para eliminar muletillas y obtener texto legible para resúmenes posteriores.
-- Alineamiento forzado de transcripciones existentes: dado un texto y su audio, el modelo puede alinear palabras para sincronizar guiones, audiolibros o material formativo.
-- Atención al cliente con grabaciones: transcripción local de llamadas para análisis de calidad, cumplimiento y extracción de información sin enviar audio a terceros, gracias a que el modelo cabe en hardware de consumo.
-- Investigación lingüística y corpus orales: generación de transcripciones anotadas en ocho idiomas para estudios comparativos o construcción de datasets de ASR.
-- Integración en aplicaciones de escritorio: despliegue vía Ollama o LM Studio en herramientas como Jan u Open WebUI para dictado y transcripción offline en equipos personales.
-- Procesado por lotes en servidores modestos: con cuantizaciones IQ4_XS o IQ3_M (decenas de MB por fichero), es viable transcribir grandes volúmenes de audio en CPU o GPU de gama media.
+- Transcripción de reuniones en local: el modelo puede transcribir audio multilingüe con marcas de tiempo por palabra en equipos sin GPU dedicada, gracias a su tamaño compacto (~0,05 GB en `IQ4_XS`).
+- Generación de subtítulos: las marcas de tiempo a nivel de palabra y la alineación forzada permiten sincronizar subtítulos SRT/VTT a partir de audio.
+- Dictado en aplicaciones de escritorio: integrable vía Ollama o LM Studio para reconocimiento de voz offline en español, inglés, francés, alemán, etc.
+- Limpieza de transcripciones: el modo `clean` elimina muletillas y añade puntuación, útil para pasar audio a actas o notas de reunión.
+- Análisis de contenido multimedia: procesar archivos de audio para extraer texto con alineación temporal en pipelines de búsqueda o indexación.
+- Atención al cliente en centros con requisitos de privacidad: al ejecutarse localmente, el audio no sale de la infraestructura, lo que encaja en entornos regulados.
+- Investigación en ASR: la cuantización permite experimentar con modelos ligeros en hardware modesto o en dispositivos de borde.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona la etiqueta `hf-asr-leaderboard`, pero no incluye métricas concretas (WER, MMLU u otras) ni comparativas numéricas.
+No se han publicado resultados de benchmarks en la información disponible. El repo incluye los tags `hf-asr-leaderboard`, pero no se proporcionan métricas numéricas (WER, MMLU u otras).
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio completo ocupa 0,2 GB; el fichero recomendado IQ4_XS pesa unos 0,05 GB (50 MB), por lo que la inferencia cabe holgadamente en menos de 1 GB de RAM o VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en CPU.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con más de 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio hermano `ggufvault/cohere-transcribe-2.0-nano-GGUF` ofrece K-quants estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M).
-- Latencia y throughput: no disponible.
+- El tamaño recomendado del archivo `IQ4_XS` es de 0,05 GB, lo que indica un uso de memoria muy bajo (del orden de centenares de MB incluyendo el runtime).
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU, Raspberry Pi o dispositivos de borde.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- El repo separado `ggufvault/cohere-transcribe-2.0-nano-GGUF` ofrece K-Quants estándar (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) para usuarios que prioricen fidelidad.
+- Latencia y throughput no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| cohere-transcribe-2.0-nano (i1-GGUF) | 456M | no disponible | 8 declarados | apache-2.0 | GGUF |
-| Whisper large-v3 (referencia) | ~1.550M | no disponible | multilingüe | MIT | safetensors, GGUF |
-| Whisper small (referencia) | ~244M | no disponible | multilingüe | MIT | safetensors, GGUF |
-
-La comparativa se ofrece como referencia cualitativa; no se dispone de datos de rendimiento (WER) en la información proporcionada para establecer una comparación numérica con Whisper u otros modelos ASR.
+No disponible: la información proporcionada no incluye modelos de referencia comparables con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El pipeline declarado en el Hub es `text-generation`, lo que puede inducir a error: el modelo es de ASR y requiere el formato de prompt con tokens especiales; no debe usarse como modelo de chat genérico.
-- La plantilla de chat exige exactamente un bloque de texto de usuario con `language` y `transcript_mode`; un uso incorrecto provoca excepción.
-- Los idiomas declarados en los metadatos son ocho, pero la plantilla admite más (ko, nl, pl, pt, vi, zh); no hay garantía de calidad en los idiomas no declarados.
-- Riesgo de alucinación en audio con ruido, solapamiento de voces o idiomas no soportados; no se documentan métricas de error.
-- No se dispone de información sobre sesgos del modelo ni sobre el dataset de entrenamiento del modelo original.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar los términos del modelo base `CohereLabs/cohere-transcribe-2.0-nano`.
-- Las cuantizaciones IQ3_M pueden degradar la precisión de transcripción frente a IQ4_XS o Q8_0; para producción se recomienda IQ4_XS o superior.
-- No hay datos publicados de latencia, throughput ni consumo de memoria medidos.
+- El tamaño de parámetros presenta una discrepancia entre la model card (456 M) y los metadatos del Hub (83.901.440); conviene verificar antes de dimensionar hardware.
+- La cuantización IQ3_M puede degradar la precisión de transcripción frente a `IQ4_XS` o los K-Quants; para producción en idiomas no ingleses se recomienda validar con datos propios.
+- Riesgo de alucinación propio de modelos generativos en ASR (repeticiones, texto inventado en silencios), no medido en la información disponible.
+- La plantilla de chat lanza excepción si no hay exactamente un bloque de texto de usuario; las integraciones deben respetar ese formato.
+- La lista de idiomas del tag del repo (8 idiomas) es más corta que la que acepta la plantilla (14 idiomas); el soporte real de los idiomas extra no está garantizado en la información disponible.
+- Licencia Apache 2.0 en el modelo base y en la cuantización, sin restricciones conocidas de uso comercial, pero conviene verificar la licencia del modelo base `CohereLabs/cohere-transcribe-2.0-nano` en su propia ficha.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/cohere-transcribe-2.0-nano-i1-GGUF
-- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Repositorio de K-quants estándar: https://huggingface.co/ggufvault/cohere-transcribe-2.0-nano-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- [ggufvault/cohere-transcribe-2.0-nano-i1-GGUF](https://huggingface.co/ggufvault/cohere-transcribe-2.0-nano-i1-GGUF)
+- [Modelo base: CohereLabs/cohere-transcribe-2.0-nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)
+- [K-Quants estándar: ggufvault/cohere-transcribe-2.0-nano-GGUF](https://huggingface.co/ggufvault/cohere-transcribe-2.0-nano-GGUF)
+- [Perfil de ggufvault](https://huggingface.co/ggufvault)
+- [llama.cpp](https://github.com/ggml-org/llama.cpp)

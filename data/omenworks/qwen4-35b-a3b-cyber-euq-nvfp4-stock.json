@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "OmenWorks/Qwen4-35B-A3B-Cyber-EUQ-NVFP4-Stock",
+  "slug": "omenworks-qwen4-35b-a3b-cyber-euq-nvfp4-stock",
+  "author": "OmenWorks",
+  "url": "https://huggingface.co/OmenWorks/Qwen4-35B-A3B-Cyber-EUQ-NVFP4-Stock",
+  "created_at": "2026-12-24T23:06:54.000Z",
+  "updated_at": "2026-12-25T16:20:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "es",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "quantization",
+    "nvfp4",
+    "compressed-tensors",
+    "vllm",
+    "eureka-quant",
+    "qwen4",
+    "moe",
+    "cybersecurity",
+    "red-teaming",
+    "abliterated",
+    "en",
+    "es",
+    "zh",
+    "base_model:sergiogmn/Qwen4-35B-A3B-Cyber",
+    "base_model:quantized:sergiogmn/Qwen4-35B-A3B-Cyber",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 4,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 65350547554,
+  "storage_human": "65.4 GB",
+  "context_length": null,
+  "base_model": "sergiogmn/Qwen4-35B-A3B-Cyber",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Yahoo Mail - Messagerie gratuite incluant 1 000 Go de stockage",
+      "url": "https://fr.mail.yahoo.com/",
+      "snippet": "Profitez d’un compte mail gratuit sur Yahoo Mail. Et bénéficiez de 1 000 Go de stockage gratuit, de fonctionnalités de sécurité et anti …Read more"
+    }
+  ]
+}

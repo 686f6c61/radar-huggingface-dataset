@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "laion/ACE-Step-1.5-XL-25Hz-MIDI-Singing-LoRA-Pilot",
+  "slug": "laion-ace-step-1-5-xl-25hz-midi-singing-lora-pilot",
+  "author": "laion",
+  "url": "https://huggingface.co/laion/ACE-Step-1.5-XL-25Hz-MIDI-Singing-LoRA-Pilot",
+  "created_at": "2026-12-25T20:37:13.000Z",
+  "updated_at": "2026-12-25T20:37:30.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "nl"
+  ],
+  "tags": [
+    "safetensors",
+    "music-generation",
+    "singing-voice-synthesis",
+    "midi-to-singing",
+    "ace-step",
+    "lora",
+    "25hz-codec",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "nl",
+    "base_model:laion/ACE-Step-1.5-XL-25Hz-DiT-FlowDPO",
+    "base_model:adapter:laion/ACE-Step-1.5-XL-25Hz-DiT-FlowDPO",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 649715208,
+  "storage_human": "650 MB",
+  "context_length": null,
+  "base_model": "laion/ACE-Step-1.5-XL-25Hz-DiT-FlowDPO",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Step-By-Step: Setting up AD FS and Enabling Single Sign-On to …",
+      "url": "https://techcommunity.microsoft.com/blog/itopstalkblog/step-by-step-setting-up-ad-fs-and-enabling-single-sign-on-to-office-365/295302",
+      "snippet": "Dec 6, 2018 · Keep in mind that once you are using Single Sign-on with Office 365, you rely on your local Active Directory for …Read more"
+    }
+  ]
+}

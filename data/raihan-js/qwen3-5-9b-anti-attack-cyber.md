@@ -2,83 +2,84 @@
 
 ## Resumen
 
-Qwen3.5-9B-anti-attack-cyber es una variante cuantizada en GGUF del modelo base Qwen/Qwen3.5-9B, publicada por el usuario raihan-js. Se trata de un modelo de generacion de texto de aproximadamente 8.950 millones de parametros, derivado de la familia Qwen3.5, con modificaciones de tipo "abliterated" y "uncensored" orientadas a eliminar o reducir los mecanismos de rechazo del modelo original en el ambito de seguridad y ciberseguridad (según indican los tags: security, cybersecurity, cyber-attack, anti-attack).
+Qwen3.5-9B-anti-attack-cyber es una variante ajustada del modelo Qwen3.5-9B de Qwen (Alibaba) publicada por el usuario raihan-js en Hugging Face. Se distribuye como cuantizaciones GGUF con el calificativo "abliterated" y "uncensored", etiquetas que indican que se han eliminado o debilitado las capas de rechazo del modelo base para evitar que decline peticiones. El modelo está orientado a tareas de ciberseguridad, con etiquetas específicas de "cybersecurity", "cyber-attack" y "anti-attack".
 
-El modelo se distribuye unicamente en formato GGUF con cuantizacion mediante imatrix, lo que facilita su despliegue en entornos de inferencia local como llama.cpp u Ollama. Su licencia es Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face. El modelo esta etiquetado exclusivamente para el idioma ingles.
+El modelo base, Qwen3.5-9B, pertenece a la familia Qwen3.5 de Qwen; los metadatos del Hub reflejan 8.953.803.264 parámetros y un repositorio de 5,6 GB, lo que encaja con cuantizaciones de 4-6 bits de un modelo de 9B. Los metadatos indican que se aplicó una cuantización con imatrix, lo que sugiere técnicas de cuantización con información de importancia para preservar calidad en los pesos más sensibles.
 
-Su relevancia radica en el nicho concreto: es una variante especializada para tareas relacionadas con ciberseguridad, con las salvaguardas del modelo base atenuadas. No obstante, la informacion publicada es muy limitada (0 descargas, 0 likes, sin model card detallada ni benchmarks), por lo que la evaluacion debe hacerse con cautela.
+Es relevante para desarrolladores que evalúan modelos locales en infraestructura de gama media: un 9B en GGUF puede ejecutarse en GPU de consumo con 8-12 GB de VRAM. Sin embargo, el acceso está restringido (gated), la licencia es "other" (mitnc-1.0), el modelo solo declara inglés y la naturaleza "uncensored/abliterated" introduce riesgos de uso que conviene evaluar antes de desplegarlo en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen3.5-9B; transformador, detalles no especificados) |
-| Parametros totales | 8.953.803.264 (aprox. 8,95 B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con imatrix (niveles concretos no especificados) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
+| Arquitectura | no disponible (modelo base Qwen3.5-9B; familia Qwen; tipo exacto no disponible) |
+| Parámetros totales | 8.953.803.264 (≈8,95B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF con imatrix (otras cuantizaciones dentro del formato GGUF; no disponible el listado exacto) |
+| Idiomas soportados | en (inglés) |
+| Licencia | mitnc-1.0 (etiquetada como "other") |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento en la informacion proporcionada. El modelo deriva de Qwen/Qwen3.5-9B, un modelo de la familia Qwen3.5 con aproximadamente 8,95 mil millones de parametros. Los tags indican que se trata de una variante "abliterated" y "uncensored", lo que habitualmente implica una modificacion de los pesos (frecuentemente mediante tecnicas de ortogonalizacion o edicion de direcciones de activacion) para reducir la tendencia del modelo a rechazar peticiones.
+La arquitectura subyacente es la del modelo base Qwen/Qwen3.5-9B, aunque la ficha no proporciona detalles específicos de la arquitectura (tipo de atención, normalización, posición, etc.). Los metadatos confirman el ascendente del modelo base y que la publicación es una cuantización del mismo. El modificador "abliterated" indica una técnica de edición de pesos o ajuste que elimina/reduce la propensión del modelo a rechazar peticiones; no se documentan en la información disponible ni el dataset de entrenamiento, ni el número de tokens, ni si hubo RLHF/DPO.
 
-La cuantizacion se realizo con imatrix (importance matrix), una tecnica que mejora la calidad de la cuantizacion GGUF al ponderar los pesos segun su importancia en la activacion. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
+La cuantización GGUF se realizó con imatrix, es decir, se emplea una matriz de importancia calculada sobre un corpus de calibración para minimizar la degradación de pesos clave. La etiqueta "anti-attack-cyber" sugiere un enfoque orientado a ciberseguridad (defensa/detección de ataques), pero no se ofrece información sobre el proceso de ajuste fino, los datos usados ni las técnicas exactas aplicadas. No hay innovaciones técnicas adicionales documentadas (decodificación especulativa, atención lineal, etc.).
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (tag: conversational).
-- Capacidades orientadas a ciberseguridad y analisis de ataques/defensas (tags: security, cybersecurity, cyber-attack, anti-attack).
-- Modelo "abliterated" y "uncensored": menor probabilidad de rechazo ante peticiones tecnicas sensibles.
-- Compatibilidad con endpoints (tag: endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
+- Generación de texto conversacional en inglés (etiqueta "conversational").
+- Tareas de ciberseguridad: las etiquetas del repositorio apuntan a "cybersecurity", "cyber-attack" y "anti-attack", aunque no se detallan capacidades concretas verificadas.
+- Comportamiento "uncensored": según las etiquetas, el modelo reduce los rechazos de peticiones en comparación con el base.
+- Compatible con endpoints (etiqueta "endpoints_compatible").
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Razonamiento multi-paso y capacidades de agentes: no disponible.
+- Capacidades multilingües: no disponibles; solo se declara inglés.
+- Vision o audio: no disponible.
+- Modo de razonamiento ("thinking"): no disponible; no se mencionan etiquetas think en la información del repositorio.
 
 ## Casos de uso
 
-- Analisis de vulnerabilidades en entornos controlados: el modelo puede asistir en la revision de codigo y configuraciones para identificar debilidades, aprovechando su orientacion a ciberseguridad y la ausencia de rechazos en consultas tecnicas.
-- Formacion y concienciacion en seguridad: generacion de escenarios de ataque simulados (red team) para entrenamiento de equipos defensivos, con fines educativos.
-- Automatizacion de respuestas en mesas de ayuda tecnicas de seguridad: gestion de consultas tecnicas multi-turno en ingles sobre incidentes, siempre que el contexto lo permita (longitud de contexto no disponible).
-- Generacion de documentacion tecnica de seguridad: redaccion de informes, politicas y procedimientos a partir de descripciones de sistemas.
-- Investigacion academica sobre alineacion y seguridad de LLM: estudio de como la modificacion "abliterated" afecta al comportamiento del modelo respecto al base Qwen3.5-9B.
-- Despliegue local en estaciones de trabajo: al estar en GGUF, puede ejecutarse en equipos con GPU consumer o incluso CPU, util para entornos air-gapped donde no se permite enviar datos a la nube.
-- Analisis de trafico y logs en pipelines de deteccion: integracion como componente de generacion de explicaciones sobre alertas de seguridad (requiere validacion previa por falta de benchmarks).
+- Análisis de incidentes y triaje de seguridad: el modelo puede generar borradores de informes, explicaciones de indicadores de compromiso o resúmenes de alertas en inglés; útil para equipos SOC que necesitan texto técnico rápido en local, aunque la naturaleza "uncensored" obliga a revisión humana.
+- Generación de documentación de seguridad: creación de guías de endurecimiento (hardening), listas de comprobación y explicaciones de controles en inglés, aprovechando que el modelo es un 9B ejecutable en local sin enviar datos a terceros.
+- Desarrollo de scripts de detección: el modelo puede ayudar a redactar reglas y scripts (YARA, consultas de detección) en un entorno aislado; conviene validar todo el código generado antes de desplegarlo.
+- Formación y concienciación: generación de explicaciones y material didáctico sobre amenazas en inglés, ejecutado en infraestructura propia para evitar dependencias de proveedores externos.
+- Asistente local de investigación: al ser GGUF con cuantización imatrix, es adecuado para prototipos de asistentes en estaciones de trabajo sin GPU de datacenter, siempre que el caso de uso no requiera contexto largo ni idiomas distintos del inglés.
+- Evaluación comparativa de modelos "abliterated": sirve como caso de estudio para medir cómo cambia la tasa de rechazo y la calidad al aplicar la técnica de abliteration sobre un modelo base de 9B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: para un modelo de ~8,95 B en GGUF, se estima aproximadamente 5-6 GB en cuantizacion Q4_K_M, 7-8 GB en Q5/Q6 y 9-10 GB en Q8. Estos valores son estimaciones basadas en el tamano del modelo, no datos publicados.
-- GPU recomendadas: el tamano del repo (5,6 GB) sugiere que la cuantizacion principal cabe en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090; tambien en A100/H100 para mayor throughput.
-- Cabe en GPU consumer: si, previsiblemente en GPUs con 8 GB o mas de VRAM segun cuantizacion (no confirmado por el autor).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints tipo TGI/vLLM (no confirmado).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: un modelo de ~9B en GGUF suele requerir entre 5 y 7 GB con cuantizaciones Q4 y entre 8 y 11 GB con Q6/Q8, dependiendo de la cuantización elegida y del tamaño de la ventana de contexto (no se especifica contexto en la ficha).
+- El repositorio ocupa 5,6 GB, lo que orienta hacia cuantizaciones de ~4-5 bits.
+- GPU recomendadas: no especificadas en la información; una cuantización Q4 de 9B cabe en RTX 3060 12 GB, RTX 4070 12 GB, RTX 4090 24 GB; en datacenter, A100/H100 ofrecen margen sobrado y permiten lotes mayores.
+- Cabe en consumer GPU: sí, con cuantizaciones Q4 en tarjetas de 8-12 GB si el contexto es moderado.
+- Opciones de despliegue: el formato GGUF es compatible con llama.cpp, Ollama y servidores de inferencia que soporten GGUF; la etiqueta "endpoints_compatible" sugiere compatibilidad con endpoints. No se menciona soporte de vLLM ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formatos | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-anti-attack-cyber | ~8,95 B | No disponible | Apache 2.0 | Gated en HF | Variante abliterated/uncensored en GGUF |
-| Qwen/Qwen3.5-9B (base) | ~8,95 B | No disponible | Apache 2.0 (segun metadatos del derivado) | Publico | Modelo original con salvaguardas |
-| Otras variantes abliterated de la familia Qwen | Variable | Variable | Variable | Publico | No se dispone de datos concretos en la informacion proporcionada |
+| Qwen3.5-9B-anti-attack-cyber | ≈8,95B | no disponible | mitnc-1.0 (other) | GGUF | Gated en HF |
+| Qwen/Qwen3.5-9B (base) | ≈8,95B | no disponible | la del modelo base (no disponible) | no disponible | Pública en HF |
+| Otros derivados abliterated de 9B | no disponible | no disponible | variable | GGUF | variable |
 
-No se dispone de informacion suficiente para una comparativa cuantitativa con alternativas concretas; los datos de rendimiento del modelo no estan publicados.
+La comparativa cuantitativa de rendimiento no está disponible; la única diferencia documentada frente al base es el ajuste "abliterated/uncensored" y la cuantización GGUF con imatrix. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no se han publicado evaluaciones; al ser un modelo "uncensored", puede generar contenido tecnico incorrecto o peligroso sin las salvaguardas habituales.
-- Sesgos conocidos: no disponible; la modificacion abliterated puede alterar el comportamiento del modelo de formas no documentadas.
-- Limitaciones de contexto o idioma: solo ingles segun los metadatos; longitud de contexto no especificada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face; el uso debe cumplir las condiciones de la plataforma y la legislacion aplicable en materia de ciberseguridad.
-- Caveat para produccion: la ausencia de benchmarks, de model card detallada y de historial de uso (0 descargas, 0 likes) hace desaconsejable su uso en produccion sin una evaluacion propia exhaustiva.
-- La naturaleza "anti-attack/cyber-attack" del modelo implica riesgos de uso dual; debe aplicarse con controles de acceso y registro de auditoria.
-- No se documenta si el modelo conserva las capacidades de tool calling o razonamiento del base Qwen3.5-9B.
+- Sesgos conocidos: no documentados; al ser un derivado "uncensored", puede amplificar sesgos del modelo base al reducir filtros.
+- Riesgo de alucinación: no cuantificado; la naturaleza "uncensored" puede facilitar respuestas inseguras o inventadas en contextos técnicos.
+- Idiomas: solo declarado inglés; no hay soporte documentado de castellano.
+- Licencia: "mitnc-1.0" etiquetada como "other"; no se describe el texto de la licencia en la información disponible, por lo que debe revisarse antes de uso comercial.
+- Acceso: el modelo está gated y requiere aceptar condiciones en Hugging Face.
+- Uso dual: las etiquetas "cyber-attack" y "anti-attack" y el carácter "uncensored" pueden facilitar información sobre ataques; en producción conviene aplicar guardarraíles externos y registro de auditoría.
+- No hay benchmarks ni datos de contexto, lo que impide dimensionar ventanas de prompts largos con seguridad.
 
 ## Enlaces
 

@@ -2,47 +2,49 @@
 
 ## Resumen
 
-AAAImageModel es un modelo de generacion de imagenes texto-a-imagen desarrollado por DiffSynth-Studio, publicado en Hugging Face en diciembre de 2026. Se trata de un experimento de entrenamiento desde cero que demuestra que es posible construir un modelo de difusion competitivo con un presupuesto de computo muy reducido: una sola maquina durante 5 dias, frente a los 150.000 GPU-horas y 600.000 USD que requirio Stable Diffusion en 2022.
+AAAImageModel es un modelo de generacion de imagenes texto-a-imagen desarrollado por DiffSynth-Studio, publicado en el Hub el 22 de diciembre de 2026. Su proposito declarado es demostrar que es posible entrenar desde cero un modelo competitivo de difusion para generacion de imagenes con recursos muy reducidos: el autor afirma que su entrenamiento completo cabe en "una maquina, 5 dias", frente a las 150.000 GPU-horas y ~600.000 USD que requirio Stable Diffusion en 2022.
 
-El modelo sigue la arquitectura clasica de tres componentes (Text Encoder, VAE y DiT). El Text Encoder y el VAE reutilizan los de FLUX.2-klein-4B, mientras que el DiT es un diseno compacto propio de 20 bloques con dimension 2048, que concentra la mayor parte de los 1.096.799.360 parametros totales del repositorio. El conjunto de pesos ocupa 2,2 GB en formato safetensors.
+El modelo sigue la arquitectura habitual de tres componentes (codificador de texto, VAE y DiT). El codificador de texto y el VAE se reutilizan de FLUX.2-klein-4B, mientras que el DiT es un diseno compacto propio de 20 bloques con dimension 2048 y atencion + MLP fusionados. Los metadatos del Hub registran 1.096.799.360 parametros y un repositorio de 2,2 GB en formato safetensors.
 
-Su relevancia radica en dos aspectos: por un lado, propone un pipeline reproducible para construir un dataset de 1 millon de imagenes sinteticas sin problemas de copyright; por otro, demuestra que un DiT compacto entrenado en pocos dias puede servir como base para investigacion y experimentacion en generacion de imagenes.
+Su relevancia actual es metodologica: documenta el pipeline completo de construccion sintetica del dataset (1 millon de imagenes generadas con Z-Image-Turbo y recaptionadas con Qwen3.8-27B) y publica el codigo de los bloques del DiT, lo que permite reproducir el experimento con datos propios autorizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion texto-a-imagen: Text Encoder + VAE + DiT (DiT con 20 bloques ParallelBlock, dim 2048, 16 cabezas) |
-| Parametros totales | 1.096.799.360 (pesos completos del repo) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el pipeline usa captions en texto, presumiblemente ingles) |
-| Licencia | other |
+| Arquitectura | difusion con DiT (atención + MLP fusionados, 20 bloques, dim 2048, 16 cabezas, MLP factor 3); codificador de texto y VAE de FLUX.2-klein-4B |
+| Parametros totales | 1.096.799.360 (según metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo texto-a-imagen; no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | other (licencia personalizada indicada en el campo `license`; no se detalla el texto) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de difusion con tres componentes. El Text Encoder y el VAE son los mismos que usa FLUX.2-klein-4B. El DiT (Diffusion Transformer) es un diseno propio y compacto: 20 bloques `ParallelBlock` con dimension 2048 y 16 cabezas de atencion, que fusionan las proyecciones lineales de atencion y MLP en una sola capa para mejorar el paralelismo. Cada bloque aplica RMSNorm sobre queries y keys, RoPE para codificacion posicional, atencion estandar y una MLP con activacion SiLU y compuerta. La entrada de imagen (128 canales) y de texto (2560 canales) se proyectan a la dimension del modelo y se concatenan antes de los bloques; la salida se proyecta de vuelta a 128 canales.
+El modelo se compone de tres piezas: codificador de texto, VAE y DiT. Las dos primeras son las de FLUX.2-klein-4B; el DiT es propio: 20 bloques `ParallelBlock` con dimension 2048, 16 cabezas de atencion y factor de MLP 3. Cada bloque fusiona las proyecciones de Q, K, V, gate y scale en una unica `proj_in` y recombina atencion y rama MLP (con activacion SiLU) en una `proj_out`. Se usa RMSNorm en consultas y claves, RoPE para la codificacion posicional y entradas separadas para imagen (128 canales) y texto (2560 dimensiones) proyectadas a 2048.
 
-El entrenamiento se realizo sobre un dataset sintetico de 1 millon de imagenes generado con un pipeline reproducible: se parte de textos de DiffusionDB, se expanden a captions con Qwen3.8-27B, se generan imagenes con Z-Image-Turbo y se regeneran los captions con Qwen3.8-27B. El autor indica que el dataset no se publica directamente pero puede reproducirse con el codigo de ejemplo proporcionado. El coste total declarado es de una maquina durante 5 dias, aunque no se detalla el hardware exacto ni el numero total de tokens o pasos de entrenamiento. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion.
+El entrenamiento no usa datos reales: el pipeline parte de textos muestreados de DiffusionDB, los expande a captions con Qwen3.8-27B, genera imagenes con Z-Image-Turbo y regenera los captions. El dataset resultante contiene 1 millon de imagenes y, aunque no se publica directamente, se ofrecen instrucciones para reproducirlo con el dataset de ejemplo `DiffSynth-Studio/diffsynth_example_dataset`. No se documentan etapas de RLHF, DPO ni fine-tuning preferencial; tampoco se detalla el numero total de tokens de entrenamiento ni el esquema de ruido/flow matching empleado.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a partir de descripciones en lenguaje natural.
-- Condicionamiento por texto mediante Text Encoder de FLUX.2-klein-4B (2560 dimensiones).
-- Generacion de imagenes de resolucion variable, ya que el DiT opera sobre embeddings de imagen con dimensiones espaciales arbitrarias (height, width).
-- Uso como modelo base para fine-tuning o investigacion en difusion.
-- No se documentan capacidades de edicion de imagen, inpainting, control por pose, tool calling, agentes ni modo de razonamiento.
+- Generacion de imagenes texto-a-imagen condicionada por prompts en lenguaje natural.
+- Inferencia de difusion por bloques DiT con RoPE y atencion multicabeza.
+- Reutilizacion del codificador de texto y del VAE de FLUX.2-klein-4B (codificacion de texto y codificacion/decodificacion latente).
+- Soporte reproducible del pipeline de generacion de dataset sintetico (caption expansion y regeneracion de captions).
+- No dispone de tool calling, agentes, razonamiento multi-paso, vision ni audio: es un modelo generativo de imagen, no un LLM.
+- Capacidades multilingues: no disponibles / no documentadas.
 
 ## Casos de uso
 
-- Investigacion academica en difusion: el modelo sirve como referencia reproducible para estudiar el efecto de arquitecturas DiT compactas y presupuestos de entrenamiento reducidos, gracias a que el codigo de arquitectura y el pipeline de datos estan documentados.
-- Generacion de imagenes sinteticas para aumento de datos: puede utilizarse para producir datasets de imagenes etiquetadas en dominios donde no se dispone de datos reales por restricciones de copyright, siguiendo el mismo enfoque del pipeline de entrenamiento.
-- Prototipado rapido de interfaces creativas: al ocupar 2,2 GB en safetensors, puede cargarse en entornos de desarrollo para generar borradores visuales en herramientas de diseno o demos.
-- Educacion y formacion: el codigo del DiT (20 bloques, 2048 dimensiones) es lo bastante pequeno para explicar en detalle el funcionamiento de un transformer de difusion en cursos de deep learning.
-- Experimentos de fine-tuning con datasets propios: al reutilizar Text Encoder y VAE de FLUX.2-klein-4B, los investigadores pueden adaptar el DiT a dominios especificos sin reentrenar los componentes pesados.
-- Benchmarking de eficiencia: util como linea base para comparar coste de entrenamiento y calidad de generacion frente a modelos de mayor escala.
+- Prototipado rapido de generadores texto-a-imagen: sirve como base compacta (1,1B parametros) para experimentar con difusion en una sola maquina sin depender de checkpoints de miles de millones de parametros.
+- Investigacion en entrenamiento con datos sinteticos: permite evaluar el impacto de usar imagenes generadas por modelos existentes y captions reescritos en lugar de datasets web con problemas de copyright.
+- Reproduccion de estudios de eficiencia: util para comparar coste computacional (1 maquina, 5 dias) frente a los presupuestos historicos de Stable Diffusion en condiciones controladas.
+- Integracion como componente generativo en herramientas de edicion de imagen: al combinar VAE y codificador de texto de FLUX.2-klein-4B, puede encajar en pipelines de DiffSynth-Studio que ya usan esos componentes.
+- Generacion de material ilustrativo o conceptual de baja resolucion en entornos de desarrollo: el tamano de repo (2,2 GB) facilita pruebas locales frente a modelos mas pesados.
+- Evaluacion academica de arquitecturas DiT compactas: el codigo de `AAADiT` y `ParallelBlock` es publico y permite medir ablaciones sobre fusion de proyecciones, RMSNorm en Q/K y RoPE.
+- Base para fine-tuning y adaptacion de estilo: al ser pequeno, es viable ajustarlo con LoRA o fine-tuning completo sobre datasets autorizados propios.
 
 ## Benchmarks y rendimiento
 
@@ -50,39 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentacion. Como referencia orientativa, un modelo de difusion de ~1.100 millones de parametros en fp16 requiere del orden de 2-3 GB para los pesos, mas el overhead del Text Encoder y el VAE de FLUX.2-klein-4B, que anaden varios GB adicionales.
-- GPU recomendadas: no disponible. Por tamano, el modelo deberia caber en GPUs consumer con 8-12 GB de VRAM, aunque no se confirma.
-- Cabe en consumer GPU: probablemente si, pero no confirmado por el autor.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a modelos de difusion). El autor publica codigo de arquitectura en PyTorch, por lo que se espera despliegue via scripts propios o DiffSynth-Studio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 1.096.799.360 parametros en safetensors y 2,2 GB de repositorio, la inferencia en fp16/bf16 se situa en el orden de 2-4 GB de peso de modelo, mas las activaciones de atencion y el VAE/codificador de texto de FLUX.2-klein-4B.
+- GPU recomendadas: no documentadas por el autor; por tamano, una GPU consumer de gama alta (RTX 4090, RTX 5080 o similares) deberia ser suficiente para inferencia.
+- Cabe en GPU consumer: previsiblemente si (estimacion orientativa, no confirmada por el autor).
+- Opciones de despliegue: no se documentan; el modelo se publica en safetensors y la model card incluye codigo PyTorch del DiT, lo que sugiere despliegue via DiffSynth-Studio o scripts propios. No hay confirmacion de soporte en vLLM, llama.cpp, Ollama ni TGI (son orientados a LLM).
+- Latencia y throughput: no disponibles. El autor solo declara rendimiento de entrenamiento ("una maquina, 5 dias").
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AAAImageModel | 1.096.799.360 | No disponible | Sin benchmarks publicados | other | Hugging Face |
-| FLUX.2-klein-4B | No disponible en la informacion | No disponible | No disponible | No disponible | ModelScope |
-| Z-Image-Turbo | No disponible en la informacion | No disponible | No disponible | No disponible | ModelScope |
-| Stable Diffusion (referencia historica) | No disponible en la informacion | No disponible | No disponible | No disponible | Open source |
+| AAAImageModel | 1,10B (metadatos Hub) | no disponible | no disponible (sin benchmarks) | other | Hugging Face / ModelScope (DiffSynth-Studio) |
+| Stable Diffusion (2022) | ~0,9B (U-Net) mas VAE y CLIP | 512x512 tipico | documentado ampliamente en la literatura | CreativeML OpenRAIL-M | ampliamente disponible |
+| FLUX.2-klein-4B | ~4B (según nombre) | no disponible en esta ficha | no disponible | no disponible | ModelScope (black-forest-labs) |
+| Z-Image-Turbo | no disponible | no disponible | no disponible | no disponible | ModelScope (Tongyi-MAI) |
 
-No se dispone de datos suficientes para una comparativa cuantitativa; los modelos citados aparecen solo como componentes o referencias en la model card.
+Nota: la comparativa es estructural. AAAImageModel no publica numeros de evaluacion, por lo que no es posible comparar rendimiento objetivo con alternativa alguna.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other": no se especifican los terminos exactos, por lo que el uso comercial requiere revisar el texto completo de la licencia antes de desplegar.
-- El modelo se entrena con imagenes generadas por otro modelo (Z-Image-Turbo), lo que puede heredar sesgos y artefactos de ese generador.
-- No hay benchmarks publicados, por lo que la calidad de generacion no esta verificada de forma objetiva.
-- El dataset de entrenamiento no se publica; solo se ofrece el pipeline para reproducirlo, lo que dificulta la auditoria de sesgos.
-- No se documentan idiomas soportados; los captions de entrenamiento provienen de DiffusionDB, presumiblemente en ingles.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar contenido incoherente o no fiel al prompt, especialmente en composiciones complejas.
-- No se documentan mecanismos de seguridad, filtros de contenido ni tecnicas de alineacion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un modelo muy reciente y sin validacion comunitaria.
+- Licencia `other`: no se especifica el texto de la licencia; hay que revisar el repo antes de cualquier uso comercial.
+- Procedencia de datos: el modelo se entrena envoltura integra con imagenes generadas por Z-Image-Turbo y captions de Qwen3.8-27B; hereda sesgos y errores de esos modelos, y su distribucion puede diferir de la de datos reales.
+- Riesgo de alucinacion visual: como todo modelo de difusion, no garantiza fidelidad del resultado al prompt, especialmente en composiciones complejas, texto renderizado o conteos precisos de objetos.
+- Sin benchmarks ni evaluacion de calidad publicada; el autor no reporta FID, CLIP score ni evaluaciones humanas.
+- Idiomas y resolucion soportados no documentados; el codificador de texto de FLUX.2-klein-4B puede limitar el comportamiento multilingue.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: modelo recien publicado, sin validacion de la comunidad ni garantia de mantenimiento.
+- No hay identificacion explicita de parametros activos ni de cuantizaciones listas para uso; el despliegue eficiente requiere conversion propia.
+- Uso en produccion desaconsejado sin evaluacion interna previa: ausencia de tests, de model card completa y de soporte en motores de inferencia estandar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DiffSynth-Studio/AAAImageModel
-- Dataset de ejemplo (ModelScope): https://modelscope.cn/datasets/DiffSynth-Studio/diffsynth_example_dataset
-- Qwen3.8-27B (ModelScope): https://modelscope.cn/models/Qwen/Qwen3.8-27B
-- Z-Image-Turbo (ModelScope): https://modelscope.cn/models/Tongyi-MAI/Z-Image-Turbo
-- FLUX.2-klein-4B (ModelScope): https://modelscope.cn/models/black-forest-labs/FLUX.2-klein-4B
-- Fuente del coste de Stable Diffusion: https://x.com/EMostaque/status/1563870674111832066
+- Dataset de ejemplo: https://modelscope.cn/datasets/DiffSynth-Studio/diffsynth_example_dataset (referenciado como `DiffSynth-Studio/diffsynth_example_dataset`)
+- Qwen3.8-27B (caption expansion): https://modelscope.cn/models/Qwen/Qwen3.8-27B
+- Z-Image-Turbo (generacion de imagenes del dataset): https://modelscope.cn/models/Tongyi-MAI/Z-Image-Turbo
+- FLUX.2-klein-4B (codificador de texto y VAE): https://modelscope.cn/models/black-forest-labs/FLUX.2-klein-4B
+- Fuente citada del coste de Stable Diffusion: https://x.com/EMostaque/status/1563870674111832066

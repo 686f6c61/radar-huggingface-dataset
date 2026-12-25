@@ -2,48 +2,51 @@
 
 ## Resumen
 
-GEMI-V5-SkinScanner es un modelo de clasificacion de imagenes dermatologicas desarrollado por AndreaGemignani, orientado a la deteccion y clasificacion de lesiones cutaneas a partir de imagenes de dermatoscopia, con enfasis en melanoma. Se trata de un modelo de investigacion construido sobre dos arquitecturas base: google/medsiglip-448 (un modelo vision-lenguaje medico) y facebook/convnextv2-base-22k-384 (una CNN moderna preentrenada en ImageNet-22k), combinando representaciones de ambos.
+GEMI-V5-SkinScanner es un modelo de clasificacion de imagenes dermatologicas publicado por AndreaGemignani en Hugging Face el 22 de diciembre de 2026. Esta orientado a la investigacion en dermatologia y dermoscopia, con etiquetas especificas para clasificacion de lesiones cutaneas y melanoma. Se trata de un modelo de vision construido sobre dos backbones conocidos: google/medsiglip-448 y facebook/convnextv2-base-22k-384, e incorpora una referencia a la ley de Beer-Lambert, probablemente para modelar la absorcion optica de la piel.
 
-El modelo aplica una transformacion inspirada en la ley de Beer-Lambert, segun indican sus etiquetas, lo que sugiere un preprocesado o modulo orientado a modelar la absorcion de luz en tejido cutaneo. El repositorio ocupa 0,8 GB y se distribuye en formato transformers con pipeline de image-classification. El acceso esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+Es relevante porque combina un encoder medico especializado en imagenes (MedSigLIP) con un ConvNeXtV2 base de alta resolucion (384 px), lo que sugiere un enfoque de fusion de caracteristicas visuales para deteccion temprana de melanoma y clasificacion de lesiones. El repo ocupa 0.8 GB y su acceso esta restringido mediante gating en Hugging Face, lo que exige aceptar condiciones antes de la descarga.
 
-Su relevancia radica en el uso de modelos fundacionales medicos (MedSigLIP) para una tarea clinica concreta como es el cribado de lesiones pigmentadas, si bien se trata de un artefacto de investigacion sin validacion clinica publicada en la informacion disponible.
+El modelo se distribuye con pipeline image-classification bajo la libreria transformers, con una licencia declarada hai-def-and-apache-2.0 (licencia compuesta con condiciones de uso medico), y no se han publicado datos de benchmarks ni de idiomas en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: vision encoder MedSigLIP-448 + ConvNeXtV2-base-22k-384, con modulo basado en ley de Beer-Lambert |
+| Arquitectura | Vision transformer hibrido basado en MedSigLIP-448 y ConvNeXtV2-Base-22k-384 (fusion de backbones) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 448x448 segun MedSigLIP) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | hai-def-and-apache-2.0 (etiquetada como "other") |
-| Formato de pesos | transformers (safetensors presumible; tamano de repo 0,8 GB) |
+| Licencia | hai-def-and-apache-2.0 (acceso restringido / gated) |
+| Formato de pesos | no disponible (repo transformers, probablemente safetensors; tamano del repo 0.8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de dos backbones: google/medsiglip-448, un encoder vision-lenguaje entrenado sobre datos biomedicos, y facebook/convnextv2-base-22k-384, una red convolucional ConvNeXtV2 preentrenada en ImageNet-22k a resolucion 384. La combinacion de un encoder tipo SigLIP con una CNN sugiere un esquema de extraccion de caracteristicas dual o de fusión de representaciones para clasificacion de lesiones cutaneas. Las etiquetas mencionan explicitamente "beer-lambert", lo que apunta a un componente de modelado fisico de la absorcion optica en piel, aunque no se detalla su implementacion.
+La arquitectura combina dos backbones de vision: google/medsiglip-448, un modelo SigLIP entrenado sobre datos medicos con entrada a 448x448 pixeles, y facebook/convnextv2-base-22k-384, un ConvNeXtV2 preentrenado con el metodo FCMAE sobre ImageNet-22k a resolucion 384. El tag beer-lambert sugiere la incorporacion de un modulo fisico basado en la ley de absorcion de Beer-Lambert, tipico en modelos de analisis optico de tejidos para estimar concentraciones de melanina y hemoglobina a partir de la reflectancia de la piel.
 
-No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de tecnicas de ajuste fino (LoRA, full fine-tuning) ni de optimizacion por preferencias. Tampoco se documentan innovaciones como decodificacion especulativa, atencion lineal u otras. Toda esta informacion debe considerarse no disponible.
+No se dispone de informacion sobre los datos de entrenamiento (numero de tokens, composicion del dataset, si hubo RLHF o DPO), ni sobre el procedimiento de fusion de los dos backbones (merge de modelos, concatenacion de embeddings o adaptador), ni sobre el proceso de validacion clinica. El tag base_model:merge indica que el modelo se ha creado fusionando los dos modelos base mencionados.
 
 ## Capacidades
 
-- Clasificacion de imagenes de dermatoscopia y lesiones cutaneas.
-- Deteccion orientada a melanoma y lesiones pigmentadas (segun tags del repositorio).
-- Pipeline de image-classification compatible con la libreria transformers.
-- Compatible con endpoints de inferencia (tag endpoints_compatible).
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se documentan capacidades de vision general, audio ni modo de razonamiento extendido.
+- Clasificacion de imagenes dermatologicas y dermoscopicas.
+- Deteccion y clasificacion de melanoma y otras lesiones cutaneas.
+- Pipeline image-classification integrado en transformers.
+- Modelo orientado a investigacion (tag research).
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de analisis optico basado en Beer-Lambert (segun tag).
+- No dispone de capacidades de generacion de texto, tool calling, agentes ni procesamiento de lenguaje en la informacion disponible.
+- Capacidades multilingues: no aplica / no disponible.
 
 ## Casos de uso
 
-- Cribado preliminar de lesiones pigmentadas en investigacion dermatologica: el modelo clasifica imagenes de dermatoscopia y puede usarse como primera capa de triaje en estudios retrospectivos, siempre con supervision clinica.
-- Herramienta de apoyo en ensembles academicos: al combinar MedSigLIP y ConvNeXtV2, puede integrarse como componente de un sistema de clasificacion multiple para comparar frente a clasificadores CNN clasicos.
-- Validacion de pipelines de preprocesado dermatologico: el modulo Beer-Lambert permite experimentar con correcciones de iluminacion y color en imagenes de piel antes de la clasificacion.
-- Docencia y formacion en IA medica: util como ejemplo reproducible de fine-tuning de modelos fundacionales medicos sobre tareas de clasificacion de imagenes.
-- Benchmark interno de modelos medicos: sirve como linea base para comparar arquitecturas hibridas frente a encoders puramente visuales en tareas de dermatoscopia.
-- Prototipado de aplicaciones de teledermatologia en entorno controlado: integrable via transformers o endpoints para pruebas de concepto, sin uso clinico directo.
+- Investigacion en dermatologia computacional: uso como clasificador de referencia para comparar metodos de deteccion de melanoma sobre datasets dermoscopicos.
+- Triaje preliminar de lesiones cutaneas en entornos de investigacion clinica: clasificacion automatica de imagenes para priorizar revision por dermatologos.
+- Analisis de imagenes dermoscopicas en pipelines de preprocesado: integracion en flujos que requieren etiquetado automatico masivo de imagenes de piel.
+- Estudio de modelos multimodales medicos: comparacion de la fusion MedSigLIP + ConvNeXtV2 frente a encoders individuales en tareas de clasificacion dermatologica.
+- Validacion de tecnicas de modelado fisico (Beer-Lambert) en vision medica: evaluacion de la hipotesis de que la incorporacion de restricciones opticas mejora la generalizacion en imagenes de piel.
+- Prototipado de sistemas de ayuda al diagnostico (CAD) en investigacion: base para desarrollar demos academicas de clasificacion de lesiones.
+- Generacion de datasets etiquetados para entrenamiento posterior: uso del modelo como anotador debil en conjuntos de imagenes no etiquetadas.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +54,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con un tamano de repo de 0,8 GB, la inferencia en fp16 requeriria aproximadamente 1,6-2 GB de VRAM, aunque la cifra no esta confirmada.
-- GPU recomendadas: no disponible; por tamano, cabria en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090.
-- Compatibilidad con GPU consumer: probable por el tamano del repositorio, pero no confirmada en la documentacion.
-- Opciones de despliegue: transformers (pipeline image-classification), endpoints de Hugging Face (tag endpoints_compatible). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Repo de 0.8 GB en pesos; con dos backbones base (MedSigLIP-448 y ConvNeXtV2-Base) el consumo en FP32 puede rondar los 2-3 GB de VRAM, aunque no se proporciona el numero exacto de parametros.
+- Entrada de imagen a 448x448 y 384x384, lo que aumenta el coste computacional frente a resoluciones de 224.
+- GPU consumer: cabe previsiblemente en RTX 3090, RTX 4090, RTX 4080 y gamas con 8 GB o mas, en funcion del formato de pesos y el batch.
+- GPU recomendadas para produccion e investigacion: A100, H100, L40S, segun throughput requerido.
+- Opciones de despliegue: transformers (pipeline image-classification), Hugging Face Inference Endpoints (tag endpoints_compatible); compatibilidad con vLLM, llama.cpp u Ollama no disponible al tratarse de un modelo de vision.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GEMI-V5-SkinScanner | no disponible (repo 0,8 GB) | no aplica (vision) | Clasificacion de lesiones cutaneas | hai-def-and-apache-2.0 | Gated en Hugging Face |
-| google/medsiglip-448 | no disponible | no aplica (vision) | Vision-lenguaje medico | no disponible | Publico en Hugging Face |
-| facebook/convnextv2-base-22k-384 | ~89M (base) | no aplica (vision) | Clasificacion de imagenes general | CC-BY-NC 4.0 (segun modelo base) | Publico en Hugging Face |
-| Clasificadores dermatoscopicos publicos (p. ej. basados en ISIC) | variable | no aplica | Clasificacion de lesiones | variable | variable |
+| GEMI-V5-SkinScanner | Clasificacion dermatologica (MedSigLIP + ConvNeXtV2) | no disponible | 448 / 384 | hai-def-and-apache-2.0 | Gated en Hugging Face |
+| google/medsiglip-448 | Vision-lenguaje medico (SigLIP) | no disponible en la informacion | 448 | no disponible | Publico en Hugging Face |
+| facebook/convnextv2-base-22k-384 | Clasificador de imagen generalista | ~89M (ConvNeXtV2-Base) | 384 | CC-BY-NC 4.0 (segun conocimiento general; verificar) | Publico en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+Nota: no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion: no cuenta con validacion clinica publicada ni aprobacion regulatoria; no debe usarse para diagnostico medico.
-- Sesgos conocidos: no documentados, pero los datasets dermatoscopicos suelen estar sesgados por tono de piel, origen geografico y tipo de dispositivo de captura.
-- Riesgo de alucinacion: tratandose de un clasificador, el riesgo se traduce en falsos positivos y falsos negativos, especialmente en clases poco representadas.
-- Limitaciones de idioma y contexto: no aplica en el sentido textual, pero no se documenta el dominio de imagenes soportado (resolucion, modalidad, condiciones de captura).
-- Restricciones de licencia: licencia hai-def-and-apache-2.0 (etiquetada como "other"), lo que exige revisar los terminos completos antes de cualquier uso comercial.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la reproducibilidad inmediata.
-- Sin datos de cuantizacion ni de despliegue en entornos de produccion documentados.
-- El modelo base ConvNeXtV2 tiene licencia CC-BY-NC, lo que puede condicionar el uso comercial del derivado.
+- Modelo de investigacion: no debe utilizarse como herramienta de diagnostico clinico sin validacion regulatoria.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad.
+- Licencia compuesta hai-def-and-apache-2.0 con condiciones de uso medico; revisar restricciones de uso comercial antes de integrarlo en productos.
+- No se han publicado benchmarks, datasets de entrenamiento ni validacion externa, por lo que el rendimiento real es desconocido.
+- Riesgo de sesgo por la procedencia de los datos dermatologicos (tipos de piel, fototipos de Fitzpatrick) no documentada.
+- Riesgo de alucinacion o falsos negativos en la deteccion de melanoma: un error de clasificacion puede tener consecuencias clinicas graves.
+- No se especifican idiomas ni soporte multilingue.
+- El comportamiento fisico Beer-Lambert no esta documentado en detalle; su aporte real al rendimiento es desconocido.
 
 ## Enlaces
 

@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mountthor/GLM-5.3-Flash-MLX-170.2GB",
+  "renamed_at": "2026-12-25T15:00:09.318Z",
   "benchmarks": [],
   "sources": []
 }

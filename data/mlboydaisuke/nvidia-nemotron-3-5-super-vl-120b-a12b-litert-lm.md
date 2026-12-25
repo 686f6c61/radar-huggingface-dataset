@@ -2,88 +2,89 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM es una conversión de terceros del modelo multimodal nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 a un único fichero ejecutable con LiteRT-LM, la librería de inferencia de Google AI Edge. El paquete integra en el mismo fichero el tokenizador, la plantilla de chat y el codificador de visión, de modo que permite hacer preguntas sobre texto e imágenes en la CPU de una máquina Linux x86-64 sin necesidad de GPU ni de un stack de inferencia tradicional.
+NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM es una conversión de terceros del modelo multimodal NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 de NVIDIA a un único archivo en formato LiteRT-LM, pensada para ejecutar inferencia sobre texto e imágenes en CPU en máquinas Linux x86-64. El modelo original es un transformer multimodal de 120.000 millones de parámetros totales con 12.000 millones activos (arquitectura MoE), orientado a tareas image-text-to-text.
 
-El autor de la conversión es el usuario mlboydaisuke, no NVIDIA, y el artefacto está cuantizado a 4 bits (71,45 GB). El modelo base pertenece a la familia Nemotron 3.5 Super VL, con 120B parámetros totales y 12B activos según la nomenclatura A12B, lo que apunta a una arquitectura de mezcla de expertos (MoE) con capacidad de visión y lenguaje. Es relevante porque demuestra que un modelo de ese tamaño puede ejecutarse en CPU con memoria del orden de 73 GB, abriendo la inferencia multimodal a servidores sin aceleradores.
+La conversión la publica el usuario mlboydaisuke y empaqueta en un solo fichero de 71,45 GB el tokenizador, la plantilla de chat, el codificador visual y los pesos cuantizados en q4, eliminando la necesidad de gestionar múltiples artefactos. La relevancia actual radica en que permite ejecutar un modelo multimodal de este tamaño sin GPU, empleando XNNPACK como backend, con un pico de memoria medido de 73,6 GB en un escenario con 11 imágenes troceadas.
 
-## Especificaciones tecnicas
+No obstante, la model card advierte de que la ejecución con el fichero publicado en este repositorio tiene un problema conocido: el modelo vuelca toda la respuesta dentro del bloque de razonamiento previo salvo que este se desactive; el autor recomienda descargar el fichero corregido desde el repositorio litert-community.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (el modelo base es de tipo MoE segun la nomenclatura A12B; detalles no publicados en la informacion disponible) |
-| Parametros totales | 120B (segun el nombre del modelo base) |
-| Parametros activos | 12B (segun la nomenclatura A12B del modelo base) |
+| Arquitectura | Transformer multimodal (MoE, según el identificador A12B del modelo base) |
+| Parámetros totales | 120.000 millones |
+| Parámetros activos | 12.000 millones |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | q4 (unico fichero publicado, 71,45 GB) |
+| Tipos de cuantización | q4 |
 | Idiomas soportados | No disponible |
-| Licencia | openmdw-1.1 (etiquetada como "other" en los metadatos de Hugging Face) |
-| Formato de pesos | .litertlm (LiteRT-LM), un unico fichero con tokenizador, plantilla de chat y codificador de vision integrados |
+| Licencia | openmdw-1.1 (etiquetada como "other" en metadatos) |
+| Formato de pesos | litertlm (LiteRT-LM, empaquetado en un único archivo) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base ni su proceso de entrenamiento: no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La nomenclatura "Super-VL-120B-A12B" indica un modelo de vision y lenguaje con 120B parametros totales y 12B activos, lo que es consistente con una arquitectura de mezcla de expertos, pero no se han publicado detalles tecnicos adicionales en la model card del repositorio.
+El modelo base es NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16, un transformer multimodal con mezcla de expertos de 120.000 millones de parámetros totales y 12.000 millones activos, que combina un codificador visual con el modelo de lenguaje para tareas de imagen-a-texto. La conversión empaqueta en un solo archivo el tokenizador, la plantilla de chat, el codificador visual y los pesos cuantizados en q4, con backend XNNPACK para CPU en Linux x86-64. No se han publicado en la información disponible detalles sobre el dataset de entrenamiento, el número de tokens, ni si el modelo original empleó RLHF o DPO.
 
-La innovacion destacable de esta publicacion es el formato de empaquetado: un unico fichero `.litertlm` que contiene los pesos cuantizados a 4 bits, el tokenizador, la plantilla de chat y el codificador de vision, ejecutable con `litert-lm` 0.19.2 en CPU x86-64 mediante el backend XNNPACK. El autor verifico el funcionamiento en dos Intel Xeon E5-2620 v3 (AVX2, 12 nucleos y 24 hilos en total) con 188 GiB de RAM bajo Ubuntu 24.04, con un pico de memoria de 73,6 GB al procesar 11 imagenes. LiteRT-LM genera ademas una cache de pesos en disco de 7,7 GB para la parte de texto y 3,3 GB para la parte de imagen.
+La verificación reportada se realizó en dos Intel Xeon E5-2620 v3 (AVX2, 12 núcleos y 24 hilos en total) con 188 GiB de RAM bajo Ubuntu 24.04, con un pico de memoria de 73,6 GB en una prueba con una figura dividida en 11 imágenes. El script de ejemplo permite dividir figuras grandes en mosaicos de 512x512 (hasta 10) más una miniatura, lo que facilita la lectura de texto pequeño en documentos. LiteRT-LM genera además una caché de pesos de 7,7 GB para la parte de texto y 3,3 GB para la imagen (82,4 GB en disco en total con el archivo del modelo). La model card señala que con este fichero el modelo vuelca la respuesta completa dentro del bloque de razonamiento inicial salvo que este se desactive; el autor recomienda usar el fichero corregido `NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-q4_thinking_fix.litertlm` publicado por litert-community.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas sobre imagenes (pipeline image-text-to-text).
-- Descripcion de imagenes y lectura de texto visible (OCR basico), verificado con un cartel de ejemplo con tres lineas de texto.
-- Procesamiento de multiples imagenes en un mismo mensaje (hasta 11 imagenes en la prueba del autor).
-- Modo de troceado (`--tiles`) para figuras grandes con texto pequeno: divide la imagen en tiles de 512x512 y anade una miniatura.
-- Inferencia en CPU x86-64 con backend XNNPACK, sin GPU.
-- Configuracion de pensamiento desactivable (`enable_thinking=False` en el ejemplo), lo que sugiere soporte de etiquetas think en el modelo base.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto y descripción de imágenes (image-text-to-text) en CPU.
+- Lectura de texto visible en imágenes, incluyendo figuras con texto pequeño mediante la estrategia de mosaicos de 512x512.
+- Modo de razonamiento previo configurable mediante las etiquetas think del modelo, desactivable con `ThinkingConfig(enable_thinking=False)`.
+- Procesamiento multimodal con hasta 10 mosaicos más una miniatura por petición en el script de ejemplo.
+- Ejecución en CPU mediante LiteRT-LM (versión 0.19.2) en Linux x86-64.
+- No se documenta en la información disponible soporte de tool calling, agentes, ni capacidades de audio.
 
 ## Casos de uso
 
-- Analisis de documentos y figuras tecnicas en servidores sin GPU: el modelo puede procesar figuras grandes con texto pequeno mediante el modo `--tiles`, que trocea la imagen en tiles de 512x512 y anade una miniatura, adecuado para entornos donde no hay aceleradores disponibles.
-- Digitalizacion de carteles y rotulos: lectura de texto visible en imagenes, como demuestra el ejemplo del cartel con "OPEN", "9 AM - 5 PM" y "Room 204", util para inventario visual o accesibilidad.
-- Clasificacion y descripcion automatica de imagenes en pipelines por lotes: al ejecutarse en CPU con un unico fichero y cache de pesos reutilizable, encaja en procesos batch sobre servidores Xeon existentes.
-- Asistencia a usuarios con discapacidad visual: descripcion detallada de imagenes y del texto que contienen, con salida en lenguaje natural estructurado.
-- Verificacion de contenido visual en entornos aislados: al no requerir GPU ni servicios externos, puede desplegarse en redes internas para revisar imagenes antes de su publicacion.
-- Prototipado de aplicaciones multimodales en estaciones de trabajo con mucha RAM: permite evaluar un modelo de 120B en CPU antes de invertir en infraestructura GPU.
+- Descripción y OCR de documentos en entornos sin GPU: el modelo puede analizar figuras grandes dividiéndolas en mosaicos de 512x512 y extraer el texto visible, algo verificado en el ejemplo del cartel con "OPEN", "9 AM - 5 PM" y "Room 204".
+- Procesamiento por lotes de imágenes en servidores CPU: con 188 GiB de RAM y un pico de 73,6 GB, se puede desplegar en hardware Xeon existente sin adquirir GPUs.
+- Accesibilidad y digitalización de señalética: el modelo describe y transcribe carteles, etiquetas y documentos escaneados, tal como demuestra el ejemplo verificado.
+- Edición y revisión de diagramas técnicos: la estrategia de mosaicos permite leer anotaciones pequeñas en planos y figuras complejas.
+- Prototipado e investigación multimodal en local: permite experimentar con un modelo de 120B/A12B en una máquina de escritorio con suficiente RAM.
+- Análisis de capturas y documentación de producto: descripción automática de interfaz, tablas o infografías mediante prompts configurables y plantilla de chat incluida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta datos operativos: pico de memoria RSS de 72,2 GB con mensajes de una y dos imagenes y 73,6 GB con 11 imagenes, sobre dos Intel Xeon E5-2620 v3 con 188 GiB de RAM. No se proporcionan cifras de latencia ni de throughput.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de rendimiento disponible es operativo: pico de memoria de 73,6 GB en dos Intel Xeon E5-2620 v3 (12 núcleos, 24 hilos) con 188 GiB de RAM bajo Ubuntu 24.04, modelo q4 de 71,45 GB, con una figura dividida en 11 imágenes y `top_k=1` como configuración de muestreo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el fichero esta pensado para ejecucion en CPU.
-- RAM necesaria: pico medido de 73,6 GB con 11 imagenes; el autor solo probo una maquina con 188 GiB de RAM.
-- Espacio en disco: 71,45 GB para el fichero del modelo mas 11 GB de cache de pesos (7,7 GB de texto y 3,3 GB de imagen), en total unos 82,4 GB.
-- CPU: probado en dos Intel Xeon E5-2620 v3 con AVX2 (12 nucleos, 24 hilos); el ejemplo usa 4 hilos.
-- GPU recomendadas: no disponible; no se documenta soporte de GPU.
-- Opciones de despliegue: `litert-lm` 0.19.2 con Python 3.12 y el backend `litert_lm.Backend.CPU` (XNNPACK).
-- Latencia y throughput estimados: no disponible.
+- VRAM: no aplicable en el modo documentado (ejecución en CPU); se requiere RAM. Pico medido de 73,6 GB de RSS con 11 imágenes.
+- RAM recomendada: 188 GiB reportados en la máquina de pruebas; la model card indica que hay una sección "Less memory" sobre cómo reducir el consumo, sin detallar cifras en la información disponible.
+- GPU: no documentada; el backend verificado es CPU XNNPACK sobre Linux x86-64 con AVX2.
+- CPU de referencia: dos Intel Xeon E5-2620 v3 (12 núcleos, 24 hilos totales); el script usa `THREADS = 4` por defecto.
+- Almacenamiento: 71,45 GB para el archivo del modelo más la caché `litert-cache` de 7,7 GB (texto) y 3,3 GB (imagen), 82,4 GB en total.
+- Despliegue: `litert-lm` 0.19.2 con Python 3.12 (probado con 3.12.3), `pillow` y `huggingface_hub`.
+- Mac: la model card menciona comandos para Mac con 128 GB en el repositorio de litert-community, pero no se detallan resultados en esta información.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Observaciones |
 |---|---|---|---|---|---|
-| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM (esta ficha) | 120B totales / 12B activos | No disponible | .litertlm (q4) | openmdw-1.1 | Conversion de terceros para CPU con LiteRT-LM |
-| nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 | 120B totales / 12B activos | No disponible | BF16 (safetensors) | No disponible | Modelo base oficial de NVIDIA en precision completa |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos de alternativas en la informacion proporcionada |
+| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM (esta conversión) | 120B totales / 12B activos | No disponible | openmdw-1.1 | Hugging Face (mlboydaisuke) | Conversión de terceros en q4, un solo archivo, backend CPU |
+| NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 (original) | 120B totales / 12B activos | No disponible | No disponible en esta información | Hugging Face (nvidia) | Pesos en BF16, modelo base oficial de NVIDIA |
+| litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM | 120B totales / 12B activos | No disponible | No disponible en esta información | Hugging Face (litert-community) | Incluye el fichero corregido `q4_thinking_fix.litertlm` e instrucciones para Linux y Mac con 128 GB |
 
 ## Limitaciones y advertencias
 
-- Es una conversion de terceros, no una publicacion oficial de NVIDIA; el autor lo indica explicitamente.
-- La cuantizacion a 4 bits puede degradar la precision respecto al modelo base en BF16.
-- Cada imagen se introduce a 512x512, resolucion insuficiente para texto pequeno en figuras grandes; el autor observo que el modelo base tambien leia poco a ese tamano (5 numeros distintos frente a 35 con su procesamiento propio de 2944x1152).
-- El modo `--tiles` puede cortar numeros o palabras en los bordes de los tiles.
-- Solo se ha probado en una maquina con 188 GiB de RAM; el comportamiento con menos memoria no esta documentado.
-- El limite de tokens de salida del ejemplo (900 o 1024) puede truncar respuestas largas.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Idiomas soportados: no disponible.
-- Licencia openmdw-1.1: consultar los terminos antes de uso comercial; los metadatos la etiquetan como "other".
-- El repositorio tiene 0 descargas y 0 likes, sin validacion de la comunidad.
+- Es una conversión de terceros, no una publicación oficial de NVIDIA.
+- Con el fichero de este repositorio, LiteRT-LM coloca toda la respuesta dentro del bloque de razonamiento previo salvo que este se desactive; el autor recomienda descargar el fichero corregido de litert-community.
+- El ejemplo solo se ha probado en Linux x86-64 con CPU AVX2 y con el razonamiento desactivado, según la propia model card.
+- El pico de memoria de 73,6 GB y los 82,4 GB en disco lo hacen inviable en equipos de escritorio convencionales.
+- No se han publicado resultados de benchmarks ni detalles de sesgo o alucinación en la información disponible.
+- Los idiomas soportados no están documentados.
+- La licencia openmdw-1.1 no se detalla en la información proporcionada; debe consultarse el archivo LICENSE antes de uso comercial.
+- El tamaño de contexto del modelo no está especificado.
+- El repositorio tiene muy poca tracción en el momento de la consulta (30 descargas, 0 likes), lo que implica poca validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM
-- Fichero del modelo: https://huggingface.co/mlboydaisuke/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM/blob/main/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-q4.litertlm
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
-- LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/LiteRT-LM
+- Repositorio Hugging Face de la conversión: https://huggingface.co/mlboydaisuke/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM
+- Fichero corregido recomendado: https://huggingface.co/litert-community/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-LiteRT-LM
+- Modelo base oficial: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
+- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM

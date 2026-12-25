@@ -2,106 +2,117 @@
 
 ## Resumen
 
-Spinf/qwen4-35b-a3b-int4 es una copia cuantizada del modelo Qwen/Qwen4-35B-A3B, preparada por el proyecto spinf para inferencia de decisión: una única lectura de la entrada a partir de la cual se puntúan cientos de preguntas usando las log-probabilidades del modelo. La cuantización es mixta: los 256 expertos enrutados por capa del bloque MoE se almacenan en GPTQ int4 (grupo 64, simétrico, sin act-order), todas las proyecciones densas (gated delta-net, atención dispersa y experto compartido) se mantienen en int8 (grupo 128) y la tabla de embeddings n-grama (PLE) de 160M filas se guarda en fp8 e4m3 con una única escala global. El resultado ocupa unos 45 GB en disco (24 GB de transformer más 20,5 GB de tabla) frente a los 111 GB del original en bf16, de modo que el transformer cabe en una única GPU de 24 GB y la tabla reside en RAM del host.
+Spinf/qwen4-35b-a3b-int4 es una copia cuantizada de Qwen4-35B-A3B, un modelo MoE multimodal (texto e imagen) de Qwen, preparada por Spinf para inferencia de decisión: una única lectura de la entrada se reutiliza para puntuar cientos de preguntas a partir de sus log-probabilidades. La cuantización mantiene los 256 expertos enrutados por capa en GPTQ int4, pero conserva todas las proyecciones densas (delta-net con compuerta, atención dispersa y experto compartido) en int8 para no degradar la ruta que atraviesa todo el lote.
 
-El modelo conserva la arquitectura híbrida del original (atención dispersa combinada con gated delta-net y un bloque MoE con 256 expertos enrutados), el tokenizador, la plantilla de chat y la cabeza MTP sin cambios, y mantiene la torre de visión en bf16 para procesar imagen y vídeo. Su relevancia radica en que ofrece una degradación mínima frente al original en FP8 (media de 79,99 frente a 80,28 en once benchmarks de decisión) mientras reduce el requisito de memoria a una fracción, lo que permite servir el modelo en GPUs de consumo como la RTX 4090.
+El resultado ocupa unos 45 GB en disco (24 GB de transformer y 20,5 GB de tabla n-gram en fp8) frente a los 111 GB del original en bf16, de modo que el transformer cabe en una única GPU de 24 GB y la tabla n-gram vive en RAM del host. En once benchmarks públicos de decisión (20.000 ítems) obtiene una media de 79,99, frente a 80,28 del release bf16/FP8 en H100 y 77,04 de una copia pública GPTQ todo-int4.
 
-La ficha se basa en la información publicada en la model card del repositorio; los datos no presentes en ella se indican como no disponibles.
+Es relevante porque demuestra que una cuantización selectiva (int4 solo en expertos, int8 en el camino denso) reduce a menos de la mitad el huella de memoria con una pérdida de calidad inferior a un punto en nueve de los once conjuntos, permitiendo servir un MoE multimodal de este tamaño en hardware de consumo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con bloques MoE (256 expertos enrutados por capa), atención dispersa, gated delta-net y experto compartido; torre de visión en bf16; cabeza MTP |
-| Parámetros totales | No disponible (el recuento de parámetros del repo figura como no verificado; el original bf16 ocupa 111 GB en disco) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible en la model card (el ejemplo de despliegue con vLLM usa `--max-model-len 12288`) |
-| Tipos de cuantización | Mixta: GPTQ int4 (grupo 64, simétrico, sin act-order) en expertos enrutados; int8 (grupo 128) en proyecciones densas; fp8 e4m3 con escala global en la tabla n-grama (PLE); bf16 en torre de visión y cabeza MTP |
+| Arquitectura | MoE tipo transformer con delta-net con compuerta (gated delta-net), atención dispersa, experto compartido y tabla n-gram (PLE); cabeza MTP incluida |
+| Parametros totales | No disponible de forma verificada (el recuento del repo queda sin verificar; por el nombre del modelo, 35B totales y 3B activos) |
+| Parametros activos | No disponible de forma verificada (el ID sugiere 3B activos) |
+| Longitud de contexto | 12288 tokens en la configuración de servicio recomendada (`--max-model-len 12288`); la longitud máxima nativa del modelo base no está indicada |
+| Tipos de cuantizacion | GPTQ int4 (grupo 64, simétrico, sin act-order) en expertos enrutados; int8 (grupo 128) en proyecciones densas; fp8 e4m3 con escala global en tabla n-gram; bf16 en torre de visión y cabeza MTP |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint GPTQ compatible con transformers y vLLM) |
+| Formato de pesos | safetensors (librería transformers; compatible con vLLM y spinf-serve) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura híbrida que combina atención dispersa con capas gated delta-net y un bloque MoE de 256 expertos enrutados por capa más un experto compartido. La cuantización de esta copia respeta esa estructura: solo los expertos enrutados se comprimen a int4, mientras que el camino denso (atención, gated delta-net y experto compartido) permanece en int8, y la tabla de embeddings n-grama (PLE) de 160M filas se almacena en fp8 e4m3 con una única escala global. La torre de visión y los pesos de la cabeza MTP se conservan en bf16.
+El modelo base Qwen4-35B-A3B es un MoE con 256 expertos enrutados por capa, un experto compartido, atención dispersa y proyecciones de tipo gated delta-net, además de una tabla de embeddings n-gram (PLE) de 160 millones de filas y una cabeza de predicción multi-token (MTP). No es un ajuste fino: el tokenizador, la plantilla de chat y la cabeza MTP se mantienen sin cambios respecto al original.
 
-El proceso de cuantización se realizó con GPTQModel 7.15.0 (transformers 5.27.1, torch 2.16.0) sobre una H100, con semilla 20261221 y una duración de 6 horas, a partir de la revisión `c93e56b88723044caa5fb44d752795e41f7a0cc8` del modelo original. Se usaron 512 muestras de calibración (518k tokens), de las cuales 136 eran prompts de decisión con formato de chat, el tipo de entrada para el que se sirve el modelo. Se aplicó GPTQ estándar sin trucos de compensación de error, con retroceso a round-to-nearest solo para los expertos que vieron menos de 256 tokens enrutados (el 1,4 % de las matrices). La pérdida de reconstrucción mediana de GPTQ fue de 4,7e-5 por matriz de experto y de 2,6e-7 en atención. No es un fine-tune: tokenizador, plantilla de chat y cabeza MTP son los del original.
+El proceso de cuantización se realizó el 22 de diciembre de 2026 en una H100 con GPTQModel 7.15.0 (transformers 5.27.1, torch 2.16.0), semilla 20261221, durante 6 horas, sobre la revisión c93e56b88723044caa5fb44d752795e41f7a0cc8 de Qwen/Qwen4-35B-A3B. Se usaron 512 muestras de calibración (518.000 tokens), 136 de ellas prompts de decisión con marco de chat. Fue GPTQ estándar sin compensación de error; solo el 1,4 % de las matrices de expertos con menos de 256 tokens enrutados recurrió a round-to-nearest. La pérdida de reconstrucción mediana fue 4,7e-5 por matriz de experto y 2,6e-7 en atención. La tabla n-gram se pasó a fp8 e4m3 con una única escala global (vLLM la lee con `text_config.ple_embedding_dtype = "float8_e4m3fn"`), lo que reduce esa tabla de 41 GB a 20,5 GB fijados en RAM del host sin coste medible de calidad (79,89 con tabla bf16 frente a 79,99 con tabla fp8, dentro del ruido entre ejecuciones).
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat de Qwen4.
-- Procesamiento de imagen y vídeo mediante torre de visión en bf16 (pipeline `image-text-to-text`).
-- Puntuación de decisiones mediante log-probabilidades exactas: una lectura de la entrada permite evaluar cientos de preguntas, que es el caso de uso principal declarado.
-- Razonamiento y evaluación en dominios como juicio de respuestas (judgebench), sentido común (winogrande), tablas (tabfact), contratos (contractnli) y preguntas veraces (truthfulqa).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo de pensamiento (etiquetas think): no disponible en la información proporcionada.
+- Generación de texto conversacional y continuación de texto en modo base (sin tokens especiales de plantilla, el modelo continúa el texto; dentro del marco de chat responde como asistente, y ambas lecturas dan log-probabilidades distintas a las mismas opciones).
+- Razonamiento y puntuación de opciones mediante log-probabilidades exactas: una lectura de la entrada permite evaluar cientos de preguntas (puntuación de decisión).
+- Entrada de imagen y vídeo: la torre de visión se conserva en bf16.
+- Razonamiento multi-paso evaluado en benchmarks de decisión (BBH, JEVBench, JudgeBench, etc.).
+- Capacidades multilingües evaluadas parcialmente en Belebele (96,67), sin lista oficial de idiomas soportados.
+- Modo de razonamiento desactivable: spinf-serve aplica la plantilla de Qwen4 con el razonamiento apagado por defecto.
+- Cabezas MTP (multi-token prediction) conservadas en bf16 para decodificación especulativa.
+- No se menciona soporte de tool calling ni de agentes en la información disponible.
 
 ## Casos de uso
 
-- Evaluación automática de respuestas en pipelines de decisión: el modelo puntúa cientos de preguntas a partir de una única lectura de la entrada usando log-probabilidades exactas, lo que lo hace adecuado para sistemas de selección y ranking de candidatos sin generar texto completo.
-- Clasificación y verificación de afirmaciones: con benchmarks como truthfulqa (81,79) y tabfact (84,58), puede emplearse para comprobar la veracidad de afirmaciones o la consistencia de datos tabulares en flujos de control de calidad.
-- Revisión de contratos y documentos legales: su rendimiento en contractnli (81,30) permite usarlo para tareas de implicación y extracción de cláusulas en procesos de revisión documental.
-- Atención al cliente con entrada multimodal: al aceptar imagen y texto y mantener la plantilla de chat original, puede gestionar conversaciones en las que el usuario adjunta capturas o documentos escaneados.
-- Despliegue en hardware de consumo: al caber el transformer en una GPU de 24 GB (RTX 4090) con la tabla en RAM del host, es viable para prototipos, demos y entornos de desarrollo con presupuesto limitado.
-- Servicio de inferencia de alto rendimiento con vLLM: el ejemplo de la model card muestra un despliegue con `--max-model-len 12288`, `--max-num-seqs 16` y `--gpu-memory-utilization 0.98`, con un throughput de unos 21-23k tokens de prompt por segundo en una RTX 4090 con prefix caching.
-- Evaluación de calidad de sistemas RAG: su puntuación en ragtruth (76,07) lo hace utilizable para medir la fidelidad de respuestas generadas frente a fuentes recuperadas.
+- Puntuación de decisiones a gran escala: dado un documento o consulta, se lee una vez y se puntúan cientos de preguntas sí/no o de opción múltiple a partir de las log-probabilidades de cada respuesta, aprovechando la ruta invariante al lote de spinf-serve.
+- Enrutado y clasificación de tickets: el modelo evalúa múltiples etiquetas candidatas sobre el mismo texto de entrada con probabilidades calibradas, útil como clasificador de decisión en atención al cliente.
+- Verificación de afirmaciones y evaluación de respuestas (judge): los conjuntos TruthfulQA (81,79) y JudgeBench (77,71) indican un uso directo como evaluador automático de respuestas generadas por otros modelos.
+- Extracción de campos estructurados: las "slots" de extracción de spinf-serve permiten rellenar campos de contratos o formularios puntuando opciones candidatas, apoyado en los resultados de ContractNLI (81,30) y TabFact (84,58).
+- Despliegue en una sola tarjeta de consumo: con el transformer en 24 GB y la tabla n-gram en RAM del host, puede servir en una RTX 4090 con vLLM o spinf-serve a unas 21-23k tokens/s de prompt con caché de prefijos.
+- Análisis de documentos con imágenes: la torre de visión en bf16 permite tareas image-text-to-text como preguntas sobre capturas o páginas escaneadas, aunque spinf-serve debe lanzarse con `--no-media` si no se necesita.
+- Búsqueda y recuperación aumentada (RAG) con evaluación integrada: el modelo puede generar respuestas y puntuar simultáneamente la fidelidad frente al contexto (RAGTruth, 76,07).
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados en once benchmarks de decisión (20k ítems de test, prompts sin etiquetas de spinf, log-probabilidades exactas mediante vLLM con el frame de chat de Qwen4):
+Resultados de la copia cuantizada en once benchmarks públicos de decisión (20.000 ítems, prompts sin etiquetas de spinf, log-probabilidades exactas vía vLLM con marco de chat de Qwen4). La media es 79,99.
 
-| Benchmark | Esta copia (int4/int8/fp8) |
+| Benchmark | Puntuación |
 |---|---|
-| judgebench | 77,71 |
-| circa | 77,60 |
-| winogrande | 83,35 |
-| fpb | 73,40 |
-| bbh | 67,23 |
-| jevbench | 80,18 |
-| tabfact | 84,58 |
-| contractnli | 81,30 |
-| belebele | 96,67 |
-| truthfulqa | 81,79 |
-| ragtruth | 76,07 |
-| Media | 79,99 |
+| Belebele | 96,67 |
+| TabFact | 84,58 |
+| Winogrande | 83,35 |
+| TruthfulQA | 81,79 |
+| ContractNLI | 81,30 |
+| JEVBench | 80,18 |
+| JudgeBench | 77,71 |
+| Circa | 77,60 |
+| RAGTruth | 76,07 |
+| FPB | 73,40 |
+| BBH | 67,23 |
+| **Media** | **79,99** |
 
-Comparación agregada: 79,99 de media frente a 80,28 del original bf16/FP8 servido en H100 y 77,04 de una copia GPTQ pública todo-int4. Con la tabla n-grama en bf16 la media sería 79,89, dentro del ruido entre ejecuciones. La copia queda a menos de un punto del FP8 en nueve conjuntos y por delante en cinco; las dos pérdidas atribuibles a los expertos int4 son fpb (-2,6) y ragtruth (-2,3). No se publican resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+Comparativa de calidad frente a otras versiones del mismo modelo:
+
+| Versión | Media en los 11 conjuntos |
+|---|---|
+| Qwen4-35B-A3B bf16/FP8 (H100) | 80,28 |
+| Spinf int4 (esta copia, tabla fp8) | 79,99 |
+| Spinf int4 con tabla n-gram en bf16 | 79,89 |
+| Copia pública GPTQ todo-int4 | 77,04 |
+
+Está a menos de un punto del FP8 en nueve conjuntos y por delante en cinco; los dos conjuntos que acusan el int4 en expertos son FPB (-2,6) y RAGTruth (-2,3).
+
+Rendimiento de inferencia medido en una RTX 4090: unas 21,7k tokens/s en prompts de decisión con spinf-serve (unas 48k tokens/s con prefijos compartidos, 1,5x la tasa de cálculo de vLLM en la misma tarjeta) y unas 21-23k tokens/s de prompt en vLLM con caché de prefijos.
 
 ## Requisitos de hardware
 
-- Disco: unos 45 GB en total (24 GB de transformer más 20,5 GB de tabla n-grama).
-- VRAM: el transformer cabe en una GPU de 24 GB; la tabla PLE reside en RAM del host (20,5 GB fijados en memoria).
-- GPU recomendadas: RTX 4090 (24 GB) para el transformer; H100 para la cuantización y como referencia del original en FP8.
-- Cabe en GPU de consumo: sí, en RTX 4090 y tarjetas con al menos 24 GB de VRAM, siempre que el host disponga de RAM suficiente para la tabla.
-- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:qwen4` o build con soporte para Qwen4) con `--max-model-len 12288 --max-num-seqs 16 --max-num-batched-tokens 1024 --gpu-memory-utilization 0.98`. El soporte de spinf-serve para esta arquitectura está en curso; hasta entonces el repo es un checkpoint GPTQ estándar para otros motores.
-- Throughput: unos 21-23k tokens de prompt por segundo en una RTX 4090 con prefix caching en prompts de decisión. Latencia de generación no disponible.
+- Disco: unos 45 GB en total (24 GB de transformer y 20,5 GB de tabla n-gram).
+- VRAM: el transformer (24 GB) cabe en una única GPU de 24 GB; la tabla n-gram de 20,5 GB se mantiene en RAM del host (fijada).
+- GPU recomendada: RTX 4090 de 24 GB para el transformer; el proceso de cuantización se hizo en una H100 que también sirvió de referencia para medir el bf16/FP8.
+- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:qwen4` o build con soporte Qwen4; `--max-model-len 12288 --max-num-seqs 16 --max-num-batched-tokens 1024 --gpu-memory-utilization 0.98`) y spinf-serve 0.1.9 o superior (`pip install "spinf-serve[server]"`, `spinf-serve serve spinf/qwen4-35b-a3b-int4 --token-budget 8192 --no-media`). No se indican otros motores.
+- Latencia y throughput: ~21-23k tokens/s de prompt en vLLM con caché de prefijos sobre RTX 4090; ~21,7k tokens/s con spinf-serve y ~48k tokens/s con prefijos compartidos. No se dan cifras de generación en tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantización | Tamaño en disco | Media en benchmarks de decisión | Licencia |
+| Modelo | Formato y cuantización | Calidad media (11 conjuntos) | Huella | Licencia |
 |---|---|---|---|---|
-| Spinf/qwen4-35b-a3b-int4 | Expertos int4, denso int8, tabla fp8 | ~45 GB | 79,99 | Apache 2.0 |
-| Qwen/Qwen4-35B-A3B (bf16/FP8) | bf16 / FP8 | 111 GB (bf16) | 80,28 | Apache 2.0 |
-| Copia GPTQ pública todo-int4 | Todo int4 | No disponible | 77,04 | No disponible |
+| Spinf/qwen4-35b-a3b-int4 | GPTQ int4 en expertos, int8 denso, fp8 n-gram | 79,99 | ~45 GB en disco; transformer en 24 GB VRAM | Apache 2.0 |
+| Qwen/Qwen4-35B-A3B (original) | bf16/FP8 | 80,28 | 111 GB en bf16 | Apache 2.0 |
+| Copia pública GPTQ todo-int4 (no identificada) | int4 inclusivo en atención y experto compartido | 77,04 | No disponible | No disponible |
 
-La ventaja de esta copia frente al original es la reducción de 111 GB a 45 GB con una pérdida media de 0,29 puntos; frente a la copia pública todo-int4, gana 2,95 puntos de media porque mantiene el camino denso en int8.
+No se dispone de datos sobre otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los expertos enrutados en int4 penalizan de forma medible dos conjuntos: fpb (-2,6) y ragtruth (-2,3) frente al FP8.
-- El 1,4 % de las matrices de experto cayeron a round-to-nearest por falta de tokens de calibración, lo que puede degradar ligeramente esas capas.
-- La tabla n-grama en fp8 reside en RAM del host; el despliegue requiere configurar `text_config.ple_embedding_dtype = "float8_e4m3fn"` en vLLM y disponer de unos 20,5 GB de memoria del host.
-- El soporte de spinf-serve para esta arquitectura está en curso; hasta que se complete, el despliegue debe hacerse con vLLM u otro motor compatible con GPTQ y Qwen4.
-- La cuantización se calibró con 512 muestras (518k tokens), de las que 136 eran prompts de decisión; otros dominios pueden sufrir mayor degradación.
-- Idiomas soportados no disponibles en la información proporcionada; el rendimiento multilingüe no está verificado para esta copia.
-- Licencia Apache 2.0, que permite uso comercial; "Qwen4" y los nombres de modelo son marcas de sus propietarios y no implican respaldo.
-- Riesgo de alucinación, sesgos y limitaciones de contexto: no se han publicado datos específicos para esta copia en la información disponible.
+- Los dos conjuntos penalizados por el int4 en expertos son FPB (-2,6 frente a FP8) y RAGTruth (-2,3); en tareas basadas en fidelidad al contexto o probabilidad de falso positivo conviene validar la pérdida frente al modelo original.
+- El modelo tiene dos lecturas distintas (dentro y fuera del marco de chat) que producen log-probabilidades diferentes para las mismas opciones; hay que fijar explícitamente `scoring.frame` (`auto`, `chat` o `none`) para evitar resultados no comparables. En spinf-serve 0.1.6 y 0.1.7 hubo cambios y errores en el manejo del marco (en 0.1.7 los tokens especiales se tokenizaban como texto); se recomienda 0.1.9 o superior.
+- El 1,4 % de las matrices de expertos recurrió a round-to-nearest por falta de tokens de calibración, lo que puede degradar ligeramente el enrutado en dominios muy alejados de los prompts de calibración.
+- La calidad de la tabla n-gram en fp8 es indistinguible de bf16 dentro del ruido, pero todos los benchmarks citados son de decisión y de la firma de parcialidad del autor del repo; no hay validación independiente disponible.
+- No se dispone de lista de idiomas soportados ni de análisis de sesgos; el uso multilingüe solo está respaldado por Belebele.
+- Licencia Apache 2.0 con atribución de las modificaciones y lectura de log-probabilidades: los nombres "Qwen4" y derivados son marcas de sus propietarios y no implican endoso.
+- No se menciona soporte de tool calling ni de agentes; si el caso de uso lo exige, debe verificarse antes de la puesta en producción.
+- La torre de visión se sirve en bf16, pero spinf-serve desactiva el procesamiento de medios con `--no-media`; para tareas imagen-texto hay que usar vLLM o habilitar medios en spinf-serve.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Spinf/qwen4-35b-a3b-int4
+- Modelo en Hugging Face: https://huggingface.co/Spinf/qwen4-35b-a3b-int4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Proyecto spinf-serve: https://github.com/spinfinc/spinf-serve
+- Repositorio spinf-serve: https://github.com/spinfinc/spinf-serve
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Documentación de calidad y mediciones citada por el autor: `docs/QWEN4.md` en el repositorio de spinf-serve

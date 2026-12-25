@@ -2,111 +2,119 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-DERISKED-XENO es un reempaquetado sin perdida (bit-exact) del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por Levier-IA. No se trata de un modelo entrenado desde cero, sino de una distribucion optimizada para hardware NVIDIA DGX Spark (GB10, sm_121) que aplica los formatos propietarios XNT1 mode 3 (v7e4) para pesos BF16 y XNF8 (XNF8EN01) para las tablas Engram en FP8 E4M3 con paleta UE8M0. El repositorio ocupa 378,1 GB y se distribuye bajo licencia MIT.
+DeepSeek-V4.1-Flash-1214-DERISKED-XENO es un repositorio de pesos cuantizados y comprimidos de forma sin pérdida (lossless) sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por Levier-IA. Su propósito es permitir ejecutar el modelo en hardware de gama workstation con memoria unificada, en concreto plataformas NVIDIA DGX Spark con GPU GB10 (`sm_121`), mediante un stack propietario de códecs y planificación de memoria llamado TensorFold.
 
-El valor principal del paquete es la verificacion de integridad bit a bit (0 discrepancias SHA-256 sobre 8.174 tensores en los shards empaquetados) junto con tasas de descompresion medidas en GB10: 38,586 GB/s en CUDA para XNT1 mode 3 (12,1x frente a CPU) y 8,07 GB/s en CUDA para XNF8 (20,7x frente a NEON de 1 hilo). La model card documenta despliegues certificados en configuracion TP=2 con contexto de 1.048.576 tokens y en topologia Dual-Spark con dos nodos, sin errores ni reinicios.
+El stack combina dos formatos de compresión sin pérdida verificada con `memcmp == 0`: `XNT1 mode 3` (`v7e4`) para pesos BF16 y `XNF8` (`XNF8EN01`) para los shards Engram FP8 E4M3 con escalas UE8M0. Según la model card, el repositorio soporta tres topologías: un modo dual-Spark con dos nodos sirviendo modelos distintos en paralelo, un modo de cirugía de sidecars persistente y un modo tensor-parallel de dos nodos con contexto declarado de 1M de tokens.
 
-Es relevante ahora porque propone una via practica para ejecutar modelos de gran tamano en hardware de consumo profesional con memoria unificada (121,69 GiB LPDDR5X por nodo), reduciendo el peso en disco sin perdida y manteniendo velocidades de decodificacion cercanas a los 50 tok/s por peticion en TP=2. La informacion disponible no detalla la arquitectura interna del modelo base ni sus parametros totales.
+Es relevante ahora porque demuestra una ruta de despliegue de un modelo de frontera en dos nodos DGX Spark con ahorros medidos de 36,81 GB en Engram y una reducción del 97,5 % en memoria compartida (Shmem) en el arranque, en un contexto donde la memoria unificada de GB10 es la restricción principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base deepseek_v41; el paquete documenta empaquetado XNT1/XNF8, no la arquitectura del transformer) |
+| Arquitectura | no disponible (derivado del modelo base DeepSeek-V4.1-Flash-1214; la model card no detalla si es transformer, MoE o híbrido) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (certificado en Mode C, TP=2); 512K en Mode A Dual-Spark |
-| Tipos de cuantizacion | BF16 (empaquetado XNT1 mode 3 v7e4, lossless), FP8 E4M3 (XNF8 con paleta UE8M0, lossless), pack de 1,55 bpw y 2,9 bpw citados en la model card |
+| Longitud de contexto | 1M en modo TP=2 (Mode C); 512K en los modos de un solo Spark / dual-Spark reportados |
+| Tipos de cuantizacion | XNT1 mode 3 (`v7e4`) BF16 lossless a 2,9 bpw (TP=2) y 1,55 bpw (TP=1); XNF8 (`XNF8EN01`) para shards Engram FP8 E4M3 + UE8M0; tag `exl3`; etiquetas de lossless-bf16 y lossless-fp8 |
 | Idiomas soportados | en, fr, zh |
-| Licencia | MIT |
-| Formato de pesos | safetensors (shards .safetensors.xnt), tablas Engram .xnf8; libreria safetensors |
+| Licencia | mit (en la metadata de Hugging Face); la model card cita Apache-2.0 en el badge del proyecto GitHub — discrepancia no resuelta |
+| Formato de pesos | safetensors; formatos propios adicionales `.xnf8` y códec XNT1 |
+| Tamano del repositorio | 378,1 GB |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Pipeline | no disponible |
+| Hardware objetivo | NVIDIA DGX Spark (GB10, `sm_121`), 1x y 2x nodos |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura del modelo base DeepSeek-V4.1-Flash-1214 ni sus datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo que documenta la model card es el proceso de reempaquetado: los shards BF16 se comprimen con XNT1 mode 3 (codificador de rango intercalado de 4 flujos v7e4, con fallback raw mode 2) y las tablas Engram en FP8 E4M3 se codifican con XNF8 (rANS16 alineado a 512 B O_DIRECT y 4096 B de pagina, con paleta UE8M0 y scatter multihilo sobre pool persistente de 16 hilos). El paquete se etiqueta como DERISKED por la configuracion sidecar SELFWRITE de 4 slots.
+La model card no describe el entrenamiento del modelo base ni del repositorio derivado: no hay número de tokens, composición del dataset, ni referencia a RLHF, DPO o SFT. Lo que sí detalla es la capa de empaquetado y ejecución denominada TensorFold, que actúa sobre el modelo base sin alterarlo funcionalmente:
 
-Las innovaciones tecnicas destacables son la compresion sin perdida verificada por SHA-256 por tensor, la fusion TP=2 a TP=1 sin descarga mediante xeno-xnf8 merge, y el uso de decodificacion especulativa en el runner (draft accept 0,564, TTFT 0,25 s). Se citan tambien modos de despliegue Mode A (Dual-Spark) y Mode C (TP=2), con un runner XVM v5 y despliegue en un comando para tres topologias.
+- Códec `XNT1 mode 3` (`v7e4`) para tensores BF16: comprime los shards `00001` y `00041` de TP=2 de 2.360.719.872 B a 1.566.622.244 B (66,35–66,38 %), un ahorro de 794.097.628 B, con 0 errores SHA-256 sobre 8.174 comprobaciones y 38,586 GB/s en CUDA `sm_121`. En TP=1 ahorra 808,32 MiB con 0 discrepancias SHA-256.
+- Códec `XNF8` para los shards Engram en FP8 E4M3 con escalas UE8M0: cuatro shards TP=2 pasan de 202.758.048.784 B a 165.944.952.320 B (154,55 GiB, 81,84 %), un ahorro de 36,81 GB. Usa `O_DIRECT` con alineación de 512 B, CRC32C y fallback `XNF8_MODE_RAW`.
+- Pool multihilo persistente de 16 hilos `pthreads` (`xnf8_scatter_rows_mt`) que acelera el scatter NEON sobre L1 de 0,39 a 4,60 GB/s (11,87x); en decodificación por lotes con CUDA en Blackwell alcanza 8,07 GB/s.
+- Arranque con `O_TMPFILE` sobre NVMe en lugar de staging `memfd` en RAM: `fdatasync()`, `posix_fadvise(POSIX_FADV_DONTNEED)` y limpieza inmediata `xeno_xnt_cuda_v3_cleanup()`, reduciendo Shmem de un pico de 12.287 MiB a 314 MiB / 297 MiB (-97,5 %) en TP=2 v1.1.
+- Otras etiquetas presentes en la metadata: `tensorfold`, `engram`, `dual-spark`, `xnt1`, `xnf8`, `tp2`.
 
 ## Capacidades
 
-- Generacion de texto en ingles, frances y chino.
-- Razonamiento de multiples pasos y contexto largo: certificado Needle-in-a-Haystack 9/9 en 8K, 32K y 128K.
-- Capacidad de vision: la model card cita una prueba con imagen PNG (respuesta "Red" en 1,19 s) y un shard vision .safetensors.xnt.
-- Tool calling / function calling: se documenta una prueba de Tool JSON array con resultado PASS.
-- Decodificacion especulativa con draft accept de 0,564.
-- Modo de razonamiento: no se menciona explicitamente en la informacion disponible.
-- Capacidades de agente: no disponibles de forma explicita; el soporte de tool calling y contexto de 1M es compatible con flujos agenticos.
+- Generación de texto a partir del modelo base `DeepSeek-V4.1-Flash-1214`; las capacidades concretas del base no se detallan en la model card.
+- Visión nativa con CUDA declarada en el modo dual-Spark (Node 1, `prefill 1.634 tok/s`, `75,17 tok/s @ C=4`).
+- Soporte de arrays JSON de tool calling, mencionado explícitamente para el nodo que sirve DeepSeek.
+- Capacidad multilingüe limitada a los idiomas declarados: inglés, francés y chino.
+- Memoria extendida declarada de 1M de tokens en el modo TP=2 (Mode C), con 9/9 aciertos en Needle-in-a-Haystack en el rango 8K–128K.
+- Adaptadores de sidecar `SELFWRITE` de bajo rango en 4 slots, con ortogonalización FP64 Gram-Schmidt (fuga por coseno medida por debajo de 1,7e-17), clamps por norma de Frobenius de 0,03–0,05 y `alpha.txt` / `bank.json` conmutables en caliente en ambos ranks sin reiniciar contenedores.
+- Supervisión de flota con `sparkDash` y conmutación sin carrera de topologías mediante `switch-levier-model.sh` (`mode-a`, `mode-b-selfwrite`, `mode-c`, `qwen4`, `status`).
+- Sidecar de torneo persistente `XVM v5` con UCB1 determinista, archivo de frontera de Pareto, `FalsifierOracle` exhaustivo y WAL JSONL encadenado por hash con reanudación desde diario.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 1.048.576 tokens de contexto certificados y Needle 9/9 hasta 128K, el modelo puede procesar contratos, informes o bases de codigo completas en una sola pasada sin troceado.
-- Asistente de codigo con tool calling: la prueba Tool JSON array PASS y el soporte de function calling permiten integrarlo en pipelines que invocan herramientas externas o APIs de CI/CD.
-- Procesamiento multimodal de imagenes: el shard de vision permite tareas de descripcion o verificacion de imagenes (por ejemplo, comprobar contenido visual en flujos de control de calidad).
-- Despliegue en DGX Spark individual o en pareja: el empaquetado XNT1/XNF8 reduce el peso en disco (66,36% en BF16, 81,84% en Engram) y permite servir el modelo en 1 o 2 nodos GB10 con 121,69 GiB de memoria unificada cada uno.
-- Atencion al cliente multilingue: soporte de en, fr y zh con contexto largo para conversaciones multi-turno con historial extenso.
-- Servicio de inferencia de alto rendimiento: en Mode C TP=2 alcanza 48,85 tok/s por peticion y 97,55 tok/s con concurrencia C=4, adecuado para cargas interactivas.
-- Topologia Dual-Spark con dos modelos simultaneos: en Mode A, el nodo 0 sirve Qwen4-35B-A3B-XENO (199,45 tok/s a C=8) y el nodo 1 DeepSeek-1.55bpw-XENO (75,17 tok/s a C=4), con 274,62 tok/s combinados.
+- Inferencia de contexto largo en dos nodos DGX Spark: el modo TP=2 declara 1M de tokens de ventana y 9/9 en Needle-in-a-Haystack entre 8K y 128K, lo que permite tareas de recuperación de información y resumen sobre documentos extensos en hardware local sin recurrir a la nube.
+- Despliegue de dos workloads heterogéneos en paralelo: el modo dual-Spark sirve `Qwen4-35B-A3B-XENO` a 199,45 tok/s con C=8 en el nodo 0 y DeepSeek V4.1 Flash a 75,17 tok/s con C=4 en el nodo 1, con 274,62 tok/s combinados y 0 OOM, útil para particionar un clúster pequeño entre un modelo rápido y un modelo de contexto amplio.
+- Puesta a punto de adaptadores sin reinicios: los sidecars `SELFWRITE` de 4 slots permiten cambiar `alpha.txt` y `bank.json` en caliente, lo que simplifica experimentos de especialización por dominio en entornos de investigación.
+- Servicio con tool calling en producción: el soporte declarado de arrays JSON de tool calling y la ventana de 512K/1M permiten implementar agentes que encadenan múltiples llamadas a herramientas con estado conversacional largo, separando el nodo de DeepSeek para tareas con herramientas y el de Qwen4 para atención conversacional.
+- Ahorro de almacenamiento y ancho de banda en despliegues de memoria unificada: `XNF8` reduce cuatro shards Engram de 202,76 GB a 165,94 GB con verificación CRC32C y comparación byte a byte, de modo que un despliegue en GB10 evita 36,81 GB de transferencia y de ocupación de disco.
+- Fusión local de shards sin descarga: el comando `xeno-xnf8 merge` reconstruye `engram-l1-r0of1.xnf8` y `engram-l14-r0of1.xnf8` a partir de `r0of2` + `r1of2` con 0 B descargados de Hugging Face, útil en entornos con conectividad limitada o replicación entre sitios.
+- Automatización de evaluación y depuración: el sidecar `XVM v5` con `FalsifierOracle` y diario WAL JSONL encadenado por hash permite trazar y auditar experimentos de cirugía de pesos con reanudación tras fallo.
+- Perfilado de rendimiento en Blackwell: los datos medidos sobre `sm_121` (38,586 GB/s en XNT1 CUDA, 8,07 GB/s en decodificación por lotes XNF8) sirven de referencia para dimensionar despliegues equivalentes en GB10.
 
 ## Benchmarks y rendimiento
 
-| Metrica | v1.0 (1T XNF8) | v1.1 (16T MT XNF8) | Notas |
-|---|---:|---:|---|
-| Decode por peticion | 47,73 tok/s | 48,85 tok/s (+2,3%) | TTFT 0,25 s, draft accept 0,564 |
-| Multi C=1 / C=2 / C=4 | 48,64 / 70,17 / 104,08 tok/s | 44,44 / 70,38 / 97,55 tok/s | 0 errores |
-| Prefill 2K / 8K / 32K | 875,28 / 883,73 / 983,49 tok/s | 848,21 / 811,47 / 944,61 tok/s | Techo de disco: 12.123 IOPS, 168,4 MB/s |
-| Shmem Rank 0 / Rank 1 | 310 / 295 MiB | 314 / 297 MiB | Reduccion del 97,5% frente a 12.287 MiB naive |
-| Needle-in-a-Haystack 8K-128K | 9/9 correcto | — | Vision .xnt "Red" en 1,19 s |
+La model card no reporta resultados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K ni similares). Los únicos datos medidos disponibles corresponden a rendimiento y compresión del propio stack:
 
-| Metrica de descompresion (GB10 sm_121) | Valor |
-|---|---:|
-| XNT1 mode 3 CUDA | 38,586 GB/s (12,1x vs CPU) |
-| XNF8 CUDA | 8,07 GB/s (20,7x vs NEON 1T) |
-| XNF8 NEON 16T | 4,60 GB/s (11,87x vs 0,39 GB/s en 1T) |
+| Medición | Contexto | Resultado |
+|---|---|---|
+| Decodificación TP=2 | Mode C, 2.9 bpw | 48,85 tok/s (+2,3 %) |
+| Multi-petición C=4 | TP=2 | 97,55 tok/s (referencia v1.0: 104,08) |
+| Prefill | Node 1, dual-Spark, 1.55 bpw | 1.634 tok/s |
+| Decodificación C=4 | Node 1, dual-Spark, 1.55 bpw | 75,17 tok/s |
+| Decodificación agregada dual-Spark | Mode A | 274,62 tok/s combinados, 0 OOM, 0 reinicios |
+| Aceleración scatter XNF8 NEON | L1 `.xnf8` | 0,39 → 4,60 GB/s (11,87x) |
+| Decodificación por lotes XNF8 CUDA | Blackwell `sm_121` | 8,07 GB/s |
+| Compresión XNT1 TP=2 | shards 00001 y 00041 | 2.360.719.872 → 1.566.622.244 B (66,35–66,38 %), 0/8.174 errores SHA-256 |
+| Compresión XNF8 Engram | 4 shards TP=2 | 202.758.048.784 → 165.944.952.320 B (81,84 %), -36,81 GB |
+| Arranque `O_TMPFILE` | TP=2 v1.1 | Shmem 12.287 MiB → 314 / 297 MiB (-97,5 %) |
+| Needle-in-a-Haystack | 8K–128K, TP=2 | 9/9 |
+| Fuga por coseno de adaptadores `SELFWRITE` | ortogonalización FP64 | < 1,7e-17 |
 
-| Compresion sin perdida | Ratio | Ahorro |
-|---|---:|---:|
-| Shards BF16 XNT1 (00001+00041) | 66,36% | -794.097.628 B |
-| Tablas Engram XNF8 (4 shards) | 81,84% | -36.813.096.464 B |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad de modelo (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: entorno certificado con 1 o 2 nodos NVIDIA DGX Spark (GB10, sm_121) con 121,69 GiB de memoria unificada LPDDR5X por nodo y interconexion 200 GbE RoCEv2.
-- VRAM estimada: no disponible como cifra de VRAM discreta; el despliegue se documenta sobre memoria unificada. El repo pesa 378,1 GB y el paquete TP=2 de 2,9 bpw se sirve en dos nodos.
-- GPU recomendadas: NVIDIA DGX Spark (GB10, sm_121). No se documenta soporte en A100, H100 ni RTX 4090.
-- Consumer GPU: no disponible; el paquete esta orientado a GB10/Blackwell.
-- Opciones de despliegue: runner XVM v5 con despliegue en un comando para tres topologias; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT 0,25 s; decode 48,85 tok/s por peticion en TP=2; 97,55 tok/s a C=4; prefill 848,21 / 811,47 / 944,61 tok/s en 2K / 8K / 32K. En Mode A, 274,62 tok/s combinados entre dos nodos.
+- VRAM/memoria unificada estimada: no disponible de forma explícita. El repositorio ocupa 378,1 GB; el modo TP=2 a 2,9 bpw y el modo de un Spark a 1,55 bpw operan sobre 2 y 1 nodos DGX Spark respectivamente (memoria unificada de GB10, no especificada en la model card).
+- GPU recomendadas: NVIDIA DGX Spark con GB10 (`sm_121`), en configuraciones de 1 y 2 unidades. Los códecs XNT1 y XNF8 tienen rutas CUDA específicas para `sm_121` y scatter NEON.
+- GPU de consumo: no disponible; el despliegue descrito es específico de GB10/Blackwell y no se mencionan RTX 4090 ni equivalentes.
+- Topologías de despliegue: `sparkDash` como supervisor de modelos y conmutador `switch-levier-model.sh`; tensor parallellism de dos nodos (TP=2) y modo de un solo nodo (TP=1); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y rendimiento: prefill de 1.634 tok/s y decodificación de 75,17 tok/s con C=4 en un nodo; 48,85 tok/s en decodificación TP=2 y 97,55 tok/s con C=4; 274,62 tok/s combinados en el modo dual-Spark.
+- Almacenamiento: se recomienda NVMe, ya que el arranque con `O_TMPFILE`, `fdatasync` y `POSIX_FADV_DONTNEED` está diseñado para evitar staging en RAM y opera sobre disco.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-DERISKED-XENO | no disponible | 1.048.576 (TP=2) | 48,85 tok/s decode, Needle 9/9 | MIT | Hugging Face, 10 descargas |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | MIT (segun model card) | Hugging Face (modelo base) |
-| Qwen4-35B-A3B-XENO-v7e4 | 35B totales, A3B activos | no disponible | 199,45 tok/s a C=8 (Dual-Spark) | no disponible | citado en la model card |
-| DeepSeek-1.55bpw-XENO | no disponible | 512K (Dual-Spark) | prefill 1.634 tok/s, 75,17 tok/s a C=4 | no disponible | citado en la model card |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Levier-IA/DeepSeek-V4.1-Flash-1214-DERISKED-XENO | no disponible | 1M (TP=2), 512K en modos de un Spark | MIT (metadata HF); Apache-2.0 en badge del proyecto GitHub | Hugging Face, 378,1 GB, 93 descargas |
+| Levier-IA/DeepSeek-V4.1-Flash-1214-DERISKED-One-Spark-XENO | no disponible | 512K | no disponible | Hugging Face (referenciado) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Qwen4-35B-A3B-XENO-v7e4 | 35B totales, A3B (activos no detallados) | 512K | no disponible | citado en la model card |
 
-La comparativa se limita a los modelos citados en la model card; no hay datos suficientes para comparar con alternativas externas de la misma categoria.
+Los datos de parámetros, contexto y licencia de los comparadores no están disponibles en la información proporcionada; la comparación se limita a los campos presentes.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: es un reempaquetado del modelo base; cualquier sesgo, alucinacion o limitacion del base se hereda sin cambios.
-- La informacion disponible no detalla parametros, arquitectura ni datos de entrenamiento, lo que dificulta evaluar capacidades reales mas alla de las pruebas de la model card.
-- El empaquetado XNT1/XNF8 requiere herramientas especificas (xeno, xeno-xnf8, XVM v5) y no es directamente compatible con vLLM, llama.cpp u Ollama.
-- El despliegue certificado depende de hardware DGX Spark (GB10, sm_121); no hay garantia de funcionamiento en otras GPU.
-- La model card advierte de que no se distribuyen bancos de rechazo privados ni secretos; el sidecar SELFWRITE DERISKED puede afectar al comportamiento de rechazo del modelo.
-- El modelo base se distribuye bajo MIT segun la model card, pero no se verifica en la informacion disponible la licencia exacta de los pesos originales.
-- El contexto maximo certificado es 1.048.576 tokens en TP=2 y 512K en Dual-Spark; no se documenta el comportamiento por encima de 128K en Needle.
-- Soporte linguistico limitado a en, fr y zh; no se documenta espanol.
-- El repositorio tiene solo 10 descargas y 0 likes, sin validacion comunitaria amplia.
+- No hay benchmarks de calidad independientes (MMLU, HumanEval, GSM8K) que permitan verificar que la compresión lossless se traduce en calidad idéntica al base más allá de las comprobaciones `memcmp == 0` y SHA-256 declaradas por el autor.
+- La compresión se ha validado con comprobaciones de integridad, pero las metricas de rendimiento proceden exclusivamente del autor y no han sido replicadas de forma independiente.
+- Discrepancia de licencia: la metadata de Hugging Face indica MIT, mientras que la model card muestra un badge Apache-2.0. Conviene verificar los términos antes de uso comercial.
+- Idiomas soportados limitados a inglés, francés y chino; no hay evidencia de rendimiento en castellano.
+- Fuerte acoplamiento a hardware concreto: rutas CUDA para `sm_121` (Blackwell/GB10) y scatter NEON; no se describe portabilidad a otras GPUs.
+- El contexto de 1M de tokens solo se declara en el modo TP=2; en configuraciones de un solo Spark el contexto indicado es 512K.
+- La verificación de contexto largo se limita a Needle-in-a-Haystack entre 8K y 128K (9/9), por debajo del máximo declarado de 1M, por lo que no hay evidencia publicada de rendimiento cerca del límite de ventana.
+- Requiere un stack de software propietario (`sparkDash`, `switch-levier-model.sh`, formato `.xnf8`, códec XNT1) que no es compatible con runtimes estándar de inferencia.
+- Riesgo de alucinación: no disponible; no se han publicado evaluaciones de tasas de alucinación del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Levier-IA/DeepSeek-V4.1-Flash-1214-DERISKED-XENO
+- Variante de un solo Spark: https://huggingface.co/Levier-IA/DeepSeek-V4.1-Flash-1214-DERISKED-One-Spark-XENO
+- Repositorio GitHub del stack: https://github.com/Levier-IA/DeepSeek-V4.1-Flash-XENO-2x-DGX-Sparks
+- Variante de un solo nodo en GitHub: https://github.com/Levier-IA/DeepSeek-V4.1-Flash-XENO-One-DGX-Spark
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Repositorio de despliegue: https://github.com/Levier-IA/DeepSeek-V4.1-Flash-XENO-2x-DGX-Sparks
-- Pull request upstream XENO #95: https://github.com/bahira/xeno/pull/95
-- Pull request upstream XENO #97: https://github.com/bahira/xeno/pull/97
-- Rama XNF8 MT scatter y merge: https://github.com/bahira/xeno/compare/main...Levier-IA:xeno:feat/xnf8-mt-scatter-and-merge?expand=1
+- Proyecto referenciado `bahira/xeno-lang` (XVM v5 / Persistent Mode v2.0): citado en la model card sin URL disponible

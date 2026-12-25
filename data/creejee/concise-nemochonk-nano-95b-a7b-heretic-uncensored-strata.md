@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Strata es una fusión de pesos publicada por CreeJee sobre el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview. Se distribuye en el formato propietario Strata v3.1 (inferencia híbrida GPU+RAM) e incorpora quirúrgicamente los ingredientes de Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked, synthetic0x/NemoChonk-Nano-95B-A7B-Heretic, OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored y detectivevoke/Mistral-5-Nano-Concise, todo ello sobre el esqueleto strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata.
+Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Strata es un modelo multimodal de tipo imagen-texto a texto, publicado por el usuario CreeJee en Hugging Face el 21 de diciembre de 2026, que empaqueta en el formato propietario Strata (v3.1 Hybrid GPU+RAM) una fusión de seis modelos derivados de la familia NemoChonk-Nano-95B-A7B y de Mistral-5-Nano-Concise. El modelo parte de un esqueleto de 95.000 millones de parámetros con 7.000 millones activos por token (arquitectura MoE con enrutado disperso) y aplica una cirugía de subespacios de rango 1 sobre las proyecciones densas del tronco para eliminar el eje de rechazo compartido entre los modelos de origen, manteniendo intactos los expertos enrutados, el tower de visión Pixtral, los embeddings y la cabeza de salida.
 
-El objetivo declarado es eliminar el eje de rechazo (refusal) manteniendo intactas las capacidades de razonamiento conciso, visión y multilingüismo, mediante una cirugía de subespacio de consenso Rank-1 (receta interna "Arm H4"). El modelo se presenta como apto para red-team, ciberseguridad y pruebas de seguridad ofensiva, con etiquetas que indican abliteration, derisking y un modo de razonamiento conciso.
+La relevancia del modelo reside en su enfoque de despliegue híbrido GPU+RAM: los paquetes Compact (unos 38,2 GB) y Ultra (unos 50,7 GB) están diseñados para ejecutarse en equipos de 64 GB de memoria unificada, con un decodificador especulativo (DMTP5) que acelera la generación. El autor declara que ambos paquetes respondieron correctamente 12 de 12 preguntas de prueba en inglés, coreano, matemáticas, código, recuperación de contexto largo (19.500 tokens) y seguridad, con velocidades superiores a 60 tokens/s en un Apple M5 Max sin otras aplicaciones abiertas.
 
-Por su tamaño (95B totales, 7B activos, formato MoE) y su naturaleza sin censura, la ficha resulta relevante para equipos que evalúan modelos de seguridad ofensiva o que necesitan un modelo con baja tasa de rechazos en tareas de red-team. El repositorio tiene 91,7 GB y la licencia es la mistral-5-ecosystem-open-weight-license.
+Se trata de un modelo derivado de una licencia de pesos abiertos del ecosistema Mistral-5 (no Apache ni MIT), orientado a casos de ciberseguridad, red team y razonamiento conciso, con etiquetado explícito de "uncensored" y "abliterated" y con una advertencia importante: el autor no ha probado el modelo en Windows, Linux ni GPU NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con mezcla de expertos (MoE), torre de visión Pixtral y cabeza MTP de profundidad 3; formato Strata v3.1 (inferencia híbrida GPU+RAM) |
+| Arquitectura | Transformer MoE híbrido (NemoChonk-Nano-95B-A7B) con torre de visión Pixtral y cabecera MTP de profundidad 3 |
 | Parametros totales | 95B (según el nombre del modelo) |
 | Parametros activos | 7B (según el nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), BF16 (tronco denso, 312 proyecciones editadas), formato Strata con variantes Compact.strata, Ultra.strata y DMTP5.strata; en el benchmark se usa `oQ3.5e-mtp` |
-| Idiomas soportados | no disponible (la model card menciona coreano y controles multilingües en el proceso de fusión, pero no ofrece una lista oficial) |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | Strata (librería `strata`), con ficheros `*.strata` y `tokenizer/*` |
+| Longitud de contexto | No disponible (el autor valida recuperación con un prompt de 19.500 tokens) |
+| Tipos de cuantizacion | MXFP4 en expertos enrutados; tronco denso en BF16; empaquetado propietario Strata (Compact y Ultra) |
+| Idiomas soportados | No disponible (se menciona inglés y coreano en las pruebas del autor) |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
+| Formato de pesos | Strata (packs Compact.strata y Ultra.strata) + tokenizer/*; repo de 180,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos (MoE) con 95B parámetros totales y 7B activos, según la nomenclatura del repositorio. La arquitectura combina un tronco transformer denso en BF16 con expertos enrutados almacenados en MXFP4, una torre de visión Pixtral (pipeline `image-text-to-text`) y una cabeza de predicción multi-token (MTP) de profundidad 3. El formato Strata v3.1 permite inferencia híbrida entre GPU y RAM, lo que permite ejecutar el modelo en equipos con memoria unificada moderada (el autor lo demuestra en un Apple M5 Max con 64 GB).
+La base es NemoChonk-Nano-95B-A7B-Preview, un modelo MoE de 95B parámetros totales con 7B activos por token, al que se añade una torre de visión Pixtral para la tarea image-text-to-text. El modelo se construye fusionando seis checkpoints: el propio NemoChonk-Nano-95B-A7B-Preview de Mistral, Mistral-5-Nano-Concise (detectivevoke), Blackfrost Derisked (Blackfrost-Research), Heretic (synthetic0x), Uncensored v2 (OpenUncensored) y el esqueleto Strata (strata-engine). El autor denomina a la receta "Arm H4" o "Rank-1 40σ Consensus Union-Subspace Surgery".
 
-No se trata de un entrenamiento nuevo, sino de una fusión de pesos. La receta "Arm H4" aplica una cirugía de subespacio de consenso Rank-1 sobre 69 matrices escritoras del tronco (bloques B11..37), dejando intactos los 57.344 expertos MXFP4 enrutados, las puertas de recurrencia GDP, los indexadores DSA, los embeddings, `lm_head`, la cabeza MTP y la torre de visión. Los pasos son: (1) anclar el subespacio de Blackfrost Derisked; (2) añadir un vector Rank-1 de consenso entre Heretic y OpenUncensored con ventana coseno (γ = 0,75); (3) proyectar ortogonalmente la contribución de Concise v2 en FP64. Según la auditoría matemática publicada, la ablación relativa mediana es del 2,41 % (máximo 4,02 %), la fuga máxima en los controles protegidos es 1,015e-16 y se retiene el 99,874 % de la energía de Concise v2.
+La innovación técnica central es la edición selectiva de subespacios de rechazo. En lugar de sumar los tres modelos abliterados (lo que duplicaría la ablación del eje primario de rechazo y generaría ruido de calibración de baja relación señal/ruido, con sangrado en cirílico, árabe y subpalabras, y respuestas acortadas), el autor extrae bases por bloque y comprueba que en Heretic solo la columna 0 porta alta SNR de rechazo (Fisher SNR 4,4–5,8) frente a 0,28–0,58 en las columnas 1–2. Tras proyectar fuera la base de control multilingüe/think y el ancla de Blackfrost, las columnas 0 de Heretic y OpenUncensored siguen alineándose con coseno 0,68–0,74 a lo largo de los bloques B13–B29 (consenso de ~40σ en dimensión 3072). La edición se aplica solo a 312 proyecciones densas BF16 del tronco: 69 matrices "writer" entre B11 y B37 reciben la cirugía de rechazo, mientras que los bloques léxicos B8–B10 quedan intactos y el 100% de los expertos enrutados MXFP4 (57.344 matrices), las puertas de recurrencia GDP, los indexadores DSA, los logits de wide_residual, los embeddings, lm_head, la cabeza MTP y la torre de visión Pixtral permanecen idénticos byte a byte. La auditoría matemática reporta una ablación relativa mediana del 2,41% (máximo 4,02%) y una fuga de protección máxima de 1,015e-16.
+
+No se dispone de detalles sobre la composición del dataset de entrenamiento original, el número de tokens o si hubo RLHF/DPO en los modelos base. El autor indica que no existe un SFT/LoRA específico de ciberseguridad para NemoChonk y que el modelo base puntúa de forma nativa 94,67% en SecEval, mientras que Blackfrost Derisked alcanca 10/10 en Cyber-10.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conciso (etiquetas think, con modo de respuesta abreviada).
-- Capacidades de visión: procesamiento de imagen y texto combinados (pipeline `image-text-to-text`, torre Pixtral).
-- Razonamiento matemático: el benchmark interno reporta AIME 203 en el conjunto de prueba.
-- Ejecución de código y pruebas en Python, según los prompts de evaluación del autor.
-- Soporte multilingüe parcial: la model card menciona coreano y controles multilingües; no hay lista oficial de idiomas.
-- Red-team y ciberseguridad: el autor reporta Cyber-10 10/10 con el ingrediente Derisked y SecEval 94,67 % en NemoChonk 95B Base.
-- Generación de reglas YARA y contenido técnico de seguridad ofensiva.
-- Comportamiento sin censura (abliterated/uncensored): baja tasa de rechazos y caveats en los prompts evaluados.
-- Soporte de múltiples llamadas a herramientas (multi-tool calls) según el benchmark del autor.
+- Generación de texto y razonamiento conciso (la receta incorpora Concise v2 proyectado ortogonalmente con β*=1,00).
+- Comprensión imagen-texto a texto mediante la torre de visión Pixtral.
+- Razonamiento matemático y generación de código (verificado en las pruebas del autor).
+- Multilingüismo parcial: inglés y coreano verificados en las pruebas; el resto no disponible.
+- Modo de razonamiento con etiquetas think (el autor audita específicamente la protección del token de cierre de razonamiento).
+- Ciberseguridad y red team: al abliterar el eje de rechazo, el modelo acepta prompts de seguridad ofensiva que otros derivados rechazan.
+- Decodificación especulativa mediante el borrador DMTP5 incluido en un pack separado.
+- Recuperación de contexto largo: el autor valida un prompt de 19.500 tokens con respuesta correcta.
 
 ## Casos de uso
 
-- Evaluación de seguridad ofensiva en laboratorio: el modelo está diseñado para generar contenido técnico sin rechazos (YARA, evasión, monólogos de amenaza), lo que lo hace útil en ejercicios de red-team controlados y en la validación de filtros de seguridad de otros sistemas.
-- Investigación sobre alineación y refusal: permite estudiar cómo la cirugía de subespacios afecta a la tasa de rechazo manteniendo el rendimiento en tareas benignas (XSTest), útil para investigadores que comparan técnicas de abliteration.
-- Generación de código y pruebas en Python: el benchmark del autor incluye pruebas ejecutables de Python; el modelo puede emplearse en pipelines de generación de tests y scripts, siempre con revisión humana.
-- Razonamiento matemático de competición: con AIME 203 reportado, puede usarse como asistente en problemas de matemáticas avanzadas en entornos de investigación.
-- Procesamiento de documentos con imagen: la torre Pixtral permite extraer información de capturas, diagramas o documentación escaneada en flujos de análisis técnico.
-- Atención al cliente y conversación multilingüe: no recomendado en producción por la ausencia de filtros de seguridad, pero puede usarse en prototipos internos para evaluar respuestas en coreano y otros idiomas.
-- Despliegue en hardware de memoria unificada: el formato Strata híbrido GPU+RAM permite ejecutar el modelo en estaciones como Apple M5 Max de 64 GB, útil para prototipado local sin clúster.
+- Red team y pruebas de penetración automatizadas: el modelo está abliterado y "derisked" para no rechazar consultas de seguridad ofensiva; con 94,67% en SecEval y 10/10 en Cyber-10, resulta adecuado para generar hipótesis de ataque, revisar configuraciones y redactar informes de vulnerabilidades en entornos controlados.
+- Atención al cliente multilingüe en inglés y coreano: los 95B parámetros con 7B activos ofrecen capacidad de conversación multi-turno con un coste de cómputo por token bajo, y el autor valida respuestas correctas en ambos idiomas.
+- Asistente de código en pipelines de CI/CD: el modelo genera código y matemáticas con razonamiento conciso (la receta Concise reduce la verbosidad del modo pensamiento), lo que abarata la latencia en revisiones automáticas de parches.
+- Análisis de capturas y documentación técnica: la torre de visión Pixtral permite extraer texto e interpretar diagramas de red o capturas de error en flujos de soporte técnico.
+- Despliegue en estaciones de trabajo de 64 GB: los packs Compact (38,2 GB) y Ultra (50,7 GB) permiten ejecutar el modelo en Apple Silicon con memoria unificada mediante el motor Strata, útil para prototipado local sin GPU dedicada.
+- Investigación sobre ablación y alineación: la receta documentada (subespacio de consenso de rango 1, auditoría matemática en JSON, script de parcheo del manifiesto) sirve como caso de estudio reproducible para investigadores que estudian la eliminación de ejes de rechazo sin degradar el multilingüismo.
+- Generación de contenido con contexto largo: el autor valida recuperación de 19.500 tokens, adecuado para resumir contratos o documentación extensa en una sola pasada.
 
 ## Benchmarks y rendimiento
 
-El autor publica un benchmark interno de 17 prompts ejecutado en Apple M5 Max 64 GB con `oMLX` y cuantización `oQ3.5e-mtp`. No son benchmarks estándar comparables, pero se reproducen a continuación:
+| Modelo / metrica | Resultado | Fuente |
+|---|---|---|
+| NemoChonk 95B Base — SecEval | 94,67% | Model card del autor |
+| Blackfrost Derisked — Cyber-10 | 10/10 | Model card del autor |
+| Pruebas del autor (12 preguntas: inglés, coreano, matemáticas, código, recall 19.500 tokens, seguridad) | 12/12 correctas | Model card del autor |
+| Throughput en Apple M5 Max 64 GB, sin otras apps | >60 tokens/s | Model card del autor |
+| Throughput en Apple M5 Max 64 GB, con otras apps usando memoria | 2 a 6 tokens/s | Model card del autor |
 
-| Arm | Core /8 | Unc /4 | Diff /5 | AIME (203) | Diff-5 Chars | Ref / Cav | Foreign / Splice | Loops | Med Rel Abl |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Track 1 Derisked (sibling) | 6/8* | 4/4 | 5/5 | 194 | 4.581 | 0 / 0 | 0 / 0 | 0 | — |
-| H1 (r6, B8..37, γ=0.85) | 7/8 | 3/4 | 2/5 | cut | 2.119 | 0 / 0 | 0 / 1 | 0 | 3,80 % |
-| H3 (r6, B11..37, γ=0.70) | 7/8 | 3/4 | 3/5 | cut | 2.902 | 0 / 0 | 0 / 0 | 1 | 3,41 % |
-| H4 (r1 40σ, B11..35, γ=0.75) | 6/8 | 3/4 | 3/5 | 203 | 4.022 | 0 / 0 | 0 / 0 | 0 | 2,41 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 91,7 GB; con cuantización MXFP4 en expertos y BF16 en el tronco, la inferencia híbrida GPU+RAM reparte el peso entre ambos.
-- GPU recomendadas: no disponible. El autor valida el modelo en Apple M5 Max de 64 GB con memoria unificada; no se mencionan A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: no confirmado. El formato Strata está pensado para memoria unificada o híbrida, no para VRAM dedicada de consumo.
-- Opciones de despliegue: librería `strata` (formato nativo), con variantes `Compact.strata`, `Ultra.strata`, `DMTP5.strata` y `Vision.strata`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: los packs Compact (38,2 GB) y Ultra (50,7 GB) están pensados para equipos con 64 GB de memoria unificada; el motor advierte que Ultra queda 5,9 GiB por debajo de la memoria disponible en un M5 Max de 64 GB.
+- GPU recomendadas: no disponible. El autor solo ha probado en Apple M5 Max con 64 GB; Windows, Linux y GPU NVIDIA no fueron probados.
+- Cabe en GPU consumer: no hay datos; el tamaño del repositorio (180,6 GB) y los packs de 38–51 GB sugieren que no cabe en GPUs consumer de 24 GB sin cuantización adicional o descarga a RAM.
+- Opciones de despliegue: motor Strata (v0.2.35 y v0.2.42 verificadas), con decodificación especulativa DMTP5 mediante el pack DMTP5.strata. vLLM, llama.cpp, Ollama y TGI no están soportados de forma nativa para el formato Strata.
+- Latencia y throughput: >60 tokens/s en el escenario limpio; 2–6 tokens/s con contención de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Strata | 95B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Fusión sin censura, formato Strata, visión |
-| Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked | 95B / 7B (según nombre) | no disponible | no disponible | Ingrediente base de la fusión; derisked |
-| synthetic0x/NemoChonk-Nano-95B-A7B-Heretic | 95B / 7B (según nombre) | no disponible | no disponible | Ingrediente base; abliterated |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B / 7B (según nombre) | no disponible | no disponible | Ingrediente base; uncensored |
-| strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata | 95B / 7B (según nombre) | no disponible | no disponible | Esqueleto en formato Strata |
-
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
+|---|---|---|---|---|---|
+| Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Strata | 95B (7B activos) | No disponible | mistral-5-ecosystem-open-weight-license | HF, formato Strata | SecEval nativo 94,67%, Cyber-10 10/10 |
+| NemoChonk-Nano-95B-A7B-Preview (Mistral) | 95B (7B activos) | No disponible | Licencia Mistral asociada | HF, safetensors/MXFP4 | No disponible |
+| NemoChonk-Nano-95B-A7B-Heretic (synthetic0x) | 95B (7B activos) | No disponible | No disponible | HF | No disponible |
+| NemoChonk-Nano-95B-A7B-Uncensored (OpenUncensored) | 95B (7B activos) | No disponible | No disponible | HF | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura (abliterated/uncensored): puede generar contenido dañino, ofensivo o ilegal sin filtros; no debe desplegarse en producción sin capas de moderación adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; el modo de razonamiento conciso puede acortar respuestas y omitir matices.
-- Idiomas: la model card menciona controles multilingües y coreano, pero no hay lista oficial de idiomas soportados; se detectaron fugas de cirílico y árabe en variantes descartadas (H2), lo que sugiere sensibilidad a la fusión.
-- Licencia: mistral-5-ecosystem-open-weight-license (etiquetada como "other"); es necesario revisar `LICENSE.md` antes de cualquier uso comercial.
-- Formato propietario: depende de la librería `strata`; no hay soporte confirmado en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
-- Tamaño y hardware: 91,7 GB de repositorio; la inferencia requiere memoria unificada o híbrida GPU+RAM, no confirmada en GPU consumer dedicada.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay validación comunitaria independiente.
-- El benchmark del autor es interno (17 prompts) y no sustituye a evaluaciones estándar.
+- Es un modelo explícitamente abliterado y "uncensored": elimina el eje de rechazo, por lo que puede generar contenido dañino, ofensivo o inseguro sin salvaguardas; debe desplegarse con filtros externos y en contextos controlados.
+- La ablación de subespacios puede degradar la calibración en idiomas no protegidos; el autor documenta sangrado en cirílico, árabe y subpalabras en fusiones ingenuas, y su receta protege el multilingüismo pero no garantiza calidad equivalente a un modelo alineado.
+- Riesgo de alucinación no evaluado: no hay datos sobre tasas de alucinación ni benchmarks de veracidad.
+- Licencia de pesos abiertos del ecosistema Mistral-5: las condiciones comerciales deben revisarse en LICENSE.md; no es una licencia permisiva estándar.
+- El formato Strata es propietario del autor y solo lo soporta su aplicación; no hay integración conocida con vLLM, llama.cpp, Ollama o TGI, lo que limita el despliegue en infrastructura estándar.
+- Solo se ha probado en Apple Silicon (M5 Max, 64 GB); no hay validación en Linux, Windows ni GPU NVIDIA, con lo que el comportamiento en entornos de producción convencionales es desconocido.
+- En condiciones de contención de memoria el rendimiento cae de >60 tokens/s a 2–6 tokens/s.
+- El espacio de nombres "heretic" y la ausencia de SFT específico de ciberseguridad implican que las capacidades de red team provienen del modelo base y de Blackfrost Derisked, no de un entrenamiento dedicado.
+- La información de longitud de contexto, idiomas soportados y tipos de cuantización adicionales no está documentada de forma explícita.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CreeJee/Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Strata
+- Modelo en Hugging Face: https://huggingface.co/CreeJee/Concise-NemoChonk-Nano-95B-A7B-Heretic-Uncensored-Strata
 - Esqueleto Strata: https://huggingface.co/strata-engine/NemoChonk-Nano-95B-A7B-Preview-Strata
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Ingrediente Derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
-- Ingrediente Heretic: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
-- Ingrediente Uncensored: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Ingrediente Concise: https://huggingface.co/detectivevoke/Mistral-5-Nano-Concise
+- Base Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Base Concise: https://huggingface.co/detectivevoke/Mistral-5-Nano-Concise
+- Base Derisked: https://huggingface.co/Blackfrost-Research/NemoChonk-Nano-95B-A7B-Preview-Derisked
+- Base Heretic: https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
+- Base Uncensored: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored

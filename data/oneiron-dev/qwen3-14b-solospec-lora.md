@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Qwen3-14B-SoloSpec-LoRA es un adaptador LoRA (PEFT) desarrollado por oneiron-dev que acelera la inferencia de Qwen/Qwen3-14B mediante decodificación especulativa de un solo pase, implementando el método SoloSpec de NVIDIA. El adaptador actúa como "drafter" (borrador) integrado en el propio modelo base: se activa para predecir los siguientes tokens y se desactiva para verificarlos, todo dentro de una misma pasada de 16 filas, sin necesidad de cargar un segundo modelo borrador en la GPU.
+Qwen3-14B-SoloSpec-LoRA es un adaptador LoRA de tipo drafter publicado por oneiron-dev que acelera la inferencia de Qwen/Qwen3-14B mediante decodificación especulativa con el método SoloSpec de NVIDIA. En lugar de cargar un segundo modelo borrador en memoria, el adaptador se activa solo en las filas de borrador y se desactiva en las filas de verificación dentro de una misma pasada de 16 filas sobre el modelo base.
 
-El resultado declarado por el autor es una mejora de 1,34x en rendimiento extremo a extremo (145,63 frente a 108,99 tok/s) y de 1,39x en fase de decodificación (166,94 frente a 119,81 tok/s) sobre una RTX 4090 con decodificación greedy y un único usuario. El adaptador pesa 640,0 MiB y el pico de VRAM conjunto (modelo base + adaptador + runner) es de 16.202 MiB en una tarjeta de 24 GiB.
+El adaptador ocupa 640,0 MiB en precisión F32 y se apoya en pesos base empaquetados en W4A16. Según el autor, en una RTX 4090 alquilada (Salad, nivel bajo) con decodificación greedy y un solo usuario, la velocidad pasa de 107,33 a 170,34 tok/s de extremo a extremo (1,587x) y de 118,16 a 201,62 tok/s en fase de decodificación (1,7064x), con un máximo de 17.500 MiB de VRAM y 0 diferencias en 581 prompts.
 
-Es relevante porque demuestra una vía práctica de acelerar modelos de 14B en hardware de consumo sin duplicar el coste de memoria de un modelo borrador separado, aunque con restricciones importantes: solo funciona con Qwen3-14B en una revisión concreta, con decodificación greedy, batch 1, contexto corto y sin modo thinking.
+Su relevancia es acotada pero clara: demuestra que es posible obtener ganancias de velocidad de decodificación especulativa en un modelo de 14B sin un segundo modelo borrador, a costa de depender de un runner CUDA temporal propio, porque llama.cpp, vLLM, SGLang y mlx-lm no soportan todavía SoloSpec para Qwen3 14B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer Qwen3-14B; método de decodificación especulativa SoloSpec de NVIDIA |
-| Parametros totales | No disponible para el adaptador (640,0 MiB de pesos LoRA); modelo base Qwen3-14B con 14B parámetros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el autor solo midió respuestas de hasta 64 tokens nuevos; no probó contextos largos) |
-| Tipos de cuantizacion | W4A16 en el runner CUDA de referencia (RTX 4090); no se documentan otras cuantizaciones del adaptador |
-| Idiomas soportados | Inglés (según la model card; hereda los del modelo base) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3-14B; drafter para decodificacion especulativa SoloSpec |
+| Parametros totales | No disponible (adaptador de 640,0 MiB en F32; el modelo base Qwen3-14B no se incluye en el repo) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (el autor solo midio respuestas de hasta 64 tokens nuevos; no se probaron contextos largos) |
+| Tipos de cuantizacion | Pesos base empaquetados en W4A16; adaptador en F32 |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el runner CUDA se distribuye en el mismo repositorio |
+| Formato de pesos | safetensors (PEFT LoRA), libreria peft; tamano del repo 1,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango bajo que se acopla a Qwen/Qwen3-14B (revisión `40c069824f4251a91eefaf281ebe4c544efd3e18`) y que no debe fusionarse nunca en los pesos base, ya que las filas de verificación deben ejecutarse con el adaptador desactivado. La innovación técnica es la integración del método SoloSpec de NVIDIA: el modelo predice varios tokens con el adaptador activo y verifica las predicciones anteriores con el adaptador desactivado, todo dentro de una única pasada forward de 16 filas. Esto elimina la necesidad de cargar un segundo modelo borrador en memoria.
+El adaptador se aplica sobre Qwen/Qwen3-14B en la revision 40c069824f4251a91eefaf281ebe4c544efd3e18 y funciona como drafter dentro del esquema SoloSpec de NVIDIA. El modelo base predice por adelantado con el adaptador activado y verifica esas predicciones con el adaptador desactivado, todo dentro de una pasada de 16 filas y con visibilidad de borrador restringida a la raiz (root-only draft visibility). La version v3 utiliza un arbol P=(1,2). No se carga un segundo modelo borrador, lo que evita el coste de memoria de un drafter independiente.
 
-No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El adaptador se entrenó específicamente como drafter para Qwen3-14B y solo es válido para esa revisión del modelo base.
+El adaptador no debe fusionarse nunca en los pesos base, ya que las filas de verificacion deben ejecutarse con el adaptador desactivado. Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. El autor tampoco detalla el proceso de ajuste del LoRA mas alla de las mejoras entre versiones: v2 introdujo root-only draft visibility y el arbol P=(1,2) (+14,13% de extremo a extremo sobre v1), y v3 anadio +4,06% sobre v2.
 
 ## Capacidades
 
-- Generación de texto en inglés con el modelo base Qwen3-14B.
-- Aceleración de la decodificación mediante decodificación especulativa de un solo pase (SoloSpec).
-- Decodificación greedy con batch 1 (único modo validado por el autor).
-- Respuestas de hasta 64 tokens nuevos en las pruebas realizadas.
-- No se ha validado el soporte de tool calling, agentes, razonamiento multi-paso, modo thinking, visión ni audio en este adaptador.
-- Capacidades multilingües: solo se declara inglés; el resto de idiomas del modelo base no se han validado con el adaptador.
+- Aceleracion de la decodificacion de Qwen3-14B mediante decodificacion especulativa de una sola pasada (SoloSpec).
+- Generacion de texto en modo greedy con un solo usuario y lote de tamano 1.
+- Reutilizacion del mismo modelo base como borrador y verificador, sin segundo modelo en memoria.
+- Preservacion exacta de la salida: 0 diferencias en 581 prompts frente al camino simple W4A16 del propio runner.
+- Soporte de prompts de instrucciones (IFEval), codigo (HumanEval) y matematicas (GSM8K) dentro del panel de evaluacion.
+- No soporta: muestreo no greedy, multiples usuarios simultaneos, contextos largos, modo thinking ni GPUs distintas de la RTX 4090 segun las pruebas del autor.
+- No se declaran capacidades de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Servicio de generación de texto en tiempo real para un único usuario en una RTX 4090: el adaptador reduce la latencia de decodificación un 39% en fase decode con decodificación greedy, adecuado para asistentes interactivos de respuestas cortas.
-- Evaluación comparativa de decodificación especulativa en investigación: sirve como referencia reproducible para medir el impacto de SoloSpec frente a decodificación plana en un modelo de 14B.
-- Inferencia local en estaciones de trabajo con 24 GiB de VRAM: al no requerir un segundo modelo borrador, el pico de 16.202 MiB deja margen en tarjetas como la RTX 4090.
-- Prototipado de runners CUDA personalizados: el repositorio incluye un runner temporal que puede servir de base para integrar SoloSpec en otros motores.
-- Benchmarking de aceptación de tokens: el panel de 581 prompts (541 IFEval, 20 HumanEval, 20 GSM8K) permite reproducir métricas de aceptación media (1,5336 tokens por ronda).
-- Validación de equivalencia de salida: el autor audita 34.770 posiciones y confirma 0 diferencias frente al baseline sin adaptador, útil para pipelines que exigen salidas idénticas a greedy.
+- Servicio de generacion de texto interactivo para un unico usuario en una RTX 4090: el adaptador eleva la velocidad de extremo a extremo de 107,33 a 170,34 tok/s con respuestas de hasta 64 tokens, adecuado para asistentes de baja latencia en entornos de desarrollo o demo.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: el repositorio incluye un runner CUDA temporal y un panel de 581 prompts (541 IFEval, 20 HumanEval, 20 GSM8K) que permite reproducir la medicion de speedup y tasa de aceptacion (1,8557 tokens aceptados por ronda).
+- Prototipado de inferencia de bajo coste en GPU alquilada: el autor midio sobre una RTX 4090 de Salad (nivel bajo), de modo que el adaptador sirve para validar despliegues economicos de un solo usuario antes de migrar a infraestructura propia.
+- Generacion de codigo en modo greedy para tareas de autocompletado o respuesta corta: el panel incluye 20 prompts de HumanEval y el modelo base Qwen3-14B cubre generacion de codigo, aunque el adaptador solo se valido con respuestas de hasta 64 tokens.
+- Razonamiento aritmetico de respuesta corta: los 20 prompts de GSM8K del panel indican uso en problemas matematicos con salida breve, siempre que se acepte decodificacion greedy y un solo usuario.
+- Investigacion sobre drafters integrados en el modelo base: el enfoque de activar y desactivar el LoRA dentro de una misma pasada de 16 filas es un caso de estudio reproducible para quienes investigan decodificacion especulativa sin modelo borrador separado.
+- Integracion futura en servidores de inferencia: cuando llama.cpp, vLLM, SGLang o mlx-lm incorporen SoloSpec para Qwen3 14B, el adaptador podria reutilizarse como drafter en esos motores, aunque hoy no es posible.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados), sobre un panel held-out de 581 prompts (541 IFEval, 20 HumanEval, 20 GSM8K), decodificación greedy, un usuario, RTX 4090, CUDA, hasta 64 tokens nuevos:
+Datos declarados por el autor (no verificados) en decodificacion especulativa, un solo usuario, greedy, sobre una RTX 4090 alquilada (Salad, nivel bajo; CPU AMD Ryzen 7 7800X3D, 16 CPUs) con CUDA y panel retenido de 581 prompts (541 IFEval, 20 HumanEval, 20 GSM8K):
 
-| Metrica | Valor | Notas |
-|---|---|---|
-| Throughput extremo a extremo (tok/s) | 145,63 | Frente a 108,99 del baseline |
-| Aceleración extremo a extremo | 1,3362x | vs decodificación plana |
-| Throughput en decode (tok/s) | 166,94 | Frente a 119,81 del baseline |
-| Aceleración en decode | 1,3935x | vs decodificación plana |
-| Tokens aceptados medios por ronda | 1,5336 | accept_len |
-| Pico de VRAM | 16.202 MiB | Modelo base + adaptador + runner en 24 GiB |
-| Diferencias de salida | 0/581 prompts (34.770 posiciones auditadas) | Comparado con el mismo runner sin adaptador |
+| Metrica | Valor |
+|---|---|
+| Throughput de extremo a extremo (tok/s) | 170,34 |
+| Speedup de extremo a extremo frente a decodificacion simple | 1,587 |
+| Throughput en decodificacion (tok/s) | 201,62 |
+| Speedup en decodificacion frente a decodificacion simple | 1,7064 |
+| Tokens aceptados de media por ronda | 1,8557 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K como accuracy) en la información disponible; los datos anteriores son métricas de rendimiento de decodificación, no de calidad de tarea.
+Valores de referencia del texto de la model card: 107,33 tok/s de extremo a extremo y 118,16 tok/s en decodificacion sin el adaptador; 17.500 MiB de VRAM pico; 0/581 diferencias frente al camino simple W4A16 del runner. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16.202 MiB de pico en RTX 4090 con el runner CUDA W4A16, el modelo base Qwen3-14B y el adaptador de 640,0 MiB.
-- GPU recomendada: NVIDIA RTX 4090 (24 GiB). No se han probado otras GPU.
-- Cabe en GPU de consumo: sí, en RTX 4090; no se documenta comportamiento en tarjetas con menos VRAM.
-- Opciones de despliegue: runner CUDA temporal incluido en el repositorio (compilación NVRTC offline, `infer.py`). llama.cpp, vLLM, SGLang y mlx-lm no soportan SoloSpec para esta arquitectura de Qwen3 en la fecha de publicación (22 de diciembre de 2026).
-- Latencia y throughput: 145,63 tok/s extremo a extremo y 166,94 tok/s en decode, con decodificación greedy, batch 1 y hasta 64 tokens nuevos.
+- VRAM estimada: 17.500 MiB pico medidos en una RTX 4090 de 24 GiB, incluyendo adaptador F32 de 640,0 MiB, pesos base W4A16, caches KV, cabeza certificada y runner.
+- GPU recomendada: NVIDIA GeForce RTX 4090; el autor no probo otras GPU.
+- Cabe en GPU de consumo: si, en RTX 4090 de 24 GiB; no hay datos para tarjetas con menos VRAM.
+- Opciones de despliegue: runner CUDA temporal incluido en el repositorio (infer.py) para RTX 4090; llama.cpp, vLLM, SGLang y mlx-lm no soportan SoloSpec para Qwen3 14B a fecha de 24 de diciembre de 2026.
+- Latencia y throughput: 170,34 tok/s de extremo a extremo y 201,62 tok/s en decodificacion con un usuario, greedy y hasta 64 tokens nuevos.
+- Descarga: el repositorio contiene el adaptador y el runner, no Qwen3-14B; es necesario descargar el modelo base por separado y verificar SHA256SUMS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-14B-SoloSpec-LoRA | LoRA de 640,0 MiB sobre 14B | No disponible | 1,34x E2E / 1,39x decode en RTX 4090 | Apache 2.0 | Hugging Face (oneiron-dev) |
-| Qwen3-14B-DFlash2-GGUF (oneiron-dev) | Modelo borrador GGUF separado | No disponible | 1,60x en prueba previa con llama.cpp (no head-to-head) | No disponible en la información | Hugging Face (oneiron-dev) |
-| Qwen/Qwen3-14B (base, decodificación plana) | 14B | Según modelo base | 108,99 tok/s E2E / 119,81 tok/s decode en RTX 4090 | Apache 2.0 | Hugging Face (Qwen) |
+No se dispone de datos de otros adaptadores SoloSpec ni de drafters LoRA comparables en la informacion proporcionada. Como referencia cualitativa frente a enfoques alternativos de decodificacion especulativa:
 
-La comparativa directa con otros adaptadores SoloSpec públicos no está disponible: el autor indica que no encontró otro adaptador SoloSpec público para Qwen/Qwen3-14B en Hugging Face a fecha de 22 de diciembre de 2026.
+| Enfoque | Modelo borrador adicional | Memoria extra | Soporte en motores estandar | Datos disponibles |
+|---|---|---|---|---|
+| Qwen3-14B-SoloSpec-LoRA | No (mismo modelo base con LoRA) | 640,0 MiB F32 | No (runner CUDA temporal) | 170,34 tok/s E2E, 1,587x en RTX 4090 |
+| Drafter independiente (p. ej. modelo pequeno separado) | Si | Pesos completos del borrador | Parcial segun motor | No disponible |
+| Decodificacion simple W4A16 | No | No | Amplio | 107,33 tok/s E2E en el mismo entorno |
 
 ## Limitaciones y advertencias
 
-- Solo funciona con Qwen/Qwen3-14B en la revisión `40c069824f4251a91eefaf281ebe4c544efd3e18`; no es compatible con otros modelos.
-- Nunca debe fusionarse el adaptador en los pesos base: las filas de verificación deben ejecutarse con el adaptador desactivado.
-- Solo se ha validado decodificación greedy, batch 1, un único usuario y respuestas de hasta 64 tokens nuevos.
-- No se ha probado con sampling, contextos largos, modo thinking ni otras GPU distintas de la RTX 4090.
-- Las métricas son declaradas por el autor y no están verificadas (`verified: false` en el model-index).
-- La equivalencia de salida (0 diferencias) se midió contra el mismo runner sin adaptador, no frente a otro runtime; no garantiza comportamiento idéntico en prompts no probados.
-- El runner CUDA incluido es temporal hasta que llama.cpp, vLLM, SGLang o mlx-lm soporten SoloSpec para esta arquitectura.
-- Riesgo de alucinación y sesgos: no documentados específicamente para este adaptador; hereda los del modelo base Qwen3-14B.
-- Licencia Apache 2.0 permite uso comercial, pero las restricciones técnicas anteriores limitan su aplicabilidad en producción.
+- Solo se valido con decodificacion greedy, un usuario, lote 1, modo thinking desactivado y respuestas de hasta 64 tokens; no hay datos para muestreo, contextos largos ni concurrencia.
+- Solo se probo en una RTX 4090 (alquilada en Salad); el rendimiento en otras GPU es desconocido.
+- Depende de la revision exacta 40c069824f4251a91eefaf281ebe4c544efd3e18 de Qwen/Qwen3-14B y no funciona con otros modelos.
+- Nunca debe fusionarse el adaptador en los pesos base: las filas de verificacion requieren el adaptador desactivado.
+- No hay soporte en llama.cpp, vLLM, SGLang ni mlx-lm; el runner CUDA incluido es temporal y especifico para RTX 4090.
+- Las metricas son declaradas por el autor y estan marcadas como no verificadas; la comparacion es contra el propio runner en W4A16, no contra BF16 ni cuBLAS.
+- La ausencia de diferencias (0/581) solo garantiza equivalencia con el camino simple del mismo runner en los prompts probados, no en prompts no vistos.
+- El adaptador esta orientado a ingles y no declara capacidades multilingues.
+- Licencia Apache 2.0: permite uso comercial, pero las limitaciones tecnicas anteriores restringen su viabilidad en produccion.
+- El metodo SoloSpec es de NVIDIA; el adaptador es una implementacion de terceros no oficial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oneiron-dev/Qwen3-14B-SoloSpec-LoRA
-- Modelo base Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B
-- Repositorio SoloSpec de NVIDIA: https://github.com/NVlabs/SoloSpec
-- Alternativa GGUF del mismo autor: https://huggingface.co/oneiron-dev/Qwen3-14B-DFlash2-GGUF
-- Metadatos de la release en JSON: https://huggingface.co/oneiron-dev/Qwen3-14B-SoloSpec-LoRA/resolve/main/oneiron-release.json
+- Repositorio Hugging Face: https://huggingface.co/oneiron-dev/Qwen3-14B-SoloSpec-LoRA
+- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
+- Metadatos de la release: https://huggingface.co/oneiron-dev/Qwen3-14B-SoloSpec-LoRA/resolve/main/oneiron-release.json
+- SoloSpec (NVIDIA): https://github.com/NVlabs/SoloSpec

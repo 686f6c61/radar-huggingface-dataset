@@ -2,48 +2,52 @@
 
 ## Resumen
 
-SLT-0.8B-0.2B-MoE (Round 4 / v4) es un checkpoint experimental de tipo Mixture-of-Experts bilingüe (ruso/inglés) publicado por SLT-AI en formato GGUF. El modelo tiene 802,6 millones de parámetros totales con aproximadamente 0,2B activos por token, y desciende de una variante podada de Phi-3.5-MoE-0.8B-A0.2B que ha pasado por cuatro rondas de ajuste fino completo (sin LoRA ni PEFT), siendo la última la que da nombre a este repositorio.
+SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF es la version cuantizada en formato GGUF de un modelo de lenguaje compacto con arquitectura de mezcla de expertos (MoE) desarrollado por SLT-AI. El modelo cuenta con aproximadamente 802 millones de parametros totales, de los cuales se activan unos 200 millones por token mediante el enrutado top-2 sobre 8 expertos, lo que reduce el coste computacional de inferencia frente a un modelo denso equivalente.
 
-Su relevancia es fundamentalmente de investigación: explora hasta dónde se puede llevar un MoE diminuto con ajuste fino completo sobre datos de diálogo propios en ruso e inglés, y demuestra que un modelo de este tamaño puede producir saludos coherentes. Sin embargo, el propio autor advierte explícitamente de que no es apto para producción: la aritmética, los hechos y las preguntas sobre el propio modelo no funcionan todavía, y no se debe esperar razonamiento ni seguimiento de instrucciones fiable.
+El modelo deriva de SLT-AI/SLT-0.8B-0.2B-MOE-safetensors y esta orientado a generacion de texto en ingles y ruso. Su relevancia radica en que combina una huella de memoria muy reducida con un esquema MoE que permite desplegarlo en hardware de consumo, algo poco habitual en modelos con arquitectura de este tipo.
 
-El repositorio contiene únicamente cuantizaciones GGUF para inferencia local con llama.cpp, Ollama o LM Studio. Los pesos en precisión completa (safetensors) se publican en un repositorio separado.
+La ficha se centra en el repositorio GGUF (9.244 descargas en el Hub al momento de la consulta), pero se incluyen los datos de arquitectura que el autor publica para la version en safetensors, que son los unicos disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) basada en Phi-3.5-MoE (variante podada) |
-| Parametros totales | 802,6 M |
-| Parametros activos | ~0,2 B por token |
-| Longitud de contexto | 1024 tokens durante el entrenamiento; no se han probado contextos mayores. El tokenizador de Phi-3.5 admite hasta 32k |
-| Tipos de cuantizacion | F16, BF16, F32, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q2–Q5, IQ1–IQ3, TQ |
-| Idiomas soportados | Inglés (en) y ruso (ru) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en repositorio aparte) |
+| Arquitectura | MoE tipo Phimoe (`PhimoeForCausalLM`), transformer decoder-only |
+| Parametros totales | 802.543.616 (~0,8B) |
+| Parametros activos | ~0,2B por token (top-2 de 8 expertos) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF (variantes de cuantizacion no especificadas en la informacion proporcionada) |
+| Idiomas soportados | Ingles (en) y ruso (ru) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio); safetensors (modelo base en bfloat16) |
+
+Datos arquitectonicos adicionales publicados por el autor para la version en safetensors: 4 capas (`num_hidden_layers`), hidden size de 2048, intermediate size de 3200, 16 cabezas de atencion y 4 cabezas KV (GQA), 8 expertos locales con top-k = 2 y vocabulario de 32.064 tokens.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer Mixture-of-Experts de 802,6M parámetros totales con ~0,2B activos por token, derivado de una variante podada de Phi-3.5-MoE-0.8B-A0.2B. La secuencia de desarrollo pasa por Round 1 (v1), Round 3 y Round 4 (v4), y cada etapa es un ajuste fino completo, sin LoRA ni PEFT.
+El modelo emplea una arquitectura de mezcla de expertos basada en `PhimoeForCausalLM`, con atencion de tipo Grouped-Query Attention (16 cabezas de consulta y 4 de clave/valor). Solo dispone de 4 capas con un hidden size de 2048, lo que da lugar a su tamano reducido de ~0,8B de parametros totales. El enrutamiento selecciona 2 de los 8 expertos locales por token, lo que mantiene el coste de inferencia en ~0,2B de parametros activos.
 
-Los datos de entrenamiento de la ronda 4 combinan un conjunto propio de diálogos RU/EN limpiado con porciones de `HelioAI/Claude-Fable-5-5500x` y `Jackrong/Claude-opus-4.7-TraceInversion-5000x`; de los conjuntos externos solo se usaron las respuestas finales, descartando las trazas de razonamiento. Se entrenó durante 2 épocas y 1130 pasos, con learning rate 1,5e-5 y schedule coseno, batch efectivo de 32 (4 × 8 de acumulación de gradientes), longitud máxima de secuencia de 1024 tokens (los ejemplos más largos se descartaron, no se truncaron) y pérdida calculada solo sobre los turnos del asistente. Los valores finales fueron train_loss 4,3410 y val_loss 4,1182; el conjunto de validación cambió respecto a rondas anteriores, por lo que la val_loss no es directamente comparable con v1. El formato de chat es el de Phi-3.5, con `<|end|>` (token 32007) como terminador de turno, mientras que `eos_token_id` es 32000. La configuración emplea `rope_parameters` (LongRoPE), con los campos de mscale corto/largo eliminados en una copia temporal de la config durante la conversión a GGUF.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF, DPO o ajuste por instrucciones. El sufijo "Working-Smart-FT" del repositorio sugiere un ajuste fino adicional sobre el modelo base SLT-0.8B-0.2B-MOE-safetensors, aunque el procedimiento concreto no esta documentado en la informacion disponible. Tampoco se han detallado innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional breve en inglés y ruso: los saludos cortos reciben respuestas limpias y adecuadas (por ejemplo, «Привет! Чем помочь?» o «Good morning! I'm here.»).
-- Diálogo multi-turno básico con la plantilla de chat de Phi-3.5 y el prompt de sistema `You are a helpful bilingual assistant.`.
-- No funciona todavía en aritmética, preguntas factuales ni preguntas sobre el propio modelo.
-- En ruso tiende a colapsar en una plantilla de saludo; en inglés tiende a producir fragmentos de frase.
-- Sin soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento (etiquetas think).
-- Capacidades multilingües limitadas a en/ru.
+- Generacion de texto autoregresiva en ingles y ruso.
+- Razonamiento basico y conversacion multi-turno segun el formato de prompt documentado (`<|user|>` / `<|end|>` / `<|assistant|>`).
+- Enrutado MoE con activacion top-2 sobre 8 expertos por token.
+- Soporte de inferencia en `bfloat16` via Transformers con `trust_remote_code=True`.
+- Distribucion en formato GGUF para motores de inferencia compatibles.
+- Soporte de tool calling, function calling, agentes, vision, audio o modo thinking: no documentado en la informacion proporcionada.
+
+No se han documentado capacidades especificas de generacion de codigo, matematicas o multimodalidad en la informacion disponible.
 
 ## Casos de uso
 
-- Investigación sobre MoE de escala diminuta: el modelo sirve como banco de pruebas para estudiar el comportamiento de un MoE de ~0,2B activos tras ajuste fino completo, comparando rondas v1, v3 y v4 sobre el mismo linaje.
-- Experimentación con cuantización: el repositorio incluye un abanico amplio de cuantizaciones (F16 a IQ1) que permite medir la degradación de calidad por debajo de Q4 en un modelo con muy pocos parámetros activos.
-- Pruebas de integración de pipelines GGUF: útil para validar flujos de llama.cpp, llama-server con API compatible con OpenAI, Ollama o LM Studio con una plantilla Phi-3 y stop string `<|end|>`.
-- Evaluación de tokenizadores para ruso: el tokenizador de Phi-3.5 parte el cirílico en muchos tokens pequeños, lo que lo convierte en un caso práctico para medir el coste de contexto del ruso frente al inglés.
-- Docencia y demostraciones sobre arquitecturas MoE: el tamaño reducido (516,4 MB en Q4_K_M) permite ejecutarlo en cualquier portátil y mostrar en vivo el enrutado y la generación.
-- Prototipado de asistentes bilingües de saludo: solo en entornos de prueba, para validar plantillas de chat, prompts de sistema y parámetros de muestreo (temperatura 0,3, top-p 0,85, repeat penalty 1,1) antes de pasar a un modelo mayor.
+- Prototipado rapido de chatbots bilingues (ingles/ruso): con ~0,2B activos por token y presencia en formato GGUF, el modelo se puede ejecutar en portatiles o estaciones modestas para validar prompts y flujos de conversacion antes de migrar a modelos mayores.
+- Inferencia en el borde o en local: al caber en memoria de GPU de consumo, es adecuado para aplicaciones de escritorio, asistentes offline o entornos sin acceso a la nube.
+- Generacion de texto corto en aplicaciones de bajo presupuesto: tareas de resumen, reformulacion o completado en ingles y ruso con baja latencia gracias al esquema MoE.
+- Experimentacion academica con MoE: el reducido tamano de 4 capas y 8 expertos permite estudiar el comportamiento del enrutado top-2 y experimentar con ajuste fino en hardware limitado.
+- Prototipos de atencion al cliente en ruso: la licencia Apache 2.0 permite desplegar el modelo en pruebas internas con la ventana de contexto que el autor no especifica.
+- Educacion y formacion: demostraciones de inferencia con llama.cpp, Ollama o similares para explicar el funcionamiento de un MoE en un caso real y ligero.
 
 ## Benchmarks y rendimiento
 
@@ -51,39 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según los tamaños de fichero publicados): F16 ~1,53 GB; Q8_0 ~814 MB; Q6_K ~679 MB; Q5_K_M ~582 MB; Q4_K_M ~516 MB; IQ4_XS ~439 MB. Hay que sumar el overhead de contexto (hasta 1024 tokens entrenados, 2048 en los ejemplos de arranque).
-- Cabe en cualquier GPU de consumo: el Q4_K_M ocupa unos 516 MB, por lo que funciona en GPUs con 2 GB o más de VRAM, e incluso en CPU.
-- GPU recomendadas: no se especifican; por tamaño, cualquier RTX o GPU integrada moderna es suficiente. No se requiere A100 ni H100.
-- Opciones de despliegue: llama.cpp (CLI con `-c 2048 -t 4 --temp 0.3 --top-p 0.85 --repeat-penalty 1.1 -r "<|end|>"`), llama-server con `--chat-template phi3` y API compatible con OpenAI en el puerto 8080, Ollama mediante Modelfile con `num_ctx 2048` y stop `<|end|>`, y LM Studio con plantilla Phi-3 y stop string `<|end|>`.
-- Latencia y throughput: no disponibles. Con ~0,2B parámetros activos se espera una inferencia muy rápida en CPU y GPU, pero no hay cifras publicadas.
+- VRAM estimada: para la version en bfloat16 (~1,6 GB de pesos) en torno a 2-3 GB; para variantes GGUF de 4 u 8 bits, aproximadamente 0,5-1 GB de pesos.
+- GPU recomendadas: cualquier GPU de consumo con al menos 4 GB de VRAM es suficiente para la cuantizacion mas baja; para bfloat16 se recomienda RTX 3060 o superior.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas como RTX 3050/3060, GTX 1660 Super o incluso en Apple Silicon con RAM unificada.
+- Opciones de despliegue: llama.cpp, Ollama, y otros motores compatibles con GGUF; la version safetensors se ejecuta con Transformers (requiere `trust_remote_code=True`). vLLM y TGI no aparecen documentados en la informacion disponible para este modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SLT-0.8B-0.2B-MoE v4 (este) | 802,6M totales / ~0,2B activos | 1024 tokens entrenados | Experimental: solo saludos fiables; falla en matemáticas y hechos | MIT | GGUF en HF; safetensors en repo aparte |
-| Phi-3.5-MoE-0.8B-A0.2B (origen podado) | ~0,8B totales / ~0,2B activos | no disponible en la información | No disponible | no disponible | no disponible |
-| Phi-3.5-mini | 3,8B | 128k | Buen rendimiento general en en/ru según documentación pública de Microsoft | MIT | safetensors, GGUF, Ollama |
-| Qwen2.5-0.5B | 0,49B | 32k | Buen rendimiento para su tamaño en multilingüe | Apache 2.0 | safetensors, GGUF, Ollama |
+| SLT-0.8B-A0.2B-MOE (GGUF) | ~0,8B totales / ~0,2B activos | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face |
+| Phi-3.5-MoE-Instruct | 41,9B totales / ~6,6B activos | 128K | Varios benchmarks publicados | MIT | Hugging Face |
+| Qwen1.5-MoE-A2.7B | 14,3B totales / ~2,7B activos | 32K | Varios benchmarks publicados | Apache 2.0 | Hugging Face |
+| Mixtral 8x7B | 46,7B totales / ~12,9B activos | 32K | Varios benchmarks publicados | Apache 2.0 | Hugging Face |
 
-Nota: los datos de Phi-3.5-mini y Qwen2.5-0.5B provienen de conocimiento general y no de la información proporcionada en esta búsqueda; se incluyen solo como referencia de categoría.
+Nota: los modelos comparativos se citan como referencia de categoria por arquitectura MoE de codigo abierto; los datos de contexto y rendimiento de los mismos no se han verificado en la informacion proporcionada para esta ficha. El modelo SLT-AI no tiene benchmarks publicados que permitan comparaciones cuantitativas.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental: el autor indica explícitamente que no es apto para producción.
-- Débil en matemáticas, hechos y autoidentificación; no seguir instrucciones de forma fiable.
-- En ruso tiende a colapsar en una plantilla de saludo; en inglés produce fragmentos de frase.
-- Stop token: `eos_token_id` es 32000, pero el fin de turno es `<|end|>` (32007). Los runtimes que solo paran con el EOS de metadatos seguirán generando más allá del turno; hay que configurar `<|end|>` como stop string o reverse prompt.
-- Aviso de `rope_parameters`: la config usa LongRoPE y los campos de mscale corto/largo se eliminaron en una copia temporal durante la conversión a GGUF; según la versión de llama.cpp pueden aparecer avisos relacionados con rope.
-- Contexto entrenado de solo 1024 tokens; los contextos mayores no se han probado.
-- El tokenizador de Phi-3.5 (32k) parte el cirílico en muchos tokens pequeños, lo que encarece el ruso en contexto.
-- Con ~0,2B parámetros activos se espera degradación clara por debajo de Q4.
-- Licencia MIT: permite uso comercial, pero el estado experimental del modelo desaconseja cualquier despliegue en producción.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: alto, dado que las preguntas factuales no funcionan según las pruebas manuales del autor.
+- Sin benchmarks publicados: no es posible evaluar su calidad frente a otros modelos sin pruebas propias.
+- Idiomas limitados a ingles y ruso; no se documenta soporte para otras lenguas como el castellano.
+- La longitud de contexto no esta especificada en la informacion proporcionada, lo que complica el diseno de aplicaciones que dependan de ventanas largas.
+- El repo GGUF ocupa 111,3 GB, desproporcionado para un modelo de ~0,8B de parametros, lo que sugiere la inclusion de multiples variantes de cuantizacion o artefactos no documentados; conviene revisar los ficheros antes de descargarlo.
+- El requisito `trust_remote_code=True` implica ejecutar codigo del autor, con el consiguiente riesgo de seguridad en produccion.
+- No hay informacion sobre datos de entrenamiento, sesgos o procesos de alineacion; los sesgos desconocidos son un riesgo.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, la ausencia de benchmarks y de documentacion sobre el ajuste fino "Working-Smart-FT" desaconseja su uso en produccion sin evaluacion previa.
+- Riesgo de alucinacion inherente a un modelo de 0,2B activos; se recomienda validar las salidas en aplicaciones criticas.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF
-- Pesos safetensors: https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-safetensors
-- Modelo base (GGUF): https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF
+- Modelo base en safetensors: https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-safetensors

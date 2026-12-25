@@ -2,87 +2,94 @@
 
 ## Resumen
 
-Minerva-1B Dante LoRA es un adaptador LoRA (Low-Rank Adaptation) publicado por el usuario LorenzoMontin sobre el modelo base sapienzanlp/Minerva-1B-base-v1.0, un transformer de 1.000 millones de parametros desarrollado por Sapienza NLP para italiano. El adaptador se ha entrenado especificamente sobre el texto limpio de la *Divina Comedia* de Dante Alighieri, con el objetivo de especializar al modelo base en la generacion de texto con estilo, vocabulario y metricas propias de la obra.
+Minerva-1B Dante LoRA es un adaptador LoRA publicado por LorenzoMontin sobre el modelo base sapienzanlp/Minerva-1B-base-v1.0, un transformer causal de 1.000 millones de parámetros orientado a generación de texto en italiano. El adaptador está entrenado específicamente sobre el texto limpio de la Divina Comedia de Dante Alighieri para especializar al modelo base en la generación de verso en italiano medieval.
 
-El proyecto se enmarca en la iniciativa Dante-LM y su relevancia practica es limitada pero ilustrativa: demuestra como un adaptador LoRA de bajo rango (r=16, alpha=32) puede mejorar de forma medible la modelizacion de un corpus literario concreto sin reentrenar el modelo completo. La evaluacion se realiza en bits por caracter (BPC) sobre un conjunto de test reservado, lo que permite comparar directamente entre modelos con tokenizadores distintos.
+El problema que resuelve es acotado pero concreto: adaptar un modelo base italiano de propósito general a un dominio muy particular (poesía dantesca) con un coste de entrenamiento muy bajo, mediante un LoRA de rango 16. La relevancia es metodológica: demuestra que un adaptador de ~0,0 GB en disco (safetensors LoRA) mejora de forma medible la perplejidad dominio-específica frente al modelo base zero-shot y frente a un LoRA equivalente sobre GePpeTto.
 
-El adaptador se distribuye como pesos PEFT en formato safetensors, con licencia MIT, y requiere aceptar la licencia del modelo base (gated) antes de su descarga. El repositorio ocupa 0.0 GB, coherente con un adaptador de bajo rango.
+Forma parte del proyecto Dante-LM (github.com/lorenzomontin/Dante-LM). La información disponible es escasa: el repositorio ocupa 0,0 GB, tiene 31 descargas, 0 likes y no se documentan benchmarks de propósito general. Todos los datos técnicos provienen de la model card y de los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (adaptador LoRA sobre Minerva-1B-base-v1.0) |
-| Parametros totales | Aproximadamente 1.000 millones en el modelo base; el adaptador LoRA anade un subconjunto de parametros entrenables (r=16 en q_proj, k_proj, v_proj, o_proj) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | block_size = 128 tokens durante el entrenamiento; la ventana nativa del modelo base no se detalla en la informacion disponible |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Transformer causal (modelo base Minerva-1B) con adaptador LoRA sobre proyecciones de atención |
+| Parametros totales | 1B en el modelo base; número de parámetros del adaptador no disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible explícitamente; el entrenamiento usa block_size=128 |
+| Tipos de cuantizacion | No disponible (los pesos del adaptador están en safetensors; el tipo de cuantización del base no se indica) |
 | Idiomas soportados | Italiano (it) |
-| Licencia | MIT (adaptador); el modelo base requiere aceptar su propia licencia en Hugging Face |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Minerva-1B-base-v1.0, un transformer decoder-only de 1.000 millones de parametros. La configuracion LoRA utilizada es r=16, alpha=32 y dropout=0.05, con modulos objetivo q_proj, k_proj, v_proj y o_proj (proyecciones de atencion). El entrenamiento se realizo durante 3 epocas con batch size 4, learning rate 2e-4, optimizador AdamW, precision fp16 y semilla 42, conservando el mejor checkpoint de validacion.
+El adaptador se aplica sobre sapienzanlp/Minerva-1B-base-v1.0, un transformer causal de 1B parámetros; la arquitectura interna del base (número de capas, cabezas, dimensión oculta) no se detalla en la información disponible. El LoRA tiene r=16, alpha=32, dropout=0,05 y ataca únicamente las proyecciones de atención q_proj, k_proj, v_proj y o_proj, dejando congelado el resto de los pesos.
 
-Los datos consisten en una particion determinista del texto limpio de la *Commedia* (data/train.txt), con block_size de 128 tokens. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion adicionales. La evaluacion se lleva a cabo sobre un conjunto de test reservado (data/test.txt) en ventanas no solapadas de 128 tokens, midiendo bits por caracter (BPC), una metrica independiente del tokenizador que permite comparar directamente con modelos de tokenizadores distintos.
+El entrenamiento emplea un split determinista del texto limpio de la Commedia (data/train.txt) con block_size=128, 3 épocas, batch size 4, learning rate 2e-4, optimizador AdamW, precisión fp16, semilla 42 y selección del mejor checkpoint por validación. No se documenta RLHF, DPO ni número total de tokens de entrenamiento más allá del tamaño del corpus de la Divina Comedia en el split indicado. El código de entrenamiento está en minerva_lora/training.py del repositorio Dante-LM.
+
+La evaluación se realiza sobre data/test.txt en ventanas no solapadas de 128 tokens, midiendo bits por carácter (NLL total dividido entre ln(2) y el número de caracteres) para permitir comparación entre tokenizadores: Minerva-1B zero-shot obtiene 2,022 bits/car; GePpeTto + LoRA (r=8, all-linear) obtiene 1,957; este adaptador obtiene 1,783 (mejor valor). La pérdida por token se incluye solo como referencia (4,173 / 4,228 / 3,679 respectivamente).
 
 ## Capacidades
 
-- Generacion de texto en italiano con estilo y vocabulario proximos a la *Divina Comedia* de Dante Alighieri.
-- Modelizacion de lenguaje autorregresiva sobre secuencias de hasta 128 tokens en el regimen de entrenamiento.
-- Especializacion literaria: continuacion de versos y pasajes en terza rima y registro dantesco.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documenta soporte multilingue: el adaptador esta entrenado y etiquetado unicamente para italiano.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Generación de texto en italiano, especializada en verso y estilo dantesco (terza rima aproximada, léxico medieval).
+- Completado de prompts poéticos y continuación de estrofas de la Divina Comedia.
+- Modelado de lenguaje dominio-específico con perplejidad reducida en el corpus de evaluación de Dante.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+- Capacidad multilingüe limitada al italiano (tag de idioma: it); no hay evidencia de transferencia a otros idiomas.
+- No constan capacidades especiales como modo de razonamiento o etiquetas think.
 
 ## Casos de uso
 
-- Generacion de continuaciones poeticas en estilo dantesco: el adaptador permite completar versos o estrofas a partir de un prompt en italiano, con una modelizacion afinada sobre el corpus de la *Commedia* (BPC de 1.783 frente a 2.022 del modelo base zero-shot).
-- Investigacion en modelizacion de lenguaje historico: util como banco de pruebas para medir como un LoRA de bajo rango modifica la distribucion de probabilidad sobre un corpus literario concreto, usando BPC como metrica comparable entre tokenizadores.
-- Experimentos de evaluacion de adaptadores PEFT: el repositorio incluye codigo de entrenamiento (minerva_lora/training.py) y una particion determinista de datos, lo que facilita reproducir y comparar configuraciones LoRA alternativas.
-- Prototipado de asistentes literarios especializados: integrable en pipelines de generacion de texto en italiano para tareas de estilo o imitacion de registro, siempre que se acepte la licencia del modelo base.
-- Docencia y divulgacion sobre fine-tuning eficiente: ejemplo completo y reproducible de LoRA sobre un modelo de 1B con configuracion, hiperparametros y evaluacion publicados.
-- Generacion de datos sinteticos en registro dantesco para aumentar corpus de entrenamiento o evaluacion de otros modelos italianos.
+- Generación de versos al estilo de Dante: dado un primer verso o hemistiquio ("Nel mezzo del cammin di nostra vita"), el adaptador continúa en italiano arcaico con rima y registro cercano al original; es adecuado porque el fine-tuning cubre exactamente ese dominio.
+- Completado de pasajes de la Comedia para edición o divulgación: investigadores y editores pueden generar variantes de pasajes para contraste textual, aprovechando la baja bits/car lograda sobre el texto de la Comedia.
+- Educación y docencia de literatura: servir como herramienta interactiva para ilustrar la métrica y el estilo dantesco, generando estrofas que el docente corrige y compara con el original.
+- Creación literaria experimental: escritores que quieran emular la terza rima y el léxico medieval como punto de partida; el adaptador reduce la deriva hacia italiano moderno del modelo base.
+- Investigación sobre PEFT y adaptación de dominio: como ejemplo reproducible de LoRA en un modelo de 1B con evaluaciones comparables, útil para estudiar la transferencia de dominios estrechos.
+- Benchmarking de evaluación por bits/carácter: el protocolo documentado (ventanas de 128 tokens, bits/carácter entre tokenizadores) sirve de referencia para comparar adaptadores de distintos modelos base.
+- Prototipado de generación en italiano con recursos limitados: al ser un adaptador LoRA sobre 1B, puede servirse en hardware modesto combinado con el base, útil para experimentos rápidos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test reservado, en ventanas no solapadas de 128 tokens. La metrica principal es bits por caracter (BPC, menor es mejor); la perdida por token se incluye solo como referencia.
-
-| Modelo | Bits/caracter | Perdida por token (ref.) |
+| Modelo | Bits/char (menor es mejor) | Pérdida por token (referencia) |
 |---|---:|---:|
-| Minerva-1B, zero-shot | 2.022 | 4.173 |
-| GePpeTto + LoRA (r=8, all-linear) | 1.957 | 4.228 |
-| Minerva-1B + LoRA (este adaptador) | 1.783 | 3.679 |
+| Minerva-1B, zero-shot | 2,022 | 4,173 |
+| GePpeTto + LoRA (r=8, all-linear) | 1,957 | 4,228 |
+| Minerva-1B + LoRA (este adaptador) | 1,783 | 3,679 |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos son de perplejidad en el corpus de la Divina Comedia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 1.000 millones de parametros en fp16, la inferencia requiere del orden de 2-3 GB de VRAM, mas el overhead del runtime; no obstante, este dato no esta confirmado en la documentacion del modelo.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible de forma explicita; por tamano del modelo base (1B) es plausible en GPUs de consumo con suficiente VRAM, pero no se confirma en la informacion.
-- Opciones de despliegue: el adaptador es PEFT/LoRA y se carga con la libreria peft sobre el modelo base; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el modelo base de 1B requiere aproximadamente 2 GB en fp16/bf16; la cuantización a 4 bits lo reduce a ~1 GB. No se ha publicado una cifra oficial en la información disponible; la estimación se deriva del tamaño del base.
+- GPU recomendadas: ninguna específica en la información; por tamaño, cualquier GPU con >=4 GB de VRAM sirve para el base en fp16, y >=2 GB en cuantización 4 bits.
+- Cabe en GPU de consumo: sí, cualquier RTX con >=4 GB (p. ej. RTX 3050, 3060, 4060, 4090) para el base en fp16; en 4 bits cabe en GPUs de 2 GB o incluso en CPU con llama.cpp.
+- Opciones de despliegue: no se documentan en la información. Al ser PEFT/LoRA sobre un transformer estándar, es compatible con la librería transformers y PEFT; no constan configuraciones probadas en vLLM, llama.cpp, Ollama ni TGI (no disponible).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BPC en test | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Minerva-1B + LoRA (este adaptador) | ~1B (base) + LoRA r=16 | 128 tokens en entrenamiento | 1.783 | MIT (adaptador) | Hugging Face, base gated |
-| Minerva-1B zero-shot | ~1B | No disponible | 2.022 | Segun modelo base | Hugging Face, gated |
-| GePpeTto + LoRA (r=8, all-linear) | No disponible | No disponible | 1.957 | No disponible | No disponible |
+| Minerva-1B + LoRA Dante (este) | 1B base + LoRA r=16 | block_size 128 (entrenamiento) | 1,783 bits/car | MIT | Hugging Face (31 descargas) |
+| Minerva-1B base zero-shot | 1B | no disponible | 2,022 bits/car | no disponible en la ficha | Hugging Face (gated) |
+| GePpeTto + LoRA (r=8, all-linear) | no disponible | no disponible | 1,957 bits/car | no disponible | no disponible |
+| Modelos de 1B italianos alternativos (p. ej. otros de SapienzaNLP) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa en dominio está documentada; la comparativa fuera de dominio no está disponible. GePpeTto es un modelo italiano anterior de generación de texto, citado solo como referencia en la evaluación del autor.
 
 ## Limitaciones y advertencias
 
-- El adaptador esta especializado en un unico corpus (la *Divina Comedia*) y un unico idioma (italiano); su uso fuera de ese dominio degradara la calidad de generacion.
-- La ventana de entrenamiento es de 128 tokens, lo que limita la coherencia en generaciones largas mas alla de ese horizonte.
-- Riesgo de alucinacion y de reproduccion literal de fragmentos del corpus de entrenamiento; no se documentan filtros de memorizacion.
-- El modelo base sapienzanlp/Minerva-1B-base-v1.0 es gated: es necesario aceptar su licencia en Hugging Face antes de la descarga, lo que condiciona el uso comercial y la redistribucion.
-- La licencia MIT del adaptador no exime de cumplir la licencia del modelo base.
-- No se documentan sesgos conocidos, evaluaciones de seguridad ni resultados en benchmarks estandar (MMLU, HumanEval, GSM8K).
-- El repositorio tiene 12 descargas y 0 likes en el momento de la consulta, lo que indica un uso muy limitado y ausencia de validacion comunitaria.
-- No se documentan cuantizaciones ni formatos alternativos (GGUF) para despliegue en entornos sin GPU.
+- Especialización estrecha: el adaptador está entrenado solo sobre la Divina Comedia y puede degradar la calidad en italiano moderno o en tareas generales respecto al base.
+- El modelo base es gated: hay que aceptar su licencia en Hugging Face antes de descargarlo; la licencia del adaptador es MIT, pero el base tiene su propia licencia no detallada aquí.
+- Riesgo de alucinación y de imitación imperfecta: el sample del autor muestra versos que recrean la forma pero con rima y sintaxis aproximadas, no reproducciones fieles del original.
+- Sesgos y contenido: no se documenta análisis de sesgos; el léxico y las referencias proceden de un texto medieval con valores de su época.
+- Idioma: solo italiano; contexto de entrenamiento de 128 tokens, adecuado para estrofas cortas, pero no para generación de pasajes largos de calidad.
+- Proyecto con escaso respaldo: 31 descargas, 0 likes, repo de 0,0 GB, sin benchmarks generales; se recomienda validar el rendimiento en producción antes de adoptarlo.
+- La evaluación por bits/carácter es específica del dominio y no permite extrapolar a otras tareas.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/LorenzoMontin/minerva-1b-dante-lora
+- Hugging Face: https://huggingface.co/LorenzoMontin/minerva-1b-dante-lora
 - Modelo base: https://huggingface.co/sapienzanlp/Minerva-1B-base-v1.0
+- Repositorio Dante-LM: https://github.com/lorenzomontin/Dante-LM
+- Código de entrenamiento: minerva_lora/training.py (dentro del repositorio Dante-LM)

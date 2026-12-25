@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 345,
+  "downloads_30d": 371,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",
@@ -50,5 +50,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Gemini Notebook | AI Research Tool & Thinking Partner",
+      "url": "https://notebook.google/",
+      "snippet": "Yes. NotebookLM is now Gemini Notebook as of July 2026. It is the same product you know and love, and all of your existing …Read more"
+    },
+    {
+      "title": "Gemini Notebook | AI Study Tool for Students",
+      "url": "https://notebook.google/students",
+      "snippet": "Is Gemini Notebook the same product as NotebookLM? expand_more Yes. NotebookLM is now Gemini Notebook as of July 2026. It …Read more"
+    }
+  ]
 }

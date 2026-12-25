@@ -2,99 +2,94 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Infernix es una cuantización en formato propietario Infernix del modelo Qwen3.8-Flash-Next, un transformer MoE multimodal (image-text-to-text) de 48 capas y 512 expertos enrutados por capa con top-10 activos. El artefacto lo publica el usuario wallawalla47 a partir del GGUF IQ3_S de ISTA-DASLab, aplicando una asignación de bits por tensor con GSQ y RCO, y lo empaqueta para el motor de inferencia Infernix, escrito en C++/CUDA.
+Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Infernix es un empaquetado en formato propietario Infernix de una cuantizacion IQ3_S generada con la receta GSQ-RCO sobre el modelo Qwen3.8-Flash-Next. El artefacto lo publica el usuario wallawalla47 a partir del GGUF de ISTA-DASLab y su proposito es ejecutar el modelo en una unica GPU RTX 5090 de 32 GB, apoyandose en memoria host fijada (pinned host RAM) y lectura desde NVMe para sostener los expertos enrutados fuera de la VRAM.
 
-El objetivo del paquete es ejecutar un modelo MoE de gran tamaño en una única GPU consumer RTX 5090 de 32 GB: los 24.576 expertos enrutados (46,9 GiB) residen en RAM del host fijada (pinned), una caché en VRAM mantiene los expertos calientes, la CPU calcula parte de los fallos de caché de cada capa y la tabla PLE de n-gramas se lee desde un volumen NVMe.
+El modelo subyacente es un MoE multimodal de 48 capas con 512 expertos enrutados por capa y top-10 activacion, lo que da un total de 24.576 expertos enrutados que ocupan 46,9 GiB en la cuantizacion IQ3_S. Incluye tambien un cabezal de prediccion de multiples tokens (MTP) y una tabla PLE de n-gramas de 320.001.536 filas separada del cuerpo del modelo y servida como volumen independiente.
 
-Es relevante porque demuestra una vía de despliegue de MoE multimodal de gran escala con cuantización agresiva (IQ3_S) y decodificación especulativa (MTP propio y drafter DFlash2), todo con aritmética entera exacta sobre las activaciones BF16. El propio autor advierte que es trabajo de aficionado, generado en gran parte con asistencia de IA, y que puede estar incompleto o ser inexacto.
+La relevancia de esta ficha es doble: por un lado documenta una tecnica de despliegue poco habitual que permite inferencia de un MoE de gran tamano en hardware de consumo con soporte de vision y drafting especulativo; por otro, advierte de que el motor Infernix, la receta de conversion y la propia model card fueron generados con ayuda de IA segun el autor, por lo que los datos deben tratarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (image-text-to-text), 48 capas, 512 expertos enrutados por capa, top-10 activos |
-| Parametros totales | No disponible |
+| Arquitectura | Transformer MoE multimodal (48 capas, 512 expertos enrutados por capa, activacion top-10) con cabezal MTP y tabla PLE de n-gramas |
+| Parametros totales | No disponible el numero total; 24.576 expertos enrutados ocupan 46,9 GiB en IQ3_S |
 | Parametros activos | No disponible (top-10 de 512 expertos por capa) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ3_S (pesos del modelo, GSQ con asignación de bits por tensor RCO); volumen n-gram PLE en IQ4_NL (4,5 bits por valor) |
+| Tipos de cuantizacion | IQ3_S (cuerpo del modelo, GSQ-RCO); tabla PLE en IQ4_NL (volumen de 29 GB) |
 | Idiomas soportados | No disponible |
-| Licencia | Qwen Community License 1.0 (el GGUF base de ISTA-DASLab es Apache 2.0) |
-| Formato de pesos | Infernix (dos partes: 32.000.000.000 y 24.755.219.968 bytes) + volumen `.ngram` de 29.127.258.112 bytes |
-
-Datos adicionales del repositorio: tamaño total 86,2 GB, 342 descargas, 1 like, creado el 2026-10-18 y actualizado el 2026-12-21. Incluye un `config.json` solo a efectos de metadatos del Hub (Infernix no lo lee), un informe de conversión `.conversion.json` de 923.312 bytes y un `loop-adapter/` (adaptador de bucle Looped Qwen3.8-Flash-Next, de Jason Titus, licencia MIT).
+| Licencia | Qwen Community License 1.0 (componente heredado ISTA-DASLab Apache 2.0) |
+| Formato de pesos | `.infernix` propietario (2 ficheros: 32.000.000.000 y 24.755.219.968 bytes) y volumen `.ngram` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer con mezcla de expertos (MoE) de 48 capas y 512 expertos enrutados por capa, con 10 expertos activos por token. El modelo es multimodal (pipeline `image-text-to-text`) e incluye una tabla PLE de n-gramas de 320.001.536 filas que no forma parte de los ficheros del modelo, sino que se distribuye como volumen independiente leído en bloques aleatorios de 4 KiB. También incorpora un drafter MTP (multi-token prediction) propio para decodificación especulativa.
+La arquitectura corresponde a Qwen3.8-Flash-Next en su variante Flash-Next: 48 capas con 512 expertos enrutados por capa y encaminamiento top-10, acompanado de un cabezal MTP para decodificacion especulativa nativa y de una tabla PLE (probablemente de embedding por n-grama) independiente del cuerpo principal. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO; esos datos corresponderian a la model card original de Qwen y no aparecen en la informacion disponible.
 
-La cuantización procede del GGUF IQ3_S de ISTA-DASLab, que aplica GSQ con la asignación de bits por tensor de RCO. El empaquetado para Infernix conserva cada tensor GGUF bit a bit y el motor los calcula con activaciones BF16 en aritmética entera exacta: cada salida es la suma exacta de los pesos GGUF por las activaciones, redondeada una sola vez, de modo que el resultado tiene los mismos bits con independencia de si el experto se ejecuta en VRAM, por PCIe o en CPU, y sea cual sea el tamaño de lote. El autor señala que llama.cpp redondea las activaciones a 8 bits, por lo que sus logits difieren ligeramente.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. El autor indica que el artefacto, la receta de conversión, el motor y buena parte de la model card se hicieron con IA (principalmente Claude Opus 5.5) y que es trabajo de aficionado.
+El trabajo aportado por esta publicacion no es de entrenamiento sino de conversion y empaquetado: la cuantizacion IQ3_S se ha producido con GSQ y la asignacion de bits por tensor de RCO, y se ha empaquetado para el motor Infernix, un runtime C++/CUDA. La innovacion tecnica declarada es que Infernix conserva cada tensor GGUF bit a bit y calcula las operaciones con activaciones BF16 en aritmetica entera exacta: cada salida es la suma exacta de los pesos GGUF por las activaciones redondeada una sola vez, de modo que el resultado es identico independientemente de si un experto se ejecuta en VRAM, en PCIe o en CPU, y con cualquier batch. El autor senala que llama.cpp redondea las activaciones a 8 bits, con logits ligeramente distintos. Ademas incluye un `loop-adapter` (Looped Qwen3.8-Flash-Next, de Jason Titus, con licencia MIT) y un drafter alternativo DFlash2 opcional de 776 MB que, segun la card, decodifica entre un 8 y un 11 % mas rapido que el MTP propio (26 % en codigo muestreado).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (tag `conversational`).
-- Comprensión de imagen y texto combinados (pipeline `image-text-to-text`, soporte de visión en el motor).
-- Razonamiento y generación de código: el autor reporta un 26 % de mejora con el drafter DFlash2 en código muestreado.
-- Decodificación especulativa con el drafter MTP propio y con el drafter externo DFlash2 (776 MB), con `--draft-tokens auto`.
-- Ejecución con expertos repartidos entre VRAM, PCIe y CPU, con resultados numéricamente idénticos independientemente de dónde se compute cada experto.
-- Soporte de lotes de cualquier tamaño con aritmética entera exacta sobre activaciones BF16.
-- Capacidades de tool calling, agentes, modo de razonamiento o multilingüismo: no disponibles en la información proporcionada.
+- Generacion de texto conversacional multi-turno.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`, vision integrada).
+- Razonamiento y codigo, por el perfil de la familia Qwen y por la mencion explicita a "sampled code" en las pruebas de drafting.
+- Decodificacion especulativa mediante cabezal MTP propio y, opcionalmente, con el drafter DFlash2.
+- Soporte de aritmetica exacta por experto en el runtime Infernix, con resultados independientes del dispositivo de ejecucion.
+- Compatibilidad declarada con CUDA y GPUs Blackwell (RTX 5090).
+- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
 
 ## Casos de uso
 
-- Inferencia local de un MoE multimodal en una sola RTX 5090: el paquete está diseñado para ejecutarse en 32 GB de VRAM con los expertos en RAM del host y la tabla PLE en NVMe, lo que permite disponer de un modelo de 48 capas y 512 expertos por capa en un equipo de sobremesa.
-- Asistentes conversacionales con entrada de imagen: al ser un modelo image-text-to-text, puede atender consultas que combinen una imagen y texto en un diálogo multi-turno.
-- Generación de código asistida con baja latencia: el drafter DFlash2 acelera la decodificación un 8-11 % frente al MTP propio y un 26 % en código muestreado, lo que resulta útil en bucles de autocompletado o revisión de código.
-- Experimentación con cuantización extrema de MoE: el repositorio incluye el informe de conversión con fuentes, métodos y formatos por objeto, lo que lo convierte en material de referencia para estudiar asignación de bits por tensor (GSQ-RCO) y su impacto en la calidad.
-- Investigación en decodificación especulativa: permite comparar el drafter MTP integrado con el drafter DFlash2 en el mismo motor y con los mismos pesos.
-- Despliegue con reproducibilidad numérica: la aritmética entera exacta garantiza los mismos bits de salida con independencia del reparto VRAM/PCIe/CPU y del tamaño de lote, algo útil para validación y pruebas de regresión.
-- Servicio local mediante `infernix-serve`, con el volumen n-gram pasado por `--ngram-volume` y el drafter por `--spec dflash2 --draft-model`.
+- Inferencia local de un MoE grande en una sola GPU de consumo: con los expertos enrutados en RAM host fijada y una cache de expertos calientes en VRAM sobre una RTX 5090 de 32 GB, este empaquetado permite probar un modelo con 24.576 expertos enrutados sin infraestructura de centro de datos.
+- Asistentes de vision locales: el pipeline image-text-to-text habilita turnos conversacionales con imagenes en el propio equipo, util en prototipos de analisis documental o descripcion de imagenes que no deben salir a una API externa.
+- Evaluacion y experimentacion con decodificacion especulativa: los dos caminos de drafting (MTP propio y DFlash2) permiten medir ganancias de velocidad en codigo y texto muestreado, con numeros declarados de 8-11 % y 26 % respectivamente.
+- Reproducibilidad numerica en pipelines de investigacion: la aritmetica entera exacta con un unico redondeo garantiza que los logits no cambien segun el experto se resuelva en VRAM, PCIe o CPU, lo que facilita diagnosticar diferencias entre ejecuciones y anchuras de batch.
+- Banco de pruebas de formatos de la tabla PLE: el volumen n-gram se distribuye en cinco formatos intercambiables (FP8, BF16, BF16 P12, NVFP4 e IQ4_NL) y permite comparar precision frente a huella en disco o RAM.
+- Entornos con presupuesto de VRAM estricto: la combinacion de volumen n-gram en NVMe y parte del computo de fallos de experto en CPU hace viable explorar el modelo en maquinas de 32 GB de VRAM y 96 GB de RAM, aunque con latencia penalizada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento reportado es la aceleración de decodificación del drafter DFlash2: 8-11 % más rápido que el drafter MTP propio con `--draft-tokens auto`, y 26 % en código muestreado.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica cuantitativa declarada es la mejora de velocidad de decodificacion con el drafter DFlash2 frente al MTP propio: 8-11 % con `--draft-tokens auto` y 26 % en codigo muestreado.
 
 ## Requisitos de hardware
 
-- VRAM: el paquete está pensado para una RTX 5090 de 32 GB; la VRAM aloja una caché de expertos calientes y el resto de los 24.576 expertos (46,9 GiB) reside en RAM del host fijada.
-- GPU recomendadas: RTX 5090 (32 GB, arquitectura Blackwell) es el objetivo declarado; no se indican otras GPU compatibles.
-- RAM del host: debe poder alojar los 46,9 GiB de expertos enrutados en memoria fijada; el volumen n-gram IQ4_NL de 29 GB cabe en RAM en una máquina de 96 GB, según el autor.
-- Almacenamiento: el volumen `.ngram` (29.127.258.112 bytes en este repositorio) se recomienda en una unidad NVMe, ya que se lee en bloques aleatorios de 4 KiB; alternativamente puede mantenerse en RAM si cabe.
-- Opciones de despliegue: exclusivamente el motor Infernix (C++/CUDA) mediante `infernix-serve`; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI. El autor indica que llama.cpp produce logits ligeramente distintos por el redondeo de activaciones a 8 bits.
-- Drafter opcional: Qwen3.8-Flash-Next-DFlash2-Infernix (776 MB), que requiere una build de Infernix cuyo `--help` liste `--draft-model`; las builds desde 2026-10-31 lo localizan solas en la carpeta del modelo si no se pasa `--spec`.
-- Latencia y throughput: no disponibles, salvo las aceleraciones relativas del drafter citadas arriba.
+- VRAM: 32 GB de la GPU dedicados a cache de expertos calientes y capas; el cuerpo IQ3_S son 56,76 GB en dos ficheros y los expertos enrutados suman 46,9 GiB en RAM host fijada, con parte de los fallos computados en CPU.
+- GPU recomendada: una RTX 5090 (32 GB, arquitectura Blackwell) segun el autor; el motor es C++/CUDA.
+- Memoria host: el volumen n-gram IQ4_NL de este repo ocupa 29,1 GB y puede residir en RAM en una maquina de 96 GB; si no cabe, se lee en bloques aleatorios de 4 KiB desde NVMe.
+- Almacenamiento: NVMe recomendado para el volumen `.ngram`; los dos ficheros del modelo deben mantenerse en el mismo directorio.
+- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB con apoyo de RAM host. No se documenta soporte para GPUs de menor VRAM.
+- Opciones de despliegue: motor Infernix con `infernix-serve`, pasando el fichero parte 1 y, opcionalmente, `--spec dflash2 --draft-model` y `--ngram-volume`. No hay conversion a GGUF estandar en este repo; el GGUF de origen esta en ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF y podria usarse con llama.cpp, aunque la card advierte de diferencias de logits por el redondeo de activaciones a 8 bits.
+- Latencia y throughput: no disponibles en valores absolutos; solo los porcentajes relativos del drafter DFlash2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Infernix (este) | No disponible (48 capas, 512 expertos, top-10) | No disponible | No disponible; +8-11 % (26 % en código) con DFlash2 | Qwen Community License 1.0 | Hugging Face, formato Infernix |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face, GGUF IQ3_S |
-| Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix | No disponible | No disponible | No disponible | No disponible | Hugging Face, Infernix NVFP4 |
-| Qwen3.8-Flash-Next-FP8-Infernix | No disponible | No disponible | No disponible | No disponible | Hugging Face, Infernix FP8 |
-
-Todas las alternativas listadas son variantes de cuantización del mismo modelo base Qwen3.8-Flash-Next; no se dispone de datos de parámetros, contexto ni benchmarks para comparar rendimiento entre ellas. No se han identificado en la información proporcionada modelos comparables de otros desarrolladores.
+| Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Infernix (este) | MoE 48 capas, 512 expertos/capa top-10; expertos enrutados 46,9 GiB en IQ3_S | No disponible | Qwen Community License 1.0 | Hugging Face, formato `.infernix` | Pensado para una RTX 5090 con RAM host |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | Mismo modelo, cuantizacion GSQ-RCO en GGUF | No disponible | Apache 2.0 (segun la card) | Hugging Face | Modelo base del que deriva este empaquetado; ejecutable con llama.cpp |
+| Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix | Mismo modelo en NVFP4 | No disponible | Qwen Community License 1.0 | Hugging Face | Incluye el volumen n-gram FP8 recomendado |
+| Wallawalla47/Qwen3.8-Flash-Next-FP8-Infernix | Mismo modelo en FP8 | No disponible | Qwen Community License 1.0 | Hugging Face | Distribuye los volumenes BF16 y BF16 P12 |
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el artefacto, la receta de conversión, el motor y la model card se generaron en gran medida con IA y que es trabajo de aficionado, potencialmente incompleto o inexacto.
-- La licencia es Qwen Community License 1.0, no una licencia permisiva estándar; deben revisarse sus restricciones antes de cualquier uso comercial. El GGUF base de ISTA-DASLab es Apache 2.0, pero la licencia del artefacto derivado es la comunitaria de Qwen.
-- El formato de pesos es propietario (Infernix) y solo lo ejecuta el motor Infernix; no hay soporte declarado en llama.cpp, vLLM, Ollama ni TGI.
-- La cuantización IQ3_S es agresiva (3 bits por peso en los tensores cuantizados), lo que puede degradar la calidad respecto a FP8, BF16 o NVFP4; no se han publicado evaluaciones de calidad.
-- La tabla PLE de n-gramas no está incluida en los ficheros del modelo y debe descargarse por separado; el volumen IQ4_NL de este repositorio es de 29 GB y el autor recomienda el volumen FP8 (52,4 GB) como opción preferida.
-- El rendimiento depende críticamente del almacenamiento NVMe para el volumen n-gram y de la RAM del host para los expertos; un equipo con menos RAM o sin NVMe verá degradado el rendimiento.
-- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni longitud de contexto, por lo que no pueden evaluarse esos aspectos.
-- El repositorio incluye un `config.json` que Infernix no lee; es solo metadato del Hub y no debe usarse para configurar el motor.
+- El autor declara que el artefacto, la receta de conversion, el motor y buena parte de la card se hicieron con IA (mayoritariamente Claude Opus 5.5) y que es trabajo de aficion, potencialmente incompleto o inexacto.
+- El campo `inference: false` aparece en los metadatos de la card, lo que puede implicar incompatibilidad con las herramientas estandar del Hub.
+- Formato de pesos propietario (`.infernix`): no es portable a vLLM, TGI, Ollama ni llama.cpp sin conversion.
+- Dependencia fuerte del motor Infernix y del hardware Blackwell; el drafter DFlash2 requiere un build cuyo `--help` liste `--draft-model`.
+- La tabla PLE no esta contenida en los ficheros del modelo: sin `--ngram-volume` correctamente configurado el modelo no funciona; el volumen IQ4_NL de este repo ocupa 29,1 GB y se lee en bloques aleatorios de 4 KiB si no cabe en RAM.
+- Riesgo de alucinacion no evaluado: no hay benchmarks ni evaluaciones publicadas en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no hay garantia documentada de cobertura multilingue.
+- Restricciones de licencia: Qwen Community License 1.0, que no es una licencia permisiva al estilo Apache o MIT y puede imponer condiciones al uso comercial; debe revisarse antes de produccion. El componente GGUF de origen es Apache 2.0 y el `loop-adapter` es MIT.
+- El repositorio ocupa 86,2 GB; el despliegue exige planificar espacio en NVMe y RAM host.
+- Al estar soportado sobre RAM host y computo parcial en CPU, la latencia puede degradarse de forma marcada respecto a un despliegue enteramente en VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Infernix
-- Modelo base (GGUF): https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-Infernix
+- Modelo base GGUF: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
 - Motor Infernix: https://github.com/Wallawalla47/Infernix
-- Drafter DFlash2 para Infernix: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-DFlash2-Infernix
-- Drafter DFlash2 original (Inco AI): https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
-- Variante NVFP4 con volumen n-gram FP8: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix
-- Variante NVFP4 Dense8: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Dense8-Infernix
-- Variante FP8 (volúmenes BF16 y BF16 P12): https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-FP8-Infernix
-- Variante NVIDIA FP4-Local: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix
+- Drafter DFlash2 empaquetado para Infernix: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-DFlash2-Infernix
+- Drafter DFlash2 original de Inco AI: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
+- Volumen n-gram FP8 (recomendado): https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-NVFP4-Infernix
+- Volumenes BF16 y BF16 P12: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-FP8-Infernix
+- Volumen n-gram NVFP4: https://huggingface.co/Wallawalla47/Qwen3.8-Flash-Next-NVIDIA-FP4-Local-Infernix

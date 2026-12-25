@@ -66,6 +66,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Tool Calling",
+      "dataset": "fresh_penelope5 (Unseen Tool Schemas)",
+      "metric": "Strict JSON call_ok",
+      "value": 91.8
+    }
+  ],
   "sources": []
 }

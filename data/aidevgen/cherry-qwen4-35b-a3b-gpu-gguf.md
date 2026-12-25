@@ -1,90 +1,83 @@
 # aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
 
 ## Resumen
-Cherry-Qwen4-35B-A3B-GPU-GGUF es una cuantización GGUF en dos shards derivada del modelo base Qwen/Qwen4-35B-A3B, publicada por aidevgen. Su particularidad es que, a diferencia de otras variantes del mismo autor orientadas a CPU (Mango y Durian), deja las tensiones densas siempre leídas en su cuantización original y rebaja un nivel k-quant todos los tensores de expertos enrutados de todas las capas MoE respecto al archivo UD-Q4_K_M original de Unsloth. El objetivo es maximizar la velocidad de inferencia en GPU reduciendo el tamaño del archivo.
+Cherry-Qwen4-35B-A3B-GPU-GGUF es una cuantizacion GGUF de la familia Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) publicado por el equipo aidevgen y optimizado para inferencia local acelerada por GPU mediante llama.cpp y su motor propietario aidevgen engine (v1.2.4 recomendada). Resuelve el problema de ejecutar un modelo MoE de gran tamano en hardware de consumo o estaciones de trabajo con GPU NVIDIA, priorizando velocidad maxima en perfil GPU.
 
-La ficha declara que el modelo está "PROVEN / RECOMMENDED" para el perfil GPU max-speed, con una puerta de calidad laxa (pérdida admitida de 1-2 puntos de precisión) y no la puerta estricta de calidad exacta. Incluye un drafter head MTP opcional (1,69 GB) para decodificación especulativa y comandos listos para llama-server con backend CUDA.
+El paquete no es solo un GGUF: incluye un drafter head auxiliar (`mtphead-Qwen4-35B-A3B-Q5_K.gguf`, 1,69 GB) para decodificacion especulativa (draft-mtp combinado con ngram-mod), con lo que el modelo verifica cada token propuesto. Aviso importante: la cuantizacion es pérdida y esta "quality-gated" contra un presupuesto declarado de 1-2 puntos de exactitud, no contra un umbral exacto. El repo pesa 32,8 GB y esta etiquetado solo para ingles (`en`).
 
-El modelo está etiquetado como conversacional, en inglés, con licencia propia aidevgen-community-license-1.0 y 3.362 descargas en el momento de la consulta. El tamaño del repositorio es de 32,8 GB.
+Es relevante ahora porque las recetas de ejecucion estan muy afinadas (flags de `-cmoe`, cache de expertos de 7056 MiB, offload selectivo de expertos al bloque 40) y porque el autor documenta un incremento medido de +9,1% de throughput con la decodificacion especulativa en Cherry, diferenciandolo explicitamente de otro modelo de su catalogo (Durian) donde la misma palanca perjudica.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) derivada de Qwen4-35B-A3B; detalles finos de capas no disponibles |
-| Parametros totales | 35B (según nomenclatura del modelo base; recuento no verificado) |
-| Parametros activos | A3B, es decir, 3B activos (según nomenclatura del modelo base) |
-| Longitud de contexto | 8192 tokens en la configuración de referencia del autor (valor de `-c 8192`); máximo nativo del modelo base no disponible |
-| Tipos de cuantizacion | GGUF k-quant; expertos enrutados rebajados un nivel respecto a UD-Q4_K_M; drafter head MTP en Q5_K |
-| Idiomas soportados | Inglés (en) |
-| Licencia | aidevgen-community-license-1.0 (etiquetada como "other") |
-| Formato de pesos | GGUF (2 shards) + drafter head GGUF opcional (mtphead-Qwen4-35B-A3B-Q5_K.gguf, 1,69 GB) |
+| Arquitectura | Transformer MoE (según tags: `moe`, `qwen4`); detalles de capas y dimensiones no disponibles |
+| Parametros totales | No disponible (el alcance del recuento de parametros esta sin verificar; el nombre comercial indica 35B) |
+| Parametros activos | No disponible (el nombre comercial indica A3B, ~3B activos) |
+| Longitud de contexto | 8192 tokens en la receta de ejecucion publicada; contexto maximo del modelo base no disponible |
+| Tipos de cuantizacion | GGUF con cuantizacion con pérdida; el drafter head se publica en Q5_K; nivel de cuantizacion del cuerpo principal no especificado en la card |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | aidevgen-community-license-1.0 (etiquetada `other` en Hugging Face) |
+| Formato de pesos | GGUF (compatible con llama.cpp / ik_llama.cpp; `--mtp-override` es exclusivo de aidevgen engine) |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantización lossy de Qwen4-35B-A3B, un transformer con arquitectura MoE de 35B parámetros totales y 3B activos por token. No se ha publicado información sobre el entrenamiento del modelo base en la documentación disponible (número de tokens, composición del dataset, uso de RLHF o DPO).
+El modelo base es Qwen/Qwen4-35B-A3B, una arquitectura transformer con mezcla de expertos según las etiquetas del repositorio. Esta ficha corresponde a una cuantizacion derivada (`base_model_relation: quantized`), no a un entrenamiento desde cero: no se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, RLHF/DPO ni innovaciones de preentrenamiento del modelo original.
 
-La innovación técnica de esta variante es la estrategia de cuantización selectiva: en lugar de recuantizar las tensiones densas siempre leídas (como hacen Mango y Durian), Cherry mantiene esas tensiones en su cuantización original y aplica un nivel k-quant adicional de reducción únicamente a los tensores de expertos enrutados en todas las capas MoE. El autor indica que un predecesor más estrecho ("lowbit", limitado a capas 28-39) lograba KL 0,0178 y same-top 94,94%, mientras que Cherry, al extender la rebaja a todas las capas de expertos, obtiene KL medio 0,0923 y same-top 89,45%, con ratio de perplejidad 0,9957. La variante admite decodificación especulativa mediante un drafter head MTP (multi-token prediction) con tipos `draft-mtp` y `ngram-mod`.
+La innovacion tecnica destacable a nivel de este paquete es la receta de inferencia: decodificacion especulativa con un head MTP (multi-token prediction) incluido como sidecar, gestion de cache de expertos con `--moe-cache-mib 7056` y `--moe-cache-cpu-share 0`, offload de la matriz de embeddings por token (`per_layer_token_embd.weight=CPU`) y de los expertos del bloque 40 a CUDA0, y `--lazy-mode on` para permitir ejecucion cuando el modelo no cabe completo en memoria. Hay un bug historico documentado y corregido: el nombre antiguo del sidecar (`mtp-Qwen4-35B-A3B-Q5_K.gguf`) colisionaba con la autodeteccion de llama.cpp y provocaba cierres inesperados al arrancar; se renombro a `mtphead-...` y se corrigio en aidevgen engine v1.2.2+.
 
 ## Capacidades
-- Generación de texto conversacional en inglés.
-- Razonamiento y respuesta a preguntas de opción múltiple (evaluado con un test de 300 preguntas).
-- Inferencia acelerada mediante decodificación especulativa con drafter head MTP y n-gramas.
-- Compatible con endpoints HTTP a través de llama-server (`--jinja`, `-np 1`).
-- Soporte de caché de expertos configurable (`-cmoe`, `--moe-cache-mib`, `--moe-cache-cpu-share`) para ajustar el uso de VRAM.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
+- Inferencia local en GPU con offload parcial a CPU y a RAM, por lo que la memoria disponible determina la velocidad y no la viabilidad.
+- Decodificacion especulativa mediante drafter head MTP combinado con ngram-mod, con verificacion de cada token por parte del modelo.
+- Servidor HTTP compatible con la API de llama-server (`--jinja`, CORS restringido a localhost en la receta), lo que permite integracion tipo endpoint.
+- Razonamiento y codigo: no se documentan evaluaciones especificas ni modo de pensamiento; las etiquetas no mencionan tool calling ni function calling.
+- Capacidades multimodales (vision, audio) y soporte de agentes: no disponibles segun la informacion proporcionada.
+- Multilingues: limitado a ingles segun la etiqueta de idioma.
 
 ## Casos de uso
-- Asistente conversacional local en GPU: el modelo puede servir chat multi-turno en inglés mediante llama-server con contexto de 8192 tokens, aprovechando la arquitectura MoE de 3B activos para mantener latencia baja.
-- Prototipado y evaluación de cuantizaciones: útil para comparar el impacto de rebajar expertos enrutados frente a tensiones densas, con métricas publicadas de KL y same-top.
-- Despliegue en estaciones de trabajo con una sola GPU consumer o profesional: el tamaño de 32,8 GB en dos shards y la caché de expertos configurable permiten ajustar el reparto VRAM/RAM.
-- Servicio de generación de texto con API compatible con OpenAI: llama-server expone endpoints HTTP locales con `--jinja` y CORS restringido a localhost.
-- Investigación sobre decodificación especulativa: el drafter head MTP y los parámetros `--spec-draft-n-max`, `--spec-draft-p-min` y `--spec-draft-n-ubatch` permiten medir ganancias de throughput.
-- Benchmarking de calidad de cuantizaciones lossy: el test de 300 preguntas (97,0% frente al 96,0% del archivo original) sirve como referencia reproducible para validar variantes.
+- Asistente conversacional local en estacion de trabajo con GPU NVIDIA: el modelo se sirve via llama-server con contexto de 8192 tokens y la receta GPU max-speed, adecuado para chat multi-turno en ingles donde la latencia importa mas que la precision maxima.
+- Prototipado de aplicaciones que necesitan inferencia privada sin salida de datos: al ejecutarse 100% local con pesos GGUF y servidor en 127.0.0.1, encaja en entornos con requisitos de confidencialidad.
+- Evaluacion comparativa de cuantizaciones: util para ingenieros que quieren medir el impacto de una cuantizacion con pérdida con presupuesto de 1-2 puntos de exactitud frente al modelo base Qwen4-35B-A3B.
+- Backend de generacion de texto para herramientas internas de desarrollo: el endpoint HTTP con plantilla Jinja permite conectar editores o CLIs que hablen la API de llama-server.
+- Laboratorio de investigacion sobre decodificacion especulativa: el par cuerpo + drafter MTP publicado y los flags documentados permiten reproducir el +9,1% medido y estudiar por que otras configuraciones (como forzar `AIDEV_SPEC_PMIN_NEXT`) reducen el throughput.
+- Despliegue en entornos con memoria insuficiente para el modelo completo: gracias a `--lazy-mode on` y al offload selectivo de expertos, se puede ejecutar en tarjetas con menos VRAM que la necesaria para cargar los 32,8 GB del repo, aceptando menor velocidad.
+- Comparacion entre motores (engine propio frente a llama.cpp estandar): el archivo es GGUF estandar y carga en llama.cpp o ik_llama.cpp si se elimina el flag `--mtp-override`, lo que facilita pruebas de compatibilidad.
 
 ## Benchmarks y rendimiento
-
-| Metrica | Cherry | Original (referencia) | Predecesor "lowbit" (capas 28-39) |
-|---|---|---|---|
-| KLD medio vs. original | 0,0923 | 0 | 0,0178 |
-| Same-top-token | 89,45% | 100% | 94,94% |
-| Ratio de perplejidad | 0,9957 | 1,0 | no disponible |
-| Test de 300 preguntas | 97,0% | 96,0% | no disponible |
-| Puerta estricta (KL <= 0,024, same-top >= 93%) | No supera | — | Supera |
-| Puerta laxa (~0,10, 1-2 puntos de precisión) | Supera | — | — |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La card solo reporta un dato de rendimiento relativo: un incremento del +9,1% de throughput al activar la decodificacion especulativa en Cherry, frente a un comportamiento distinto en el modelo Durian del mismo autor, donde forzar la configuracion adicional mejora la velocidad de Cherry pero perjudica a Durian. No se especifica la GPU, el contexto exacto ni tokens por segundo absolutos de esa medicion.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explícita; el repo ocupa 32,8 GB en dos shards GGUF, más 1,69 GB del drafter head MTP. El autor configura `--moe-cache-mib 7488` y `--moe-cache-cpu-share 0`, lo que sugiere un presupuesto de caché de expertos de aproximadamente 7,3 GiB en GPU.
-- GPU recomendadas: no se especifican modelos concretos; el comando de referencia usa `-dev CUDA0` y `-ngl 99`, con la tensión `per_layer_token_embd.weight` en CPU (`-ot "per_layer_token_embd.weight=CPU"`).
-- Compatibilidad con GPU consumer: no confirmada explícitamente; el tamaño del repo (32,8 GB) excede la VRAM de la mayoría de GPU consumer, por lo que el despliegue depende de la caché de expertos y del reparto con CPU.
-- Opciones de despliegue: aidevgen engine v1.2.1 o superior (recomendado por el autor, necesario para `--mtp-override`), llama.cpp o ik_llama.cpp (eliminando `--mtp-override`), llama-server con backend CUDA o Vulkan (AMD/Intel).
-- Latencia y throughput: el autor menciona una ganancia confirmada de +9,1% con el drafter head MTP en el perfil GPU; no se publican valores absolutos de tokens por segundo.
-- Nota de compatibilidad: el drafter head se renombró de `mtp-Qwen4-35B-A3B-Q5_K.gguf` a `mtphead-Qwen4-35B-A3B-Q5_K.gguf` para evitar colisiones con la autodetección de sidecars de llama.cpp; el crash asociado se corrigió en aidevgen engine v1.2.2+.
+- Tamano del repositorio: 32,8 GB en total, incluyendo el drafter head de 1,69 GB.
+- VRAM estimada: no disponible; la card no publica cifras de VRAM por cuantizacion y el recuento de parametros esta sin verificar, por lo que no se debe derivar el consumo de pesos del nombre del modelo.
+- GPU recomendadas: NVIDIA con CUDA (la receta usa `-dev CUDA0`), AMD o Intel via Vulkan segun la guia de uso del motor. No se nombran modelos concretos como A100, H100 o RTX 4090 en la informacion disponible.
+- Consumer GPU: no confirmado. El motor esta disenado para ejecutar aunque el modelo no quepa completo en memoria, usando offload a CPU y cache de expertos en GPU (`--moe-cache-mib 7056`, `--moe-cache-cpu-share 0`), lo que sugiere viabilidad en tarjetas por debajo del tamano total del modelo a cambio de velocidad.
+- Opciones de despliegue: aidevgen engine v1.2.4 (recomendada, Windows y Linux), `llama-server` con plantilla Jinja, llama.cpp estandar y ik_llama.cpp (sin `--mtp-override`). Compatible con endpoints (`endpoints_compatible`).
+- Revision de motor: se recomienda v1.2.3+ porque v1.2.1 y anteriores fallan o son mas lentas; ademas, v1.2.3prod o anteriores deben actualizarse.
+- Latencia y throughput estimados: no disponibles en terminos absolutos; solo el +9,1% relativo por decodificacion especulativa.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Estrategia de cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cherry-Qwen4-35B-A3B-GPU-GGUF | 35B totales / 3B activos | 8192 (config. de referencia) | Expertos enrutados rebajados en todas las capas MoE; densas intactas | aidevgen-community-license-1.0 | Hugging Face |
-| Mango-Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | Recuantiza tensiones densas siempre leídas (perfil CPU) | no disponible | Hugging Face |
-| Durian-Qwen4-35B-A3B-Uncensored-GGUF | 35B totales / 3B activos | no disponible | Recuantiza tensiones densas siempre leídas (perfil CPU) | no disponible | Hugging Face |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | Pesos originales | no disponible | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Cherry-Qwen4-35B-A3B-GPU-GGUF (esta ficha) | No disponible (nombre comercial: 35B totales, A3B activos) | 8192 en la receta publicada | +9,1% de throughput con spec decoding (sin datos absolutos) | aidevgen-community-license-1.0 | Hugging Face, 5379 descargas |
+| Qwen/Qwen4-35B-A3B (modelo base) | No disponible en la informacion | No disponible | No disponible | No disponible | Hugging Face (referenciado como base_model) |
+| Durian (modelo del mismo autor) | No disponible | No disponible | Su receta GPU mejora con `AIDEV_SPEC_PMIN_NEXT`, al contrario que Cherry | No disponible | Catalogo de aidevgen |
+| Alternativas externas de tamano o tarea equivalente | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- Cuantización lossy: el KLD medio de 0,0923 y el same-top de 89,45% no superan la puerta estricta de calidad (KL <= 0,024, same-top >= 93%); solo cumplen el presupuesto laxo de 1-2 puntos de precisión aprobado por el autor.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de fidelidad factual; el modelo está etiquetado como conversacional y en inglés.
-- Idioma: solo se declara soporte de inglés; el rendimiento en castellano no está documentado.
-- Licencia: aidevgen-community-license-1.0 (etiquetada como "other"); las condiciones de uso comercial no están detalladas en la información disponible y deben consultarse en el archivo LICENSE del repositorio.
-- Dependencia de motor: la decodificación especulativa con `--mtp-override` solo funciona en aidevgen engine v1.2.1+; en llama.cpp o ik_llama.cpp hay que eliminar ese flag.
-- Problema conocido: en aidevgen engine v1.2.1 el sidecar antiguo `mtp-Qwen4-35B-A3B-Q5_K.gguf` podía provocar un crash al arrancar; se recomienda v1.2.2+ o borrar el archivo cacheado.
-- Contexto limitado en la configuración publicada: `-c 8192`; no se documenta el máximo nativo del modelo base.
-- Diferencia de rendimiento dependiente del modelo: `AIDEV_SPEC_PMIN_NEXT` perjudica a Cherry aunque ayude a Durian; no debe copiarse la configuración de Durian sin medir.
+- Cuantizacion con pérdida: el autor la admite dentro de un presupuesto de 1-2 puntos de exactitud, no de una puerta exacta; puede no ser adecuada para tareas que exijan fidelidad estricta al modelo base.
+- Solo ingles: la etiqueta de idioma es `en`; no hay soporte multilingue declarado.
+- Contexto limitado a 8192 tokens en la receta publicada; el maximo del modelo base no se documenta.
+- Licencia no estandar: aidevgen-community-license-1.0 (`other`); hay que revisar el archivo LICENSE antes de uso comercial, ya que no se detallan terminos en la informacion disponible.
+- Riesgo de alucinacion no evaluado: no hay benchmarks ni evals publicados.
+- Dependencia del motor: `--mtp-override` solo existe en aidevgen engine; en llama.cpp o ik_llama.cpp hay que eliminar el flag y perder la decodificacion especulativa.
+- Bug conocido de arranque con versiones antiguas del drafter head (colision de nombre `mtp-...` con la autodeteccion de llama.cpp); requiere v1.2.2+ o borrar el archivo cacheado antiguo del directorio de Hugging Face.
+- Sin verificar: el recuento de parametros y la correspondencia con el nombre comercial 35B/A3B; no se deben inferir consumos de VRAM a partir de el.
+- Receta afinada a NVIDIA: `-t 1` es intencional y las lineas `-ot` deben ir antes de `-cmoe`; orden o flags incorrectos degradan el rendimiento.
+- Sin soporte documentado de tool calling, agentes o vision.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
+- Modelo en Hugging Face: https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante Mango: https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
-- Variante Durian: https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
-- Motor aidevgen (releases): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
-- Sitio del autor: https://aidevgen.org
+- Motor aidevgen (ultima release): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
+- Guia de uso, seccion Vulkan para AMD/Intel: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md#amd-or-intel-gpu-vulkan
+- Web del autor: https://aidevgen.org
+- Licencia: archivo LICENSE del repositorio en Hugging Face

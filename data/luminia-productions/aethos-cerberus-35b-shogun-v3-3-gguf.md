@@ -1,109 +1,98 @@
 # Luminia-productions/AETHOS-Cerberus-35B-Shogun-v3.3-GGUF
 
 ## Resumen
+AETHOS-Cerberus-35B-Shogun-v3.3-GGUF es una distribucion cuantizada en formato GGUF del modelo AETHOS Shogun-35B v3.3, desarrollado por Luminia Privacy Labs (Luminia-productions). Se trata de un modelo de lenguaje de arquitectura mixta de expertos (MoE) con 256 expertos sin poda, disenado especificamente para razonamiento de sistemas macro y arquitectura de seguridad empresarial. El repositorio publica una cuantizacion Q6_K (sin componentes Q4) con un contexto nativo de 1.048.576 tokens.
 
-AETHOS Cerberus-35B Shogun v3.3 es un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) publicado por Luminia Privacy Labs y distribuido en formato GGUF (cuantización Q6_K). Aunque la nomenclatura comercial lo etiqueta como "35B", los metadatos del Hub indican 55.518.065.792 parámetros totales en los pesos, con una arquitectura MoE de 256 expertos sin podar ("zero expert pruning"), lo que lo sitúa en la categoría de modelos de gran capacidad orientados a estaciones de trabajo con 48-80 GB de VRAM o memoria unificada.
+El modelo se orienta a tareas de ciberseguridad de nivel defensivo y ofensivo autorizado: razonamiento sobre grafos de ataque, Active Directory, Kerberos, ADCS, IAM en la nube, pipelines CI/CD con OIDC, RBAC de Kubernetes, respuesta a incidentes con eBPF en Linux, migracion a criptografia post-cuantica (ML-KEM / ML-DSA) y auditoria de cadena de suministro y SBOM. Su relevancia actual radica en la combinacion de una ventana de contexto de un millon de tokens con cadenas de tool calling anidadas y en la publicacion verificable del chat template con SHA-256, una respuesta directa a incidentes reportados de plantillas maliciosas en GGUF de terceros.
 
-El modelo está especializado en ciberseguridad ofensiva y defensiva: razonamiento sobre grafos de ataque multi-etapa, Active Directory/Kerberos/ADCS, IAM en cloud, RBAC de Kubernetes, respuesta a incidentes en Linux (eBPF/memoria), migración a criptografía post-cuántica (ML-KEM/ML-DSA) y auditoría de cadena de suministro/SBOM. Su rasgo diferencial es una ventana de contexto nativa de 1.048.576 tokens (1M), pensada para investigaciones multi-repositorio y triaje de telemetría RF/PCAP.
-
-Es relevante ahora porque se publica bajo licencia Apache 2.0 con transparencia verificable de la plantilla de chat (un archivo Jinja2 de 66 líneas con SHA-256 publicado), en un contexto de reportes sobre repositorios GGUF de terceros con inyecciones de prompt ocultas en plantillas. No obstante, el autor lo describe explícitamente como un "Research Preview" experimental, no como un modelo de producción.
+El repositorio ocupa 50,6 GB y los metadatos del Hub reportan 55.518.065.792 parametros totales. La licencia es Apache 2.0 y los idiomas declarados son ingles, neerlandes y frances.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), 256 expertos, sin podar; base etiquetada como "qwen4" |
-| Parametros totales | 55.518.065.792 (según metadatos del Hub) |
+| Arquitectura | Mixture of Experts (MoE) con 256 expertos sin poda; base asociada a Qwen4 |
+| Parametros totales | 55.518.065.792 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens (1M) nativos; ejemplo de arranque con `-c 131072` |
-| Tipos de cuantizacion | Q6_K (0% Q4); KV cache recomendada q8_0 (no usar Q4_0) |
-| Idiomas soportados | inglés (en), neerlandés (nl), francés (fr) |
+| Longitud de contexto | 1.048.576 tokens (1M nativo) |
+| Tipos de cuantizacion | Q6_K (0% Q4); KV cache recomendada q8_0 para claves y valores |
+| Idiomas soportados | Ingles, neerlandes, frances |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 50,6 GB) |
-| Pipeline | text-generation |
-| SHA-256 del GGUF | `9585950016e43d1d7258c0e94eac0d0d0c42f76838984fa8350bea93b961a889` |
-| SHA-256 de la plantilla | `51a7ceebc8987610325af24f9e487c5d9d8f9ec43b8c1cfad835b7bfac783cb0` |
-| Descargas / likes | 1.442 / 2 |
-| Fecha de creación / actualización | 2026-12-19 / 2026-12-22 |
+| Formato de pesos | GGUF (un unico archivo por cuantizacion, con chat template Jinja2 aparte) |
+
+Datos adicionales de empaquetado: el GGUF Q6_K tiene SHA-256 `9585950016e43d1d7258c0e94eac0d0d0c42f76838984fa8350bea93b961a889` y el archivo `qwen4_chat_template.jinja` tiene SHA-256 `51a7ceebc8987610325af24f9e487c5d9d8f9ec43b8c1cfad835b7bfac783cb0` (66 lineas, 3.518 bytes).
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura de mezcla de expertos con 256 expertos y sin poda de ninguno de ellos, lo que preserva la capacidad completa del checkpoint original. El tag `qwen4` y la obligatoriedad de usar `qwen4_chat_template.jinja` vinculan el modelo a la familia Qwen4, con decodificacion especulativa no documentada y atencion con soporte de flash attention (`-fa on` en llama.cpp). El contexto nativo declarado es de 1.048.576 tokens, y la guia de arranque recomienda `-c 131072` en escenarios de 24 GB, dejando el millon de tokens para GPUs de 48-80 GB o estaciones con memoria unificada amplia.
 
-El modelo emplea una arquitectura Mixture-of-Experts con 256 expertos completos, sin poda de expertos, según la model card. La nomenclatura "qwen4" en los tags y el contrato de arranque (`--chat-template-file qwen4_chat_template.jinja`, override de `eos_token_id` y `eot_token_id`) sugieren que deriva de la familia Qwen4, aunque la model card no detalla la arquitectura base ni el número de capas o dimensiones. El despliegue requiere `llama.cpp` con `--jinja`, atención flash activada (`-fa on`) y offload del tensor `per_layer_token_embd.weight` a CPU mediante `-ot`, lo que indica un componente de embeddings por capa que no cabe cómodamente en VRAM.
-
-No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF, DPO u otra técnica de alineamiento. La model card menciona capacidades de "Hard-Pivot Reflex" y "Bicameral Synergy": respuesta nativa a señales de homeostasis y curiosidad emitidas por el modelo auxiliar AETHOS-Cerberus-4B-Oracle v3.3, y emparejamiento con AETHOS-Cerberus-9B-Vision v3.3 para verificación multimodal y empírica. También se menciona soporte de `reasoning_effort` en la plantilla de chat y un modo de razonamiento, pero no se especifican detalles técnicos del mecanismo.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. La model card si documenta los detalles operativos del artefacto: los tokens especiales EOS (248046) y EOT (248044) deben sobrescribirse mediante `--override-kv`, la capa `per_layer_token_embd.weight` debe mantenerse en CPU con `-ot`, y no se debe activar `--reasoning-format deepseek` ni usar cuantizacion Q4_0 en la KV cache. Para tool calling se indica `dry_multiplier=0`.
 
 ## Capacidades
-
-- Generación de texto técnico en inglés, neerlandés y francés.
-- Razonamiento sobre grafos de ataque multi-etapa y arquitectura defensiva.
-- Especialización en ciberseguridad: Active Directory/Kerberos/ADCS, IAM en cloud y pipelines CI/CD con OIDC, RBAC de Kubernetes, respuesta a incidentes en Linux con eBPF y análisis de memoria.
-- Migración a criptografía post-cuántica (ML-KEM, ML-DSA) y auditoría de cadena de suministro/SBOM.
-- Contexto nativo de 1.048.576 tokens para investigaciones multi-repositorio y triaje de telemetría RF/PCAP.
-- Tool calling y cadenas anidadas de llamadas a herramientas en JSON; la plantilla incluye formato OpenAI-compatible de `<tools>`, `<tool_call>` y `<tool_response>`.
-- Autonomía multi-paso ("multi-step autonomy") para tareas de agente.
-- Modo de razonamiento con selección de `reasoning_effort` (etiquetas think en la plantilla).
-- Respuesta nativa a señales de homeostasis y curiosidad del modelo Oracle 4B (integración bicameral).
-- Sin filtrado de prompts de terceros ("zero cloud censorship"), según el autor.
-- Capacidad multimodal indirecta: no es un modelo de visión, pero puede emparejarse con AETHOS-Cerberus-9B-Vision v3.3.
+- Generacion de texto tecnico con contexto ultralargo de hasta 1.048.576 tokens, orientada a investigaciones multi-repositorio y auditorias extensas.
+- Razonamiento de grafos de ataque multi-etapa y arquitectura defensiva en entornos Active Directory, Kerberos y ADCS.
+- Analisis de seguridad en la nube: IAM, pipelines CI/CD con OIDC, RBAC de Kubernetes.
+- Respuesta a incidentes en Linux con eBPF y analisis de memoria.
+- Migracion a criptografia post-cuantica (ML-KEM, ML-DSA) y evaluacion de seguridad en OS moviles con TEE.
+- Auditoria de cadena de suministro y SBOM.
+- Tool calling y function calling con cadenas de llamadas anidadas en JSON complejo mediante el chat template de Qwen4 (etiquetas `<tools>`, `<tool_call>`, `<tool_response>`).
+- Autonomia multi-paso y seleccion de `reasoning_effort` dentro del template de chat.
+- Soporte multilingue limitado a ingles, neerlandes y frances.
+- Precisión en consultas tecnicas muy cortas (<= 32 tokens) segun la documentacion del autor.
+- Integracion declarada en pipelines multimodelo con AETHOS-Cerberus-4B-Oracle v3.3 (compresion de logs y enrutado de trazas) y AETHOS-Cerberus-9B-Vision v3.3 (forense multimodal).
+- Sin filtrado de prompts de terceros en la distribucion abierta.
 
 ## Casos de uso
-
-- Auditoría de seguridad de Active Directory y ADCS: el modelo puede analizar configuraciones de Kerberos, rutas de escalada de privilegios y certificados ADCS en investigaciones de varios cientos de miles de tokens, gracias a su contexto de 1M que permite cargar múltiples volcados y logs en una sola sesión.
-- Revisión de IAM en cloud y pipelines CI/CD con OIDC: útil para detectar permisos excesivos, roles asumibles y flujos de federación inseguros en repositorios de infraestructura como código, con tool calling para consultar APIs o ficheros de estado.
-- Triaje de incidentes en Linux: análisis de capturas de memoria, trazas eBPF y logs de sistema en una ventana de contexto amplia, manteniendo coherencia entre eventos separados temporalmente.
-- Auditoría de cadena de suministro y SBOM: revisión de dependencias, manifiestos y ficheros de build en busca de componentes comprometidos, aprovechando el contexto largo para cubrir monorepos completos.
-- Planificación de migración post-cuántica: evaluación de inventarios criptográficos y propuesta de sustitución por ML-KEM/ML-DSA, con razonamiento multi-paso sobre dependencias entre servicios.
-- Agente de investigación multi-repositorio: orquestación de llamadas a herramientas anidadas en JSON para navegar código, ejecutar consultas y consolidar hallazgos, con el modo de razonamiento activado para tareas complejas.
-- Asistencia en respuesta a incidentes con verificación multimodal: emparejado con AETHOS-Cerberus-9B-Vision v3.3 para contrastar capturas de pantalla o diagramas con el análisis textual.
-- Evaluación local en estaciones de trabajo soberanas: despliegue en equipos con 48-80 GB de VRAM o memoria unificada para entornos con requisitos de privacidad y sin filtrado en la nube.
+- Auditoria de seguridad de Active Directory y ADCS: el modelo analiza volcados de configuracion, ACLs y plantillas de certificados en cadenas de razonamiento multi-etapa, aprovechando que el contexto de 1M permite cargar el estado completo del dominio sin trocear evidencias.
+- Revisión de IAM y pipelines CI/CD con OIDC: se le alimentan manifiestos de politicas y workflows para detectar rutas de escalada de privilegios, y su soporte de tool calling permite consultar inventarios y ficheros externos durante el analisis.
+- Respuesta a incidentes en Linux: analiza trazas de eBPF, salida de memoria y registros del sistema en una sola ventana de contexto, lo que evita perder correlaciones entre eventos distantes en el tiempo.
+- Triaje de telemetria RF y PCAP: la ventana de 1M tokens permite razonar sobre capturas y logs de red extensos manteniendo conciencia global de la investigacion, algo que modelos de 32K-128K no sostienen sin resumen intermedio.
+- Auditoria de cadena de suministro y SBOM: se procesan arboles de dependencias y ficheros de lock de multiples repositorios para identificar componentes vulnerables y relaciones transitivas.
+- Asistente de migracion post-cuantica: el modelo puede guiar la sustitucion de primitivas criptograficas por ML-KEM y ML-DSA, revisando codigo y configuracion de TLS con tool calling sobre repositorios.
+- Orquestacion de agentes de codigo locales: con llama-server y el chat template verificado, se puede integrar como cerebro en un agente que ejecuta comandos sobre contenedores aislados, aprovechando el soporte de cadenas JSON anidadas.
+- Evaluacion de seguridad movil y TEE: revision de configuraciones de arranque seguro, politicas de TEE y manifiestos de aplicacion endurecidas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona un "Deterministic Eval Harness" en el repositorio `luminiaproductions-ai/aethos-eval-harness`, pero no incluye cifras de MMLU, HumanEval, GSM8K ni de evaluaciones de ciberseguridad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repo GGUF Q6_K ocupa 50,6 GB; se recomienda GPU de 48-80 GB o estación de trabajo con memoria unificada de alta capacidad. El tensor `per_layer_token_embd.weight` debe offloadearse a CPU (`-ot '^per_layer_token_embd\.weight$=CPU'`).
-- GPU recomendadas: A100 80 GB, H100 80 GB, RTX A6000 48 GB (ajustado), workstations con memoria unificada (p. ej. Apple Silicon de gama alta o sistemas con 64-128 GB).
-- No cabe en GPU de consumo de 24 GB en Q6_K; el autor remite a AETHOS-Shogun-20B-Apex v2.0 (16,05 GiB de VRAM) para ese escenario.
-- Opciones de despliegue: `llama-server` de llama.cpp con `-ngl 99`, `-np 1`, `-ctk q8_0`, `-ctv q8_0`, `-fa on`, `--jinja`, plantilla `qwen4_chat_template.jinja` y overrides de `eos_token_id`/`eot_token_id`. No se documenta compatibilidad con vLLM, TGI u Ollama.
+- Tamanos de artefacto: 50,6 GB para la cuantizacion Q6_K, sin componentes Q4. El requisito de memoria es, por tanto, de al menos ~51 GB de RAM/VRAM para el modelo, mas la KV cache.
+- GPUs recomendadas por el autor: 48-80 GB (A100 80GB, H100, A6000 Ada de 48GB o similares) y estaciones de trabajo con memoria unificada amplia. El contexto de un millon de tokens se reserva explicitamente a A100 o GPUs de gran memoria.
+- En una GPU de 24 GB no cabe esta cuantizacion Q6_K; el autor remite a la edicion podada AETHOS-Shogun-20B-Apex v2.0 (16,05 GiB de VRAM).
+- KV cache: se recomienda `-ctk q8_0 -ctv q8_0` y flash attention activado. La guia de arranque propone `-c 131072` y `-np 1` como configuracion prudente.
+- Offload: una capa de embedding (`per_layer_token_embd.weight`) debe mantenerse en CPU mediante `-ot '^per_layer_token_embd\.weight$=CPU'`.
+- Opciones de despliegue: llama.cpp / llama-server (documentado con contrato de arranque Qwen4), Ollama y LM Studio segun los tags del repositorio.
 - Latencia y throughput: no disponible.
-- Restricciones de arranque: no usar `--reasoning-format deepseek`, no usar KV cache Q4_0, mantener `dry_multiplier=0` para tool calling y pasar `--override-kv` como una sola bandera separada por comas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| AETHOS Cerberus-35B Shogun v3.3 | 55,5B totales (MoE, 256 expertos) | 1M nativo | Apache 2.0 | GGUF Q6_K | Especializado en ciberseguridad; research preview |
-| AETHOS-Shogun-20B-Apex v2.0 | ~20B (según nombre) | 393K en VRAM pura; 1M nativo en A100 | no disponible en la información | GGUF | Versión podada para GPU de 24 GB; 16,05 GiB de VRAM |
-| AETHOS-Cerberus-9B-Vision v3.3 | ~9B (según nombre) | no disponible | no disponible en la información | GGUF | Modelo de visión complementario para verificación |
-| AETHOS-Cerberus-4B-Oracle v3.3 | ~4B (según nombre) | no disponible | no disponible en la información | GGUF | Emite señales de homeostasis y curiosidad al Shogun |
+| Modelo | Parametros | Contexto | Licencia | Observaciones |
+|---|---|---|---|---|
+| AETHOS-Shogun-35B v3.3 GGUF Q6_K | 55.518.065.792 totales (MoE 256 expertos) | 1.048.576 | Apache 2.0 | Especializado en ciberseguridad y arquitectura de sistemas |
+| AETHOS-Shogun-20B-Apex v2.0 GGUF | no disponible | 393K en GPU de 24 GB; 1M nativo en A100 | no disponible en la informacion dada | Edicion podada para 16,05 GiB de VRAM |
+| Base Qwen4 (familia referenciada) | no disponible | no disponible | no disponible | El repositorio exige su chat template; no se detallan especificaciones |
+| AETHOS-Cerberus-4B-Oracle v3.3 | no disponible | no disponible | no disponible | Pieza complementaria para compresion de logs y enrutado de trazas |
+| AETHOS-Cerberus-9B-Vision v3.3 | no disponible | no disponible | no disponible | Pieza complementaria para forense multimodal |
 
-No se dispone de datos de benchmarks ni de modelos comparables de otras familias en la información proporcionada.
+No se dispone de datos de rendimiento comparativo que permitan situar el modelo frente a alternativas de la misma categoria (por ejemplo, otros MoE de gran tamano con contexto largo).
 
 ## Limitaciones y advertencias
-
-- Modelo etiquetado por el autor como "Research Preview" experimental, no apto para producción sin evaluación propia.
-- Los modelos de producción de Luminia (AETHOS Forge-27B, stack PALAMEDES) no son públicos; este checkpoint es una versión abierta limitada.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; en dominios de ciberseguridad, las salidas deben verificarse empíricamente (el autor recomienda emparejarlo con el modelo de visión para verificación).
-- Idiomas limitados a inglés, neerlandés y francés; no se declara soporte de español.
-- La licencia Apache 2.0 permite uso comercial, pero el autor reserva sus servicios comerciales y auditorías soberanas a su plataforma privada; conviene revisar los términos de la licencia y cualquier aviso adicional del repositorio.
-- La nomenclatura "35B" no coincide con los 55,5B parámetros totales de los metadatos; el número de parámetros activos no está disponible, lo que dificulta estimar coste de inferencia.
-- Requiere configuración específica de `llama.cpp` (overrides de tokens, plantilla externa, offload de embeddings); una configuración incorrecta puede degradar el tool calling.
-- La plantilla de chat debe verificarse por SHA-256 antes de usarla con agentes de código, dado el contexto de repositorios GGUF con inyecciones ocultas.
-- No se documenta compatibilidad con servidores de inferencia distintos de llama.cpp.
-- El contexto de 1M es nativo, pero el ejemplo de arranque usa 131.072 tokens; el rendimiento real a 1M no está cuantificado.
+- La model card describe el checkpoint como "Research Preview open-weight": no es la version en produccion. El motor `AETHOS - PALAMEDES` y el pipeline de verificacion multi-etapa solo estan disponibles mediante plataforma privada.
+- Sesgos conocidos: no se documentan en la informacion disponible mas alla de la cobertura de idiomas (ingles, neerlandes y frances), lo que limita el uso en castellano.
+- Riesgo de alucinacion esperable en modelos de este tamano; no se han publicado mediciones de fidelidad ni de tasas de alucinacion.
+- Requiere cumplir un contrato de arranque estricto: `--jinja`, `--chat-template-file qwen4_chat_template.jinja`, `--override-kv` con EOS y EOT corregidos, sin `--reasoning-format deepseek` y sin KV cache Q4_0. Incumplir esto puede degradar la calidad o romper el tool calling.
+- La huella de memoria de 50,6 GB impide su ejecucion en GPUs de consumo de 24 GB o menos.
+- El contexto nativo de 1M no es practico en configuraciones con poca memoria; el autor limita las recomendaciones a 131K en configuraciones pequenas.
+- Advertencia de cadena de suministro: el autor recomienda verificar los SHA-256 del GGUF y del chat template, inspeccionar los templates en texto plano y ejecutar los agentes en contenedores aislados; existen incidentes reportados de templates Qwen4 de terceros con inyecciones de prompt.
+- Licencia Apache 2.0 permite uso comercial, pero la version "de produccion" con verificacion adicional no se distribuye publicamente, por lo que no debe asumirse equivalencia con el servicio comercial.
+- No se han publicado especificaciones sobre parametros activos, datos de entrenamiento ni cifras de throughput, lo que dificulta dimensionar despliegues de produccion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-35B-Shogun-v3.3-GGUF
-- Plantilla de chat: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-35B-Shogun-v3.3-GGUF/blob/main/qwen4_chat_template.jinja
-- Modelo complementario 20B: https://huggingface.co/Luminia-productions/AETHOS-Shogun-20B-Apex-GGUF
-- Modelo Oracle 4B: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-4B-Oracle-v3.3-GGUF
-- Modelo Vision 9B: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-9B-Vision-v3.3-GGUF
+- Repositorio GGUF: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-35B-Shogun-v3.3-GGUF
+- Chat template: https://huggingface.co/Luminia-productions/AETHOS-Shogun-35B-v3.3-GGUF/blob/main/qwen4_chat_template.jinja
+- Edicion podada 20B-Apex v2.0: https://huggingface.co/Luminia-productions/AETHOS-Shogun-20B-Apex-GGUF
+- AETHOS-Cerberus-4B-Oracle v3.3: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-4B-Oracle-v3.3-GGUF
+- AETHOS-Cerberus-9B-Vision v3.3: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-9B-Vision-v3.3-GGUF
+- Luminia Privacy Labs: https://luminiaproductions.com
+- Plataforma (enclave privado): https://platform.luminiaproductions.com
+- Contacto comercial: https://luminiaproductions.com/contact/
 - SDK Python: https://github.com/luminiaproductions-ai/luminia-sdk-python
-- Eval harness: https://github.com/luminiaproductions-ai/aethos-eval-harness
-- Sitio del autor: https://luminiaproductions.com
-- Plataforma: https://platform.luminiaproductions.com
-- Contacto: https://luminiaproductions.com/contact/

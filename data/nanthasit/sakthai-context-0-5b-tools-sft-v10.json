@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 177,
+  "downloads_30d": 195,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -56,12 +56,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "LinkedIn Resume Generator: Free AI Resume Draft for Any Job",
-      "url": "https://tlinky.com/tools/linkedin/resume-generator/",
-      "snippet": "The LinkedIn Resume Generator turns the work history you paste in and a job post you want into a first-draft resume. Add your role, …Read more"
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Overall Selection",
+      "value": 83.6
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Overall Strict",
+      "value": 31
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Held-Out Tools (n=41)",
+      "value": 73.2
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Non-Live Selection",
+      "value": 77.25
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Non-Live AST",
+      "value": 44.44
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "Official BFCL v3 (n=1240)",
+      "metric": "BFCL v3 Overall AST",
+      "value": 50.65
     }
-  ]
+  ],
+  "sources": []
 }

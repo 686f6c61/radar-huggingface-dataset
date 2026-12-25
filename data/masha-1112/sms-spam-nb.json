@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Masha-1112/sms-spam-nb",
+  "slug": "masha-1112-sms-spam-nb",
+  "author": "Masha-1112",
+  "url": "https://huggingface.co/Masha-1112/sms-spam-nb",
+  "created_at": "2026-12-25T16:25:20.000Z",
+  "updated_at": "2026-12-25T16:28:08.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "joblib",
+    "text-classification",
+    "en",
+    "dataset:ucirvine/sms_spam",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 292469,
+  "storage_human": "292469 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

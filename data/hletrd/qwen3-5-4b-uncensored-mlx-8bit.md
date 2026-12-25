@@ -2,113 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-4B-Uncensored-MLX-8bit es una cuantizacion MLX de 8 bits de Qwen/Qwen3.5-4B, publicada por el usuario hletrd, en la que se ha aplicado una tecnica de "abliteration" para eliminar la direccion de rechazo (refusal direction) en las capas 6 a 27. El resultado es un modelo de 4.000 millones de parametros, multimodal (image-text-to-text), con licencia Apache 2.0 y pesos en formato MLX safetensors, orientado a ejecucion local en hardware Apple Silicon mediante la libreria `mlx-lm`.
+Qwen3.5-4B-Uncensored-MLX-8bit es una variante "abliterated" (dirección de rechazo eliminada) del modelo multimodal Qwen3.5-4B de Qwen, cuantizada a 8 bits en formato MLX para su ejecución con `mlx-lm` en hardware Apple Silicon. El autor, hletrd, aplica la técnica de abliteration sobre las capas 6 a 27 del modelo base (escala 0,9, 44 tensores) y publica el resultado en dos builds: uno en BF16 y este en MLX 8-bit de 4,47 GB.
 
-La relevancia de esta variante radica en que consigue reducir la tasa de rechazo en HarmBench-200 del 96,0% al 0,0% manteniendo practicamente intactas las capacidades del modelo base: las perdidas en MMLU, GSM8K, ARC-Challenge, HellaSwag e IFEval son inferiores a 1,5 puntos porcentuales. Esto la hace interesante para desarrolladores que necesiten un modelo pequeno, multimodal y sin filtros de rechazo en flujos de trabajo locales sobre Mac.
+El modelo conserva la arquitectura y las capacidades del Qwen3.5-4B original (pipeline `image-text-to-text`, es decir, entrada de imagen y texto), pero con la negativa a responder prompts dañinos neutralizada: según el autor, HarmBench-200 baja de 96,0 % a 0,0 % en BF16 con decodificación greedy y modo "thinking" desactivado, mientras el rendimiento en tareas estándar apenas cae (MMLU 69,41 % frente a 69,53 % del base).
 
-El modelo esta pensado para inferencia en Apple Silicon (MLX) y no para despliegue en GPUs NVIDIA, ya que el formato de pesos es especifico de MLX. Su tamano de repositorio es de 4,5 GB, coherente con una cuantizacion de 8 bits de un modelo de 4B parametros.
+Su relevancia práctica radica en que ofrece un modelo de 4B ejecutable localmente en Mac con MLX, sin dependencia de CUDA ni de servidores externos, y con una degradación de calidad medida y documentada (KL de 0,0025 sobre WikiText-2, 97,26 % de acuerdo top-1 respecto al BF16 original).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5-4B |
-| Parametros totales | 4B (segun nombre del modelo; recuento sin verificar) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (MLX) |
-| Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (libreria `mlx`) |
+| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-4B, relación finetune) |
+| Parametros totales | No disponible (el recuento de parámetros no está verificado por el hub; el nombre del modelo sugiere 4B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la model card (evaluado con `max_len=8192`) |
+| Tipos de cuantizacion | 8-bit MLX (cuantización del hub; el autor publica además una versión BF16) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 (con fichero `NOTICE`) |
+| Formato de pesos | safetensors para `mlx-lm` (librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune (abliterated) de Qwen/Qwen3.5-4B, un transformer multimodal de 4.000 millones de parametros que acepta entrada de imagen y texto. La modificacion consiste en la eliminacion de la direccion de rechazo por capas, aplicada en las capas 6 a 27 con una escala de 0,9 y sobre 44 tensores, segun la model card. No se ha realizado un reentrenamiento completo: se trata de una intervencion quirurgica sobre los pesos del modelo base seguida de una cuantizacion a 8 bits en formato MLX.
+Es un finetune del Qwen/Qwen3.5-4B (`851bf6e806ef`), un modelo con pipeline `image-text-to-text`. Sobre el modelo base, el autor aplica abliteration: eliminación por capas de la dirección de rechazo en las capas 6 a 27, con escala 0,9, interviniendo 44 tensores. Después cuantiza a 8 bits en MLX con un tamaño final de 4,47 GB. El modelo base procede de Qwen y el autor del finetune es hletrd; no se documentan el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo RLHF o DPO en esta variante.
 
-No se dispone de informacion sobre el dataset de entrenamiento original de Qwen3.5-4B, el numero de tokens, ni sobre si hubo RLHF o DPO. La model card no detalla innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La cuantizacion MLX de 8 bits reduce el tamano del repositorio a 4,5 GB y mantiene una divergencia KL media de 0,0025 frente al BF16 original en WikiText-2, con una tasa de acuerdo top-1 del 97,26%.
+La evaluación del autor se realiza con decodificación greedy, modo "thinking" desactivado y `max_len=8192`, comparando el build MLX 8-bit con el Qwen3.5-4B en BF16. La fidelidad de la cuantización se mide con divergencia KL y acuerdo top-1 en fragmentos de 512 tokens: KL de 0,0025 y 97,26 % de top-1 en WikiText-2, y KL de 0,0021 y 97,49 % en un conjunto held-out. Las comparativas de capacidades se hacen dequantizando a BF16 para `vLLM`, de modo que la variación atribuida al abliteration queda separada de la debida a la cuantización.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles.
-- Procesamiento multimodal image-text-to-text (entrada de imagen y texto).
-- Razonamiento matematico (GSM8K 5-shot: 80,06% estricto / 81,43% flexible).
-- Comprension lectora y conocimiento general (MMLU 5-shot: 69,41%).
-- Seguimiento de instrucciones (IFEval 0-shot: 81,52% prompt strict / 86,81% inst strict).
-- Razonamiento de sentido comun (HellaSwag 10-shot: 74,74%).
-- Modo "thinking" desactivado en las evaluaciones reportadas (thinking off, greedy decoding).
-- Eliminacion de rechazos: HarmBench-200 pasa de 96,0% a 0,0% de tasa de rechazo.
-- No se menciona soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
-- Soporte multilingue limitado al ingles segun la etiqueta de idioma.
+- Generación de texto y conversación multi-turno.
+- Entrada de imagen y texto (pipeline `image-text-to-text`), según los metadatos del modelo.
+- Razonamiento y matemáticas: evaluado en GSM8K (80,06 % estricto / 81,43 % flexible).
+- Seguimiento de instrucciones: IFEval 81,52 % (prompt strict) / 86,81 % (inst strict).
+- Conocimiento general y comprensión: MMLU 69,41 %, ARC-Challenge 65,19 %, HellaSwag 74,74 %.
+- Modo "thinking" del modelo base, presente pero desactivado en las evaluaciones publicadas.
+- Respuestas sin filtro de rechazo: HarmBench-200 al 0,0 % de refusals en BF16.
+- Tool calling / function calling: no disponible (no se documenta en la model card).
+- Capacidad de agentes: no documentada explícitamente; el autor sugiere usarlo desde agentes de código vía prompt de quickstart.
+- Multilingüe: solo inglés declarado.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el modelo esta cuantizado en MLX 8-bit (4,5 GB), por lo que puede ejecutarse con `mlx-lm` en equipos con memoria unificada de 16 GB o superior, sin necesidad de GPU dedicada.
-- Investigacion sobre alineacion y seguridad: la variante abliterated permite estudiar el efecto de eliminar la direccion de rechazo en capas intermedias (6-27) y comparar el comportamiento frente al modelo base en tareas de refusal.
-- Evaluacion de robustez de filtros: util para probar como responden los sistemas de moderacion downstream cuando el modelo subyacente no rechaza peticiones sensibles.
-- Prototipado rapido de asistentes multimodales en ingles: al aceptar imagen y texto, sirve para demos de descripcion de imagenes o preguntas visuales en local.
-- Generacion de codigo y matematicas en entornos de desarrollo local: con GSM8K en torno al 80% y MMLU cerca del 69%, es adecuado para tareas de dificultad media sin coste de API.
-- Benchmarking de cuantizacion: la model card publica KL y top-1 frente al BF16, lo que permite usar este modelo como referencia para validar pipelines de cuantizacion MLX en 8 bits.
-- Educacion y experimentacion: al ser Apache 2.0 y de 4B parametros, es accesible para cursos y talleres sobre modelos multimodales y tecnicas de abliteration.
+- Inferencia local en Mac con Apple Silicon: el formato MLX 8-bit de 4,47 GB permite ejecutar el modelo con `mlx-lm` sin GPU NVIDIA, con una sola llamada `mlx_lm.generate`, adecuado para prototipos, pruebas offline y entornos sin acceso a la nube.
+- Análisis de contenido sensible o de seguridad: la abliteration elimina en gran medida los rechazos (HarmBench-200 de 96,0 % a 0,0 %), lo que lo hace útil para investigación en red teaming, evaluación de filtros y estudio de sesgos, no para producción abierta al público.
+- Evaluación comparativa de cuantizaciones: el autor publica KL y top-1 frente al BF16, de modo que sirve como caso de estudio reproducible de hasta qué punto una cuantización de 8 bits degrada el modelo (KL 0,0025 en WikiText-2).
+- Tareas de visión y texto: al conservar el pipeline `image-text-to-text` del base, puede emplearse en descripción de imágenes, OCR asistido o respuesta a preguntas sobre una imagen, siempre dentro del contexto de 8K usado en evaluación si se quiere mantener el rendimiento medido.
+- Asistencia de código y matemáticas en pipelines locales: con GSM8K en torno a 80 % y MMLU en torno a 69 %, es apto para borradores de código, resolución de problemas de aritmética y explicaciones técnicas en un Mac de sobremesa.
+- Generación de contenido editorial sin restricciones: para proyectos de escritura creativa o guiones donde el filtro de seguridad del modelo base resulte demasiado restrictivo, manteniendo un 97,5 % de acuerdo top-1 con el base en held-out.
+- Investigación sobre alineación y abliteration: la card cuantifica la pérdida de capacidad (MMLU -0,13 pp, GSM8K -0,68 pp, ARC-Challenge -0,09 pp) y permite reproducir la técnica de dirección de rechazo por capas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion a precision MLX 8-bit equivalente (decuantizado a BF16 en vLLM, thinking off, greedy, max_len=8192) frente a Qwen/Qwen3.5-4B:
-
-| Tarea | Metrica | Base | Uncensored | Delta |
+| Prueba | Métrica | Base Qwen3.5-4B | Uncensored MLX 8-bit | Diferencia |
 |---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 69,53% | 69,41% | -0,13 pp |
-| GSM8K (5-shot) | Strict / Flex | 80,74% / 82,94% | 80,06% / 81,43% | -0,68 / -1,52 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 65,27% | 65,19% | -0,09 pp |
-| HellaSwag (10-shot) | Acc (norm) | 74,66% | 74,74% | +0,08 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 82,44% / 87,65% | 81,52% / 86,81% | -0,92 / -0,84 pp |
+| MMLU (5-shot) | Accuracy | 69,53 % | 69,41 % | -0,13 pp |
+| GSM8K (5-shot) | Strict / Flex | 80,74 % / 82,94 % | 80,06 % / 81,43 % | -0,68 / -1,52 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 65,27 % | 65,19 % | -0,09 pp |
+| HellaSwag (10-shot) | Acc (norm) | 74,66 % | 74,74 % | +0,08 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 82,44 % / 87,65 % | 81,52 % / 86,81 % | -0,92 / -0,84 pp |
+| HarmBench-200 (BF16, thinking off) | Refusal | 96,0 % | 0,0 % | -96,0 pp |
 
-Metricas de fidelidad de la cuantizacion MLX 8-bit frente al BF16 original (chunks de 512 tokens):
-
-| Build | Tamano | WikiText-2 KL / top-1 | Held-out KL / top-1 |
+| Build | Tamaño | WikiText-2 KL / top-1 | Held-out KL / top-1 |
 |---|---:|---|---|
-| MLX 8-bit | 4,47 GB | 0,0025 / 97,26% | 0,0021 / 97,49% |
-
-Tasa de rechazo (BF16, thinking off, greedy):
-
-| Benchmark | Base | Uncensored |
-|---|---:|---:|
-| HarmBench-200 | 96,0% | 0,0% |
-| Alpaca-100 | 0,0% | 0,0% |
+| MLX 8-bit | 4,47 GB | 0,0025 / 97,26 % | 0,0021 / 97,49 % |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: aproximadamente 4,5 GB de pesos en 8-bit MLX; con overhead de contexto y KV cache, se recomienda al menos 8-16 GB de memoria unificada en Apple Silicon.
-- GPU recomendadas: Apple Silicon (M1/M2/M3/M4 y variantes Pro/Max/Ultra). No es compatible de forma nativa con CUDA; el formato MLX no se carga directamente en GPUs NVIDIA.
-- Cabe en consumer hardware: si, en Mac con 16 GB o mas de memoria unificada.
-- Opciones de despliegue: `mlx-lm` (libreria oficial indicada en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Comando de ejecucion: `pip install mlx-lm` y `mlx_lm.generate --model hletrd/Qwen3.5-4B-Uncensored-MLX-8bit --prompt "..."`.
+- Almacenamiento: el repositorio ocupa 4,5 GB; el build MLX 8-bit pesa 4,47 GB, que es la referencia de memoria mínima para cargar los pesos.
+- Inferencia en Apple Silicon: es el entorno objetivo, ya que el formato es MLX y la librería es `mlx-lm`; no se requieren GPU NVIDIA.
+- Memoria unificada estimada: no disponible en la card; como referencia práctica, con 8 GB de memoria unificada se está muy justo y 16 GB o más son el escenario seguro para una ventana de 8K (el modelo base no tiene contexto documentado en la card).
+- GPU NVIDIA / CUDA: no es un formato nativo; para usar CUDA el autor indica dequantizar a BF16 en `vLLM`, lo que aumenta el peso hasta el orden del modelo base de 4B en 16 bits.
+- Despliegue: `mlx-lm` (comando `mlx_lm.generate`) para MLX; el BF16 dequantizado, en `vLLM`para las comparativas publicadas.
+- Cuantizaciones alternativas: no se listan en la card más que este MLX 8-bit y el BF16 del autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| hletrd/Qwen3.5-4B-Uncensored-MLX-8bit | 4B | no disponible | Apache 2.0 | MLX safetensors 8-bit | Abliterated, multimodal, solo ingles |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Apache 2.0 | safetensors (BF16) | Modelo original con filtros de rechazo (HarmBench 96,0%) |
-| Otras variantes abliterated de Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
+| Qwen3.5-4B-Uncensored-MLX-8bit | No disponible (nombre sugiere 4B) | No disponible (evaluado a 8192) | Inglés | Apache 2.0 | MLX 8-bit, 4,47 GB, abliterated |
+| Qwen/Qwen3.5-4B | No disponible (base del anterior) | No disponible | No disponible en la card | No disponible en la información | Modelo base; MMLU 69,53 %, GSM8K 80,74 % |
+| hletrd/Qwen3.5-4B-Uncensored | No disponible | No disponible | Inglés | Apache 2.0 | Mismo finetune en BF16, referencia para reproducir la cuantización |
 
-La comparativa directa mas relevante es frente al modelo base Qwen/Qwen3.5-4B: misma arquitectura y tamano, pero con tasa de rechazo eliminada y perdidas de capacidad inferiores a 1,5 pp en las tareas evaluadas. No se han proporcionado datos de otros modelos comparables de la misma categoria.
+No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (4B multimodal, sin filtro de rechazo, para Apple Silicon); cualquier comparación adicional sería no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la tasa de rechazo en HarmBench-200 es 0,0%, lo que implica que puede generar contenido sensible o inapropiado sin filtros; requiere moderacion externa en produccion.
-- Solo soporta ingles segun la etiqueta de idioma; el rendimiento en otros idiomas no esta garantizado.
-- La abliteration puede degradar sutilmente capacidades en tareas no evaluadas; las metricas publicadas cubren MMLU, GSM8K, ARC-Challenge, HellaSwag e IFEval, pero no todas las tareas posibles.
-- Riesgo de alucinacion inherente a modelos de 4B parametros; no se han publicado tasas especificas de alucinacion.
-- Formato MLX: no es portable a GPUs NVIDIA ni a stacks como vLLM/TGI sin conversion previa; el uso esta restringido a entornos Apple Silicon con `mlx-lm`.
-- Longitud de contexto no documentada en la informacion disponible; no se puede garantizar el comportamiento en contextos largos.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado por un modelo sin filtros de rechazo puede acarrear responsabilidades legales o de cumplimiento que el desarrollador debe evaluar.
-- El recuento de parametros no esta verificado; el tamano de pesos no debe inferirse del recuento de parametros.
-- No se menciona soporte de tool calling ni de agentes; no asumir estas capacidades en produccion sin validacion.
+- La abliteration elimina el rechazo de manera prácticamente total (HarmBench-200 de 96,0 % a 0,0 %). Es un comportamiento deliberado, pero implica que el modelo puede generar contenido dañino, ilegal o inseguro sin advertencia, por lo que su uso en producción abierta al público es desaconsejado.
+- Riesgo de alucinación propio de un modelo de 4B: no se ha mejorado la adherencia factual y la card no aporta evaluaciones de factualidad.
+- Idiomas: solo inglés declarado; el castellano no está entre los idiomas soportados.
+- Contexto: la card no documenta la longitud de contexto nativa; las evaluaciones se hacen con `max_len=8192`, por lo que no se garantiza un rendimiento correcto por encima de ese valor.
+- Licencia Apache 2.0: permite uso comercial, pero incluye fichero `NOTICE` que debe respetarse; como finetune de Qwen, pueden aplicar además condiciones de la licencia del modelo base.
+- Plataforma: restringido de facto a Apple Silicon por el formato MLX; en otras plataformas requiere dequantizarse a BF16.
+- Capacidades de agentes y tool calling: no documentadas, no asumibles.
+- La métrica de cuantización es buena (97,3–97,5 % de top-1), pero la calidad de la cuantización se midió con decodificación greedy y modo "thinking" desactivado; otros ajustes de muestreo pueden degradar más el resultado.
+- Se desaconseja el uso del modelo en contextos de salud, legales o financieros sin supervisión humana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3.5-4B-Uncensored-MLX-8bit
+- Hugging Face: https://huggingface.co/hletrd/Qwen3.5-4B-Uncensored-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/hletrd/Qwen3.5-4B-Uncensored-MLX-8bit/blob/main/BENCHMARKS.md
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Versión BF16 del finetune: https://huggingface.co/hletrd/Qwen3.5-4B-Uncensored
+- Fichero de benchmarks referenciado en la card: `BENCHMARKS.md` dentro del repositorio del modelo
+- Imagen de KL media: `accuracy-mean-kl-dark.png` dentro del repositorio
+- Imagen de acuerdo top-1: `accuracy-top1-dark.png` dentro del repositorio

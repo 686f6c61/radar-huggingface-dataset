@@ -2,97 +2,101 @@
 
 ## Resumen
 
-Inkling-2-Mini One-Pass Answer LoRA es un adaptador LoRA de investigacion publicado por el usuario chris-lee-mc sobre el modelo base `thinkingmachines/Inkling-2-Mini`. Su proposito es mejorar la respuesta de un solo paso (una unica pasada hacia adelante, sin razonamiento escrito) en preguntas de opcion multiple, devolviendo unicamente la letra de la opcion elegida. El adaptador se entreno por autodestilacion: se ajusto para reproducir las respuestas que el propio modelo base genera cuando si dispone de una pasada de razonamiento, sin utilizar etiquetas doradas.
+Inkling-2-Mini One-Pass Answer LoRA es un adaptador LoRA (PEFT) publicado por el usuario chris-lee-mc sobre el modelo base thinkingmachines/Inkling-2-Mini. Su objetivo es mejorar la respuesta en un solo paso (one-pass) a preguntas de opción múltiple: el modelo elige una letra en un único forward pass, sin razonamiento escrito. Se entrenó por autodestilación, es decir, para reproducir las propias respuestas del modelo base después de razonar, sin usar etiquetas doradas.
 
-El interes practico del adaptador esta en el contexto de arquitecturas de cascada (cascade): se usa la respuesta rapida de un solo paso cuando el modelo muestra confianza suficiente y se escala a una pasada de razonamiento mas lenta y costosa cuando la confianza es baja. El adaptador modifica las 96 matrices de atencion del modelo base y viene acompanado de scripts para fusionarlo en memoria con MLX (Apple Silicon) y para cargarlo con PEFT en PyTorch. Se publica bajo licencia Apache-2.0 como investigacion independiente, sin afiliacion con Thinking Machines Lab.
+El adaptador está pensado para investigación en cascadas de inferencia: se usa una respuesta rápida cuando el modelo tiene confianza y se deriva a una pasada de razonamiento más lenta cuando la confianza es baja. No obstante, el propio autor advierte que no es para despliegue general ni para decisiones críticas, y que las ganancias grandes se observan en preguntas del mismo estilo que las de entrenamiento, no en opción múltiple en general.
+
+El repositorio tiene 69 descargas y 1 like en el momento de la consulta, con licencia Apache-2.0. Es una publicación de investigación independiente no afiliada a Thinking Machines Lab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre el modelo base `thinkingmachines/Inkling-2-Mini`; modifica 96 matrices de atencion |
-| Parametros totales | no disponible (adaptador LoRA; el repo ocupa 0.0 GB) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el modelo base tiene configuracion `modelopt` de cuantizacion, ignorada al cargar con PEFT) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA sobre transformer multimodal (base: thinkingmachines/Inkling-2-Mini); el adaptador se funde en los 96 pesos de atención del modelo base |
+| Parametros totales | No disponible para el adaptador; el modelo base se descarga con 19,5 GB de pesos |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; el base usa una configuración modelopt que el cargador PEFT omite con una advertencia |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (librería PEFT); el script de MLX fusiona el adaptador en memoria sin guardar el modelo fusionado |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA aplicado sobre las 96 matrices de atencion del modelo base Inkling-2-Mini, que segun la model card es un modelo multimodal con pesos en bfloat16 (el script de MLX descarga el base con un tamano de 19.5 GB). El adaptador se fusiona en memoria y el script de MLX comprueba que las 96 matrices coincidan antes de continuar; no se guarda ningun modelo fusionado.
+El adaptador es un LoRA que se aplica sobre los 96 pesos de atención del modelo base Inkling-2-Mini y se alinea por revisión fija (5703cc202c340ac1bfcaa761345d5fd4cfc1d21c). El método de entrenamiento es autodestilación: el adaptador aprende a igualar las respuestas del propio modelo base obtenidas tras una pasada de razonamiento, sin emplear etiquetas doradas. La tarea está restringida a preguntas de opción múltiple con formato de letra única, con prompts construidos mediante la plantilla de chat con reasoning_effort=0.0 seguida del prefijo `<|message_model|><|content_text|>`.
 
-El entrenamiento fue por autodestilacion: el adaptador se ajusto para igualar las respuestas del propio modelo base tras su pasada de razonamiento (reasoning effort 0.7), sin etiquetas doradas. El objetivo concreto es la respuesta de un solo paso en formato de opcion multiple (una letra, en una sola pasada hacia adelante, sin razonamiento escrito). Las ejecuciones CUDA del estudio usaron torch 2.8.0+cu128, transformers 5.27.1, peft 0.22.0, `experts_implementation="grouped_mm"` y 3 pasadas de bucle (el valor por defecto del base). No se detalla el numero de tokens de entrenamiento ni la composicion del dataset.
+Para obtener la confianza usada en el estudio, se dividen los log-probabilidades de las letras por una temperatura ajustada sobre preguntas de desarrollo, se aplica softmax sobre las letras y se toma el máximo. El autor indica que la temperatura y el umbral deben ajustarse con datos propios, aplicando el adaptador en la misma precisión que en producción, porque fusionarlo en 16 bits puede alterar de forma notable las probabilidades de una opción. Hay un adaptador posterior, Typed Answer LoRA, que también responde preguntas de sí/no y de puntuación, aunque sus probabilidades siguen siendo demasiado aproximadas para usarse como probabilidades exactas.
 
 ## Capacidades
 
-- Respuesta de un solo paso a preguntas de opcion multiple: devuelve una unica letra elegida en una sola pasada hacia adelante, sin razonamiento escrito.
-- Salida con log-probabilidades por letra sobre todo el vocabulario (incluyendo las variantes `A` y ` A` del token), lo que permite calcular una puntuacion de confianza.
-- Soporte de 2 a 10 opciones por pregunta.
-- Pensado para enrutamiento por confianza en cascadas: respuesta rapida si la confianza es alta, escalado a la pasada de razonamiento si es baja.
-- No incluye codigo para la cascada, el umbral de confianza ni la pasada de razonamiento; solo cubre la respuesta de un solo paso.
-- Capacidades multilingues: no disponible.
-- Capacidades de agente, tool calling, vision o audio: no descritas en la informacion disponible.
+- Respuesta en un solo paso a preguntas de opción múltiple: elige una letra en un único forward pass, sin razonamiento escrito.
+- Salida con log-probabilidades por letra sobre todo el vocabulario, incluyendo las variantes con y sin espacio inicial (A y ` A`).
+- Acepta entre 2 y 10 opciones por pregunta.
+- Soporte de confianza para enrutamiento en cascada: permite escalar las preguntas dudosas a una pasada de razonamiento más lenta.
+- Entrenado en el mismo formato de prompt que usó el estudio (situación o texto a juzgar, pregunta, opciones y consigna de responder solo con la letra).
+- El modelo base es multimodal (la clase de carga es AutoModelForMultimodalLM), pero no se documentan capacidades de visión ni de agente en el adaptador.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre cascadas de inferencia: usar el adaptador para obtener una respuesta rapida de un solo paso y decidir, a partir de la confianza calculada con las log-probabilidades por letra, si se escala a la pasada de razonamiento del modelo base.
-- Evaluacion de enrutamiento por confianza: dividir las log-probabilidades por una temperatura ajustada en datos de desarrollo, aplicar softmax sobre las letras y tomar el maximo como confianza; permite calibrar umbrales propios.
-- Experimentos de autodestilacion: reproducir el metodo de ajustar un adaptador para imitar las respuestas del modelo base tras razonar, sin etiquetas doradas.
-- Clasificacion rapida de opcion multiple en entornos de investigacion: preguntas con 2 a 10 opciones en el formato de prompt del estudio (situacion o texto, pregunta y opciones A/B/C/D).
-- Analisis de coste y latencia en pipelines de evaluacion: comparar la precision de una sola pasada frente a la pasada de razonamiento completa (en el conjunto sealed v4, 0.8333 frente a 0.9419 de precision de cascada con el razonamiento siempre activo).
-- Reproduccion de resultados en Apple Silicon: usar el script `merge_mlx.py` para fusionar el adaptador en memoria y obtener log-probabilidades por letra en MLX.
+- Investigación en cascadas de inferencia: el adaptador permite obtener una respuesta rápida con su confianza asociada y derivar a una segunda pasada de razonamiento cuando la confianza es baja. En el conjunto sealed v4, la precisión en cascada con alrededor del 20 % de escalado pasó de 0,8552 (base) a 0,9143 (adaptador), frente a 0,9419 usando siempre el razonamiento.
+- Evaluación de estrategias de enrutamiento por confianza: sirve para estudiar cómo calibrar la temperatura y el umbral de escalado sobre datos propios, ya que el repositorio expone las log-probabilidades necesarias para ello.
+- Experimentos de autodestilación: es un artefacto reproducible para estudiar si un LoRA puede igualar la respuesta razonada del base sin etiquetas doradas ni cadena de pensamiento explícita.
+- Filtrado rápido de bancos de preguntas de opción múltiple: en pipelines de evaluación se puede usar para descartar o reordenar preguntas triviales o ambiguas antes de pasar el modelo razonador.
+- Clasificación de gran volumen en dominios de texto propio: para tareas encuadradas como elección entre 2 y 10 opciones (por ejemplo, asignar una etiqueta a un comentario), el adaptador ofrece una respuesta barata en una sola pasada, siempre que se calibre y se valide en el dominio objetivo.
+- Evaluación comparativa de modelos: permite medir el coste/beneficio de dosificar la pasada de razonamiento en lugar de aplicarla siempre, usando el ratio de escalado (20 % en el estudio) como variable de control.
+- Banco de pruebas de reproducibilidad: el script merge_mlx.py valida la fusión del adaptador comparando log-probabilidades con las registradas en el estudio, útil para verificar entornos y versiones.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Base | Adaptador | Observaciones |
+| Test | Base | Adaptador | Notas |
 |---|---|---|---|
-| Precision de un solo paso, sealed v4 (n = 2,100) | 0.7614 | 0.8333 | Preguntas escritas por modelos de lenguaje |
-| Precision de cascada con ~20% de escalado, sealed v4 | 0.8552 | 0.9143 | Usar siempre la pasada de razonamiento da 0.9419 |
-| Precision de un solo paso, sealed v2 (n = 296) | 0.6926 | 0.8142 | No se cumplieron todos los objetivos preregistrados de cascada; exito global: falso |
-| Test publico JevBench (n = 115) | 0.8522 | 0.8870 | El intervalo incluye cero: no se demuestra mejora |
-| Opcion multiple general, agrupado (n = 3,000) | 0.8257 | 0.8280 | Se cumple el margen de no inferioridad: sin regresion general grande detectada |
-| HellaSwag (n = 500) | 0.8680 | 0.8380 | Peor con el adaptador |
+| Precisión one-pass, sealed v4 (n = 2.100) | 0,7614 | 0,8333 | Preguntas escritas por modelos de lenguaje |
+| Precisión en cascada al ~20 % de escalado, sealed v4 | 0,8552 | 0,9143 | Usar siempre razonamiento da 0,9419 |
+| Precisión one-pass, sealed v2 (n = 296) | 0,6926 | 0,8142 | No se cumplieron todos los objetivos preregistrados; éxito global: falso |
+| Test público JevBench (n = 115) | 0,8522 | 0,8870 | El intervalo incluye cero: no se demuestra mejora |
+| Opción múltiple general, agrupado (n = 3.000) | 0,8257 | 0,8280 | Se cumple el margen de no inferioridad; sin regresión general grande |
+| HellaSwag (n = 500) | 0,8680 | 0,8380 | Peor con el adaptador |
+| HellaSwag, otras 2.000 preguntas (añadido el 2026-12-23) | 0,8495 | 0,8410 | Pérdida menor; el intervalo incluye cero; peor al leer cada pregunta en ambos órdenes de opción |
 
-Advertencias del autor sobre estos datos: los conjuntos sealed comparten estilo con las preguntas de entrenamiento y las familias de preguntas de v4 tambien aparecen en el pool de entrenamiento, por lo que las ganancias grandes aplican a ese tipo de pregunta y no a opcion multiple en general. El 41% de las preguntas sealed v4 incumplio un limite preregistrado de solapamiento de texto con otras preguntas de evaluacion; sin ellas, la ganancia de cascada del adaptador baja de 0.0581 a 0.0328. En matematicas de texto libre (GSM8K, sin pasada de razonamiento) el adaptador puntua mucho mas alto, pero el autor aclara que esto no es evidencia de mejores matematicas.
+Advertencias del autor sobre las cifras: los conjuntos sealed comparten el estilo de las preguntas de entrenamiento y las familias de preguntas de v4 también aparecen en el pool de entrenamiento; el 41 % de las preguntas sealed v4 incumplía un límite preregistrado de solapamiento textual con otras preguntas de evaluación y, sin ellas, la ganancia en cascada cae de 0,0581 a 0,0328. En matemáticas de texto libre (GSM8K, sin pasada de razonamiento) la puntuación del adaptador es mucho mayor, pero el autor indica explícitamente que no es evidencia de mejor matemática.
 
 ## Requisitos de hardware
 
-- El modelo base se descarga con un tamano de 19.5 GB (pesos en bfloat16); el adaptador en si ocupa 0.0 GB.
-- Ruta MLX (Apple Silicon): el script `merge_mlx.py` fusiona el adaptador en memoria; probado con mlx 0.32.5, mlx-metal 0.32.5, mlx-vlm 0.8.4.
-- Ruta PEFT (PyTorch): probada en CPU con torch 2.16.0, transformers 5.27.1 y peft 0.22.0; esta version no se ha probado en GPU.
-- Las ejecuciones CUDA del estudio usaron torch 2.8.0+cu128 con `experts_implementation="grouped_mm"` y 3 pasadas de bucle.
-- VRAM estimada, GPU recomendadas, latencia y throughput: no disponibles.
-- Opciones de despliegue: carga con PEFT (`PeftModel.from_pretrained`) o fusion en memoria con MLX; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Adaptador LoRA sobre un base cuyos pesos ocupan 19,5 GB: al cargar en bfloat16 se requiere memoria de GPU suficiente para rundir el modelo base completo más las activaciones.
+- El script de MLX descarga el modelo base a la revisión fijada (19,5 GB) y fusiona el adaptador en memoria, sin guardar copia fusionada.
+- GPU recomendadas: no disponible en la información; el base de 19,5 GB no cabe en GPUs de consumo de 16 GB en 16 bits sin cuantización adicional.
+- Opciones de despliegue documentadas: PEFT con Transformers (probado en CPU con torch 2.16.0, transformers 5.27.1 y peft 0.22.0) y MLX en Apple silicon (mlx 0.32.5, mlx-metal 0.32.5, mlx-vlm 0.8.4, Python 3.12.16).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento relevante | Licencia |
 |---|---|---|---|---|---|
-| Inkling-2-Mini One-Pass Answer LoRA | Adaptador LoRA sobre Inkling-2-Mini (96 matrices de atencion) | no disponible | Ver tabla de benchmarks | Apache-2.0 | Hugging Face (repo `chris-lee-mc/...`) |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | Base en sealed v4: 0.7614 de un solo paso | no disponible | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini One-Pass Answer LoRA (este) | LoRA sobre Inkling-2-Mini | Adaptador sobre base de 19,5 GB | No disponible | One-pass sealed v4: 0,8333; cascada 0,9143 | Apache-2.0 |
+| Inkling-2-Mini (base, sin adaptador) | Modelo multimodal | 19,5 GB en pesos | No disponible | One-pass sealed v4: 0,7614; cascada 0,8552 | No disponible |
+| Inkling-2-Mini Typed Answer LoRA (seguidor) | LoRA sobre el mismo base | Adaptador | No disponible | Probabilidades más ajustadas en preguntas de probabilidad y toxicidad, pero demasiado aproximadas para usarse como probabilidades exactas | Apache-2.0 |
+| Otros modelos de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es para despliegue general, decisiones criticas de seguridad, agentes ni uso de ordenador.
-- No debe usarse con otro modelo base ni con otro formato de tarea distinto de los probados.
-- Las ganancias grandes se observan en preguntas del estilo y familias del conjunto de entrenamiento, no en opcion multiple en general.
-- El 41% de las preguntas sealed v4 incumplio el limite preregistrado de solapamiento de texto; sin ellas la ganancia de cascada cae de 0.0581 a 0.0328.
-- En HellaSwag el adaptador empeora el resultado (0.8380 frente a 0.8680).
-- En el conjunto sealed v2 no se cumplieron todos los objetivos preregistrados de cascada (exito global: falso).
-- En JevBench publico el intervalo de mejora incluye cero.
-- La mejora en GSM8K sin pasada de razonamiento no es evidencia de mejores matematicas.
-- El repositorio no incluye codigo para la cascada, el umbral de confianza ni la pasada de razonamiento.
-- Las log-probabilidades difieren entre CPU y CUDA (hasta 1.24), por lo que hay que reajustar cualquier umbral de confianza en el hardware propio.
-- El cargador advierte que la configuracion `modelopt` de cuantizacion del base es desconocida y se ignora.
-- Investigacion independiente, no afiliada ni respaldada por Thinking Machines Lab.
-- Sesgos conocidos, riesgo de alucinacion y limitaciones de idioma: no disponibles en la informacion proporcionada.
+- Sesgos conocidos: no disponibles explícitamente; al estar entrenado con preguntas generadas por modelos de lenguaje, hereda el estilo y los sesgos de ese pool de entrenamiento.
+- Riesgo de alucinación: el adaptador elige una letra entre opciones; no genera texto libre y la confianza no debe interpretarse como la probabilidad de que ocurra un evento.
+- El 41 % de las preguntas sealed v4 incumplía un límite preregistrado de solapamiento textual; sin ellas la ganancia en cascada baja de 0,0581 a 0,0328.
+- Los conjuntos sealed comparten estilo con las preguntas de entrenamiento y las familias de v4 también aparecen en el pool de entrenamiento: las ganancias grandes no se extrapolan a opción múltiple en general.
+- En el conjunto sealed v2 no se cumplieron todos los objetivos preregistrados (éxito global: falso).
+- En HellaSwag el adaptador empeora: 0,8680 → 0,8380 (n = 500) y 0,8495 → 0,8410 (n = 2.000 adicionales).
+- En JevBench público (n = 115) el intervalo de mejora incluye cero.
+- En GSM8K sin razonamiento la puntuación sube, pero no es evidencia de mejor capacidad matemática.
+- No está destinado a despliegue general, decisiones de seguridad, agentes ni uso informático, ni a modelos base o formatos de tarea distintos de los probados.
+- El repositorio solo cubre la respuesta en un paso: no incluye código para la cascada, el umbral de confianza ni la pasada de razonamiento.
+- El cargador PEFT emite una advertencia porque la configuración de cuantización modelopt del base es desconocida y se omite.
+- Fusionar el adaptador en 16 bits puede alterar de forma apreciable la probabilidad de una opción; la temperatura y el umbral deben calibrarse en la misma precisión de uso.
+- Licencia Apache-2.0, pero es una publicación de investigación independiente no afiliada a Thinking Machines Lab.
+- Idiomas y longitudes de contexto: no disponibles.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/chris-lee-mc/Inkling-2-Mini-One-Pass-Answer-LoRA
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Revision del base citada en la model card: 5703cc202c340ac1bfcaa761345d5fd4cfc1d21c
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Adaptador seguidor (Typed Answer LoRA): https://huggingface.co/chris-lee-mc/Inkling-2-Mini-Typed-Answer-LoRA

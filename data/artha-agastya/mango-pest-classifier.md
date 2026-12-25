@@ -2,102 +2,87 @@
 
 ## Resumen
 
-`mango-pest-classifier` es un modelo de clasificación de imágenes basado en un ajuste fino de `google/vit-base-patch16-224-in21k`, el Vision Transformer de Google entrenado con 21.000 clases en ImageNet-21k. Lo publica el usuario `artha-agastya` en Hugging Face y su propósito declarado es clasificar plagas del mango a partir de imágenes, aunque la model card no detalla las clases concretas del dataset empleado.
+`mango-pest-classifier` es un modelo de clasificación de imágenes basado en un Vision Transformer (ViT-Base, 85,8 millones de parámetros) afinado por I Made Artha Agastya sobre el modelo preentrenado `google/vit-base-patch16-224-in21k`. Su tarea es identificar plagas agrícolas en hojas y frutos de mango a partir de imágenes RGB reales capturadas en condiciones de iluminación tropical variable.
 
-El modelo tiene 85.810.960 parámetros (aproximadamente 86 millones) en formato safetensors, con una licencia Apache 2.0 permisiva. Se entrenó sobre un dataset de tipo `imagefolder` durante 25 épocas con un learning rate de 5e-05, alcanzando una accuracy de 0,8544 y un Macro F1 de 0,8753 en el conjunto de validación.
+El modelo se plantea como una línea base reproducible para clasificación visual específica de dominio y como punto de partida para destilación de conocimiento hacia dispositivos de borde (escáneres de campo móviles, drones, pasarelas de agricultura inteligente). Está entrenado sobre el Mango Pest Dataset publicado en Mendeley Data, con 38 clases y un desequilibrio de cola larga entre ellas.
 
-Su relevancia es limitada pero práctica: es un ejemplo de fine-tuning ligero de ViT para una tarea agrícola concreta, desplegable en hardware modesto y con licencia comercial sin restricciones. No obstante, la documentación del autor es mínima y no especifica las clases, el origen de los datos ni las limitaciones de uso.
+Su relevancia actual es doble: por un lado, cubre un nicho agronómico concreto con licencia Apache 2.0, lo que permite uso comercial sin restricciones de licencia; por otro, su tamaño (85,8 M de parámetros) lo hace viable en GPU de consumo y en despliegues de borde tras cuantización. El repositorio de Hugging Face ocupa 4,1 GB y acumula 136 descargas desde su publicación en diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-Base, patch 16, resolución 224x224) |
+| Arquitectura | Vision Transformer (ViT-Base, parches de 16x16, resolución de entrada 224x224) |
 | Parametros totales | 85.810.960 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, sin contexto textual) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantización a FP16, INT8 o INT4 posible con herramientas externas) |
-| Idiomas soportados | No disponible (modelo de imagen, sin capacidades lingüísticas) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión, clasificación de imagen única) |
+| Tipos de cuantizacion | no disponible (el autor menciona servicios externos de cuantización INT8/ONNX, no versiones publicadas en el repo) |
+| Idiomas soportados | no disponible (modelo visual, sin componente textual) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer estándar de tipo ViT-Base con parches de 16x16 píxeles y resolución de entrada de 224x224. Parte de los pesos preentrenados de `google/vit-base-patch16-224-in21k`, que fueron entrenados con 21.000 clases de ImageNet-21k, y se ha ajustado mediante fine-tuning supervisado sobre un dataset de tipo `imagefolder` (estructura de carpetas por clase).
+El modelo parte de `google/vit-base-patch16-224-in21k`, un ViT-Base preentrenado por Google con parches de 16x16 píxeles y resolución de 224x224 sobre el conjunto ImageNet-21k. Sobre esa base se ha realizado un ajuste fino supervisado para clasificación de imágenes con 38 clases de plagas de mango, según declara el autor en la model card. La imagen se procesa con el `AutoImageProcessor` estándar del modelo base y se obtienen logits por clase mediante la cabeza de clasificación.
 
-El entrenamiento se realizó con el `Trainer` de Hugging Face usando AdamW con betas (0,9; 0,999), epsilon 1e-08, learning rate 5e-05, batch size de 16 en entrenamiento y evaluación, seed 42, scheduler lineal con warmup del 10 % y 25 épocas. La pérdida de entrenamiento bajó de 2,7142 en la época 1 a 0,3688 en la época 25, mientras que la pérdida de validación pasó de 2,7195 a 0,7583. No se menciona el número de tokens de entrenamiento (no aplica a un modelo de visión) ni la composición exacta del dataset, que no está documentada.
+El conjunto de entrenamiento es el Mango Pest Dataset publicado en Mendeley Data (DOI: 10.17632/94jf97jzc8.1), compuesto por imágenes RGB reales de hojas y frutos bajo iluminación tropical variable. La model card no detalla el número de tokens ni de imágenes, la composición exacta del dataset, ni si se aplicaron técnicas de aumento de datos durante el ajuste fino; sí menciona que el trabajo forma parte de investigaciones revisadas por pares sobre aumento de datos y destilación de conocimiento para computación de borde. No se documenta el uso de RLHF, DPO ni preferencias humanas, algo esperable en un clasificador visual.
 
 ## Capacidades
 
-- Clasificación de imágenes en clases discretas (el número y nombre de las clases no está documentado en la model card).
-- Aplicación específica a la detección de plagas del mango, según el nombre del modelo y el contexto del autor.
-- Inferencia con la librería `transformers` mediante la pipeline `image-classification`.
-- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de razonamiento ni de visión generativa: solo emite etiquetas de clase con probabilidades.
+- Clasificación de imágenes RGB de hojas y frutos de mango en 38 clases de plagas.
+- Salida de probabilidades por clase (logits + softmax), con la API estándar de `transformers` para `image-classification`.
+- Integración con el pipeline `image-classification` de Hugging Face y con el endpoint de inferencia del Hub (etiqueta `endpoints_compatible`).
+- Compatible con procesadores de imagen estándar de ViT (`AutoImageProcessor`) a resolución 224x224.
+- No dispone de tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador puro.
+- No dispone de capacidades multilingües ni de generación de texto.
+- No dispone de modo de razonamiento (thinking) ni de procesamiento de audio.
 
 ## Casos de uso
 
-- Clasificación automática de plagas en cultivos de mango: el modelo recibe una imagen de hoja, fruto o tallo y devuelve la clase de plaga detectada, lo que permite priorizar inspecciones en campo.
-- Filtrado previo en aplicaciones móviles agrícolas: integrable en una app de campo que envíe la imagen al modelo y muestre al agricultor la plaga probable con su nivel de confianza.
-- Monitorización en invernaderos con cámaras fijas: el modelo puede procesar imágenes capturadas periódicamente para detectar brotes tempranos y activar alertas.
-- Anotación asistida de datasets agrícolas: usar el modelo para preetiquetar imágenes nuevas antes de la revisión humana, acelerando la creación de datasets etiquetados.
-- Control de calidad en plantas de empaque: clasificar frutos que presentan síntomas compatibles con plagas antes de su comercialización.
-- Investigación agronómica: análisis retrospectivo de imágenes históricas de campo para estudiar la prevalencia de plagas en distintas parcelas o temporadas.
+- **Escaneo de campo en móvil o tableta**: el modelo cabe en una GPU de consumo y, tras cuantización a INT8/ONNX, puede ejecutarse en un dispositivo de borde. Un agricultor fotografía una hoja sospechosa y obtiene la clase de plaga con probabilidad, lo que acelera la decisión de tratamiento.
+- **Punto de partida para destilación hacia modelos de borde**: el propio autor plantea el modelo como línea base para destilación de conocimiento hacia CNN ligeras o ViT reducidos que corran en drones o pasarelas agrícolas de bajo consumo.
+- **Línea base en evaluación cruzada de datasets**: sirve para comparar el rendimiento de clasificadores específicos frente a modelos genéricos de ImageNet en el dominio de plagas tropicales, con métricas reproducibles de accuracy y Macro F1.
+- **Pre-filtrado en pipelines de inspección de cultivos**: integrado en un sistema de visión artificial que recibe imágenes de trampas o cámaras fijas, el modelo descarta las imágenes sanas y eleva a revisión humana solo las que presentan probabilidad alta de plaga, reduciendo la carga de etiquetado manual.
+- **Prototipado académico y tesis**: al estar en `transformers` con un `Quickstart` de PyTorch documentado, permite reproducir el ajuste fino y extenderlo a nuevas clases de plagas o a otros cultivos con datos propios.
+- **Sistemas de alerta temprana en cooperativas agrícolas**: combinado con un backend que agregue predicciones por parcela, permite detectar brotes de una plaga concreta y avisar a los agricultores antes de que se extienda.
+- **Generación de datasets etiquetados asistida**: usando el modelo como etiquetador débil sobre imágenes nuevas, se pueden preetiquetar lotes y revisar manualmente los casos de baja confianza para acelerar la construcción de datasets propios.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados por Hugging Face):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados de forma independiente), evaluados sobre el split de validación del Mango Pest Dataset a 224x224:
 
 | Metrica | Valor |
 |---|---|
-| Accuracy (validación) | 0,8544 |
-| Macro F1 (validación) | 0,8753 |
-| Loss (validación) | 0,7637 |
+| Accuracy | 0,8544 (85,44 %) |
+| Macro F1 | 0,8753 (87,53 %) |
+| Validation Loss | 0,7637 |
 
-Evolución durante el entrenamiento (extracto):
-
-| Epoca | Validation Loss | Accuracy | Macro F1 |
-|---|---|---|---|
-| 1 | 2,7195 | 0,1845 | 0,0827 |
-| 5 | 1,7279 | 0,6990 | 0,5526 |
-| 10 | 1,1913 | 0,7670 | 0,7471 |
-| 15 | 0,9295 | 0,8350 | 0,8471 |
-| 20 | 0,7868 | 0,8544 | 0,8826 |
-| 25 | 0,7583 | 0,8544 | 0,8753 |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+No se han publicado otros resultados de benchmarks (por ejemplo, comparativas con otros clasificadores) en la información disponible. El autor marca los resultados como `verified: false`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 350 MB en FP32 (86 M de parámetros × 4 bytes), unos 175 MB en FP16 y aproximadamente 90 MB en INT8. Con el overhead de PyTorch y el procesador de imágenes, el consumo real ronda los 0,5-1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente. Funciona en RTX 3050, RTX 4060, RTX 4090, A100, H100, T4, etc.
-- Cabe en GPU de consumo y en CPU: la inferencia en CPU es viable para lotes pequeños, con latencias de decenas a cientos de milisegundos por imagen.
-- Opciones de despliegue: `transformers` con la pipeline `image-classification`, exportación a ONNX, TorchScript, o conversión a formatos optimizados. No hay versiones GGUF publicadas, pero puede convertirse con herramientas externas.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. En una GPU moderna (A100 o RTX 4090) se espera un throughput de cientos de imágenes por segundo con batch grande; en CPU, del orden de decenas por segundo.
+- **VRAM estimada para inferencia**: alrededor de 350 MB en float32 para los 85,8 M de parámetros, más el overhead de activaciones y del procesador de imagen; en la práctica, menos de 1 GB en FP32 y del orden de 200-400 MB en FP16 o INT8.
+- **GPU recomendadas**: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema. En CPU también es viable para lotes pequeños.
+- **GPU de consumo**: sí cabe holgadamente en cualquier GPU de consumo moderna (GTX 1650, RTX 3060, RTX 4090) e incluso en dispositivos de borde tipo Jetson Nano tras cuantización.
+- **Opciones de despliegue**: `transformers` con PyTorch (documentado por el autor), exportación a ONNX (mencionada por el autor para borde), TensorRT o cuantización INT8. No se documenta soporte específico de vLLM, llama.cpp, Ollama ni TGI, que no aplican a clasificadores de imagen.
+- **Latencia y throughput**: no disponibles en la información proporcionada. Por el tamaño del modelo, en GPU moderna se espera latencia de milisegundos por imagen y throughput de cientos de imágenes por segundo en batch, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| mango-pest-classifier | 85,8 M | No aplica | Apache 2.0 | Hugging Face | Fine-tune de ViT-Base para plagas de mango; accuracy 0,8544 en validación |
-| google/vit-base-patch16-224-in21k | 86,6 M | No aplica | Apache 2.0 | Hugging Face | Modelo base preentrenado en ImageNet-21k; no especializado en plagas |
-| google/vit-base-patch16-224 | 86,6 M | No aplica | Apache 2.0 | Hugging Face | Preentrenado en ImageNet-1k; clasificación genérica de 1.000 clases |
-| ResNet-50 (torchvision) | 25,6 M | No aplica | BSD-3-Clause | PyTorch Hub | CNN clásica más ligera; rendimiento inferior en tareas de clasificación fina |
-
-No se dispone de otros modelos comparables específicos de clasificación de plagas del mango en la información proporcionada.
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia estructural, cualquier ViT-Base afinado para clasificación de imágenes (por ejemplo, modelos derivados de `google/vit-base-patch16-224-in21k` disponibles en el Hub) compartiría los mismos 85,8 M de parámetros y contexto 224x224; y alternativas CNN como ResNet-50 tendrían menos parámetros (unos 25 M) pero también menos capacidad expresiva. No obstante, no hay en la información disponible benchmarks que permitan comparar el rendimiento de `mango-pest-classifier` con otras alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta las clases del dataset, el número de imágenes por clase ni el origen de los datos, lo que impide evaluar la cobertura real del modelo.
-- El dataset de validación es de tipo `imagefolder` sin especificar tamaño; la accuracy de 0,8544 puede no ser representativa de condiciones de campo reales (iluminación, fondo, ángulo, resolución).
-- Riesgo de sobreajuste: la pérdida de entrenamiento baja hasta 0,3688 mientras la de validación se estanca en 0,7583, lo que sugiere cierta divergencia.
-- Riesgo de alucinación de clase: al ser un clasificador cerrado, siempre asignará una de las clases conocidas aunque la imagen no corresponda a ninguna plaga.
-- No se especifican sesgos conocidos ni distribución demográfica o geográfica del dataset.
-- Licencia Apache 2.0 permite uso comercial sin restricciones, pero el autor no ofrece garantías sobre la idoneidad agronómica de las predicciones.
-- Para uso en producción agrícola se recomienda validar el modelo con imágenes propias del cultivo y condiciones locales antes de confiar en sus predicciones.
+- **Desequilibrio de clases**: el autor advierte de un desequilibrio de cola larga entre las 38 clases, por lo que las clases raras pueden tener un rendimiento notablemente inferior a la media; el Macro F1 (87,53 %) es ligeramente superior a la accuracy (85,44 %), lo que sugiere buen comportamiento en clases minoritarias, pero no elimina el riesgo.
+- **Fuente única de datos**: el entrenamiento se realizó con un único dataset público (Mendeley Data), por lo que la generalización a otras condiciones de iluminación, cámaras, fondos o variedades de mango no está validada.
+- **Riesgo de alucinación**: como clasificador visual, no "alucina" texto, pero puede asignar una clase con confianza alta a imágenes fuera de distribución (hojas de otros cultivos, imágenes borrosas). Es recomendable incluir un umbral de confianza y una clase "desconocida" en producción.
+- **Verificación de licencias de las imágenes**: el autor recomienda verificar la licencia de las imágenes originales antes de uso comercial o de producción.
+- **No verificado**: los resultados de benchmark están marcados como `verified: false` por el propio autor.
+- **Licencia del modelo**: Apache 2.0, permisiva para uso comercial, siempre que se cumpla con las obligaciones de atribución. Las restricciones de las imágenes de entrenamiento son un asunto separado que debe verificarse.
+- **Ausencia de datos**: no hay información sobre cuantizaciones publicadas, latencia medida ni compatibilidad con herramientas de despliegue específicas; el autor menciona servicios externos de cuantización INT8/ONNX que no forman parte del repositorio público.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/artha-agastya/mango-pest-classifier
-- Modelo base: https://huggingface.co/google/vit-base-patch16-224-in21k
-- Documentación de ViT en Transformers: https://huggingface.co/docs/transformers/model_doc/vit
+- [Modelo en Hugging Face](https://huggingface.co/artha-agastya/mango-pest-classifier)
+- [Modelo base: google/vit-base-patch16-224-in21k](https://huggingface.co/google/vit-base-patch16-224-in21k)
+- [Mendeley Data — Mango Pest Dataset (DOI: 10.17632/94jf97jzc8.1)](https://doi.org/10.17632/94jf97jzc8.1)

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "muumair11/Qehwa-Pashto-LLM-Q4_K_M-GGUF",
+  "slug": "muumair11-qehwa-pashto-llm-q4_k_m-gguf",
+  "author": "muumair11",
+  "url": "https://huggingface.co/muumair11/Qehwa-Pashto-LLM-Q4_K_M-GGUF",
+  "created_at": "2026-12-25T19:26:36.000Z",
+  "updated_at": "2026-12-25T19:33:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "ps",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "pashto",
+    "qwen2",
+    "text-generation",
+    "ps",
+    "en",
+    "base_model:junaid008/qehwa-pashto-llm",
+    "base_model:quantized:junaid008/qehwa-pashto-llm",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 4683077344,
+  "storage_human": "4.7 GB",
+  "context_length": 131072,
+  "base_model": "junaid008/qehwa-pashto-llm",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

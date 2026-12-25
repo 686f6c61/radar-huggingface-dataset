@@ -1,108 +1,96 @@
 # superbolt-labs/Qwen4-35B-A3B-NVFP4
 
 ## Resumen
+Qwen4-35B-A3B-NVFP4 es una cuantización en NVFP4 (punto flotante de 4 bits con escalado por bloques) del modelo Qwen4-35B-A3B de Qwen, realizada por SuperBolt Labs. El modelo base es un Mixture of Experts (MoE) híbrido con 35 mil millones de parámetros totales y 3 mil millones activos, que combina atención lineal mediante Gated DeltaNet (GDN) y atención dispersa, con una ventana de contexto nativa de 1 millón de tokens y 40 capas.
 
-Qwen4-35B-A3B-NVFP4 es una cuantización en formato NVFP4 (FP4 de NVIDIA) del modelo Qwen4-35B-A3B, desarrollada por SuperBolt Labs. El modelo base es un MoE híbrido de 35.000 millones de parámetros totales con 3.000 millones activos, 40 capas y una ventana de contexto nativa de 1 millón de tokens, que combina atención dispersa con capas GDN (gated delta network) y admite entrada de imagen y texto.
+La aportación principal de SuperBolt Labs es un conjunto de cuatro perfiles de precisión NVFP4 (25-28 GiB) calibrados con Hessiano local mediante NVIDIA ModelOpt, orientados a GPUs Blackwell (SM120/SM121/SM100) como la RTX 5090. Su distribución incluye un proceso de verificación KLD sobre cinco dominios disjuntos (coding, chat, long_context, math, tool_use) y 13.479 tokens de evaluación, lo que permite conocer la degradación de calidad de cada perfil respecto al modelo nativo en BF16.
 
-La cuantización emplea calibración local-Hessian con NVIDIA ModelOpt y se distribuye en cuatro perfiles de precisión ajustados por tarea (`quality_w4a16`, `balanced_w4a8`, `speed_w4a4` y `autoquant_mixed`), con tamaños de entre 25 y 28 GiB. Cada perfil está verificado mediante una matriz de divergencia KL sobre 13.479 tokens de evaluación disjuntos en cinco dominios (código, chat, contexto largo, matemáticas y uso de herramientas) frente al modelo BF16 nativo.
-
-Es relevante ahora porque permite ejecutar un modelo MoE de 35B con contexto de 1M en GPUs Blackwell de consumo (RTX 5090 de 32 GiB) con velocidades de decodificación superiores a 300 tok/s en un solo stream, algo inviable con pesos BF16.
+Es relevante porque demuestra que un MoE de 35B con 3B activos y contexto de 1M puede ejecutarse localmente en una GPU de consumo Blackwell con un impacto medible y acotado en perplejidad y KLD, trayendo capacidades de modelos frontera (tool use, razonamiento largo, visión) a hardware doméstico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (GDN + atención dispersa), 40 capas |
-| Parametros totales | 35B |
+| Arquitectura | MoE híbrido GDN (atención lineal) + atención dispersa, 40 capas, cuantizado a NVFP4 con ModelOpt |
+| Parametros totales | 35B (35 mil millones) |
 | Parametros activos | 3B |
-| Longitud de contexto | 1M tokens (nativa) |
-| Tipos de cuantizacion | NVFP4 (w4a16, w4a8, w4a4, autoquant mixed); KV cache en BF16, FP8 y NVFP4 |
+| Longitud de contexto | 1M nativo |
+| Tipos de cuantizacion | NVFP4 (profiles quality_w4a16, balanced_w4a8, speed_w4a4, autoquant_mixed) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (NVFP4 / ModelOpt, librería transformers) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers) |
+| Tamano del repositorio | 109.3 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen4-35B-A3B es un Mixture of Experts con 35B parámetros totales, 3B activos y 40 capas, que mezcla capas de Gated DeltaNet (atención lineal eficiente) con capas de atención dispersa, lo que le permite sostener un contexto nativo de 1M tokens con un perfil computacional de solo 3B parámetros activos por token.
 
-El modelo base Qwen4-35B-A3B es un MoE híbrido que combina capas de atención dispersa con capas GDN (gated delta network), una variante de atención lineal con estado recurrente. Tiene 40 capas y 35B parámetros totales con 3B activos por token, lo que reduce el coste computacional de inferencia frente a un denso equivalente. La ventana de contexto nativa es de 1M tokens y el pipeline es image-text-to-text, por lo que admite entradas multimodales de imagen y texto.
-
-Esta versión concreta es una cuantización NVFP4 realizada por SuperBolt Labs con NVIDIA ModelOpt y calibración local-Hessian. Se ofrecen cuatro perfiles de precisión: `quality_w4a16` (pesos FP4, activaciones 16 bits), `balanced_w4a8`, `speed_w4a4` y `autoquant_mixed` (objetivo 5,5B). Según la model card, la verificación se realizó mediante divergencia KL sobre 13.479 tokens disjuntos en cinco dominios frente al BF16 nativo, con umbrales de calidad propios (`PLATINUM` < 0,020, `GOLD` < 0,055, `SILVER` < 0,100). No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
+El repositorio superbolt-labs/Qwen4-35B-A3B-NVFP4 no entrena un modelo nuevo: cuantiza el base a NVFP4 mediante NVIDIA ModelOpt con calibración por Hessiano local. Genera cuatro perfiles (quality_w4a16, balanced_w4a8, speed_w4a4 y autoquant_mixed) con tamaños de 25 a 28 GiB, verificados con KLD frente al BF16 nativo en 13.479 tokens de evaluación distribuidos en cinco dominios disjuntos. Los detalles del entrenamiento del modelo pre-cuantización no constan en la información disponible.
 
 ## Capacidades
-
-- Generación de texto, razonamiento, código, matemáticas y uso de herramientas, según la matriz de evaluación de la model card.
-- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`).
-- Contexto largo nativo de hasta 1M tokens, con evaluación específica del dominio `long_context`.
-- Soporte de tool calling / function calling (dominio `tool_use` evaluado).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de pensamiento extendido: no disponible en la información proporcionada.
+- Generación de texto y conversaciones multi-turno con 1M de contexto nativo.
+- Razonamiento de largo alcance y cadenas largas de pensamiento.
+- Generación de código y matemáticas, con evaluación de fidelidad en los dominios coding y math bajo el modelo cuantizado.
+- Tool calling y function calling, evaluado como dominio separado en la verificación KLD.
+- Capacidades multimodales (pipeline image-text-to-text), por lo que admite entrada conjunta de imágenes y texto.
+- Compatible con transformers y con endpoints de despliegue inferidos del tag `endpoints_compatible`.
+- Cuantización en NVFP4 orientada a GPUs Blackwell (SM120, SM121, SM100).
 
 ## Casos de uso
-
-- **Atención al cliente automatizada**: el modelo puede gestionar conversaciones multi-turno con historiales muy largos gracias a su ventana de 1M tokens, manteniendo el contexto de interacciones previas sin truncar.
-- **Generación de código en producción**: con soporte de tool calling y buen rendimiento en el dominio `coding` (KLD 0,0228 en el perfil `quality_w4a16`), puede integrarse en pipelines de CI/CD para revisión, generación y corrección de código.
-- **Agentes multi-paso**: la combinación de tool calling, razonamiento y contexto largo permite construir agentes que encadenan llamadas a herramientas y mantienen el estado de la tarea durante muchas iteraciones.
-- **Análisis de documentos extensos**: con 1M de contexto y entrada de imagen, es adecuado para procesar informes, contratos o documentación técnica larga, incluyendo páginas escaneadas.
-- **Asistente de matemáticas y análisis cuantitativo**: el dominio `math` está evaluado explícitamente (KLD 0,0421 en `quality_w4a16`), lo que lo hace apto para resolución de problemas y explicación de cálculos.
-- **Despliegue local en estación de trabajo con RTX 5090**: los perfiles de 25-28 GiB caben en una GPU Blackwell de 32 GiB, permitiendo inferencia privada con más de 300 tok/s en decodificación de un solo stream.
-- **Procesamiento por lotes de alto rendimiento**: con concurrencia C=16 se alcanzan 2.050 tok/s agregados en el perfil medido, adecuado para servicios de generación masiva.
+- **Asistente de código local en una RTX 5090**: el perfil quality_w4a16 (~25 GiB) cabe en 32 GiB de VRAM y mantiene KLD de coding 0,0228 frente al BF16, adecuado para autocompletado y refactorización en IDE con 1M de contexto para repositorios completos.
+- **Agentes autónomos con tool use**: el modelo está verificado en el dominio tool_use (KLD 0,0226 en el perfil quality) y puede encadenar llamadas a funciones en flujos multistep donde la ventana de 1M permite mantener el historial completo de una tarea larga.
+- **Análisis de documentos extensos**: 1M de tokens nativos permiten ingerir informes, expedientes o bases de código completas en una sola llamada sin troceado ni recuperación, con calidad de long_context medida (KLD 0,0759 en quality).
+- **Razonamiento matemático en producción**: el modelo evalúa el dominio math con KLD 0,0421 (perfil quality), por lo que sirve para resolver problemas con pasos intermedios donde el coste energético de un MoE de 3B activos es relevante.
+- **Atención al cliente multimodal**: el pipeline image-text-to-text permite procesar capturas y texto en conversaciones con contexto muy largo, útil en soporte técnico con historiales de ticket extensos.
+- **Despliegues multi-sesión con concurrencia**: los datos del autor incluyen scaling de concurrencia hasta C=16 en RTX 5090 con desglose de KV cache; con el perfil speed_w4a4 el throughput fino por VRAM es mejor que en perfiles de mayor precisión, útil en servicios con varios usuarios simultáneos.
+- **Evaluación offline de modelos**: el repositorio publica recetas (`flare-nvfp4-5090.sh`) para reproducir benchmarks de throughput y KLD, útil como entorno de referencia para investigadores que quieran medir cuantizaciones.
 
 ## Benchmarks y rendimiento
+Matriz KLD verificada sobre 13.479 tokens de evaluación disjuntos frente al BF16 nativo:
 
-No se han publicado resultados de benchmarks clásicos (MMLU, HumanEval, GSM8K) en la información disponible. La model card proporciona una matriz de divergencia KL frente al BF16 nativo y datos de throughput en RTX 5090.
-
-| Perfil | Tamano | KLD Coding | KLD Tool | KLD Chat | KLD Math | KLD Long-Ctx | Mean KLD | Top-1 | PPL (ref 3,827) | Tier |
+| Perfil | Tamaño | Coding KLD | Tool KLD | Chat KLD | Math KLD | Long-Ctx KLD | Mean KLD | Top-1 | PPL (ref 3.827) | Tier |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `quality_w4a16` (main) | ~25 GiB | 0,0228 | 0,0226 | 0,0402 | 0,0421 | 0,0759 | 0,0427 | 92,91% | 3,829 | GOLD |
-| `balanced_w4a8` | ~25 GiB | 0,0217 | 0,0246 | 0,0446 | 0,0428 | 0,0814 | 0,0454 | 92,40% | 3,828 | GOLD |
-| `speed_w4a4` | ~25 GiB | 0,0333 | 0,0332 | 0,0634 | 0,0590 | 0,1220 | 0,0656 | 91,23% | 3,860 | SILVER |
-| `autoquant_mixed` | ~28 GiB | 0,0486 | 0,0476 | 0,0874 | 0,0720 | 0,1642 | 0,0883 | 89,23% | 3,813 | SILVER |
+| main / quality_w4a16 | ~25 GiB | 0,0228 | 0,0226 | 0,0402 | 0,0421 | 0,0759 | 0,0427 | 92,91% | 3,829 | GOLD |
+| balanced_w4a8 | ~25 GiB | 0,0217 | 0,0246 | 0,0446 | 0,0428 | 0,0814 | 0,0454 | 92,40% | 3,828 | GOLD |
+| speed_w4a4 | ~25 GiB | 0,0333 | 0,0332 | 0,0634 | 0,0590 | 0,1220 | 0,0656 | 91,23% | 3,860 | SILVER |
+| autoquant_mixed | ~28 GiB | 0,0486 | 0,0476 | 0,0874 | 0,0720 | 0,1642 | 0,0883 | 89,23% | 3,813 | SILVER |
 
-Throughput verificado en RTX 5090 32 GiB con Hyperflare + DFlash2 (`k=7`):
-
-| KV Cache | Prefill 8K | Prefill 32K | Decode C=1 8K | Decode C=1 32K | Agregado C=16 8K | TTFT 8K |
-|---|---:|---:|---:|---:|---:|---:|
-| BF16 | 26.506 tok/s | 27.055 tok/s | 328,7 tok/s | 360,0 tok/s | 2.050,3 tok/s | 309 ms |
-| FP8 | 27.390 tok/s | 28.169 tok/s | 337,2 tok/s | 316,8 tok/s | 2.075,9 tok/s | 299 ms |
-| NVFP4 | 27.160 tok/s | 27.160 tok/s | 305,1 tok/s | 305,1 tok/s | 2.019,6 tok/s | no disponible |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 25-28 GiB para los pesos según perfil; el KV cache se añade aparte y puede configurarse en BF16, FP8 o NVFP4.
-- GPU objetivo: Blackwell SM120/SM121/SM100 (RTX 5090, B200 y equivalentes). El formato NVFP4 requiere soporte nativo de FP4 en hardware.
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GiB con los perfiles de 25-28 GiB, dejando margen para KV cache.
-- Opciones de despliegue: Hyperflare, TensorRT-LLM y vLLM según la model card; los scripts de arranque (`flare-nvfp4-5090.sh`) están en el repositorio `superbolt-labs/recipes` de GitHub.
-- Latencia y throughput: TTFT de 299-309 ms a 8K y decodificación de 305-360 tok/s en C=1 en RTX 5090; 2.020-2.076 tok/s agregados con C=16.
-- Existe una familia de formatos alternativa para otros motores: GGUF (llama.cpp/Ollama), MXFP8 (vLLM/SGLang) y EXL3 (ExLlamaV3/TabbyAPI).
+- **VRAM estimada**: entre 25 y 28 GiB según el perfil (quality y balanced ~25 GiB, speed ~25 GiB, autoquant ~28 GiB). El KV cache añade consumo adicional; los gráficos del autor muestran concurrencia C=1 a C=16 y desglose de KV cache para contextos de 256K a 1M.
+- **GPU recomendadas**: NVIDIA Blackwell (SM120, SM121, SM100), en particular RTX 5090 de 32 GiB, tal como se documenta en los benchmarks del autor.
+- **¿Cabe en consumer GPU?** Sí, en una RTX 5090 de 32 GiB con el perfil de 25 GiB para contexto moderado; con 1M de contexto habrá que revisar el coste del KV cache.
+- **Opciones de despliegue**: Hyperflare, TensorRT-LLM y vLLM en Blackwell; llama.cpp/Ollama/LM Studio no aplican a esta cuantización NVFP4 (existe repo GGUF separado del mismo autor).
+- **Latencia y throughput**: se publican gráficos de single-stream y concurrencia, pero los valores numéricos de TTFT, prefill y decode no están disponibles en el texto de la model card; el despliegue referencia Hyperflare con DFlash2 k=7.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16 nativo) | 35B totales / 3B activos | 1M | BF16 safetensors | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen4-35B-A3B-NVFP4 (este) | 35B / 3B activos | 1M | NVFP4, 25-28 GiB | Apache 2.0 | Hugging Face (superbolt-labs) |
-| Qwen4-35B-A3B-GGUF | 35B / 3B activos | 1M | GGUF (Q2_K_XL a Q8_0, 24,0-55,9 GiB) | Apache 2.0 | Hugging Face (superbolt-labs) |
-| Qwen4-35B-A3B-MXFP8 | 35B / 3B activos | 1M | MXFP8-W8A16, 76 GiB | Apache 2.0 | Hugging Face (superbolt-labs) |
-| Qwen4-35B-A3B-EXL3 | 35B / 3B activos | 1M | EXL3, 8,6-24,4 GiB VRAM activa | Apache 2.0 | Hugging Face (superbolt-labs) |
+| superbolt-labs/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | 1M | NVFP4 (safetensors) | Apache 2.0 | Hugging Face, 145 descargas |
+| superbolt-labs/Qwen4-35B-A3B-GGUF | 35B / 3B | 1M | GGUF (SB-Q2_K_XL a Q8_0, 24–55,9 GiB) | Apache 2.0 (hereda base) | Hugging Face |
+| superbolt-labs/Qwen4-35B-A3B-MXFP8 | 35B / 3B | 1M | MXFP8 (76 GiB) | Apache 2.0 (hereda base) | Hugging Face |
+| superbolt-labs/Qwen4-35B-A3B-EXL3 | 35B / 3B | 1M | EXL3 (2,00–6,00 bpw, 8,6–24,4 GiB) | Apache 2.0 (hereda base) | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos con modelos de otros desarrolladores en la información proporcionada.
+Las alternativas comparables pertenecen al mismo autor y familia; otras cuantizaciones de Qwen4-35B-A3B de terceros no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantización NVFP4 introduce divergencia respecto al BF16 nativo; el perfil `autoquant_mixed` alcanza un Mean KLD de 0,0883 y un Top-1 de 89,23%, con degradación notable en contexto largo (KLD 0,1642).
-- El formato NVFP4 está restringido a hardware Blackwell (SM120/SM121/SM100); no es ejecutable en GPUs Ampere, Ada u Hopper sin conversión previa.
-- Los umbrales de calidad (`PLATINUM`, `GOLD`, `SILVER`) son criterios propios de SuperBolt Labs, no estándares externos.
-- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos en la documentación disponible.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
-- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos o VRAM.
-- La model card incluye etiquetas de razonamiento tipo think que pueden afectar el formato de salida si el cliente no las procesa.
+- La cuantización NVFP4 introduce pérdida de calidad medible: la KLD media sube de 0,0427 (quality) a 0,0883 (autoquant), y long_context es el dominio más degradado (hasta KLD 0,1642).
+- NVFP4 requiere GPUs Blackwell (SM120/SM121/SM100); no funciona en arquitecturas anteriores sin conversión adicional.
+- Al ser un MoE cuantizado, la memoria efectiva de pesos incluye el KV cache, que en contextos muy largos (1M) puede exigir VRAM adicional no reflejada en el tamaño de los pesos.
+- La información disponible no detalla los idiomas soportados; no se puede garantizar calidad multilingüe más allá de lo que declare el modelo base.
+- El modelo puede alucinar como cualquier LLM; los perfiles SILVER y autoquant tienen Top-1 de 89–91% sobre BF16, por lo que en tareas sensibles conviene preferir los perfiles GOLD.
+- Aunque la licencia del repositorio es Apache 2.0, la disponibilidad comercial efectiva depende también de la licencia del modelo base Qwen4-35B-A3B; verificar en el repositorio oficial antes de uso en producción.
+- El número de descargas (145) y likes (0) indica una adopción incipiente; conviene validar resultados en el flujo de producción propio.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-NVFP4
+- Repositorio Hugging Face: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Colección de la familia: https://huggingface.co/collections/superbolt-labs/qwen4-35b-a3b-6b227bb4564af6bdbb6ea5bd
-- Repositorio de recetas y scripts: https://github.com/superbolt-labs/recipes/tree/main/models/qwen/qwen4-35b-a3b
-- Script de arranque: https://github.com/superbolt-labs/recipes/blob/main/models/qwen/qwen4-35b-a3b/flare-nvfp4-5090.sh
-- GGUF: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-GGUF
-- MXFP8: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-MXFP8
-- EXL3: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-EXL3
+- Colección SuperBolt Labs Qwen4-35B-A3B: https://huggingface.co/collections/superbolt-labs/qwen4-35b-a3b-6b227bb4564af6bdbb6ea5bd
+- Repo GGUF: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-GGUF
+- Repo MXFP8: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-MXFP8
+- Repo EXL3: https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-EXL3
+- Recetas de despliegue y benchmarks: https://github.com/superbolt-labs/recipes/tree/main/models/qwen/qwen4-35b-a3b
+- Script de lanzamiento RTX 5090: https://github.com/superbolt-labs/recipes/blob/main/models/qwen/qwen4-35b-a3b/flare-nvfp4-5090.sh

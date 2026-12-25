@@ -2,76 +2,103 @@
 
 ## Resumen
 
-`Mohamed-almansop/model-multisource-news-classification-deep-learning` es un repositorio publicado en Hugging Face por el usuario Mohamed-almansop, con licencia Apache 2.0 y etiquetado para la región `us`. Por el identificador se deduce que el autor lo concibe como un modelo de clasificación de noticias procedentes de múltiples fuentes mediante aprendizaje profundo, aunque la model card no aporta ninguna descripción funcional que lo confirme.
+El modelo `Mohamed-almansop/model-multisource-news-classification-deep-learning` es un clasificador de texto para noticias en ingles desarrollado por el usuario Mohamed-almansop, publicado en Hugging Face el 22 de diciembre de 2026 bajo licencia Apache 2.0. Implementa una arquitectura CNN + BiLSTM en TensorFlow/Keras y asigna cada noticia a una de cinco categorias: BUSINESS, POLITICS, SCIENCE, SPORTS y WORLD.
 
-La informacion disponible es minima: la model card contiene unicamente el bloque de metadatos con la licencia, sin texto explicativo, sin arquitectura declarada, sin tamano de parametros ni longitud de contexto. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no tiene pipeline asignado, lo que sugiere un proyecto personal en estado inicial o de demostracion mas que un modelo listo para produccion.
+El problema que resuelve es la categorizacion automatica de articulos de noticias en ingles, comun en pipelines de agregacion de medios. El modelo cuenta con 6.427.397 parametros entrenables y una longitud de entrada fija de 250 tokens, con una ventana de contexto equivalente a esa secuencia.
 
-Su relevancia actual es, por tanto, limitada: puede servir como referencia de un experimento de clasificacion de texto, pero no hay evidencia publicada de calidad, datos de entrenamiento ni resultados que permitan recomendarlo frente a alternativas consolidadas de clasificacion de noticias. Esta ficha documenta lo que se sabe y marca explicitamente como no disponible todo lo que falta.
+Es relevante ahora por su reciente publicacion y porque distribuye todos los activos de preprocesado junto al modelo (tokenizer, funcion de limpieza de texto y mapeo de etiquetas), lo que permite reproducir el pipeline exacto de inferencia. No obstante, registra 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | CNN + BiLSTM (TensorFlow/Keras) |
+| Parametros totales | 6.427.397 (entrenables) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 250 tokens (longitud maxima de secuencia) |
+| Tipos de cuantizacion | no disponible (pesos Keras nativos, sin cuantizaciones publicadas) |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | `.keras` (modelo Keras nativo) |
+
+Otros datos tecnicos: dimension de embedding 128, Conv1D con 128 filtros y kernel de tamano 3 (ReLU), BiLSTM de 64 unidades por direccion, Dropout 0.3, Masked Global Max Pooling, capa densa de 64 (ReLU), Dropout 0.3 y salida Softmax de 5 clases. Vocabulario de 48.990 tokens (incluyendo padding), OOV `<UNK>` con ID 1, padding con ID 0, padding y truncamiento `post`, tipo de entrada `int32`. Tamano del repositorio: 0,1 GB.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. El nombre del repositorio sugiere una red neuronal de aprendizaje profundo orientada a clasificacion de noticias de multiples fuentes, pero no se especifica si se trata de un transformer, una CNN, una red recurrente o un modelo hibrido, ni se indica el numero de parametros o la longitud maxima de secuencia.
+La red sigue un pipeline secuencial: entrada de 250 tokens, embedding de 128 dimensiones, Conv1D de 128 filtros con kernel 3 y activacion ReLU, BiLSTM de 64 unidades por direccion, dropout de 0,3, agrupacion max global enmascarada, capa densa de 64 unidades con ReLU, dropout de 0,3 y capa de salida de 5 unidades con softmax. Se construye una mascara de tokens explicita para gestionar el padding: la mascara de la CNN se deriva de la mascara de entrada y se pasa a la BiLSTM, y el pooling global max enmascarado excluye las posiciones de padding invalidas.
 
-Tampoco hay datos sobre el corpus de entrenamiento: no se indica el numero de tokens, la composicion del dataset, el numero de clases, el idioma de las noticias ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. No consta ninguna innovacion tecnica destacable ni informacion sobre el proceso de validacion.
+Los datos de entrenamiento provienen de un conjunto equilibrado de noticias en ingles con 174.340 registros repartidos en cinco categorias, dividido mediante muestreo estratificado en 130.755 ejemplos de entrenamiento (75%), 26.151 de validacion (15%) y 17.434 de test (10%). La model card no indica numero de tokens totales procesados, composicion detallada del dataset, proceso de RLHF/DPO ni tecnicas como decodificacion especulativa.
 
 ## Capacidades
 
-- Clasificacion de texto: por el identificador del repositorio, el proposito declarado seria clasificar noticias, aunque no se detalla el esquema de etiquetas ni el numero de categorias.
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; los metadatos no declaran idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Clasificacion de texto en ingles en cinco categorias: BUSINESS, POLITICS, SCIENCE, SPORTS y WORLD.
+- Procesamiento de articulos de noticias con secuencias de hasta 250 tokens.
+- Inferencia con pipeline de preprocesado incluido: funcion `clean_news_text` (minuSCULIZACION, eliminacion de puntuacion, URLs, HTML, correos, menciones y hashtags) y tokenizador Keras a nivel de palabra.
+- Manejo explicito del padding mediante mascaras, que evita que las posiciones rellenas afecten al pooling.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, soporte de agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Clasificacion automatica de titulares y cuerpos de noticia en categorias tematicas (politica, economia, deportes, sociedad): el modelo se aplicaria como clasificador de una sola pasada sobre el texto de entrada, siempre que el autor documente el esquema de etiquetas y el formato esperado de las entradas.
-- Monitorizacion de medios y alertas tempranas: integrado en un pipeline que ingiera articulos de varias fuentes y asigne etiquetas, permitiria filtrar por tema antes de un analisis posterior; la idoneidad depende de la precision real del modelo, que no esta documentada.
-- Enrutamiento de contenido en un agregador de noticias: usar la etiqueta predicha para decidir en que seccion o feed colocar cada articulo, reduciendo el trabajo de moderacion manual.
-- Analisis de cobertura mediatica: clasificar grandes volumenes de articulos para medir la distribucion de temas entre fuentes y detectar sesgos de cobertura a lo largo del tiempo.
-- Etiquetado asistido para construir datasets: emplear el modelo como preanotador en un flujo de human-in-the-loop, donde revisores humanos corrigen las predicciones antes de incorporarlas a un corpus de entrenamiento.
-- Filtrado previo en sistemas de recuperacion de informacion: descartar o priorizar documentos por categoria antes de pasarlos a un motor de busqueda o a un modelo generativo de resumen, reduciendo coste computacional.
+- Clasificacion automatica de noticias en agregadores: el modelo asigna una de las cinco categorias a cada articulo de hasta 250 tokens, adecuado para pipelines de ingesta masiva con preprocesado reproducible.
+- Enrutamiento de contenidos en portales de prensa: permite dirigir articulos a las secciones de negocios, politica, ciencia, deportes o internacional de forma automatica.
+- Moderacion y organizacion de feeds RSS: clasificar entradas de multiples fuentes en tiempo de ingestion con un coste de computo bajo (6,4 millones de parametros).
+- Etiquetado de datasets para entrenamiento posterior: generar etiquetas preliminares sobre corpus de noticias en ingles antes de una revision humana.
+- Analisis de cobertura mediatica: agrupar articulos por tematica para cuantificar el volumen de noticias por categoria en un periodo.
+- Deteccion de cambios editoriales: monitorizar la distribucion de categorias en una fuente para identificar sesgos de cobertura o cambios de enfoque.
+- Filtrado previo en sistemas de recomendacion: clasificar noticias antes de aplicar modelos de recomendacion mas costosos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Metricas sobre el split de test reservado (17.434 registros):
+
+| Metrica | Valor |
+|---|---:|
+| Exactitud de test | 86,57% |
+| Macro F1 | 86,59% |
+| F1 ponderado | 86,59% |
+| Perdida de test | 0,3984 |
+
+Rendimiento por clase:
+
+| Categoria | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| BUSINESS | 82,97% | 86,06% | 84,49% |
+| POLITICS | 87,24% | 87,09% | 87,17% |
+| SCIENCE | 82,11% | 85,32% | 83,68% |
+| SPORTS | 92,15% | 91,63% | 91,89% |
+| WORLD | 88,88% | 82,76% | 85,71% |
+
+No se han publicado comparaciones con modelos externos ni resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al desconocerse el numero de parametros y el formato de pesos no es posible estimar el consumo de memoria.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo (RTX 4090, RTX 3090, etc.): no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no consta que el repositorio incluya pesos en formatos compatibles con estos servidores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 6,4 millones de parametros en float32 (unos 25,7 MB de pesos) y TensorFlow 2.22, el uso de memoria es reducido y puede ejecutarse en CPU.
+- GPU recomendadas: no se indican; el modelo es lo suficientemente ligero para cualquier GPU consumer (por ejemplo, RTX 3060 o superiores) e incluso para ejecucion en CPU.
+- Compatibilidad con GPU consumer: si, dado el reducido tamano del modelo.
+- Opciones de despliegue: TensorFlow/Keras nativo (el repositorio incluye ejemplo de carga con `keras.models.load_model` y `snapshot_download`); no se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: no se han identificado en la informacion proporcionada modelos comparables de clasificacion de noticias con los que establecer una comparacion fiable en parametros, contexto, rendimiento o disponibilidad.
+| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Este modelo (CNN-BiLSTM) | 6,43 M | 250 tokens | Clasificador de noticias en 5 categorias | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La informacion proporcionada no incluye modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; sin documentacion sobre el corpus de entrenamiento no es posible evaluar sesgos de dominio, geograficos o tematicos.
-- Riesgo de alucinacion: no aplica de forma directa a un clasificador, pero sin metricas publicadas no se puede descartar un comportamiento errático en clases poco representadas.
-- Limitaciones de contexto o idioma: no disponible; los metadatos no declaran idiomas soportados ni longitud maxima de entrada.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; conviene conservar el aviso de licencia y el archivo de cambios si se redistribuye.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, no tiene pipeline asignado y la model card carece de descripcion tecnica; no hay evidencia de validacion, metricas ni mantenimiento. No se recomienda su uso en produccion sin una evaluacion propia y sin que el autor publique la arquitectura, los datos de entrenamiento y los resultados.
-- Ausencia de pesos verificables: no consta en la informacion disponible que el repositorio incluya archivos de pesos en safetensors, GGUF u otro formato.
+- Solo soporta ingles; no se documenta rendimiento multilingue.
+- Entrada limitada a 250 tokens; las noticias mas largas se truncan (`post`), lo que puede perder informacion relevante al final del texto.
+- Las metricas provienen de un unico split de test y la propia model card advierte que no garantizan rendimiento sobre otras fuentes o distribuciones.
+- La clase SPORTS obtiene el mejor rendimiento (F1 91,89%) y SCIENCE y BUSINESS los mas bajos (83,68% y 84,49%), lo que indica posibles confusiones en esas categorias.
+- Posible sesgo derivado del dataset de entrenamiento, cuya composicion y fuentes no se detallan.
+- Inconsistencia documentada en `preprocessing_config.json`: el campo `remove_contractions` no refleja el comportamiento real; la funcion Python de limpieza es la referencia.
+- Requiere registrar la capa personalizada `MaskedGlobalMaxPooling1D` antes de cargar el modelo, y depende de TensorFlow 2.22.0.
+- Licencia Apache 2.0 permite uso comercial con atribucion; no se indican restricciones adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Mohamed-almansop/model-multisource-news-classification-deep-learning
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.

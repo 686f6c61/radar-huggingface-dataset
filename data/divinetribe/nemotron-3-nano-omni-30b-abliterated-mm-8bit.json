@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 1534,
+  "downloads_30d": 1508,
   "trending_score": 0,
   "parameters": 33015598918,
   "parameters_human": "33.02B",
@@ -50,5 +50,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "2026-4-27 Nemotron 3 Nano Omni: Efficient and Open Multimodal ...",
+      "url": "http://go/v1/AfD0v7jhGZ4Gay6FLAExlaty9MJPTd0drq-8_hZZgyPAnWYSFFl6ZSqQ8cUby-FqpiWu2VcUJM2cVkmtBA2hDzEOR8y_CuIuc_kW8N6uzw_YuQBOS1s5l1orX7ph_V2gzHHlhHUllpYuvYag8IOEcsMyqdUCVW0xT_hoKYdxVl2jHX2N1F0z2fe1T8jZxyEiv6pEdlim0wThcQue-UKrVEVDK5GMwTZPV1eNUqANN827CUIsPiYB0CPTnMnyWYpWt6H4DA",
+      "snippet": "Our model follows an encoder-projector-decoder design, combining the Nemotron 3 Nano 30B- A3B (NVIDIA et al., 2025a) language model with modality-specific encoders for vision…"
+    }
+  ]
 }

@@ -2,120 +2,99 @@
 
 ## Resumen
 
-Construction-Hazard-Detection es un conjunto de modelos de detección de objetos basados en la familia YOLO (YOLO26 y los checkpoints heredados YOLO11) desarrollado por yihong1120 para la detección de riesgos laborales en entornos de construcción. El modelo resuelve el problema de identificar automáticamente situaciones peligrosas en obra, como trabajadores sin casco, sin mascarilla o sin chaleco reflectante, así como la proximidad a maquinaria o la presencia en zonas restringidas.
+Construction Hazard Detection es un conjunto de modelos de deteccion de objetos orientado a seguridad en obras de construccion, publicado por el usuario yihong1120 bajo la libreria Ultralytics. Se distribuye en variantes YOLO26 y YOLO11 con pesos en PyTorch, ONNX y TensorRT, y reconoce 31 clases repartidas entre personas, equipos de proteccion personal (casco, chaleco, mascarilla y sus variantes negativas), maquinaria de obra, camiones, otros vehiculos e infraestructura como postes de servicios.
 
-Se distribuye como pesos portables en PyTorch (.pt), ONNX (.onnx) y artefactos TensorRT con cuantización INT8 y FP16, evaluados sobre un conjunto de validación original de 6.664 imágenes y 61.458 instancias a imgsz=640. El repositorio ocupa 1,9 GB e incluye cinco variantes de escala (n, s, m, l, x) con parámetros que van desde 2,5 millones hasta 58,8 millones.
+El problema que resuelve es la monitorizacion automatizada del cumplimiento de normas de seguridad y la identificacion de maquinaria y vehiculos en imagenes de obra, lo que permite construir alertas sobre personas sin casco, sin chaleco o sin mascarilla, y contabilizar maquinaria pesada. El repositorio ocupa 5,4 GB y agrupa 50 configuraciones evaluadas sobre el conjunto CHD Detect, con variantes cuantizadas en INT8 (PTQ y QAT), FP16 y FP32.
 
-Es relevante ahora porque ofrece un pipeline de detección de seguridad industrial listo para desplegar, con métricas de precisión y eficiencia publicadas por variante y por precisión numérica, lo que permite elegir el compromiso entre exactitud y rendimiento en GPU de consumo o de datacenter.
+La relevancia actual radica en que ofrece un pipeline ya validado y desplegable en produccion con TensorRT u ONNX Runtime, con un DOI de modelo asignado y un espacio de demostracion publico, algo poco habitual en modelos de deteccion especializados en dominios industriales concretos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26 (detección de objetos, single-stage); checkpoints heredados YOLO11 |
-| Parametros totales | 2.508.090 (n) / 9.956.378 (s) / 21.789.850 (m) / 26.193.306 (l) / 58.833.978 (x) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | FP32, FP16, INT8 mixto (cabezal Detect en FP16), INT8 puro |
-| Idiomas soportados | en (etiquetas y documentación en inglés) |
+| Arquitectura | Detectores de objetos de la familia YOLO (variantes YOLO26 y YOLO11 de Ultralytics, en escalas n, s, m, l, x) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje); resolucion de entrada evaluada desde 96 hasta 960 pixeles segun la model card |
+| Tipos de cuantizacion | FP32, FP16, INT8 PTQ, INT8 QAT y PTQ parcial |
+| Idiomas soportados | en (ingles, etiquetas de clase) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (.pt), ONNX (.onnx), TensorRT (.engine) |
-| Tamano del repositorio | 1,9 GB |
-| Resolucion de inferencia evaluada | imgsz=640 |
-| Numero de clases | 11 |
-| Libreria | ultralytics |
-| Pipeline | object-detection |
+| Formato de pesos | PyTorch (.pt), ONNX y TensorRT |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura YOLO26 de detección de objetos en una sola etapa, con cinco escalas de capacidad (n, s, m, l, x). Se ofrecen checkpoints heredados de YOLO11 para compatibilidad. El repositorio incluye pesos portables en PyTorch y ONNX, además de motores TensorRT con cuantización INT8 mixta (cabezal Detect en FP16) y INT8 pura.
+El modelo utiliza una arquitectura de deteccion de objetos de una sola etapa de la familia YOLO, implementada con la libreria Ultralytics. Se ofrecen variantes YOLO26 y YOLO11 en distintos tamanos (por ejemplo YOLO26n y YOLO26x), con pesos exportables a PyTorch, ONNX y TensorRT. La salida son cajas delimitadoras con clases y confianza, usando NMS con IoU 0,70 y umbral de confianza 0,50 en los ejemplos de referencia.
 
-El entrenamiento se realizó sobre un dataset personalizado de detección de riesgos en construcción, referenciado en Roboflow. Las métricas publicadas se calcularon sobre 6.664 imágenes de validación originales (61.458 instancias) a imgsz=640 y batch 16; un etiquetado duplicado en una anotación fuente fue eliminado automáticamente por Ultralytics durante la validación. El conjunto de calibración de TensorRT es una muestra de 512 imágenes equilibrada por clase extraída del mismo split de validación original, por lo que los resultados son de validación y no de un test independiente.
-
-Las 11 clases detectadas son: Hardhat, Mask, NO-Hardhat, NO-Mask, NO-Safety Vest, Person, Safety Cone, Safety Vest, machinery, utility pole y vehicle.
+El entrenamiento se realizo sobre un conjunto de datos propio (custom) denominado CHD Detect, disponible en GitHub. La validacion se efectuo sobre 3.865 imagenes con 34.786 cajas repartidas en 31 clases. Se evaluaron 50 configuraciones, cada una con un entrenamiento independiente, contemplando distintas resoluciones de entrada, epocas base (por ejemplo 200 epocas base y 9 epocas de QAT en YOLO26n a 640) y precisiones de ejecucion. La model card advierte que la particion de validacion tambien se uso para seleccionar checkpoints y que no existe un split de test independiente. La evaluacion FP32 se realizo con ONNX Runtime CUDA con TF32 desactivado, y el resto de columnas con TensorRT; tanto el runtime como la precision pueden afectar a las puntuaciones.
 
 ## Capacidades
 
-- Detección de objetos en imágenes con 11 clases específicas de seguridad en obra.
-- Identificación de incumplimientos: trabajador sin casco (NO-Hardhat), sin mascarilla (NO-Mask) y sin chaleco reflectante (NO-Safety Vest).
-- Detección de elementos de contexto: personas, conos de seguridad, maquinaria, postes de servicios y vehículos.
-- Soporte de inferencia en PyTorch, ONNX Runtime y TensorRT.
-- Cuantización a FP16 e INT8 para despliegue de alto rendimiento.
-- Capacidad de flagging de riesgos por proximidad (trabajador cerca de maquinaria) y por zona restringida (trabajador dentro de un área marcada con conos), según los ejemplos de la model card.
-- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
+- Deteccion de objetos en imagenes de construccion con 31 clases: persona, casco, sin casco, chaleco, sin chaleco, mascarilla, sin mascarilla, cono de seguridad, ocho tipos de maquinaria, siete tipos de camion, seis tipos de vehiculo adicional y postes de servicios.
+- Deteccion directa de clases negativas (`no_helmet`, `no_safety_vest`, `no_mask`), lo que permite identificar incumplimientos sin inferirlos por ausencia de deteccion.
+- Deteccion de personas parcialmente visibles y transeuntes.
+- Soporte de multiples formatos de despliegue y precisiones: PyTorch, ONNX, TensorRT, FP32, FP16, INT8 PTQ y INT8 QAT.
+- Inferencia a multiples resoluciones de entrada, incluida alta resolucion (960 x 960) para escenas con objetos pequenos.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso ni capacidades de audio. No se documentan capacidades de segmentacion ni de estimacion de pose.
 
 ## Casos de uso
 
-- Monitorización de seguridad en obra en tiempo real: el modelo procesa flujos de cámara y detecta trabajadores sin casco, mascarilla o chaleco, generando alertas automáticas. La variante n o s en TensorRT INT8 mixto alcanza entre 7.303 y 4.706 img/s a batch 16, adecuada para múltiples cámaras.
-- Auditoría de cumplimiento en imágenes históricas: análisis por lotes de fotografías de obra para identificar incumplimientos y generar informes de seguridad, usando la variante x en FP16 (0,6670 mAP50-95) cuando prima la exactitud.
-- Control de acceso a zonas restringidas: detección de personas dentro de áreas delimitadas por conos de seguridad, mediante la clase Person y la clase Safety Cone para definir la zona.
-- Prevención de colisiones con maquinaria: detección conjunta de Person y machinery para emitir avisos de proximidad en entornos con grúas, elevadores o vehículos.
-- Despliegue en dispositivos edge: los pesos ONNX y la variante n (2,5 M de parámetros, 0,98 ms de latencia a batch 1 en INT8 puro) permiten ejecución en hardware limitado.
-- Integración en pipelines de inspección automatizada: uso de los motores TensorRT en servidores con RTX 4090 para procesar vídeo de obra con baja latencia (1,02 ms a batch 1 en la variante n mixta).
-- Análisis de vídeo archivado para investigación de incidentes: localización de momentos en los que un trabajador estuvo sin protección o cerca de maquinaria.
+- Monitorizacion de cumplimiento de EPI en obra: el modelo detecta directamente `helmet`, `no_helmet`, `safety_vest`, `no_safety_vest`, `mask` y `no_mask` sobre imagenes de camaras de vigilancia, lo que permite emitir alertas cuando aparece una persona sin proteccion sin necesidad de inferir la ausencia a partir de la falta de deteccion.
+- Control de acceso y presencia: la clase `person` cubre personas parcialmente visibles y transeuntes, util para contar trabajadores en zonas restringidas o detectar intrusiones en areas peligrosas.
+- Inventario y trazabilidad de maquinaria pesada: las clases `excavator`, `bulldozer`, `loader`, `road_roller`, `asphalt_paver`, `crane`, `forklift`, `aerial_work_platform` y `piling_rig` permiten automatizar el registro de equipos presentes en cada frente de obra.
+- Gestion de flota y logistica de obra: las clases de camiones (`dump_truck`, `concrete_mixer_truck`, `concrete_pump_truck`, `flatbed_truck`, `box_truck`, `semi_trailer`, `fire_truck`) y vehiculos auxiliares permiten contabilizar entradas y salidas de vehiculos y detectar presencia de camiones de bomberos como senal de emergencia.
+- Analisis retrospectivo de imagenes historicas: al exportarse a ONNX y TensorRT con precision FP16 o INT8, puede procesar lotes de imagenes archivadas para auditar condiciones de seguridad por fecha y zona.
+- Despliegue en dispositivos de borde: las variantes ligeras (YOLO26n, YOLO11n) en ONNX o TensorRT INT8 permiten ejecutar deteccion en equipos con GPU modesta o hardware embebido dentro de una caseta de obra, sin enviar video a la nube.
+- Integracion en sistemas de gestion de seguridad: la salida de cajas y clases puede alimentar paneles de indicadores (porcentaje de cumplimiento de casco y chaleco por turno) mediante la API de Ultralytics o mediante pipelines que consuman las salidas ONNX/TensorRT.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación sobre 6.664 imágenes originales (61.458 instancias), imgsz=640, batch 16. Métrica: box mAP50-95.
+Resultados de mAP50-95 (%) sobre las 3.865 imagenes de validacion de CHD Detect (34.786 cajas, 31 clases):
 
-| Modelo | Parametros | FP32 | FP16 | INT8/FP16 mixto | INT8 puro |
-|---|---:|---:|---:|---:|---:|
-| YOLO26n | 2.508.090 | 0,4765 | 0,4764 | 0,4689 | 0,4368 |
-| YOLO26s | 9.956.378 | 0,5996 | 0,5994 | 0,5956 | 0,5742 |
-| YOLO26m | 21.789.850 | 0,5891 | 0,5889 | 0,5882 | 0,4979 |
-| YOLO26l | 26.193.306 | 0,6482 | 0,6480 | 0,6361 | 0,6012 |
-| YOLO26x | 58.833.978 | 0,6673 | 0,6670 | 0,6642 | 0,5560 |
+| Modelo | Entrada | Epocas base | Epocas QAT | FP32 | FP16 | INT8 PTQ | INT8 QAT | PTQ parcial |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| YOLO26n | 640 | 200 | 9 | 46,95 | 46,95 | 46,37 | 45,84 | 46,44 |
 
-Eficiencia de inferencia (microbenchmark de forward del modelo, batch 1 latencia en ms / batch 16 throughput en img/s):
-
-| Modelo | FP32 | FP16 | INT8/FP16 mixto | INT8 puro |
-|---|---:|---:|---:|---:|
-| YOLO26n | 2,16 ms / 2.325 img/s | 2,36 ms / 3.623 img/s | 1,02 ms / 7.303 img/s | 0,98 ms / 7.402 img/s |
-| YOLO26s | 2,28 ms / 964 img/s | 2,38 ms / 1.727 img/s | 1,32 ms / 4.706 img/s | 1,22 ms / 5.240 img/s |
-| YOLO26m | 3,26 ms / 385 img/s | 2,56 ms / 739 img/s | 1,80 ms / 2.223 img/s | 1,68 ms / 2.620 img/s |
-| YOLO26l | 4,32 ms / 312 img/s | 3,64 ms / 598 img/s | 2,52 ms / 1.753 img/s | 2,39 ms / 2.002 img/s |
-| YOLO26x | 8,05 ms / 158 img/s | 4,86 ms / 315 img/s | 2,86 ms / 1.019 img/s | 2,54 ms / 1.189 img/s |
-
-Notas: a batch 1, FP16 puede ser marginalmente más lento en los modelos pequeños porque los costes de lanzamiento y conversión de tipo superan la ganancia de los tensor cores; a batch 16, FP16 es consistentemente más rápido. Son tiempos de forward del modelo, no FPS de cámara: excluyen decodificación RTSP, adquisición de fotogramas, encolamiento, tracking, anotación, codificación y reproducción en navegador.
+La model card indica que se evaluaron 50 configuraciones, pero en la informacion disponible solo aparece la fila correspondiente a YOLO26n a 640 en la tabla de resultados; el resto de filas no estan disponibles. No se han publicado resultados de benchmarks en la informacion disponible para comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por tamaño de parámetros, la variante n (2,5 M) cabe en menos de 1 GB en FP32 y las variantes x (58,8 M) requieren del orden de 0,25 GB en FP32 solo para pesos, más memoria de activaciones.
-- GPU recomendadas: la model card documenta un entorno RTX 4090 para los motores TensorRT; no se especifican otras GPU.
-- GPU de consumo: las variantes n y s son aptas para GPU de consumo; la variante x en FP32 a batch 1 tarda 8,05 ms, viable en GPU moderna de consumo.
-- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime (.onnx), TensorRT (.engine).
-- Latencia y throughput: ver tabla de eficiencia; la variante n en INT8 puro alcanza 0,98 ms a batch 1 y 7.402 img/s a batch 16; la variante x en FP16 alcanza 4,86 ms a batch 1 y 315 img/s a batch 16.
-- Los motores TensorRT se generaron para el entorno RTX 4090 documentado; su portabilidad a otras GPU no está garantizada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del tamano de la variante (n, s, m, l, x) y de la resolucion de entrada; a modo de referencia del propio proyecto, se ejecutan planes TensorRT en FP16 e INT8, lo que reduce el consumo frente a FP32.
+- GPU recomendadas: no se especifican en la model card. El despliegue de referencia usa TensorRT (GPU NVIDIA) y ONNX Runtime CUDA; la evaluacion FP32 se hizo con ONNX Runtime CUDA con TF32 desactivado.
+- Encaje en GPU de consumo: no confirmado en la informacion disponible. Las variantes ligeras (YOLO26n, YOLO11n) en FP16 o INT8 son las candidatas razonables para GPU de consumo, pero el dato no aparece publicado.
+- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime, TensorRT. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision de este tipo.
+- Latencia y throughput estimados: no disponible. La model card menciona "selected downloads and timings" en el capitulo de descargas, pero las cifras no aparecen en la informacion proporcionada. Se indica que el modelo usa NMS con IoU 0,70 y umbral de confianza 0,50 en los ejemplos.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la información disponible. La model card solo compara internamente las variantes YOLO26n, s, m, l y x entre sí y frente a los checkpoints heredados YOLO11, sin ofrecer cifras de estos últimos.
+| Modelo | Parametros | Clases / dominio | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Construction Hazard Detection (YOLO26 / YOLO11) | no disponible | 31 clases de seguridad en obra | hasta 960 x 960 en los ejemplos | AGPL-3.0 | Hugging Face, ONNX, TensorRT, PyTorch |
+| YOLO26 / YOLO11 base (Ultralytics) | no disponible en la informacion proporcionada | 80 clases COCO generales | no disponible | AGPL-3.0 (Ultralytics) | Paquetes Ultralytics |
+| Otros modelos de deteccion de EPI en obra | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | mAP50-95 (FP32) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| YOLO26n | 2.508.090 | no aplica | 0,4765 | AGPL-3.0 | Hugging Face |
-| YOLO26s | 9.956.378 | no aplica | 0,5996 | AGPL-3.0 | Hugging Face |
-| YOLO26m | 21.789.850 | no aplica | 0,5891 | AGPL-3.0 | Hugging Face |
-| YOLO26l | 26.193.306 | no aplica | 0,6482 | AGPL-3.0 | Hugging Face |
-| YOLO26x | 58.833.978 | no aplica | 0,6673 | AGPL-3.0 | Hugging Face |
+La unica comparacion defendible con los datos proporcionados es frente a los modelos base de Ultralytics, dado que este modelo reutiliza la arquitectura YOLO26/YOLO11 y la licencia AGPL-3.0 del proyecto Ultralytics. No hay datos de rendimiento de esas alternativas en la informacion disponible para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Los resultados son de validación sobre el mismo split original, no de un test independiente; el conjunto de calibración de TensorRT procede del mismo split, lo que puede inflar ligeramente las métricas.
-- La cuantización INT8 pura degrada notablemente la exactitud en las variantes m (0,4979 frente a 0,5891 en FP32) y x (0,5560 frente a 0,6673); la model card desaconseja INT8 puro para m y x en este conjunto de validación.
-- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso comercial en servicios en red puede requerir la liberación del código fuente; conviene revisar con asesoría legal antes de producción.
-- El modelo está entrenado para un dominio específico (seguridad en construcción) y un conjunto de 11 clases; su rendimiento fuera de ese dominio no está garantizado.
-- Riesgo de falsos positivos y negativos en condiciones de iluminación adversa, oclusión o ángulos no representados en el dataset; no se publican métricas de precisión y recall por clase en la información disponible.
-- Los motores TensorRT están compilados para un entorno RTX 4090 concreto; su uso en otras GPU puede requerir recompilación.
-- Las imágenes y etiquetas de validación usadas para las métricas no se redistribuyen en el repositorio del modelo.
-- Los tiempos de inferencia son de forward del modelo y no representan FPS de extremo a extremo en un pipeline de cámara.
+- La particion de validacion se uso tambien para seleccionar checkpoints y no existe un split de test independiente, por lo que las metricas publicadas pueden estar optimistas respecto al rendimiento real en datos nuevos.
+- Las puntuaciones dependen del runtime y de la precision: FP32 se evaluo con ONNX Runtime CUDA (TF32 desactivado) y el resto con TensorRT, por lo que las comparaciones entre columnas no aislan solo el efecto de la cuantizacion.
+- La model card advierte de que un trabajador y su equipo pueden tener cajas solapadas, y que la ausencia de una deteccion `helmet` no permite por si sola concluir que el trabajador no lleva casco; hay que usar la clase `no_helmet` para esa conclusion.
+- Se documenta un falso positivo concreto: en el umbral 0,25 en la demo, el modelo marca un bulldozer con 32% de confianza en una escena cuyas etiquetas de referencia solo incluyen excavadora y camion de volteo.
+- Riesgo de alucinacion: como sistema de deteccion puede producir cajas espurias o clasificaciones erroneas, especialmente en clases visualmente proximas (tipos de camion, maquinaria) y a baja confianza; se recomienda fijar un umbral conservador (0,50 o superior) en produccion.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada, pero al entrenarse sobre un dataset propio (CHD Detect) su generalizacion a otras regiones, condiciones de iluminacion, angulos de camara o tipos de obra no esta garantizada.
+- Idioma: las etiquetas de clase estan en ingles y el modelo solo procesa imagenes; no admite entrada de texto ni instrucciones.
+- Licencia AGPL-3.0: es una licencia copyleft fuerte; el uso comercial en servicios en red puede obligar a liberar el codigo de la aplicacion que integra el modelo, salvo que se disponga de una licencia comercial alternativa de Ultralytics.
+- El repositorio ocupa 5,4 GB, lo que puede suponer un coste de almacenamiento y descarga relevante si solo se necesita una variante concreta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yihong1120/Construction-Hazard-Detection
-- Archivos del modelo: https://huggingface.co/yihong1120/Construction-Hazard-Detection/tree/main/models
-- DOI: https://doi.org/10.57967/hf/12438
-- GitHub del proyecto completo: https://github.com/yihong1120/Construction-Hazard-Detection
-- Dataset en Roboflow: https://universe.roboflow.com/object-detection-qn97p/construction-hazard-detection
-- Aplicación Roboflow: https://app.roboflow.com/object-detection-qn97p/construction-hazard-detection
-- Socio industrial CHANG-DAR: https://www.changdar.com.tw/
+- Modelo en Hugging Face: https://huggingface.co/yihong1120/Construction-Hazard-Detection
+- DOI del modelo: https://doi.org/10.57967/hf/12438
+- Espacio de demostracion (YOLO26x): https://huggingface.co/spaces/yihong1120/construction-hazard-demo
+- Codigo fuente en GitHub: https://github.com/yihong1120/Construction-Hazard-Detection
+- Dataset CHD Detect en GitHub: https://github.com/yihong1120/CHD-Detect-Dataset
+- Ejemplos anotados del dataset: https://github.com/yihong1120/CHD-Detect-Dataset#annotated-examples
+- Particion de validacion YOLO26: https://github.com/yihong1120/CHD-Detect-Dataset#yolo26-validation
+- Lista de clases: https://huggingface.co/yihong1120/Construction-Hazard-Detection/blob/main/models/yolo26_detect_31cls/classes.txt
+- Fichero data.yaml: https://huggingface.co/yihong1120/Construction-Hazard-Detection/blob/main/models/yolo26_detect_31cls/data.yaml
+- Socio industrial mencionado: https://www.changdar.com.tw/

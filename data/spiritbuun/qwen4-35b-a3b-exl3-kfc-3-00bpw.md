@@ -2,110 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-KFC-3.00bpw es una cuantizacion de 3 bits por peso (3.00 bpw) del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario spiritbuun. La tecnica empleada, denominada EXL3-KFC (Kronecker-Fisher Calibrated EXL3), combina un BlockLDLQ de dos lados basado en Kronecker-Fisher, asignacion global optima de bits fraccionarios por experto (K en {2.0, 2.5, 3.0, 3.5, 4.0, 5.0}, con `mul1`), calibracion logit-KL `svh` de coste cero, una tabla PLE `ng8` sin perdida residente en RAM de host y una cabeza de borrador especulativo MTP destilada on-policy (`254 MiB`).
+Qwen4-35B-A3B-EXL3-KFC-3.00bpw es una cuantización de 3 bits por peso (3.00 bpw) del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario spiritbuun. Emplea el método EXL3-KFC (Kronecker-Fisher Calibrated EXL3), que combina BlockLDLQ de dos lados con asignación fraccionaria óptima de bits por experto (K en {2.0, 2.5, 3.0, 3.5, 4.0, 5.0} con `mul1`), calibración logit-KL `svh` de coste cero, una tabla PLE `ng8` sin pérdida residente en RAM de host y una cabeza de borrador especulativa MTP destilada on-policy (`c93e56`, 254 MiB).
 
-El checkpoint esta pensado para inferencia con motores EXL3 que soporten mezcla de K por experto y expertos MoE con bits medios (2.5 y 3.5), como `buun-llama-cpp`, `llamAmpere` o `REXL3`. Segun el autor, ocupa 12.72 GiB de VRAM de GPU para el decodificador de texto y `lm_head`, y 14.74 GiB en total incluyendo embeddings, codificador de vision y la cabeza MTP.
+El objetivo es reducir el coste de memoria de un MoE de 35B de parámetros totales manteniendo la fidelidad de distribución respecto al modelo BF16 original. Según la model card, la variante de 3.00 bpw ocupa 12,72 GiB de VRAM de núcleo en GPU (14,74 GiB contando embeddings BF16, codificador visual BF16 y la capa MTP), con una mediana de KLD de 0,014517 y un 0,141 % de flips en tokens de alta confianza (`p≥0,90`).
 
-Su relevancia radica en que permite ejecutar un modelo MoE de 35B parametros totales con calidad cercana a cuantizaciones de 4 bits en GPUs de 16 GB, con una licencia Apache 2.0 y soporte de vision y decodificacion especulativa integrada.
+Frente a cuantizaciones comunitarias comparables (EXLR8, REXL3, FITQ, TQ), el autor reporta ahorros de entre 1,7 y 3,0 GiB de VRAM para una calidad equivalente, y una equivalencia con cuantizaciones de 4 bits (UD-Q4_K_M / UD-Q4_K_XL) usando 6,3-7,3 GiB menos de VRAM. La licencia es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con capa MTP de decodificacion especulativa; decodificador de texto de 40 capas, codificador de vision y tabla PLE `ng8` |
-| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
-| Parametros activos | A3B, aproximadamente 3B activos (segun el nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 `mul1` trellis con mezcla de K por experto (K en {2.0, 2.5, 3.0, 3.5, 4.0, 5.0}), 3.00 bpw de media; `lm_head` en K=8 (`hK8`); `embed_tokens` y `model.visual` en BF16; tabla PLE `ng8` sin perdida en RAM de host |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (EXL3, libreria exllamav3) |
+| Arquitectura | Transformer MoE (familia Qwen4, tipo `qwen4_moe`), con MTP y tabla PLE `ng8` |
+| Parametros totales | No disponible con verificacion; la nomenclatura del modelo base indica 35B-A3B (35B totales, 3B activos) |
+| Parametros activos | 3B segun la nomenclatura del modelo base (dato no verificado en la ficha) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | EXL3 trellis `mul1` a 3.00 bpw, con expertos MoE de bits fraccionarios (2.5 / 3.5) y asignacion mixta de K por experto; `lm_head` en K=8; `embed_tokens` y codificador visual en BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repositorio de 36,7 GB); libreria `exllamav3` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con aproximadamente 35B parametros totales y unos 3B activos, 40 capas en el decodificador de texto, un codificador de vision (`model.visual`) y una tabla de embeddings PLE (per-layer embeddings) `ng8`. Esta cuantizacion no reentrena el modelo base: aplica una calibracion Kronecker-Fisher con BlockLDLQ de dos lados, asignacion global de bits fraccionarios por experto y calibracion logit-KL `svh` de coste cero. El `lm_head` se mantiene en K=8 para preservar la fidelidad de la distribucion de salida, y los embeddings y el codificador de vision permanecen en BF16.
+El checkpoint no es un modelo entrenado desde cero, sino una cuantizacion del modelo base Qwen/Qwen4-35B-A3B. La arquitectura subyacente es un transformer de mezcla de expertos (`qwen4_moe`) con capas PLE (Per-Layer Embeddings) almacenadas en una tabla `ng8` sin perdida de 20,80 GB que permanece en RAM de host con coste cero de VRAM. Se conservan intactos en BF16 tanto los `embed_tokens` como el `model.visual` (codificador visual), y el `lm_head` se mantiene en K=8.
 
-La innovacion principal es la asignacion mixta de K por experto, que combina expertos de 2.0, 2.5, 3.0, 3.5, 4.0 y 5.0 bits segun su sensibilidad, junto con una cabeza MTP (`c93e56`) destilada on-policy de 254 MiB para decodificacion especulativa. La tabla PLE `ng8` (20.80 GB) reside en RAM de host con coste cero de VRAM. Segun el autor, la evaluacion se realizo sobre `sealed_v3_140` (140 documentos retenidos x 2.048 tokens = 286.580 tokens en 7 dominios), comparando 33 modelos de 10 familias.
+La capa de cuantizacion, EXL3-KFC, aplica BlockLDLQ bidireccional guiado por Kronecker-Fisher, asigna de forma globalmente optima una K fraccionaria a cada experto (politica `mul1`) y calibra con logit-KL de coste cero (`svh`). Ademas, incluye una cabeza de borrador especulativa MTP destilada on-policy (`c93e56`) de 254 MiB para decodificacion especulativa. Los detalles del dataset de calibracion no se especifican en la informacion disponible; la evaluacion se realizo sobre `sealed_v3_140`, 140 documentos retenidos de 2.048 tokens cada uno (286.580 tokens en 7 dominios).
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y matemáticas: heredadas del modelo base Qwen4-35B-A3B, sin datos especificos de la cuantizacion.
-- Generacion de codigo: capacidad del modelo base; no hay benchmarks de codigo en la informacion disponible.
-- Vision: el codificador `model.visual` se conserva en BF16, por lo que el checkpoint mantiene capacidades multimodales de imagen.
-- Decodificacion especulativa mediante cabeza MTP destilada (`--spec-type draft-mtp` en `buun-llama-cpp`), que acelera la generacion.
-- Soporte de tool calling y agentes: no confirmado en la informacion disponible; depende del modelo base.
-- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
-- Modo de razonamiento (`thinking`): no confirmado en la informacion disponible.
+- Generacion de texto conversacional en pipeline `text-generation`.
+- Razonamiento e inferencia multi-paso, al ser una cuantizacion fiel del modelo base Qwen4-35B-A3B (calidad verificada mediante KLD y flips, no mediante benchmarks de tareas).
+- Capacidad multimodal potencial: se preserva el codificador visual `model.visual` en BF16, por lo que la entrada visual del modelo base permanece operativa.
+- Decodificacion especulativa nativa mediante la cabeza MTP destilada (`--spec-type draft-mtp` en `buun-llama-cpp`).
+- Soporte de tool calling, uso en agentes y capacidades multilingues: heredadas del modelo base, aunque no se documentan explicitamente en la ficha de esta cuantizacion.
+- Compatibilidad con motores EXL3 que soporten K mixta por experto y expertos MoE de medio bit: `buun-llama-cpp`, `llamAmpere` y `REXL3`.
 
 ## Casos de uso
 
-- Inferencia local en GPU de 16 GB: con 12.72 GiB de VRAM para el decodificador y 14.74 GiB en total, el modelo cabe en tarjetas como RTX 4080/4090 de 16-24 GB, permitiendo ejecutar un MoE de 35B en equipos de consumo con calidad cercana a cuantizaciones de 4 bits.
-- Servidor de chat conversacional: el checkpoint esta etiquetado como `conversational` y soporta el pipeline `text-generation`; con `buun-llama-cpp` y `llama-server` se expone una API compatible con OpenAI en el puerto 8080.
-- Asistente multimodal: al conservar `model.visual` en BF16, puede procesar imagenes ademas de texto en tareas de descripcion, extraccion de informacion o pregunta-respuesta sobre documentos escaneados.
-- Generacion acelerada con decodificacion especulativa: la cabeza MTP destilada de 254 MiB permite activar `--spec-type draft-mtp` para reducir la latencia por token en produccion sin coste adicional de VRAM relevante.
-- Despliegue con offload de embeddings: la tabla PLE `ng8` de 20.80 GB permanece en RAM de host (~21 GiB), lo que permite servir el modelo en maquinas con 32 GB de RAM y GPU de 16 GB, util para entornos de desarrollo y prototipado.
-- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia reproducible para comparar EXL3-KFC frente a EXLR8, REXL3, FITQ y GGUF dinamico de Unsloth en tareas de fidelidad de distribucion (KLD y flips de alta confianza).
+- Despliegue local en GPU de consumo con 16 GB de VRAM: la variante de 3.00 bpw requiere 12,72 GiB de VRAM de nucleo y 14,74 GiB en modo completo, por lo que cabe en tarjetas de 16 GB como la RTX 4080 o 4090 mientras una tabla PLE de 20,80 GB permanece en RAM de sistema.
+- Inferencia de un MoE de 35B con coste de activacion de 3B: la combinacion de cuantizacion de 3 bits y activacion dispersa da throughput alto en hardware modesto, adecuado para servidores de un solo nodo.
+- Generacion de codigo y razonamiento asistido en entornos sin acceso a la nube: al mantener fidelidad de distribucion respecto al BF16 (KLD mediana 0,014517), las tareas sensibles a la exactitud del original son viables.
+- Servicio conversacional multiusuario con decodificacion especulativa: la cabeza MTP acelera la generacion de tokens, lo que reduce la latencia por peticion en un endpoint `llama-server`.
+- Evaluacion e investigacion de tecnicas de cuantizacion: el checkpoint es un punto de referencia reproducible en la frontera de Pareto KLD frente a VRAM, con material comparativo publicado frente a EXLR8, REXL3, FITQ y TQ.
+- Flujos con entrada visual: el codificador visual BF16 intacto permite reutilizar las capacidades de vision del modelo base aunque el resto de pesos este cuantizado a 3 bits.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la evaluacion del autor sobre `sealed_v3_140` (140 documentos x 2.048 tokens = 286.580 tokens, 7 dominios). Las metricas son KLD mediana, KLD media y porcentaje de flips con p >= 0.90, junto con la VRAM de GPU del nucleo.
+Resultados de fidelidad de cuantizacion publicados en la model card (evaluacion `sealed_v3_140`, 286.580 tokens):
 
-| Modelo | VRAM nucleo (GiB) | KLD mediana | KLD media | Flips p>=0.90 |
-|---|---:|---:|---:|---:|
-| EXL3-KFC-3.00 (este repo) | 12.72 | 0.014517 | 0.05495 | 0.141% |
-| EXL3-KFC-3.25 | 13.86 | 0.011656 | 0.04449 | 0.109% |
-| EXL3-KFC-3.50 | 14.86 | 0.009935 | 0.03819 | 0.065% |
-| EXLR8-3.00 | 13.71 | no disponible | no disponible | no disponible |
-| EXLR8-3.50 | 15.58 | 0.014483 | no disponible | no disponible |
-| EXLR8-4.00 | 17.46 | 0.010372 | no disponible | 0.062% |
-| TurboDerp-3.65 | 15.46 | no disponible | no disponible | no disponible |
-| TurboDerp-4.17 | 17.50 | 0.011315 | 0.03948 | no disponible |
-| Morrowmake-FITQ-3.20 | 13.46 | no disponible | no disponible | no disponible |
-| aktor-FITQ-3.50 | 14.66 | no disponible | no disponible | no disponible |
-| aktor-FITQ-4.00 | 16.54 | 0.011141 | no disponible | 0.095% |
-| UD-IQ4_XS (Unsloth GGUF) | 18.22 | no disponible | no disponible | no disponible |
+| Metrica | EXL3-KFC-3.00 (este) | EXLR8-3.00 | EXLR8-3.50 | FITQ-3.50 (aktor) | FITQ-4.00 (aktor) |
+|---|---|---|---|---|---|
+| VRAM nucleo | 12,72 GiB | 13,71 GiB | 15,58 GiB | 14,66 GiB | 16,54 GiB |
+| Mediana KLD | 0,014517 | ~1,40x peor (0,0203 aprox.) | ~igual que KFC-3.00 | ~1,40x peor que KFC-3.00 | 0,011141 |
+| Media KLD | 0,05495 | no disponible | no disponible | no disponible | no disponible |
+| Flips p>=0.90 | 0,141 % | ~1,87x peor | no disponible | no disponible | 0,095 % |
 
-Segun el autor, EXL3-KFC-3.00 supera a EXLR8-3.00 en 1.40x en KLD mediana y 1.87x en flips p>=0.90, iguala a EXLR8-3.50 usando 2.86 GiB menos de VRAM y empata con UD-IQ4_XS usando 5.50 GiB menos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Otros datos reportados: EXL3-KFC-3.25 (13,86 GiB) mejora un 24 % en mediana KLD a EXLR8-3.50 (0,011656 frente a 0,014483); EXL3-KFC-3.50 (14,86 GiB) obtiene 0,009935 de mediana KLD y 0,065 % de flips. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12.72 GiB para el nucleo (decodificador de 40 capas + `lm_head`), 14.74 GiB en total incluyendo embeddings BF16, codificador de vision BF16 y cabeza MTP de 254 MiB.
-- RAM de host: aproximadamente 21 GiB para la tabla PLE `ng8` (`ngram_embedding.safetensors`, 20.80 GB) descargada a RAM.
-- GPU recomendadas: RTX 4080/4090 (16-24 GB) para el checkpoint completo; A100/H100 para mayor throughput y contexto; GPUs de 16 GB son el minimo practico.
-- Cabe en GPU de consumo: si, en RTX 4080/4090 de 16-24 GB, siempre que se disponga de ~21 GiB de RAM de host para la tabla PLE.
-- Opciones de despliegue: `buun-llama-cpp` (recomendado, con `llama-server` y `--spec-type draft-mtp`), `llamAmpere`, `REXL3`; ExLlamaV3 v1.7.4 requiere anadir despacho `MultiLinear` con mezcla de K por experto en `BlockSparseMLP` para cargar a velocidad completa. No compatible con llama.cpp, Ollama ni TGI en formato nativo sin conversion.
-- Latencia y throughput: no disponibles; el autor indica que la cabeza MTP acelera la generacion mediante decodificacion especulativa, pero no publica cifras de tokens por segundo.
+- VRAM: 12,72 GiB de nucleo (decodificador de texto de 40 capas mas `lm_head`); 14,74 GiB en modo completo con embeddings BF16, codificador visual BF16 y MTP de 254 MiB.
+- RAM de host: aproximadamente 21 GiB para la tabla PLE `ng8` descargada (`ngram_embedding.safetensors`, 20,80 GB), con coste cero de VRAM.
+- Disco: 15,85 GB de pesos, 36,65 GB incluyendo la tabla PLE.
+- GPU: cabe en tarjetas de consumo de 16 GB (RTX 4080, RTX 4090) en modo completo; en GPUs de 24 GB o superiores sobra margen para contexto y KV cache. No hay datos de rendimiento especificos para A100/H100 en la informacion disponible.
+- Despliegue: `buun-llama-cpp` (comando de ejemplo con `-ngl 99 -fa on --spec-type draft-mtp`), `llamAmpere` y `REXL3`. ExLlamaV3 v1.7.4 en stock requiere anadir dispatch de K mixta por experto en `BlockSparseMLP` para cargar estos pesos a plena velocidad.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la decodificacion especulativa MTP esta pensada para reducir la latencia por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | VRAM nucleo (GiB) | KLD mediana | Licencia |
-|---|---|---:|---:|---:|---|
-| EXL3-KFC-3.00 (este repo) | 35B (3B activos) | EXL3 safetensors | 12.72 | 0.014517 | apache-2.0 |
-| EXL3-KFC-3.50 (mismo autor) | 35B (3B activos) | EXL3 safetensors | 14.86 | 0.009935 | apache-2.0 |
-| EXLR8-3.00 | 35B (3B activos) | EXL3 safetensors | 13.71 | no disponible | no disponible |
-| aktor-FITQ-3.50 | 35B (3B activos) | FITQ | 14.66 | no disponible | no disponible |
-| UD-IQ4_XS (Unsloth) | 35B (3B activos) | GGUF | 18.22 | no disponible | apache-2.0 (heredada) |
-
-La comparativa se basa en las cifras del autor; los datos de licencia y arquitectura de los modelos de terceros no estan disponibles en la informacion proporcionada.
+| Modelo | VRAM nucleo | Mediana KLD | Flips p>=0.90 | Licencia | Notas |
+|---|---|---|---|---|---|
+| EXL3-KFC-3.00 (este) | 12,72 GiB | 0,014517 | 0,141 % | Apache-2.0 | 3.00 bpw, K mixta por experto |
+| EXLR8-3.00 | 13,71 GiB | ~1,40x peor | ~1,87x peor | no disponible | Cuantizacion comunitaria EXL3 de referencia |
+| FITQ-3.50 (aktor) | 14,66 GiB | ~1,40x peor | no disponible | no disponible | W*A8 nativo en buun-llama |
+| FITQ-4.00 (aktor) | 16,54 GiB | 0,011141 | 0,095 % | no disponible | Mejor fidelidad, 1,68 GiB mas de VRAM |
+| REXL3-3.89 (SAGE) | 16,38 GiB | peor que KFC-3.25 | no disponible | no disponible | Superado con -2,52 GiB |
+| UD-Q4_K_M / UD-Q4_K_XL (Unsloth) | +6,3 a 7,3 GiB | no disponible | no disponible | no disponible | Calidad equivalente segun el autor |
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida de motores: requiere motores EXL3 con soporte de mezcla de K por experto y expertos MoE con bits medios (2.5 y 3.5); ExLlamaV3 estandar (v1.7.4) necesita parchear el despacho `MultiLinear` en `BlockSparseMLP`.
-- La cuantizacion a 3.00 bpw introduce perdida de fidelidad medible: KLD mediana de 0.014517 y 0.141% de flips p>=0.90; para tareas sensibles puede ser preferible la variante de 3.50 bpw.
-- Recuento de parametros sin verificar: el tamano de 35B totales y 3B activos proviene del nombre del modelo, no de un recuento confirmado.
-- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingue concreto.
-- Longitud de contexto no disponible: el contexto efectivo depende del modelo base y de la configuracion del motor.
-- Licencia Apache 2.0 heredada del modelo base; se debe verificar el cumplimiento de la licencia del modelo base Qwen/Qwen4-35B-A3B.
-- Riesgo de alucinacion y sesgos: propios del modelo base; no hay evaluaciones de sesgo publicadas en la informacion disponible.
-- Requiere aproximadamente 21 GiB de RAM de host adicionales para la tabla PLE, lo que puede limitar el despliegue en maquinas con poca memoria del sistema.
+- Sesgos: los del modelo base Qwen4-35B-A3B; no se documentan analisis de sesgo especificos de esta cuantizacion.
+- Alucinacion: persiste la del modelo base; la cuantizacion anade un 0,141 % de flips en tokens de alta confianza (p>=0,90), lo que puede alterar respuestas donde el BF16 tenia alta certeza.
+- Compatibilidad de motor restringida: requiere soporte de K mixta por experto y expertos MoE de medio bit (2.5/3.5). ExLlamaV3 stock v1.7.4 no carga estos pesos a plena velocidad sin parchear `BlockSparseMLP`; ollama, llama.cpp estandar y TGI no estan soportados segun la informacion disponible.
+- Contexto e idiomas: sin datos publicados en la ficha; no se puede asumir el contexto maximo del modelo base sin verificacion.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar la licencia y condiciones del modelo base Qwen4-35B-A3B antes de produccion.
+- Dependencia de RAM de host: sin ~21 GiB de RAM para la tabla PLE `ng8` el modelo no funciona en la configuracion prevista.
+- El recuento de parametros no esta verificado y no debe usarse para inferir VRAM o tamano de pesos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/spiritbuun/Qwen4-35B-A3B-EXL3-KFC-3.00bpw
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante 3.25 bpw: https://huggingface.co/spiritbuun/Qwen4-35B-A3B-EXL3-KFC-3.25bpw
-- Variante 3.50 bpw: https://huggingface.co/spiritbuun/Qwen4-35B-A3B-EXL3-KFC-3.50bpw
+- Tier 3.25 bpw: https://huggingface.co/spiritbuun/Qwen4-35B-A3B-EXL3-KFC-3.25bpw
+- Tier 3.50 bpw: https://huggingface.co/spiritbuun/Qwen4-35B-A3B-EXL3-KFC-3.50bpw
 - Motor buun-llama-cpp: https://github.com/spiritbuun/buun-llama-cpp
 - Motor llamAmpere: https://github.com/JakeATX/llamAmpere
 - Motor REXL3: https://github.com/REXL3/REXL3

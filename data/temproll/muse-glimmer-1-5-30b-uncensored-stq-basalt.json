@@ -32,8 +32,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 5435,
+  "likes": 2,
+  "downloads_30d": 12846,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -51,5 +51,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Cheap Days Out for Families – 17 Fun and Low-Cost Family Activities",
+      "url": "https://www.muminthemadhouse.com/cheap-days-out-for-families/",
+      "snippet": "Discover 17 fun and affordable family activities perfect for weekends or school holidays! From scavenger hunts to museums and …Read more"
+    }
+  ]
 }

@@ -5,7 +5,7 @@
   "author": "ulanvamos",
   "url": "https://huggingface.co/ulanvamos/kumru-2b-tr-autocomplete-gguf",
   "created_at": "2026-12-12T01:43:46.000Z",
-  "updated_at": "2026-12-15T03:38:33.000Z",
+  "updated_at": "2026-12-25T10:10:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,6 +26,7 @@
     "pruning",
     "distillation",
     "kumru",
+    "trflow",
     "tr-autocomplete",
     "text-generation",
     "tr",
@@ -55,8 +56,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ulanvamos/TRFlow-Kumru-2B-WSP-GGUF",
+  "renamed_at": "2026-12-25T14:37:08.745Z",
   "benchmarks": [],
   "sources": []
 }

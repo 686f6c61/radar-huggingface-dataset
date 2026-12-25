@@ -1,87 +1,82 @@
 # stanfordnlp/stanza-nn
 
 ## Resumen
+Stanza es una colección de herramientas de análisis lingüístico para multitud de idiomas desarrollada por el grupo Stanford NLP. Este repositorio en concreto, `stanfordnlp/stanza-nn`, contiene los modelos de Stanza para el noruego nynorsk (código de idioma `nn`), empaquetados con la librería `stanza` y etiquetados como `token-classification`. El paquete cubre la cadena clásica de procesamiento lingüístico: tokenización, análisis morfológico, lematización, análisis sintáctico de dependencias y reconocimiento de entidades nombradas.
 
-Stanza-nn es el paquete de modelos de procesamiento del lenguaje natural de Stanza para noruego nynorsk (código ISO `nn`). Stanza es una colección de herramientas de analisis linguistico desarrollada por el Stanford NLP Group que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas, ofreciendo modelos de ultima generacion para multitud de idiomas. Este repositorio concreto contiene los pesos y la configuracion necesarios para procesar texto en nynorsk con la pipeline de Stanza.
+El modelo se distribuye bajo licencia Apache 2.0 y se publica como un repositorio de 6,0 GB, coherente con un conjunto de modelos (no un único fichero de pesos) que incluye varios componentes de la pipeline. Es relevante para desarrolladores que necesitan un procesador de lenguaje natural en noruego nynorsk listo para producción, integrado en la librería Stanza y mantenido con versiones etiquetadas (versión 1.16.0, con fecha de actualización 2026-12-20).
 
-El modelo se distribuye como un artefacto de la libreria `stanza` (version 1.16.0), empaquetado automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se trata de un modelo de lenguaje generativo, sino de una pipeline de etiquetado (token classification) compuesta por varios componentes especializados: tokenizador, etiquetador de partes de la oracion, lematizador, analizador de dependencias y reconocedor de entidades.
+No se trata de un modelo generativo ni de un LLM: es un conjunto de modelos especializados de clasificación de tokens y análisis sintáctico, por lo que su equivalencia más directa son otras herramientas de PLN lingüístico como spaCy o UDPipe, no modelos de lenguaje.
 
-Su relevancia radica en que proporciona un pipeline linguistico completo y listo para usar en nynorsk, un idioma con recursos limitados en comparacion con el bokmal. El repositorio ocupa 5,6 GB, lo que refleja el conjunto completo de modelos neuronales empaquetados para esta lengua.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias y NER); arquitecturas internas no detalladas en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | No disponible en detalle (modelos de la pipeline de Stanza para tokenización, POS, lematización, dependencias y NER) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa frases; típicamente limitado por la longitud de frase del tokenizador) |
+| Tipos de cuantización | No disponible |
 | Idiomas soportados | Noruego nynorsk (`nn`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Artefacto de la libreria `stanza` (pesos empaquetados en el repositorio de 5,6 GB; formato interno no especificado) |
+| Formato de pesos | Repositorio de la librería `stanza` (no se especifica formato de pesos como safetensors o GGUF) |
 
 ## Arquitectura y entrenamiento
+La model card no detalla la arquitectura interna ni los datos de entrenamiento, y el repositorio se limita a indicar que se trata de un modelo de Stanza para noruego nynorsk empaquetado con la librería homónima. Stanza es un conjunto de modelos entrenados para análisis lingüístico (tokenización, etiquetado POS, lematización, parsing de dependencias y NER), distribuidos en versiones de pipeline (aquí la 1.16.0). No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del corpus, ni si se aplicaron técnicas como RLHF o DPO; dado que no es un modelo generativo, técnicas de alineación como RLHF no son de aplicación habitual.
 
-La model card no detalla la arquitectura interna de los componentes. Stanza, como framework, emplea tradicionalmente redes neuronales recurrentes (BiLSTM) y, en versiones mas recientes, arquitecturas basadas en transformers para sus pipelines de analisis linguistico. El paquete incluye los modulos necesarios para realizar la anotacion linguistica completa de texto en nynorsk: segmentacion de frases y tokens, etiquetado morfosintactico, lematizacion, analisis de dependencias y reconocimiento de entidades nombradas.
-
-No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de ajuste fino o RLHF. El modelo se identifica con la version 1.16.0 de Stanza y fue generado automaticamente, lo que sugiere que sigue el pipeline estandar de entrenamiento del proyecto para cada idioma.
+No se describen innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.) en la model card. El repositorio se prepara automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, y la versión está etiquetada como `v1.16.0`.
 
 ## Capacidades
-
-- Tokenizacion y segmentacion de frases en noruego nynorsk.
-- Etiquetado de partes de la oracion (POS tagging).
-- Lematizacion de tokens.
-- Analisis sintactico de dependencias.
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto plano de entrada para producir anotaciones linguisticas estructuradas.
-- Integracion con la libreria `stanza` y su API de Python.
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- Tokenización y promoción de texto a unidades léxicas para noruego nynorsk.
+- Etiquetado de partes de la oración (POS) y rasgos morfológicos.
+- Lematización de palabras.
+- Análisis sintáctico de dependencias (parsing).
+- Reconocimiento de entidades nombradas (NER), etiquetado como `token-classification`.
+- Procesamiento multi-componente integrado mediante la librería `stanza`.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas ni visión, al no ser un modelo generativo.
+- No dispone de tool calling, uso de agentes ni modo de razonamiento explícito.
+- Cobertura monolingüe: noruego nynorsk (`nn`).
 
 ## Casos de uso
-
-- Analisis linguistico de corpus en nynorsk: investigacion en linguistica computacional que requiera anotaciones morfosintacticas y sintacticas de textos en noruego nynorsk, usando la pipeline completa de Stanza.
-- Construccion de arboles de dependencias para estudios gramaticales: el modulo de analisis de dependencias permite obtener la estructura sintactica de oraciones, util para investigacion en sintaxis del nynorsk.
-- Extraccion de entidades nombradas en documentos: procesamiento de textos administrativos o periodisticos en nynorsk para identificar personas, organizaciones y lugares mediante el modulo NER.
-- Preprocesamiento para pipelines de NLP downstream: lematizacion y POS tagging como paso previo a tareas de clasificacion, busqueda o indexacion de textos en nynorsk.
-- Enriquecimiento de corpus para lexicografia: generacion de anotaciones morfologicas y lemas que alimenten diccionarios o bases de datos lexicas del nynorsk.
-- Normalizacion y analisis de texto en aplicaciones editoriales: tokenizacion y analisis gramatical para herramientas de correccion o analisis de estilo en publicaciones en nynorsk.
-- Investigacion comparativa entre variedades del noruego: uso conjunto con el paquete de bokmal para estudios contrastivos entre ambas normas escritas.
+- Construcción de la pipeline de PLN para textos en noruego nynorsk: el modelo cubre desde tokenización hasta análisis sintáctico y NER en una única pipeline integrada con la librería Stanza, adecuado para proyectos que necesitan análisis lingüístico estructural.
+- Indexación semántica y búsqueda léxica: la lematización y el etiquetado POS permiten normalizar documentos noruegos antes de indexar, útil en motores de búsqueda internos sobre corpus en nynorsk.
+- Extracción de entidades en documentos administrativos o editoriales noruegos: el componente NER identifica personas, lugares y organizaciones en textos que usan nynorsk, aplicable a archivística y gestión documental.
+- Análisis sintáctico para sistemas de corrección gramatical o de estilo: la salida de dependencias permite verificar estructuras oracionales y concordancia en herramientas de apoyo a la escritura en nynorsk.
+- Investigación lingüística y corpus: extracción masiva de anotaciones morfosintácticas para estudios sobre noruego nynorsk, usando la versión etiquetada 1.16.0 del modelo.
+- Enriquecimiento de datasets para entrenar otros sistemas de ML: las anotaciones de POS, dependencias y NER sirven como features o etiquetas para tareas posteriores con texto noruego.
+- Preprocesado de textos en pipelines de NLU: normalización léxica y morfológica antes de clasificación de documentos o análisis de sentimiento en nynorsk.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 5,6 GB en disco, pero el consumo en memoria depende de los componentes cargados y del tamano de lote; no se especifica.
-- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; no hay recomendaciones especificas en la model card.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; al tratarse de modelos de analisis linguistico de tamano moderado, es probable que quepa en GPUs de consumo, pero no se aportan datos.
-- Opciones de despliegue: libreria `stanza` (Python), con soporte de ejecucion en CPU y GPU segun la configuracion del framework.
-- Latencia y throughput: no disponibles.
+- Almacenamiento: el repositorio ocupa 6,0 GB, por lo que se requiere ese espacio en disco para descargar el paquete completo.
+- VRAM para inferencia: no disponible en la información proporcionada; al no ser un modelo generativo de gran tamaño, es razonable esperar inferencia en CPU o GPU modestas, pero el dato concreto no está publicado.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU de consumo? No se especifica; en general los modelos de Stanza suelen ejecutarse en CPU, pero no hay confirmación en la información disponible.
+- Opciones de despliegue: librería `stanza` (la opción oficial indicada por el autor); el uso de vLLM, llama.cpp, Ollama o TGI no está soportado ni documentado para este modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo de tarea | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Idioma | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| stanfordnlp/stanza-nn | Noruego nynorsk | Pipeline linguistico (token classification) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| stanfordnlp/stanza-nb | Noruego bokmal | Pipeline linguistico (token classification) | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| spaCy (modelos noruegos) | Noruego | Pipeline linguistico | no disponible | no disponible | MIT (libreria) | GitHub / web |
+| stanfordnlp/stanza-nn (este) | Pipeline de PLN (tokenización, POS, dependencias, NER) | Noruego nynorsk (nn) | No disponible | No disponible | Apache 2.0 | Hugging Face, librería `stanza` |
+| spaCy (modelos para noruego) | Pipeline de PLN | Noruego (bokmål y parcialmente nynorsk) | No disponible | No disponible | MIT / licencias por modelo | Paquetes de spaCy |
+| UDPipe / Universal Dependencies | Pipeline de PLN (tokenización, POS, dependencias) | Noruego y multitud de idiomas | No disponible | No disponible | Según modelo/corpus | Proyecto UD |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone en la información proporcionada de resultados de benchmarks que permitan comparar el rendimiento cuantitativo frente a estas alternativas.
 
 ## Limitaciones y advertencias
-
-- El modelo solo cubre noruego nynorsk; no procesa otros idiomas ni variedades del noruego.
-- Al ser un pipeline de etiquetado y no un modelo generativo, no puede emplearse para generacion de texto, dialogo ni razonamiento abierto.
-- No se han publicado datos sobre sesgos, tasas de alucinacion o errores especificos del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los datos de entrenamiento subyacentes, no documentadas en la model card.
-- El repositorio se genera automaticamente; la model card no detalla los componentes internos ni sus limitaciones individuales.
-- No se especifican limitaciones de longitud de contexto; el rendimiento puede degradarse en documentos muy largos segun la configuracion de la pipeline.
-- La fecha de actualizacion indicada (2026) y la ausencia de detalles tecnicos impiden validar la calidad o vigencia de los pesos sin pruebas propias.
+- Modelo monolingüe: solo cubre noruego nynorsk (`nn`); no debe esperarse un funcionamiento fiable en bokmål, sueco u otros idiomas.
+- Al ser un modelo de anotación y no generativo, no puede responder preguntas ni generar texto.
+- Riesgo de errores en tokenización, POS, dependencias y NER, especialmente en dominios especializados o texto informal; no hay métricas publicadas que permitan acotar esta tasa en la información disponible.
+- La model card no documenta sesgos conocidos del modelo.
+- La licencia Apache 2.0 permite uso comercial; no obstante, conviene verificar la licencia de los datos subyacentes de Stanza por separado, ya que no se detalla en la información disponible.
+- El repositorio ocupa 6,0 GB, lo que implica un coste relevante de descarga y almacenamiento en comparación con modelos individuales de tokenización.
+- Se trata de una versión etiquetada (1.16.0); es recomendable fijar la versión para evitar cambios de comportamiento en producción.
 
 ## Enlaces
-
-- [Hugging Face: stanfordnlp/stanza-nn](https://huggingface.co/stanfordnlp/stanza-nn)
-- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
-- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-nn
+- Sitio oficial de Stanza: https://stanfordlabs.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de preparación de modelos para Hugging Face: `stanfordnlp/huggingface-models` (referenciado en la model card)

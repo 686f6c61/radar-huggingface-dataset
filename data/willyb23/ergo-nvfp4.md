@@ -2,100 +2,109 @@
 
 ## Resumen
 
-Ergo-NVFP4 es una compilación comunitaria en 4 bits del modelo Amazon Ergo, un transformer de mezcla de expertos (MoE) de 1,17 billones de parámetros totales con aproximadamente 55.000 millones activos por token. Lo publica el usuario willyb23 en Hugging Face a partir del lanzamiento oficial en BF16 de Amazon (Amazon-FMR/Ergo-bf16), y no está afiliado ni respaldado por Amazon. El objetivo es hacer servible un modelo de escala frontera que en BF16 ocupa 2,2 TB, reduciéndolo a unos 660 GB sin renunciar apenas a fidelidad respecto al original.
+Ergo-NVFP4 es una compilación cuantizada a 4 bits en formato NVFP4 del modelo Amazon Ergo, un transformer de tipo mezcla de expertos (MoE) con 1,1 billones de parámetros totales y aproximadamente 55.000 millones de parámetros activos por token. La desarrolla el usuario willyb23 como build no oficial de la comunidad, a partir de la versión BF16 original de Amazon (Amazon-FMR/Ergo-bf16), y no está afiliada ni respaldada por Amazon.
 
-La innovación principal es el esquema de cuantización: los 16.128 expertos enrutados se almacenan en NVFP4 con redondeo compensado de error (GPTQ) calibrado sobre las activaciones del propio modelo original, mientras que el resto de tensores se mantienen tal cual los publicó Amazon. El autor reporta que esta compilación diverge menos del BF16 original que la propia versión MXFP4 de Amazon en todos los tipos de texto medidos, y que rinde a la par en cinco benchmarks puntuados por respuesta final.
+El modelo resuelve el problema de servir un MoE de escala de billón de parámetros con un presupuesto de memoria mucho menor: los 16.128 expertos enrutados se almacenan en NVFP4 con redondeo compensado de error (GPTQ) calibrado sobre las activaciones del propio modelo original, mientras que el resto de tensores se conserva tal cual lo publicó Amazon. El resultado ocupa 660 GB frente a los 2.216 GB del BF16 y los 626 GB de la release MXFP4 de Amazon, con una divergencia KL un 30% menor respecto al original en textos fuera de calibración.
 
-Es relevante ahora porque demuestra que un MoE de más de un billón de parámetros puede servirse en hardware de gama profesional (RTX PRO 6000, DGX Spark) con una ventana de contexto de 400.000 tokens y decodificación especulativa, algo impensable con el original en BF16. La licencia es la Amazon Ergo Open Weight License, de tipo "other", lo que condiciona el uso comercial.
+Es relevante ahora porque publica tensores con los nombres que espera el cargador de vLLM (desde el 24 de diciembre de 2026 se carga sin parche), lo que permite desplegar el modelo en infraestructura de gama workstation y multi-nodo con ventanas de contexto de hasta 400.000 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), 16.128 expertos enrutados |
-| Parametros totales | 1.173.196.700.928 (1,17 B) |
-| Parametros activos | ~55 B por token |
-| Longitud de contexto | 400.000 tokens (según el autor de la compilación) |
-| Tipos de cuantizacion | NVFP4 (FP4 con escala por cada 16 valores) en expertos enrutados; resto de tensores sin cuantizar; calibración GPTQ |
-| Idiomas soportados | Inglés (en) |
-| Licencia | amazon-ergo-open-weight-license (other) |
-| Formato de pesos | safetensors, pensado para vLLM; 8-bit en metadatos; tamaño de repo 659,9 GB |
+| Arquitectura | Transformer MoE (mezcla de expertos), 16.128 expertos enrutados |
+| Parametros totales | 632.030.821.632 (metadatos del Hub; la model card cita ~1,1 billones) |
+| Parametros activos | ~55.000 millones por token |
+| Longitud de contexto | Hasta 400.000 tokens en el despliegue del autor |
+| Tipos de cuantizacion | NVFP4 (FP4 con escala cada 16 valores) en expertos; resto de tensores sin cuantizar respecto al BF16 original; etiquetado como 8-bit / modelopt_mixed |
+| Idiomas soportados | Ingles (en) |
+| Licencia | amazon-ergo-open-weight-license (licencia "other" con nombre propio) |
+| Formato de pesos | safetensors, libreria vllm |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 1,17 billones de parámetros totales y unos 55.000 millones activos por token, distribuidos en 16.128 expertos enrutados. La compilación NVFP4 no reentrena el modelo: parte del BF16 oficial de Amazon y cuantiza únicamente los expertos enrutados a NVFP4 mediante GPTQ con redondeo compensado de error, calibrado sobre las activaciones del propio modelo original. El resto de tensores (atención, embeddings, capas densas, router) se conserva exactamente como lo publicó Amazon. NVFP4 emplea una escala por cada 16 valores, frente a una por cada 32 en MXFP4, lo que explica en parte la menor divergencia.
+Se trata de un modelo de mezcla de expertos de gran escala: 16.128 expertos enrutados y unos 55.000 millones de parámetros activos por token sobre un total de aproximadamente 1,1 billones. La cuantizacion NVFP4 se aplica exclusivamente a los expertos, con redondeo compensado de error mediante GPTQ y calibracion realizada sobre las activaciones del modelo BF16 original de Amazon. Todos los demás tensores se mantienen exactamente como los publico Amazon. La release usa escalas mas finas que MXFP4 (una cada 16 valores en lugar de una cada 32), lo que explica su menor divergencia respecto al original.
 
-El autor no documenta en esta ficha los datos de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO); esa información corresponde a la model card original de Amazon-FMR/Ergo-bf16. La compilación sí documenta su metodología de evaluación: comparación de predicciones token a token contra el BF16 original capa a capa, con KL divergence y coincidencia de token más probable, sobre 120 páginas aleatorias de fuentes fuera del conjunto de calibración y sobre textos del tipo usado en calibración.
+El entrenamiento y el proceso de alineacion (RLHF/DPO, composicion del dataset, numero de tokens) corresponden al modelo base Amazon Ergo y no se detallan en la informacion disponible; la model card remite a la ficha original. La innovacion destacable de este build es metodologica: la evaluacion de fidelidad respecto al BF16 original mediante divergencia KL y coincidencia del token mas probable, y la compatibilidad directa con el cargador de vLLM sin parche desde la revision actual.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con formato de chat.
-- Razonamiento y respuesta a preguntas de conocimiento general (MMLU, MMLU-Pro).
-- Razonamiento matemático (GSM8K, MATH-500).
-- Generación y comprensión de código (etiqueta "coding"; evaluación sobre documentación de Rust, Go, JavaScript y PostgreSQL).
-- Etiquetas think para modo de razonamiento, según la model card del modelo base.
-- Servicio con decodificación especulativa usando el modelo draft de Amazon.
-- Ventana de contexto muy larga: 400.000 tokens según las pruebas del autor.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto y conversacion multi-turno.
+- Razonamiento y resolucion de problemas matematicos (GSM8K, MATH-500 evaluados).
+- Generacion y comprension de codigo, con documentacion tecnica de referencia (Rust, Go, JavaScript, PostgreSQL).
+- Soporte de modo de razonamiento con etiquetas think (heredado del modelo base, segun la ficha original).
+- Despliegue con decodificacion especulativa usando el modelo draft de Amazon.
+- Capacidades multilingues limitadas al ingles.
+- Serving compatible con vLLM y transformers.
+- No se documentan capacidades de vision, audio ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: con 400.000 tokens de ventana, el modelo puede mantener conversaciones multi-turno con documentos extensos adjuntos (manuales, expedientes, historiales) sin truncar, algo que el BF16 original no permite servir en hardware asequible.
-- Generación de código en producción: la compilación mantiene una divergencia baja (KL 0,0092) sobre código y documentación, por lo que es adecuada para autocompletado, revisión y generación de parches integrada en pipelines, siempre que se respete la licencia.
-- Razonamiento matemático asistido: útil para resolución de problemas paso a paso y verificación de cálculos, con la advertencia de que el scorer estricto penaliza el formato de las unidades.
-- Despliegue en clústeres pequeños de GPU profesionales: al ocupar 660 GB, puede servirse en dos RTX PRO 6000 más RAM del sistema, lo que habilita prototipos de investigación con un modelo de escala frontera sin acceso a un datacenter completo.
-- Evaluación e investigación de cuantización: sirve como referencia para estudiar el impacto de NVFP4 frente a MXFP4 en MoE de gran escala, con metodología de KL divergence reproducible.
-- Atención al cliente automatizada en inglés: el modelo puede gestionar conversaciones multi-turno con contexto largo y responder sobre documentación de referencia, aunque la licencia debe revisarse antes de un uso comercial.
-- Procesamiento de documentación técnica: dada su baja divergencia sobre referencias de lenguajes y wikis, es apto para resumir y responder preguntas sobre bases de conocimiento técnicas.
+- Asistente de codigo en produccion: el modelo mantiene una fidelidad alta respecto al BF16 en documentacion tecnica (KL de 0,0084 en referencias de Rust, Go, JavaScript y PostgreSQL), por lo que es adecuado para autocompletado y explicacion de codigo en pipelines de desarrollo.
+- Razonamiento matematico asistido: con resultados de 85,9% en GSM8K por evaluador estricto, sirve para tutoria y resolucion de problemas paso a paso, preferiblemente con evaluadores tolerantes a unidades al final de la respuesta.
+- Documentacion y soporte tecnico: su ventana de hasta 400.000 tokens permite analizar repositorios completos o manuales extensos en una sola pasada.
+- Investigacion sobre cuantizacion: el build publica metricas detalladas de KL y coincidencia de token frente al BF16 y frente a MXFP4, lo que lo convierte en material de referencia para estudiar el impacto de NVFP4 en modelos MoE de gran escala.
+- Despliegue en hardware de gama workstation: el autor lo ejecuta con dos RTX PRO 6000, cuatro DGX Sparks y la RAM del sistema, lo que abre la inferencia de un modelo de billon de parametros fuera de clusters de datacenter.
+- Servicio de chat de baja latencia en contexto corto: alrededor de 40 tokens por segundo por peticion con prompt corto y unos 34 con 100.000 tokens de contexto.
+- Evaluacion comparativa de releases cuantizadas: util para equipos que deciden entre NVFP4 y MXFP4 antes de fijar una version en produccion.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor de la compilación, comparando con la versión MXFP4 de Amazon. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) completos en la información disponible; solo se ofrecen comparativas de fidelidad y algunos resultados parciales.
+Evaluacion de fidelidad respecto al BF16 original en 120 paginas aleatorias fuera del texto de calibracion (116.849 posiciones):
 
-| Metrica | Ergo-NVFP4 | Amazon MXFP4 |
-|---|---|---|
-| KL divergence, 120 páginas fuera de calibración | 0,0137 | 0,0195 |
-| Coincidencia de token más probable, 120 páginas | 96,1% | 95,4% |
-| KL divergence, código y documentación | 0,0092 | 0,0132 |
-| KL divergence, GSM8K con respuestas | 0,119 | 0,192 |
-| GSM8K (scorer estricto) | 85,9% | 89,2% |
-| MATH-500 (respuesta final) | 2,8 puntos por debajo | referencia |
+| Textos | KL, este build | KL, MXFP4 de Amazon | Mismo top token, este build | Mismo top token, MXFP4 |
+|---|---|---|---|---|
+| Wikipedia, 40 paginas | 0,0140 | 0,0205 | 95,9% | 95,2% |
+| QA (Stack Exchange), 40 paginas | 0,0106 | 0,0129 | 95,1% | 94,7% |
+| Documentacion de referencia, 25 paginas | 0,0084 | 0,0158 | 98,8% | 98,2% |
+| Arch Linux wiki, 15 paginas | 0,0295 | 0,0398 | 94,4% | 93,4% |
+| Total, 120 paginas | 0,0137 | 0,0195 | 96,1% | 95,4% |
 
-El autor indica que en cinco benchmarks puntuados por respuesta final no hay diferencia significativa entre ambas compilaciones (p = 0,58 en el conjunto agrupado). El rendimiento medido en su hardware es de unos 40 tokens por segundo con prompt corto y unos 34 con 100.000 tokens de contexto.
+Entropia cruzada por token en el conjunto total: 0,987 nats para el original, 0,993 para este build y 0,997 para MXFP4. Divergencia un 30% menor que MXFP4 (ratio 0,70; intervalo del 95%: 0,65 a 0,76) y closer build en 111 de 120 paginas.
+
+Textos del dominio de calibracion:
+
+| Textos | KL, este build | KL, MXFP4 de Amazon | Mismo top token, este build | Mismo top token, MXFP4 |
+|---|---|---|---|---|
+| Codigo y documentacion, 10 extractos (23.520 posiciones) | 0,0092 | 0,0132 | 96,9% | 96,3% |
+| GSM8K con respuestas, 150 textos (43.039 posiciones) | 0,119 | 0,192 | 90,9% | no disponible |
+
+Rendimiento en tareas finales (temperatura 0, misma configuracion que MXFP4): sin diferencias significativas en cinco benchmarks comparados (p = 0,58 en el conjunto). GSM8K por evaluador estricto: 85,9% frente a 89,2% de MXFP4. MATH-500 por respuesta final: 2,8 puntos por debajo, diferencia no significativa con 500 preguntas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 660 GB de pesos en NVFP4; el autor lo sirve repartido entre dos RTX PRO 6000, cuatro DGX Spark y la RAM del sistema.
-- GPU recomendadas: RTX PRO 6000, DGX Spark en clúster; no cabe en una sola GPU de consumo.
-- GPU de consumo: no es viable en RTX 4090 ni similares por tamaño; el autor menciona que la imagen oficial con solo el parche ha ejecutado versiones recortadas en una GPU.
-- Opciones de despliegue: vLLM con la imagen oficial de Ergo más un parche incluido; el autor usa además su propio código de servicio multi-máquina de expertos, no publicado.
-- Latencia y throughput: ~40 tokens/s con prompt corto y ~34 tokens/s con 100.000 tokens de contexto, con decodificación especulativa y el modelo draft de Amazon.
+- Tamanio en disco: 660 GB en NVFP4, frente a 2.216 GB en BF16 y 626 GB en MXFP4.
+- Despliegue de referencia del autor: dos RTX PRO 6000, cuatro DGX Sparks y la RAM del sistema, con ventana de 400.000 tokens y modelo draft.
+- Rendimiento medido: aproximadamente 40 tokens por segundo por peticion en prompt corto y unos 34 con 100.000 tokens de contexto.
+- Inferencia en GPU consumer: no disponible; el modelo completo no cabe en una RTX 4090 por el volumen de pesos.
+- Opciones de despliegue: imagen oficial de Ergo para vLLM (necesita un parche incluido para el despliegue multi-maquina del autor); vLLM sin parche carga los archivos actuales tal cual; una version reducida de los archivos se ha ejecutado en una sola GPU con la imagen estandar de vLLM.
+- Codigo de serving multi-maquina de expertos: no publicado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ergo-NVFP4 | 1,17 B totales / ~55 B activos | 400.000 | NVFP4 | amazon-ergo-open-weight-license | Hugging Face (comunidad) |
-| Amazon Ergo BF16 | 1,17 B totales / ~55 B activos | no disponible | BF16 | amazon-ergo-open-weight-license | Hugging Face (oficial) |
-| Amazon Ergo MXFP4 | 1,17 B totales / ~55 B activos | no disponible | MXFP4 | amazon-ergo-open-weight-license | Hugging Face (oficial) |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+| Aspecto | Ergo-NVFP4 | Ergo MXFP4 (Amazon) | Ergo BF16 (Amazon) |
+|---|---|---|---|
+| Tamano en disco | 660 GB | 626 GB | 2.216 GB |
+| Cuantizacion | NVFP4, escala cada 16 valores | MXFP4, escala cada 32 valores | BF16 sin cuantizar |
+| Divergencia KL frente al BF16 (120 paginas) | 0,0137 | 0,0195 | 0 (referencia) |
+| GSM8K evaluador estricto | 85,9% | 89,2% | no disponible |
+| Contexto | hasta 400.000 tokens | no disponible | no disponible |
+| Licencia | amazon-ergo-open-weight-license | amazon-ergo-open-weight-license | amazon-ergo-open-weight-license |
+| Origen | build comunitario no oficial | release oficial | release oficial |
 
 ## Limitaciones y advertencias
 
-- Es una compilación no oficial: no está afiliada ni respaldada por Amazon.
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- Mayor tasa de errores de formato numérico: escribe unidades o símbolos de moneda tras la cifra final con más frecuencia que la versión de Amazon, lo que penaliza en evaluadores de coincidencia exacta (GSM8K estricto 85,9% frente a 89,2%).
-- Posible brecha real en MATH-500 (2,8 puntos por debajo), aunque no significativa con 500 preguntas.
-- Riesgo de alucinación inherente a un modelo de lenguaje de gran escala; no se documentan mitigaciones específicas en esta compilación.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia Amazon Ergo Open Weight License: hay que revisar los términos antes de cualquier uso comercial; no es una licencia de código abierto estándar.
-- El código de servicio multi-máquina del autor no está publicado, lo que limita la reproducibilidad del despliegue a gran escala.
-- El tamaño de 660 GB exige infraestructura considerable; no es desplegable en entornos de consumo.
+- Build no oficial: no esta afiliado ni respaldado por Amazon; usar en produccion implica asumir un artefacto comunitario.
+- Regresion en evaluadores estrictos: el modelo anade unidades o simbolos de moneda tras el numero final mas a menudo que la release oficial, lo que penaliza en GSM8K con evaluador exacto (85,9% frente a 89,2%) y en MATH-500 (2,8 puntos por debajo).
+- Solo ingles: el modelo no esta evaluado ni declarado para otros idiomas.
+- Sesgos y alucinacion: no hay datos publicados especificos de sesgos, pero al ser un MoE de billon de parametros cuantizado a 4 bits es esperable riesgo de alucinacion en dominios fuera de la distribucion de calibracion; la divergencia KL es mayor en textos de wiki (0,0295 frente a 0,0084 en documentacion tecnica).
+- Licencia: amazon-ergo-open-weight-license con restricciones propias; revisar el archivo LICENSE.md antes de uso comercial.
+- Requisitos de despliegue complejos: el ajuste fino de rendimiento del autor depende de codigo de serving multi-maquina no publicado y de un parche sobre la imagen oficial de vLLM.
+- Consistencia de metadatos: el Hub informa 632.030.821.632 parametros de pesos, mientras que la model card cita 1,1 billones; conviene verificar el recuento real antes de planificar capacidad.
+- Coincidencia de nombres de tensores: las revisiones antiguas (revision v1) usan nombres distintos de tensor; fijar la revision correcta al descargar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/willyb23/Ergo-NVFP4
-- Modelo base oficial: https://huggingface.co/Amazon-FMR/Ergo-bf16
-- Licencia: LICENSE.md en el repositorio del modelo
+- Modelo base: https://huggingface.co/Amazon-FMR/Ergo-bf16
+- Licencia: LICENSE.md en el repositorio del modelo en Hugging Face

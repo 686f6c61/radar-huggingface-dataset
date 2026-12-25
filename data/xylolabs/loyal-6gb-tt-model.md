@@ -2,92 +2,100 @@
 
 ## Resumen
 
-`loyal-6gb-tt-model` es un bundle de despliegue publicado por Xylolabs que sirve el modelo base `LoyalAI/loyal-6gb` sobre un único chip Tenstorrent Blackhole `P150`. No es un modelo entrenado desde cero: es un paquete de inferencia que descarga los pesos ternarios desde el repositorio `Xylolabs/loyal-6gb-Tenstorrent-Tensix` (directorio `ternary-bfp2c/`, 8,92 GB) y los ejecuta mediante `tensix-runner` y `tensix-kernels` sobre `ttnn==0.83.0`, exponiendo una API HTTP compatible con OpenAI.
+`loyal-6gb-tt-model` es un paquete de despliegue (bundle) publicado por Xylolabs que permite servir el modelo base `LoyalAI/loyal-6gb` sobre un único chip Tenstorrent Blackhole `P150`, exponiendo un servidor HTTP compatible con la API de OpenAI. No es un modelo nuevo: agrupa los pesos ternarios de `Xylolabs/loyal-6gb-Tenstorrent-Tensix` (formato `ternary-bfp2c`, 8,92 GB) junto con scripts y manifiesto para ejecutarlos con `tensix-runner` y `tensix-kernels` sobre `ttnn==0.83.0`.
 
-El interés del proyecto reside en la combinación de cuantización ternaria (formato `bfp2`, block floating point de 2 bits) con aceleración específica para la arquitectura Tensix de Tenstorrent, lo que permite ejecutar un modelo de aproximadamente 6 GB de pesos en hardware de inferencia no-GPU. El modelo base está etiquetado con la familia `qwen3_5` y licencia Apache-2.0.
+El interés actual radica en que demuestra inferencia de un modelo del linaje Qwen 3.5 con pesos ternarios en aceleradores RISC-V/Tensix (Blackhole) en lugar de GPU convencionales, gestionado mediante la herramienta `tt-model-manager` de Tenstorrent. El bundle fija una ventana operativa de `max_model_len = 4224` tokens y un único request concurrente (`max_num_seqs = 1`), lo que lo orienta a evaluación, prototipado y entornos de una sola petición más que a producción con alta concurrencia.
 
-La información pública disponible es escasa en cuanto a parámetros exactos, contexto de entrenamiento e idiomas: la model card se centra en el procedimiento de instalación y en las limitaciones del servidor, no en las capacidades del modelo subyacente.
+La licencia del bundle y de los scripts es Apache-2.0, y los pesos heredan la licencia Apache-2.0 de `LoyalAI/loyal-6gb`. El proyecto se declara comunidad independiente y no afiliado a Tenstorrent Inc.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia `qwen3_5`, según tags); no disponible el detalle exacto |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4224 tokens (`max_model_len = 4224` en el servidor) |
-| Tipos de cuantización | Ternaria, formato `bfp2` / `ternary-bfp2c` (block floating point de 2 bits) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (scripts y manifiesto del bundle y pesos del modelo base) |
-| Formato de pesos | Pesos ternarios `bfp2c` en el repo `Xylolabs/loyal-6gb-Tenstorrent-Tensix` (8,92 GB); referencia de paridad con `loyal-6gb.gguf` |
+| Arquitectura | Transformer derivado de `qwen3_5` (familia Qwen 3.5), con matmuls ternarios ejecutados sobre Tensix (Blackhole) |
+| Parámetros totales | No disponible (el modelo base se denomina "6gb"; no se detalla el recuento de parámetros) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4224 tokens (`max_model_len = 4224`) |
+| Tipos de cuantización | Ternaria en formato `bfp2` / `ternary-bfp2c` (BFP2 sobre Tensix); pesos publicados en 8,92 GB |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (bundle y scripts); pesos bajo Apache-2.0 de `LoyalAI/loyal-6gb` |
+| Formato de pesos | Bundle de despliegue con pesos ternarios `ternary-bfp2c/` (8,92 GB) consumidos por `tensix-runner`; no se indica GGUF ni safetensors estándar en el bundle. La model card referencia `loyal-6gb.gguf` como referencia de paridad |
 
 ## Arquitectura y entrenamiento
 
-El bundle no documenta el entrenamiento del modelo base `LoyalAI/loyal-6gb`; la model card solo indica que deriva de él y que la familia es `qwen3_5`. La innovación técnica documentada está en la capa de ejecución: las matrices ternarias se ejecutan en los núcleos Tensix del chip Blackhole mediante `tensix-runner` y `tensix-kernels`, con commits fijados en `install.sh`, sobre `ttnn==0.83.0`. Las matmuls ternarias se ejecutan por defecto en precisión `HiFi2` y pueden subirse a `HiFi4` definiendo `TENSIX_TERNARY_FIDELITY=hifi4` en el entorno del servidor.
+El modelo subyacente es `LoyalAI/loyal-6gb`, identificado en las etiquetas como perteneciente a la familia `qwen3_5`. Los pesos se han convertido a representación ternaria en formato `bfp2c` (bloque flotante de 2 bits) para su ejecución en los núcleos Tensix del chip Blackhole `P150`. La ejecución la realizan `tensix-runner` y `tensix-kernels`, con commits fijados en `install.sh`, sobre la pila `ttnn==0.83.0`. La cadena de herramientas es `tensix-bfp-gptq` del repositorio de Xylolabs, orientada a cuantización GPTQ con precisión reducida para Tensor/Tensix.
 
-El flujo de despliegue requiere Linux x86_64, un chip Blackhole `P150`, TT-KMD >= 2.11 y la herramienta `tt-model` de Tenstorrent (`tt-model-manager`). `install.sh` aprovisiona SFPI `7.96.0` en el entorno virtual del bundle si es necesario. En el primer arranque se compilan kernels TT-NN por longitud de prompt en el directorio `.tt-cache`, lo que añade latencia inicial.
+No se proporcionan en la información disponible datos de entrenamiento del modelo base: número de tokens, composición del dataset, ni si hubo RLHF, DPO o etapas de post-entrenamiento. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. La innovación técnica destacable del bundle es la ejecución de matmuls ternarios en hardware Blackhole con dos niveles de fidelidad seleccionables: por defecto `HiFi2` y, mediante la variable de entorno `TENSIX_TERNARY_FIDELITY=hifi4`, `HiFi4`. La primera ejecución compila kernels TT-NN por longitud de prompt en el directorio `.tt-cache`.
 
 ## Capacidades
 
-- Generación de texto mediante servidor HTTP compatible con OpenAI (`tt-model serve`, puerto 20000).
-- Soporte de tool calling: la model card incluye la comprobación `tt-model check --tools`.
-- Ejecución de un único request simultáneo (`max_num_seqs = 1`), sin batching concurrente.
-- Ventana de contexto efectiva de 4224 tokens.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento, visión o audio: no disponible en la información proporcionada.
-- Ajuste de fidelidad de cómputo ternario (`HiFi2` por defecto, `HiFi4` opcional).
+- Generación de texto autoregresiva mediante servidor HTTP compatible con OpenAI.
+- Tool calling y comprobación de herramientas vía `tt-model check --tools`.
+- Ejecución de prompts con hasta 4224 tokens de contexto.
+- Inferencia sobre un único chip Blackhole `P150` con pesos ternarios de 8,92 GB.
+- Soporte de dos modos de fidelidad de matmul ternario (`HiFi2` por defecto, `HiFi4` configurable).
+- Gestión del ciclo de vida del modelo mediante `tt-model-manager` (`pull`, `serve`, `check`, `stop`).
+- Idiomas soportados: no disponible en la información proporcionada.
+- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en hardware Tenstorrent: el bundle permite servir `loyal-6gb` en un único chip Blackhole `P150` sin GPU, útil en entornos donde se quiere evaluar o desplegar modelos en aceleradores Tensix con una API compatible con OpenAI.
-- Prototipado de aplicaciones con cliente OpenAI: al exponer un endpoint compatible, cualquier cliente que hable el protocolo de OpenAI puede apuntar al puerto 20000 y consumir el modelo sin cambios de código en la capa de cliente.
-- Pruebas de cuantización ternaria: el formato `bfp2` y el conmutador `TENSIX_TERNARY_FIDELITY` permiten comparar calidad y velocidad entre `HiFi2` y `HiFi4` sobre el mismo modelo, un escenario típico de investigación en cuantización extrema.
-- Automatización con tool calling en flujos de un solo hilo: para tareas secuenciales donde no se necesita concurrencia (por ejemplo, un agente que encadena llamadas a funciones en serie), el soporte de `--tools` y el límite `max_num_seqs = 1` encajan con el patrón de uso.
-- Validación de paridad frente a GGUF: el repositorio de pesos incluye una comprobación de paridad contra `loyal-6gb.gguf`, útil para verificar que la versión ternaria en Tensix reproduce el comportamiento del modelo de referencia.
-- Evaluación de infraestructura de despliegue: el bundle sirve como caso de prueba para `tt-model-manager` (`pull`, `serve`, `check`, `stop`) y para medir prefill y decode en Blackhole `p300c`, según los datos publicados en el repositorio de pesos.
+- Evaluación de modelos ternarios en hardware Tenstorrent: el bundle permite medir paridad numérica frente a `loyal-6gb.gguf` y comparar fidelidades `HiFi2`/`HiFi4` sobre un Blackhole `P150` sin montar una pila de GPU.
+- Prototipado de asistentes conversacionales de un solo usuario: el servidor OpenAI-compatible con `max_num_seqs = 1` encaja en estaciones de trabajo donde un desarrollador prueba prompts de hasta 4224 tokens.
+- Integración en pipelines de agentes de código: la model card incluye un prompt listo para agentes de programación que ejecutan `tt-model pull`, `serve` y `check --tools`, útil para validar tool calling en el chip.
+- Benchmark de rendimiento de prefill y decode en Blackhole: el bundle enlaza las métricas medidas en un `p300c`, lo que permite reproducir curvas de latencia y throughput en `p150`.
+- Despliegue local en entornos con restricciones de suministro de GPU: al ejecutarse sobre un chip Blackhole, ofrece una alternativa para inferencia de texto con pesos de 8,92 GB fuera de CUDA.
+- Investigación sobre cuantización ternaria: al estar los pesos en `ternary-bfp2c` y el pipeline basado en `tensix-bfp-gptq`, sirve para estudiar degradación de calidad frente al modelo base en Apache-2.0.
+- Servidor de pruebas para clientes compatibles con OpenAI: cualquier SDK que apunte a `http://localhost:20000` puede consumir el endpoint para pruebas de integración.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card remite a `Xylolabs/loyal-6gb-Tenstorrent-Tensix` para las cifras de prefill y decode medidas en un chip Blackhole `p300c` y para la comprobación de paridad contra `loyal-6gb.gguf`, pero esos valores no aparecen en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a `Xylolabs/loyal-6gb-Tenstorrent-Tensix` para las cifras de prefill y decode medidas en un Blackhole `p300c` y para la comprobación de paridad frente a `loyal-6gb.gguf`, pero esos valores no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: un chip Tenstorrent Blackhole `P150` (las mediciones de rendimiento citadas se hicieron en un `p300c`).
+- Acelerador obligatorio: un chip Tenstorrent Blackhole `P150` (la model card cita `p300c` para las mediciones de rendimiento).
 - Sistema operativo: Linux x86_64.
-- Software: TT-KMD >= 2.11, `ttnn==0.83.0`, `tt-model-manager`, SFPI `7.96.0` (aprovisionado por `install.sh`).
-- Huella de pesos: 8,92 GB en el directorio `ternary-bfp2c/` del repositorio de pesos.
-- No es ejecutable en GPU consumer (RTX 4090, etc.) ni en CPU con este bundle: el runtime es específico de Tensix.
-- Despliegue: `tt-model pull Xylolabs/loyal-6gb-tt-model --with-weights` y `tt-model serve Xylolabs/loyal-6gb-tt-model --port 20000`; el tag `vllm` aparece en los metadatos, pero la model card describe el servidor propio del bundle.
-- Latencia y throughput: no disponibles en la información proporcionada; el primer arranque compila kernels por longitud de prompt en `.tt-cache`.
+- Controlador: TT-KMD >= 2.11.
+- Herramientas: `tt-model-manager` (`tt-model`), `ttnn==0.83.0`, SFPI `7.96.0` (instalado por `install.sh` en el venv del bundle si falta).
+- Memoria del chip: los pesos ternarios ocupan 8,92 GB, por lo que el despliegue está dimensionado para la memoria del Blackhole `P150`.
+- VRAM en GPU: no aplica; el bundle no está pensado para CUDA. No se indica opción de ejecución en GPU consumer.
+- Despliegue: `tt-model pull Xylolabs/loyal-6gb-tt-model --with-weights`, `tt-model serve ... --port 20000`, con servidor HTTP compatible con OpenAI; no se mencionan vLLM, llama.cpp, Ollama ni TGI como backends de este bundle (la etiqueta `vllm` aparece en los tags, sin detalles de uso).
+- Latencia y throughput: no disponibles en la información proporcionada; se remite a la model card del repositorio de pesos.
+- Nota operativa: la primera ejecución compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que añade latencia inicial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
+| Modelo | Parámetros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Xylolabs/loyal-6gb-tt-model` | no disponible | 4224 | Apache-2.0 | Blackhole `P150` | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| `LoyalAI/loyal-6gb` (base) | no disponible | no disponible | Apache-2.0 | no disponible | Hugging Face |
-| `Xylolabs/loyal-6gb-Tenstorrent-Tensix` (pesos ternarios) | no disponible | no disponible | Apache-2.0 (según modelo base) | Blackhole | Hugging Face |
+| `Xylolabs/loyal-6gb-tt-model` (bundle) | No disponible (base "6gb") | 4224 tokens | Blackhole `P150` | Apache-2.0 | Hugging Face, 0 descargas, 0 likes |
+| `LoyalAI/loyal-6gb` (modelo base) | No disponible | No disponible | GPU/servidor estándar | Apache-2.0 | Hugging Face |
+| `Xylolabs/loyal-6gb-Tenstorrent-Tensix` (pesos ternarios) | No disponible | No disponible | Blackhole (Tensix) | No disponible en la información | Hugging Face |
+| `loyal-6gb.gguf` (referencia de paridad) | No disponible | No disponible | CPU/GPU con llama.cpp | No disponible en la información | Citado en la model card |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Servidor de un solo request: `max_num_seqs = 1`, sin batching concurrente; no apto para cargas con múltiples usuarios simultáneos.
-- Contexto limitado a 4224 tokens (`max_model_len = 4224`), muy por debajo de los modelos actuales de ventana larga.
-- Las matmuls ternarias se ejecutan en `HiFi2` por defecto; la precisión puede afectar a la calidad y solo se eleva a `HiFi4` mediante variable de entorno.
-- El primer arranque compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que introduce latencia y consumo de disco iniciales.
-- Dependencia fuerte de una versión concreta de la pila Tenstorrent (`ttnn==0.83.0`, TT-KMD >= 2.11, SFPI `7.96.0`) y de commits fijados de `tensix-runner` y `tensix-kernels`.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
-- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Licencia Apache-2.0 en scripts, manifiesto y pesos del modelo base; conviene verificar los términos del modelo base `LoyalAI/loyal-6gb` antes de uso comercial.
+- Servidor de una sola petición concurrente (`max_num_seqs = 1`): no apto para cargas con múltiples usuarios simultáneos sin capa de encolado externa.
+- Ventana de contexto limitada a 4224 tokens (`max_model_len = 4224`), inferior a la de muchos modelos de la familia Qwen 3.5.
+- Los matmuls ternarios se ejecutan por defecto en `HiFi2`; para mayor fidelidad numérica hay que definir `TENSIX_TERNARY_FIDELITY=hifi4`, con impacto previsible en rendimiento (no cuantificado en la información disponible).
+- La primera ejecución compila kernels TT-NN por longitud de prompt en `.tt-cache`, lo que incrementa la latencia de arranque y el uso de disco.
+- Requiere hardware específico (Blackhole `P150`), Linux x86_64, TT-KMD >= 2.11 y SFPI `7.96.0`; no hay ruta documentada para GPU convencional.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe ni evaluar sesgos por idioma.
+- No se han publicado benchmarks ni evaluación de alucinación en la información disponible; la cuantización ternaria puede degradar la calidad respecto al modelo base y no se aportan métricas de paridad en esta ficha.
+- Sesgos conocidos: no disponibles.
+- Licencia Apache-2.0 en bundle, scripts y pesos, permisiva para uso comercial; deben conservarse `LICENSE` y `NOTICE` (Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.).
+- Proyecto comunitario independiente: no afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la madurez y el soporte de la comunidad son limitados.
 
 ## Enlaces
 
 - Bundle en Hugging Face: https://huggingface.co/Xylolabs/loyal-6gb-tt-model
 - Modelo base: https://huggingface.co/LoyalAI/loyal-6gb
-- Pesos ternarios para Tenstorrent: https://huggingface.co/Xylolabs/loyal-6gb-Tenstorrent-Tensix
-- Runtime: https://github.com/XylolabsInc/tensix-runner
-- Kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Gestor de modelos de Tenstorrent: https://github.com/tenstorrent/tt-model-manager
+- Pesos ternarios para Tenstorrent Tensix: https://huggingface.co/Xylolabs/loyal-6gb-Tenstorrent-Tensix
+- Runner Tensix: https://github.com/XylolabsInc/tensix-runner
+- Kernels Tensix: https://github.com/XylolabsInc/tensix-kernels
+- Pipeline de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Gestor de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager
+- Recursos gráficos del proyecto: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg

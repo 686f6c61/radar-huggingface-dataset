@@ -2,51 +2,60 @@
 
 ## Resumen
 
-ConSciNER es un modelo de reconocimiento de entidades nombradas (NER) especializado en textos alemanes de conservación y restauración de patrimonio cultural. Lo desarrolla el Leibniz-Zentrum für Archäologie (LEIZA) dentro del proyecto NFDI4Objects, y consiste en un ajuste fino del modelo base fastino/gliner2-multi-v1 sobre un conjunto de datos sintético y de licencia abierta. El modelo extrae seis tipos de entidades específicas del dominio: métodos de tratamiento, materiales de restauración, herramientas, objetos de restauración, materiales del objeto y fenómenos de daño.
+ConSciNER es un modelo de extracción de entidades nombradas (NER) especializado en textos alemanes de conservación y restauración del patrimonio cultural. Lo desarrolla Lasse Mempel-Länger junto con Kristina Fischer y Leslie Pluntke en el Leibniz-Zentrum für Archäologie (LEIZA, Departamento de IT Científica) dentro del proyecto NFDI4Objects, financiado por la DFG (proyecto 501836407).
 
-Con 307.098.645 parámetros, ConSciNER se presenta como una alternativa especializada frente al modelo base en modo zero-shot: según la evaluación del autor, mejora el F1 de 0,45 a 0,80 en palabras completas y de 0,37 a 0,68 en spans exactos sobre un conjunto de prueba de 36 informes de conservación anotados manualmente. El modelo se distribuye en formato safetensors (PyTorch) y también en ONNX (fp32 e int8), lo que permite su ejecución en navegador. Su licencia Apache-2.0 facilita la integración en flujos de trabajo de instituciones culturales y proyectos de humanidades digitales.
+Técnicamente es un ajuste fino (fine-tuning) del modelo multilingüe de extracción estructurada `fastino/gliner2-multi-v1`, con 307.098.645 parámetros y pipeline de `token-classification` mediante la librería `gliner2`. El modelo resuelve la extracción de seis categorías de entidades específicas del dominio: `Behandlungsmethode` (método de tratamiento), `Restaurierungsmaterial` (material de restauración), `Werkzeug` (herramienta), `Restaurierungsobjekt` (objeto restaurado), `Objektmaterial` (material del objeto) y `Schadensphänomen` (fenómeno de daño).
+
+Es relevante porque demuestra que un ajuste fino con datos enteramente sintéticos y anotados automáticamente por un LLM (Gemma 4 31B) sobre un GLiNER2 multilingüe puede casi duplicar el F1 de la línea base zero-shot (de 0,45 a 0,80 en F1 por palabras completas) sobre informes reales anotados a mano. Además, incluye exportaciones ONNX cuantizadas en int8 con el mismo rendimiento que la versión PyTorch, lo que permite ejecución en navegador vía la demo pública.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | GLiNER2 (token-classification; arquitectura base no detallada en la información disponible) |
+| Arquitectura | GLiNER2 (token-classification / extracción de entidades estructurada), fine-tune de `fastino/gliner2-multi-v1` |
 | Parámetros totales | 307.098.645 |
 | Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | fp32 (ONNX), int8 (ONNX); safetensors en precisión nativa |
-| Idiomas soportados | alemán (de) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (model.onnx fp32, model_int8.onnx int8) |
+| Tipos de cuantización | ONNX FP32 y ONNX int8 (8-bit weights) |
+| Idiomas soportados | alemán (`de`) |
+| Licencia | Apache-2.0 (archivos del modelo); datos de entrenamiento con CC BY 4.0 y CC0 1.0 |
+| Formato de pesos | safetensors, ONNX (`model.onnx` fp32 y `model_int8.onnx`) |
+| Pipeline | token-classification |
+| Librería | gliner2 |
+| Etiquetas de entidades | Behandlungsmethode, Restaurierungsmaterial, Werkzeug, Restaurierungsobjekt, Objektmaterial, Schadensphänomen |
+| Tamaño del repo | 2,8 GB |
 
 ## Arquitectura y entrenamiento
 
-ConSciNER se basa en GLiNER2, una familia de modelos de extracción de entidades de tipo zero-shot que permiten especificar las etiquetas en tiempo de inferencia. El ajuste fino se realizó sobre fastino/gliner2-multi-v1, un modelo multilingüe de la misma familia. La información disponible no detalla la arquitectura interna (transformer, número de capas, dimensión de atención ni mecanismo de atención), por lo que estos datos deben considerarse no disponibles.
+ConSciNER hereda la arquitectura de GLiNER2, un modelo de extracción de entidades basado en transformers ajustado por el autor sobre `fastino/gliner2-multi-v1` con el corpus de entrenamiento `mempellaenger/ConSciNER-training-data`. El modelo se usa a través de la librería `gliner2` con la API `GLiNER2.from_pretrained(...)` y `model.extract_entities(text, labels, threshold=0.5)`, lo que permite fijar el umbral de confianza por extracción.
 
-El entrenamiento utilizó 4.347 textos, publicados como ConSciNER-training-data, con tres componentes: 2.950 frases plantilla rellenadas con términos de vocabularios controlados (iDAI.world Thesaurus y el tesauro de conservación de LEIZA), 999 informes de texto libre generados por Gemma 4 31B a partir de términos muestreados de esos mismos vocabularios, y 398 descripciones de objetos en alemán procedentes de Europeana, anotadas con Gemma 4 31B sin modificar el texto. No se empleó texto anotado manualmente para el entrenamiento. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación.
+El entrenamiento emplea 4.347 textos, ninguno anotado manualmente:
+- 2.950 frases plantilla rellenadas con términos extraídos de vocabularios controlados del dominio (iDAI.world Thesaurus del DAI y el tesauro de conservación y restauración de LEIZA, ambos CC BY 4.0).
+- 999 informes en texto libre generados por Gemma 4 31B a partir de términos muestreados de esos mismos vocabularios.
+- 398 descripciones de objetos en alemán procedentes de Europeana (Museum of City History Leipzig y Salzburg Museum, CC0 1.0), anotadas automáticamente por Gemma 4 31B sobre textos sin modificar.
+
+No consta el número de tokens de entrenamiento, la composición detallada de la mezcla ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Extracción de entidades nombradas en alemán en el dominio de conservación y restauración.
-- Seis etiquetas de dominio: Behandlungsmethode, Restaurierungsmaterial, Werkzeug, Restaurierungsobjekt, Objektmaterial y Schadensphänomen.
-- Extracción zero-shot con etiquetas definidas en tiempo de inferencia (heredada de GLiNER2).
-- Umbral de confianza configurable (threshold) en la llamada de extracción.
-- Ejecución en navegador mediante las versiones ONNX (fp32 e int8).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
+- Detección de entidades nombradas en alemán con seis etiquetas de dominio patrimonial y conservación.
+- Extracción estructurada configurable: el conjunto de etiquetas se pasa en tiempo de inferencia y la umbral se ajusta manualmente (`threshold=0.5` en el ejemplo).
+- Ejecución en navegador mediante las exportaciones ONNX cuantizadas int8, sin degradación apreciable de F1 frente a PyTorch.
+- Compatible con la API de `gliner2` (librería Python oficial).
+- No consta que el modelo proporcione generación de texto libre, código, matemáticas, tool calling, capacidades de agente ni multimodalidad.
 
 ## Casos de uso
 
-- Digitalización de informes de conservación: procesar automáticamente informes de restauración en alemán para extraer objetos tratados, materiales empleados, herramientas y daños detectados, alimentando bases de datos estructuradas de colecciones.
-- Enriquecimiento de catálogos de museos: aplicar el modelo a descripciones de objetos procedentes de agregadores como Europeana para poblar campos estructurados de conservación sin anotación manual.
-- Búsqueda semántica sobre documentación técnica: indexar entidades extraídas de informes para permitir consultas como "todos los objetos tratados con limpieza mecánica" o "daños por corrosión en bronce".
-- Integración en navegador para herramientas de catalogación: usar la versión ONNX int8 en una aplicación web de gestión de colecciones para anotar textos mientras el conservador los introduce, sin enviar datos a un servidor.
-- Control de calidad de anotaciones: comparar las entidades extraídas por el modelo con anotaciones existentes para detectar omisiones o discrepancias en procesos de revisión de metadatos.
-- Investigación en humanidades digitales: analizar corpus de informes de conservación para estudiar patrones de tratamientos, materiales y daños a escala, por ejemplo en proyectos de patrimonio arqueológico.
-- Pipelines de documentación arqueológica: extraer entidades de descripciones de objetos en alemán dentro de flujos de trabajo de instituciones como LEIZA, aprovechando la licencia Apache-2.0 para uso institucional y comercial.
+- Digitalización de informes de restauración de museos: extraer automáticamente métodos de tratamiento, materiales y daños de actas de conservación en alemán para poblar bases de datos de colecciones sin introducción manual.
+- Enriquecimiento de catálogos de Europeana: indexar descripciones de objetos alemanes y vincularlas a los tesauros DAI/LEIZA para búsqueda semántica en colecciones arqueológicas y museísticas.
+- Control de calidad en laboratorio: detectar menciones de daños (`Schadensphänomen`) y herramientas empleadas en informes de restauración para trazabilidad de tratamientos sobre una pieza concreta.
+- Integración en un visor web de archivo: usar `model_int8.onnx` desde el navegador para anotar textos pegados por conservadores sin enviar datos a un servidor (privacidad de informes internos).
+- Extracción de metadatos para NFDI4Objects: normalizar entidades de conservación en repositorios de investigación del patrimonio cultural alemán y alimentar índices FAIR.
+- Asistencia a revisores de inventario: resaltar en informes escaneados de Salzburg Museum o Leipzig menciones de objetos y materiales, reduciendo el tiempo de catalogación manual.
 
 ## Benchmarks y rendimiento
 
-Conjunto de prueba: 36 informes de conservación de LEIZA anotados manualmente (F1 micro).
+Evaluación sobre 36 informes de conservación anotados manualmente por LEIZA (F1 micro):
 
 | Modelo | F1 (palabras completas) | F1 (spans exactos) |
 |---|---|---|
@@ -54,44 +63,47 @@ Conjunto de prueba: 36 informes de conservación de LEIZA anotados manualmente (
 | ConSciNER int8 ONNX | 0,80 | 0,68 |
 | gliner2-multi-v1 (zero-shot) | 0,45 | 0,37 |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+El ajuste incrementa el F1 por palabras completas de 0,45 a 0,80 (+0,35) y el F1 de spans exactos de 0,37 a 0,68 (+0,31) frente a la línea base sin ajustar. La cuantización int8 no registra pérdida de rendimiento.
+
+No se han publicado resultados de benchmarks generales tipo MMLU, HumanEval o GSM8K, ni comparaciones frente a otros modelos NER alemanes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 307 millones de parámetros, la inferencia en fp32 requiere aproximadamente 1,2 GB de pesos; en int8, alrededor de 0,3 GB, sin contar overhead de runtime.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: por el tamaño del modelo (307 M de parámetros), es previsible que quepa en GPU de consumo, pero no se especifican modelos concretos en la información disponible.
-- Opciones de despliegue: librería gliner2 (PyTorch) y ONNX Runtime (versiones fp32 e int8, incluida ejecución en navegador). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible explícitamente. Con 307 M parámetros, la inferencia FP16 ronda aproximadamente 0,6-1 GB de pesos y entre 1 y 2 GB con overhead de activaciones; la versión ONNX int8 reduce el peso a la cuarta parte.
+- El modelo cabe con holgura en GPUs de consumo: RTX 3060 12 GB, RTX 4060 Ti, RTX 4070 o superiores; también puede ejecutarse en CPU y en navegador vía ONNX.
+- GPU recomendadas para lotes grandes: cualquier GPU con >= 4 GB de VRAM; A100/H100 no son necesarias.
+- Despliegue: `gliner2` (Python), ONNX Runtime (incluido WebAssembly para navegador), integración con frameworks ONNX estándar. No consta soporte oficial vía vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 (palabras completas) | F1 (spans exactos) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ConSciNER | 307.098.645 | no disponible | 0,80 | 0,68 | Apache-2.0 | Hugging Face (safetensors, ONNX) |
-| gliner2-multi-v1 (zero-shot) | no disponible | no disponible | 0,45 | 0,37 | no disponible | Hugging Face |
-| Otros modelos NER de dominio | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | F1 (palabras) en test LEIZA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ConSciNER | 307.098.645 | no disponible | 0,80 | Apache-2.0 | Hugging Face + demo web |
+| fastino/gliner2-multi-v1 | no disponible en esta ficha | no disponible | 0,45 (zero-shot) | no disponible | Hugging Face |
+| Otros NER alemanes específicos de patrimonio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación documentada es frente al modelo base gliner2-multi-v1 en modo zero-shot, sobre el conjunto de prueba de 36 informes de LEIZA. No se dispone de datos de otros modelos comparables en la información proporcionada.
+La única comparación cuantitativa disponible es contra el propio modelo base en modo zero-shot; el resto de alternativas no está documentado en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento exclusivamente sintético y generado por LLM: no se usó texto anotado manualmente, lo que puede introducir sesgos de los modelos generadores (Gemma 4 31B) y limitar la generalización a textos reales fuera de la distribución de las plantillas y vocabularios.
-- Evaluación con conjunto de prueba pequeño (36 informes), por lo que las métricas tienen alta incertidumbre estadística.
-- Cobertura lingüística limitada al alemán; no se documenta soporte para otros idiomas.
-- Dominio muy restringido (conservación y restauración de patrimonio cultural); el rendimiento fuera de este dominio no está evaluado.
-- Riesgo de alucinación de entidades o de spans incorrectos, especialmente con umbrales de confianza bajos; se recomienda calibrar el threshold.
-- Las etiquetas están fijadas a seis categorías concretas; el comportamiento con etiquetas personalizadas (zero-shot) no está evaluado en la model card.
-- Restricciones de licencia: los archivos del modelo son Apache-2.0, pero los términos de los vocabularios empleados en el entrenamiento (iDAI.world Thesaurus y tesauro de LEIZA) están bajo CC BY 4.0 y las descripciones de Europeana bajo CC0 1.0; conviene revisar las obligaciones de atribución si se redistribuyen datos derivados.
-- No se documentan requisitos de hardware, latencia ni throughput, lo que dificulta planificar despliegues en producción.
+- Entrenado sin anotación humana: las etiquetas provienen de plantillas, textos generados por Gemma 4 31B y anotaciones automáticas del mismo LLM, por lo que los errores sistemáticos del anotador pueden estar incorporados en el modelo.
+- Sesgo a los vocabularios DAI/LEIZA y a los fondos Europeana utilizados: entidades fuera de esos tesoros o descripciones con jerga local pueden quedar sin detectar.
+- Solo alemán (`de`); pese al origen multilingüe de GLiNER2, no consta calidad en otros idiomas.
+- El modelo es un extractor de entidades, no un generador: no puede usarse para redactar informes ni para tareas de razonamiento general.
+- El test de evaluación es pequeño (36 informes): las métricas tienen alta varianza y deben interpretarse con cautela.
+- Licencia Apache-2.0 para el modelo, pero los datos de entrenamiento imponen CC BY 4.0 (iDAI.world, LEIZA) y CC0 1.0 (Europeana): al redistribuir el modelo conviene atribuir adecuadamente esas fuentes.
+- Riesgo de alucinación de spans: como todo NER, puede producir etiquetas parciales o fusionar entidades; el ajuste de umbral (`threshold=0.5`) cambia significativamente la precisión y la cobertura.
+- No hay información sobre contexto máximo; textos largos pueden truncarse sin aviso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mempellaenger/ConSciNER
+- Modelo: https://huggingface.co/mempellaenger/ConSciNER
 - Modelo base: https://huggingface.co/fastino/gliner2-multi-v1
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/mempellaenger/ConSciNER-training-data
-- iDAI.world Thesaurus: http://thesauri.dainst.org/_fe65f286
-- Tesauro de conservación de LEIZA: https://www.w3id.org/archlink/terms/conservationthesaurus
+- Dataset de entrenamiento: https://huggingface.co/datasets/mempellaenger/ConSciNER-training-data
+- Demo web: https://conservationdata.github.io/ConSciNER/
+- Tesauro iDAI.world (DAI): http://thesauri.dainst.org/_fe65f286
+- Tesauro de conservación y restauración (LEIZA): https://www.w3id.org/archlink/terms/conservationthesaurus
 - Europeana: https://www.europeana.eu
-- Licencia Apache-2.0: https://creativecommons.org/licenses/by/4.0/ (referencia de CC BY 4.0 citada en la model card para los vocabularios)
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 - Licencia CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

@@ -5,7 +5,7 @@
   "author": "sri891",
   "url": "https://huggingface.co/sri891/my-finetuned-model",
   "created_at": "2026-12-20T10:15:40.000Z",
-  "updated_at": "2026-12-20T10:15:40.000Z",
+  "updated_at": "2026-12-25T13:19:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

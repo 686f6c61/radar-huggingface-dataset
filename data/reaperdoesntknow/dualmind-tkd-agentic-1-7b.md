@@ -2,88 +2,91 @@
 
 ## Resumen
 
-DualMind-TKD-Agentic-1.7B es un modelo de lenguaje derivado de Qwen/Qwen3-1.7B, desarrollado por reaperdoesntknow (Convergent Intelligence LLC / Reaper). Se trata de un ajuste fino en dos etapas que combina destilación de conocimiento matemático guiada por topología con especialización agéntica en function calling. El resultado es un modelo de 1.720.574.976 parámetros orientado a razonamiento matemático y uso de herramientas.
+DualMind-TKD-Agentic-1.7B es un derivado de dos etapas de Qwen/Qwen3-1.7B desarrollado por Convergent Intelligence LLC (usuario reaperdoesntknow). Combina una primera fase de destilacion de conocimiento matematico guiada por topologia (topology-guided distillation) desde Qwen/Qwen3-8B como profesor, con una segunda fase de especializacion agentica y de function calling mediante LoRA fusionada en los pesos. El resultado es un modelo de 1.720.574.976 parametros con arquitectura transformer tipo Qwen3, disenado para razonamiento matematico-tecnico y generacion de llamadas a herramientas en bucle de agente.
 
-El modelo parte de la arquitectura Qwen3 de 1.7B parámetros y aplica primero un ajuste completo con destilación desde Qwen/Qwen3-8B sobre un dataset de cálculo avanzado, y después una especialización LoRA fusionada sobre un dataset de function calling. Esta combinación busca preservar capacidades de razonamiento matemático mientras se añade la habilidad de generar llamadas a herramientas estructuradas.
-
-Es relevante como caso de estudio de pipelines de destilación topology-guided y de especialización agéntica sobre modelos pequeños, aunque el propio autor advierte que no se han publicado benchmarks formales y que el modelo no está validado para uso en producción sin evaluaciones externas.
+La relevancia del modelo reside en su enfoque metodologico: en lugar de un simple fine-tuning supervisado, aplica senales estructurales (discrepancia de distribuciones del profesor, topologia de transiciones, diagnosticos de gap-energy y ponderacion de fases Explore/Examine/Response) para presionar el aprendizaje en derivaciones y transiciones de razonamiento de alta discrepancia. Ademas, incorpora replay de datos matematicos durante la fase agentica para mitigar el olvido catastrofico. Es un modelo pequeno (1.7B) orientado a investigacion en destilacion y experimentos de agentes, no a produccion sin evaluacion previa. La model card declara explicitamente que no se reclaman resultados formales de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3) |
+| Arquitectura | Transformer (derivado de Qwen3-1.7B) |
 | Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | other (base Qwen3-1.7B Apache-2.0; dataset de calculo sin licencia clara) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (repo en safetensors; se asume cuantizacion posterior a cargo del usuario) |
+| Idiomas soportados | en (ingles) |
+| Licencia | other (base Qwen3-1.7B en Apache-2.0; dataset Hermes en Apache-2.0; dataset de calculo avanzado sin licencia clara) |
 | Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer de Qwen/Qwen3-1.7B. El entrenamiento se estructuró en dos etapas. La primera consistió en un ajuste completo del modelo (full-model fine-tuning) con destilación de conocimiento desde Qwen/Qwen3-8B como profesor, usando el dataset 0xZee/dataset-CoT-Advanced-Calculus-268. El objetivo combinó entropía cruzada supervisada con destilación dispersa top-k-and-tail de la distribución del profesor. Se aplicaron señales estructurales basadas en discrepancia de distribución, topología de transiciones, diagnósticos de gap-energy y supervisión ponderada por fases Explore/Examine/Response, con el fin de presionar el aprendizaje en derivaciones, verificación y transiciones de razonamiento de alta discrepancia.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de 1.7B parametros, y se entrena en dos etapas secuenciales. En la etapa 1 (destilacion guiada por topologia) se realiza fine-tuning completo del modelo usando Qwen/Qwen3-8B como profesor sobre el dataset 0xZee/dataset-CoT-Advanced-Calculus-268. El objetivo combina entropia cruzada supervisada con destilacion dispersa top-k-and-tail del profesor. Las senales estructurales empleadas incluyen discrepancia de distribucion del profesor, topologia de transiciones, diagnosticos de gap-energy y supervision ponderada por fases Explore/Examine/Response, con presion extra sobre derivacion, verificacion y transiciones de razonamiento de alta discrepancia.
 
-La segunda etapa aplicó una especialización LoRA sobre el dataset NousResearch/hermes-function-calling-v1, seguida de la fusión de los pesos en el modelo base. La supervisión se limitó a las salidas del asistente y a las llamadas a herramientas; los esquemas de herramientas, mensajes de usuario y resultados de herramientas se incluyeron como contexto pero se excluyeron de la pérdida directa. Se mezcló replay matemático en esta etapa para reducir el olvido catastrófico. El repositorio contiene únicamente el modelo fusionado, sin adaptador PEFT separado.
+En la etapa 2 (especializacion agentica) se aplica LoRA sobre NousResearch/hermes-function-calling-v1, con supervision unicamente en salidas del asistente y llamadas a herramientas; los esquemas de herramientas, mensajes de usuario y resultados de herramientas se ven como contexto pero se excluyen de la loss directa. Se mezcla replay matematico para reducir olvido catastrofico. Los adaptadores LoRA se fusionan en los pesos, por lo que el repositorio contiene un modelo standalone sin necesidad de adaptador PEFT separado. El tamano del repositorio en el Hub es de 31.0 GB, lo que sugiere la presencia de multiples checkpoints o artefactos auxiliares ademas de los pesos finales.
 
 ## Capacidades
 
-- Generación de texto en inglés con orientación conversacional.
-- Razonamiento matemático y técnico, reforzado mediante destilación desde Qwen/Qwen3-8B sobre cálculo avanzado.
-- Llamadas a funciones y uso de herramientas estructuradas (function calling / tool use).
-- Soporte para bucles agénticos: el modelo genera llamadas a herramientas, pero la ejecución y el reenvío de resultados requieren un runtime externo.
-- Selección de herramientas en experimentos de agent-loop.
-- Capacidad de continuar entrenamiento con supervisión o optimización por preferencias.
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
+- Generacion de texto conversacional en ingles.
+- Razonamiento matematico y tecnico, especialmente calculo avanzado, con derivaciones paso a paso.
+- Generacion estructurada de function calling / tool calls segun el formato de Hermes.
+- Soporte de agentes: el modelo puede producir la siguiente accion en un bucle de agente, siempre que un runtime externo parsee la llamada, ejecute la herramienta y devuelva el resultado como contexto.
+- Seleccion de herramientas en experimentos de tool-selection.
+- Capacidad multilingue limitada: solo declarado ingles (en).
+- No dispone de vision, audio ni modalidades adicionales.
+- No dispone de modo thinking explicito mas alla del razonamiento CoT aprendido en la etapa 1.
 
 ## Casos de uso
 
-- Razonamiento matemático asistido: el modelo puede resolver problemas de cálculo y derivaciones paso a paso, aprovechando la destilación desde un profesor de 8B, adecuado para tutores o asistentes de estudio en inglés.
-- Agentes con function calling en investigación: sirve para prototipar bucles agénticos donde el modelo selecciona herramientas y un runtime externo las ejecuta, útil en experimentos de agent-loop.
-- Selección de herramientas en pipelines: puede integrarse en sistemas que requieren decidir qué función invocar ante una consulta estructurada, siempre con validación externa de la selección.
-- Base para ajuste continuado: al ser un modelo pequeño fusionado, es adecuado como punto de partida para SFT o DPO adicional en dominios concretos.
-- Investigación en destilación topology-guided: el modelo documenta un pipeline reproducible de destilación con señales estructurales, útil para estudiar transferencia de razonamiento.
-- Asistente técnico conversacional en inglés: para tareas de explicación técnica y resolución de problemas acotados, con la cautela de que no hay benchmarks que respalden su rendimiento.
+- Experimentos de destilacion guiada por topologia: el modelo sirve como caso de estudio reproducible para investigar como las senales estructurales del profesor afectan el razonamiento del estudiante, comparando contra un fine-tuning supervisado estandar sobre el mismo base.
+- Investigacion de bucles de agente: integrado en un runtime que parsee tool calls, ejecute la herramienta y reinyecte el resultado, permite estudiar seleccion de herramientas y comportamiento multi-paso en un modelo pequeno.
+- Generacion de codigo asistida con herramientas: el modelo puede emitir llamadas a funciones (por ejemplo, ejecutores de codigo o calculadoras) en pipelines de asistencia al desarrollo, aunque requiere validacion externa de la seleccion.
+- Prototipado de calculo simbolico o numerico asistido: en entornos de investigacion donde se necesita un asistente que razone sobre derivadas, integrales o series y delegue en una herramienta de computo via function calling.
+- Base para optimizacion continuada: al ser un modelo pequeno y con pesos safetensors, es adecuado como punto de partida para SFT o DPO adicionales en dominios concretos antes de escalar.
+- Evaluacion comparativa de metodologias de replay matematico: permite medir el impacto del replay en la retencion de capacidades matematicas tras la especializacion agentica.
+- Docencia y demostraciones de function calling: util para ilustrar el ciclo completo de un agente en entornos controlados con herramientas simuladas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no reclama resultados formales de benchmark en esta release y que el pipeline incluyó monitorización de pérdida en held-out y pruebas cualitativas de generación, pero recomienda ejecutar evaluaciones externas de matemáticas, function calling, retención y seguridad antes de usar el modelo en producción.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente que no se reclaman resultados formales de evaluacion y que solo se realizaron monitorizacion de loss en datos retenidos y pruebas cualitativas de generacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 1.7B en fp16 se sitúa en torno a 3.5-4 GB de pesos, y en cuantizaciones de 4 bits aproximadamente 1-1.5 GB, aunque el autor no publica cifras.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cabe en GPUs consumer como RTX 3060, RTX 4070 o RTX 4090 en fp16, y en GPUs de datacenter como A100 o H100 sin problema.
-- Cabe en GPU consumer: sí, por el tamaño de 1.7B parámetros.
-- Opciones de despliegue: transformers (documentado en la model card); text-generation-inference y endpoints compatibles aparecen en los tags del Hub. No se documentan instrucciones para llama.cpp, Ollama o vLLM.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en fp16/bf16: alrededor de 3.5-4 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica unos 4-6 GB en funcion de la longitud de contexto.
+- VRAM estimada en cuantizacion 8-bit: aproximadamente 2 GB; en 4-bit: aproximadamente 1-1.5 GB (estimaciones basadas en el tamano de 1.72B parametros, no publicadas por el autor).
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM (RTX 3060 Ti, RTX 4070, RTX 4090); en datacenter, A10, L4, A100 o H100 son sobradas para inferencia.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB o mas, dependiendo de la cuantizacion y la longitud de contexto.
+- Opciones de despliegue: transformers (metodo indicado en la model card con AutoModelForCausalLM y device_map="auto"); text-generation-inference (tag text-generation-inference); endpoints compatibles segun el Hub; llama.cpp, Ollama y vLLM no estan declarados explicitamente en la informacion disponible.
+- Latencia y throughput estimados: no disponibles (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DualMind-TKD-Agentic-1.7B | 1.72B | No disponible | Sin benchmarks publicados | other | Hugging Face |
-| Qwen/Qwen3-1.7B (base) | 1.7B | No disponible en esta ficha | No disponible en esta ficha | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-8B (profesor) | 8B | No disponible en esta ficha | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| DualMind-TKD-Agentic-1.7B | 1.72B | no disponible | sin benchmarks formales | other (base Apache-2.0) | Hugging Face |
+| Qwen/Qwen3-1.7B | 1.7B | no disponible en la informacion proporcionada | model card oficial de Qwen3 | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3-8B (profesor en la destilacion) | 8B | no disponible en la informacion proporcionada | model card oficial de Qwen3 | Apache-2.0 | Hugging Face |
 
-La comparativa se limita a los modelos referenciados en la información disponible; no se dispone de datos de benchmarks para establecer diferencias de rendimiento entre ellos.
+Como referencia contextual, el modelo es un derivado directo de Qwen3-1.7B y utiliza Qwen3-8B como profesor; no se dispone de datos en la informacion proporcionada sobre otros modelos comparables de function calling de tamano similar.
 
 ## Limitaciones y advertencias
 
-- El dataset de matemáticas de origen es pequeño, lo que limita la cobertura del razonamiento matemático.
-- Las trazas de razonamiento sintéticas o generadas pueden contener derivaciones incorrectas o respuestas finales contradictorias.
-- El formato correcto de una llamada a herramienta no garantiza que la herramienta seleccionada sea la adecuada.
+- El dataset matematico de origen es pequeno, por lo que la cobertura del razonamiento matematico es limitada.
+- Las trazas de razonamiento sinteticas o generadas pueden contener derivaciones incorrectas o respuestas finales contradictorias; riesgo de alucinacion no cuantificado.
+- El formato correcto de una llamada a herramienta no garantiza que la herramienta seleccionada sea la correcta.
 - Las salidas de herramientas externas deben tratarse como entrada no confiable.
-- El replay matemático reduce el olvido pero no demuestra retención de capacidades.
-- El modelo no está establecido como seguro para acciones autónomas de alto impacto, médicas, financieras o legales.
-- Solo soporta inglés según los metadatos.
-- La licencia es "other" porque el dataset de cálculo avanzado no exponía una declaración de licencia clara; debe confirmarse antes de un uso comercial.
-- El modelo no ejecuta herramientas por sí mismo; requiere un runtime externo que parsee, ejecute y reinyecte resultados.
-- No hay benchmarks formales publicados que respalden su rendimiento en producción.
+- El replay matematico reduce el olvido catastrofico pero no demuestra retencion de capacidades.
+- No se ha establecido que el modelo sea seguro para acciones autonomas de alto impacto, medicas, financieras o legales.
+- Idioma limitado a ingles; el uso en castellano no esta soportado oficialmente.
+- Licencia "other": la base Qwen3-1.7B y el dataset Hermes declaran Apache-2.0, pero el dataset de calculo avanzado no exponia una licencia clara en el momento de redactar la model card; es necesario confirmar los terminos de reutilizacion antes de uso comercial o de relicenciar de forma mas permisiva.
+- No se han ejecutado benchmarks externos de matematicas, function calling, retencion o seguridad, por lo que no debe desplegarse en produccion sin evaluacion propia.
+- El modelo no ejecuta herramientas por si mismo: requiere un runtime externo que parsee, ejecute y reinyecte resultados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/reaperdoesntknow/DualMind-TKD-Agentic-1.7B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Dataset de cálculo: https://huggingface.co/datasets/0xZee/dataset-CoT-Advanced-Calculus-268
-- Dataset de function calling: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
+- Dataset etapa 1: https://huggingface.co/datasets/0xZee/dataset-CoT-Advanced-Calculus-268
+- Dataset etapa 2: https://huggingface.co/datasets/NousResearch/hermes-function-calling-v1
+- Perfil del autor: https://huggingface.co/reaperdoesntknow
+- Profesor de destilacion referenciado: https://huggingface.co/Qwen/Qwen3-8B (referencia derivada del identificador del modelo, no enlazado explicitamente en la model card)

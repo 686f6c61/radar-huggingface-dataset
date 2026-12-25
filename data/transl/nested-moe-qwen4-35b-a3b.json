@@ -48,31 +48,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/",
-      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …"
-    },
-    {
-      "title": "DeepL Translator | World's Most Accurate Translator",
-      "url": "https://www.deepl.com/en/translator",
-      "snippet": "Translate texts & full document files instantly. Accurate translations for individuals and Teams. Millions translate with DeepL every day."
-    },
-    {
-      "title": "Google Translate",
-      "url": "https://translate.google.com/details",
-      "snippet": "Some sentences may contain gender-specific alternatives. Click a sentence to see alternatives. Learn more"
-    },
-    {
-      "title": "Reverso | Free translation, dictionary",
-      "url": "https://www.reverso.net/text-translation",
-      "snippet": "Reverso's free online translation service that translates your texts between English and French, Spanish, Italian, German, Russian, …"
-    },
-    {
-      "title": "Translate from English to French with DeepL",
-      "url": "https://www.deepl.com/en/translator/l/en/fr",
-      "snippet": "Translate texts & files instantly from English to French with the world’s most accurate translator. Millions translate with DeepL every day."
-    }
-  ]
+  "sources": []
 }

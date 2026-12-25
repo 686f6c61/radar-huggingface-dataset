@@ -2,82 +2,94 @@
 
 ## Resumen
 
-talktoaiQ, también conocido como SkynetZero, es un modelo de lenguaje causal de 8.030 millones de parámetros desarrollado por Shafaet Brady Hussain y compartido por TalkToAI. Se trata de un ajuste fino (fine-tuning) sobre la arquitectura Llama 3.1 8B de Meta, entrenado con conjuntos de datos personalizados que, según el autor, incorporan "razonamiento cuántico" y énfasis en la toma de decisiones éticas. El modelo está orientado a tareas conversacionales y se presenta como una opción ligera para ejecutarse en CPU o GPU de gama media.
+talktoaiQ (tambien conocido como SkynetZero) es un ajuste fino del modelo base Llama 3.1 8B de Meta, publicado por el usuario shafire en Hugging Face. El autor lo presenta como un modelo de lenguaje "con razonamiento cuantico-interdimensional" entrenado con datasets personalizados de reflexion y conversacion (TalkToAI), aunque la model card no aporta evidencia tecnica que respalde esa terminologia.
 
-Aunque la model card describe un proceso iterativo de reescritura y validación de datasets, no se aportan detalles técnicos verificables sobre la metodología de entrenamiento ni sobre las capacidades reales más allá de la generación de texto. El repositorio incluye pesos en formato safetensors y también referencias a GGUF, aunque no se especifican los tipos de cuantización disponibles. La licencia declarada en Hugging Face es Apache-2.0, pero la model card menciona una "Zero Public Licence v1.0" con cláusulas adicionales, lo que genera ambigüedad para su uso en producción.
+El modelo se distribuye en formato GGUF (16,07 GB) y en el repositorio completo de 16,1 GB, con soporte para transformers, text-generation-inference y AutoTrain. La model card menciona un entrenamiento de 8 horas con precision mixta (fp16) sobre una GPU A10G, y recomienda su uso en CPU con interfaces como oobabooga text-generation-webui, LM Studio o bots de Discord.
+
+Su relevancia practica es limitada: se trata de una publicacion experimental de bajo alcance (358 descargas, 4 likes), con licencia declarada Apache-2.0 en los metadatos pero con una licencia personalizada ("Zero Public Licence v1.0") descrita en el README, lo que introduce ambiguedad legal. No se han publicado benchmarks ni datos verificados de rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Llama 3.1 8B) |
-| Parametros totales | 8.030.261.312 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (heredada de Llama 3.1, probablemente 128k, sin confirmar) |
-| Tipos de cuantizacion | No especificados (se menciona GGUF en tags, sin detalle) |
-| Idiomas soportados | Ingles (segun model card) |
-| Licencia | Apache-2.0 (tag Hugging Face) / Zero Public Licence v1.0 (model card) |
-| Formato de pesos | safetensors (16.1 GB) y GGUF (segun tags) |
+| Arquitectura | Transformer causal (fine-tune de Llama 3.1 8B, con adaptador PEFT) |
+| Parametros totales | No disponible en la informacion proporcionada (el recuento de parametros del repositorio no esta verificado; el modelo base Llama 3.1 8B tiene aproximadamente 8.000 millones) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base, no confirmada en la model card) |
+| Tipos de cuantizacion | GGUF (archivo talktoaiQuantum.gguf de 16,07 GB); no se especifica el nivel de cuantizacion |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache-2.0 en metadatos; el README declara ademas "Zero Public Licence v1.0" con clausulas de capa de seguridad y embargo al Reino Unido |
+| Formato de pesos | safetensors / transformers (repositorio) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-talktoaiQ es un ajuste fino del modelo Llama 3.1 8B, una arquitectura transformer causal con atención multi-cabeza y normalización RMSNorm. El entrenamiento se realizó con precisión mixta (fp16) durante 8 horas en una GPU A10G, según la información de Hugging Face Autotrain. El autor indica que se utilizaron datasets personalizados de reflexión y conversación, reescritos y validados en varias iteraciones para corregir errores detectados durante las pruebas. No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset.
+El modelo parte de la arquitectura transformer causal de Llama 3.1 8B y se ajusta mediante PEFT (adaptadores) y AutoTrain. La model card indica que el entrenamiento se realizo en precision mixta (fp16) durante 8 horas sobre una GPU A10G. Los datasets empleados son de elaboracion propia: datasets de "reflexion" y datasets "TalkToAI", reescritos y validados en varias iteraciones con asistencia de IA.
 
-La model card menciona la integración de "sistemas matemáticos inspirados en la cuántica" y "razonamiento multi-dimensional", pero no se aporta ninguna evidencia técnica o publicación que respalde estas afirmaciones. No hay información sobre el uso de RLHF, DPO u otras técnicas de alineación. El modelo se presenta como optimizado para ejecución en CPU y para su uso en bots de Discord o interfaces como text-generation-webui.
+La model card describe innovaciones como "razonamiento cuantico" e "integracion de sistemas matematicos inspirados en la fisica cuantica", pero no se proporcionan detalles tecnicos verificables (tipo de atencion, modificaciones arquitectonicas, numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO). No hay evidencia de modificaciones fuera del ajuste fino estandar.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo está diseñado para mantener diálogos multi-turno, como se muestra en el ejemplo de uso con mensajes de rol.
-- Razonamiento ético: según el autor, el entrenamiento incluye datasets orientados a la toma de decisiones éticas, aunque no hay benchmarks que lo demuestren.
-- Ejecución ligera: pensado para funcionar en CPU o GPU de gama baja/media, lo que lo hace accesible para entornos domésticos.
-- Compatibilidad con transformers y text-generation-inference: se puede cargar con `AutoModelForCausalLM` y usar con pipelines estándar de Hugging Face.
-- Soporte de GGUF: los tags indican que hay versiones cuantizadas, lo que permitiría su uso con llama.cpp u Ollama, aunque no se detallan los formatos.
-
-No se menciona soporte para tool calling, agentes, visión, audio ni otras modalidades. El modelo es exclusivamente de texto y solo en inglés.
+- Generacion de texto conversacional en ingles, con plantilla de chat de Llama 3.1 (apply_chat_template).
+- Razonamiento etico y "multi-variable" segun la model card (sin evidencia tecnica publicada).
+- Uso con agentes externos: el autor recomienda colocar un agente delante del LLM para ocultar su razonamiento, lo que sugiere que el modelo puede emitir trazas de razonamiento intermedias.
+- Compatible con interfaces de generacion local: oobabooga text-generation-webui, LM Studio y extensiones de bot de Discord.
+- Inferencia en CPU: el autor indica que ha sido probado y optimizado para ejecutarse en CPU en portatiles y equipos de sobremesa.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
+- Multilingue: no disponible (solo se declara ingles).
 
 ## Casos de uso
 
-- Bots de Discord: la model card recomienda explícitamente su uso para bots en Discord, aprovechando su capacidad conversacional y su bajo requisito de hardware.
-- Asistentes virtuales autocontenidos: puede desplegarse en un portátil o PC doméstico para crear un asistente personal que responda preguntas o mantenga conversaciones.
-- Generación de contenido en inglés: útil para redactar textos, resumir información o generar ideas, siempre que se acepte la falta de garantías de precisión.
-- Prototipado de aplicaciones de chat: al ser un modelo de 8B, es adecuado para pruebas rápidas en entornos de desarrollo sin necesidad de infraestructura de alto rendimiento.
-- Educación y experimentación: investigadores o estudiantes pueden usarlo para estudiar el comportamiento de un fine-tuning sobre Llama 3.1 con datasets personalizados.
-- Integración en pipelines de text-generation-inference: al ser compatible con TGI, puede servir como backend para aplicaciones que requieran generación de texto en tiempo real.
+- Chat conversacional local en portatil: gracias al formato GGUF y a la recomendacion de inferencia en CPU, se puede ejecutar el modelo en equipos sin GPU mediante LM Studio u oobabooga text-generation-webui para conversaciones de uso personal.
+- Bot de Discord autoalojado: la model card menciona explicitamente la extension ad_discordbot de text-generation-webui, por lo que encaja en despliegues de bots comunitarios con moderacion de contexto corta.
+- Prototipado de agentes conversacionales: el patron de colocar un agente delante del modelo (mencionado por el autor) permite usarlo como capa de generacion en un pipeline de agentes multi-paso de bajo coste.
+- Investigacion experimental sobre ajustes finos de Llama 3.1 8B: al ser un fine-tune PEFT publicado abiertamente, sirve como objeto de estudio para comparar datasets sinteticos frente al modelo base.
+- Base para experimentos de cuantizacion GGUF: el repositorio incluye un GGUF de 16,07 GB con torrent y web seed, util para validar pipelines de descarga distribuida y carga en llama.cpp.
+- Generacion de texto en entornos aislados sin conexion: la distribucion via BitTorrent y la inferencia en CPU permiten desplegarlo en redes sin acceso a Hugging Face.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni otras métricas estándar. El autor no proporciona comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: dado que el modelo tiene 8.030 millones de parámetros, en fp16 ocuparía aproximadamente 16 GB de memoria. Con cuantización int8 (~8 GB) o int4 (~4 GB) podría caber en GPUs de consumo como la RTX 3060 (12 GB) o RTX 4090 (24 GB). Sin embargo, no se han publicado requisitos oficiales.
-- GPU recomendadas: la model card menciona que fue entrenado en una A10G (24 GB), pero para inferencia se puede usar cualquier GPU con al menos 8 GB si se cuantiza. También se indica que funciona en CPU, aunque con mayor latencia.
-- Despliegue: compatible con transformers, text-generation-inference, y probablemente con llama.cpp u Ollama si se dispone de los archivos GGUF. No se confirma la disponibilidad de estos archivos en el repositorio.
-- Latencia y throughput: no se proporcionan datos. En CPU, la generación será lenta (varios segundos por token); en GPU, dependerá de la cuantización y el hardware.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada (el archivo GGUF de 16,07 GB sugiere un uso aproximado de 16 GB en modo cuantizado a 16 bits; el tamaño en pesos fp16 de un modelo de 8B ronda los 16 GB, por lo que se requiere al menos esa cifra para carga completa en GPU).
+- GPU recomendadas: no disponible en la informacion proporcionada. El entrenamiento se realizo sobre una A10G (24 GB).
+- GPU de consumo: no hay datos verificados; un modelo de aproximadamente 8.000 millones de parametros en cuantizacion de 4 bits cabe en GPUs de consumo de 8-12 GB, pero la model card no confirma el nivel de cuantizacion del GGUF.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), AutoTrain, llama.cpp / GGUF, oobabooga text-generation-webui, LM Studio. Inferencia en CPU segun el autor.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| talktoaiQ | 8.03B | No disponible | Apache-2.0 / Zero Public Licence | Fine-tuning de Llama 3.1 8B, sin benchmarks publicados |
-| meta-llama/Llama-3.1-8B | 8.03B | 128k | Llama 3.1 Community License | Modelo base, sin fine-tuning conversacional |
-| meta-llama/Llama-3.1-8B-Instruct | 8.03B | 128k | Llama 3.1 Community License | Variante instruct con RLHF, benchmarks publicados |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| talktoaiQ | aprox. 8.000 M (base Llama 3.1 8B) | no disponible | no disponible | Apache-2.0 / Zero Public Licence v1.0 (conflictiva) | Hugging Face, GGUF, torrent |
+| meta-llama/Llama-3.1-8B | 8.000 M | 128.000 tokens (segun el modelo base) | no disponible en esta ficha | Llama 3.1 Community License | Hugging Face, amplia adopcion |
+| shafire/talktoaiQ frente a otros fine-tunes PEFT de Llama 3.1 8B | similar | similar | no disponible | variable | variable |
 
-talktoaiQ se diferencia del modelo base por su ajuste conversacional, pero carece de la validación y el soporte de la versión instruct de Meta. No hay datos que permitan comparar su rendimiento real frente a estas alternativas.
+Los datos de comparacion con alternativas especificas no estan disponibles en la informacion proporcionada; solo se conoce el modelo base declarado.
 
 ## Limitaciones y advertencias
 
-- Sesgos y alucinaciones: al ser un fine-tuning de un modelo base sin alineación robusta, es probable que presente sesgos heredados y genere información falsa o inventada.
-- Documentación insuficiente: la model card no especifica el proceso de entrenamiento, los datasets utilizados ni las métricas de evaluación, lo que dificulta su uso en entornos profesionales.
-- Licencia ambigua: aunque el tag de Hugging Face indica Apache-2.0, la model card describe una "Zero Public Licence v1.0" con cláusulas sobre capas de seguridad y restricciones de exportación. Esta contradicción puede generar problemas legales para uso comercial.
-- Idioma limitado: solo se confirma inglés, a pesar de que el tag de idiomas dice "no disponibles".
-- Sin soporte de herramientas ni multimodalidad: no hay tool calling, visión ni audio, lo que limita su aplicación a tareas de texto puro.
-- Riesgo de dependencia de afirmaciones no verificadas: las referencias a "razonamiento cuántico" y "SkynetZero" son marketing sin respaldo técnico; no se debe asumir que el modelo tiene capacidades especiales.
-- Fecha de actualización futura: el repositorio indica una actualización en 2026, lo que sugiere que la información puede ser inconsistente o manipulada.
+- Ambiguedad de licencia: los metadatos declaran Apache-2.0, mientras que el README impone la "Zero Public Licence v1.0" con una clausula de embargo al Reino Unido y obligaciones de mantener una "capa de seguridad". Esta contradiccion debe resolverse antes de cualquier uso comercial.
+- Obligaciones de Llama 3.1: al derivar de meta-llama/Meta-Llama-3.1-8B, el uso debe respetar la licencia comunitaria de Llama y mantener las atribuciones ("Built with Llama").
+- Riesgo de alucinacion: no hay evaluaciones publicadas; el modelo base de 8.000 millones de parametros tiene alucinaciones documentadas y el fine-tune no las mitiga de forma verificada.
+- Afirmaciones no respaldadas: las menciones a "razonamiento cuantico" y "sistemas matematicos cuanticos" no estan justificadas tecnicamente en la model card.
+- Exposicion del razonamiento: el autor advierte que el modelo puede mostrar su razonamiento intermedio y recomienda interponer un agente; en produccion puede filtrar trazas internas.
+- Idiomas: solo inglalat; el modelo no declara soporte de castellano.
+- Contexto: no se confirma la longitud de contexto efectiva tras el ajuste fino.
+- Alcance y madurez: 358 descargas y 4 likes; el autor admite errores durante las pruebas y conversiones, con multiples reescrituras de datasets.
+- Tamano de descarga elevado: 16,07 GB en GGUF y 16,1 GB de repositorio, lo que complica su despliegue en entornos con ancho de banda limitado aunque la inferencia se realice en CPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/shafire/talktoaiQ
-- Sitio web del autor: https://researchforum.online
-- Sitio web de TalkToAI: https://talktoai.org
-- Vídeo promocional: https://www.youtube.com/watch?v=jYLVGUESoOY
+- Hugging Face: https://huggingface.co/shafire/talktoaiQ
+- Archivo GGUF: https://huggingface.co/shafire/talktoaiQ/resolve/862f8ef696d596ee47cd79524074470f2edf5ba4/talktoaiQuantum.gguf
+- Torrent del GGUF: https://huggingface.co/shafire/talktoaiQ/resolve/main/talktoaiQuantum.gguf.torrent?download=true
+- Magnet URI: https://huggingface.co/shafire/talktoaiQ/raw/main/talktoaiQuantum.magnet.txt
+- Listado en Academic Torrents: https://academictorrents.com/details/38521cefd0d62c545cfa93c6ed245564b58fc07a
+- Video del autor: https://www.youtube.com/watch?v=jYLVGUESoOY
+- Sitio del proyecto: https://talktoai.org
+- Investigacion: https://research.talktoai.org
+- Interfaz recomendada: https://github.com/oobabooga/text-generation-webui
+- Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3.1-8B

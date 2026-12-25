@@ -2,76 +2,93 @@
 
 ## Resumen
 
-ALDRISE/DeepSeek-V4.1-Flash-1214-ALDRISE-SM121 es un overlay de decodificacion especulativa (MTP, Multi-Token Prediction) publicado por ALDRISE sobre el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214. No es un modelo completo: es un drafter especializado de 7,39 GiB en formato safetensors que se acopla en caliente al motor ALDRISE Engine DSV41 V2 para acelerar la generacion en clusters de 4x NVIDIA DGX Spark (GB10, arquitectura Blackwell sm_121a).
+ALDRISE/DeepSeek-V4.1-Flash-1214-ALDRISE-SM121 es un conjunto de overlays de decodificacion especulativa (MTP, multi-token prediction) para el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario ALDRISE. No es un modelo completo, sino ficheros safetensors de aproximadamente 7,39 GiB cada uno que actuan como drafters especulativos intercambiables en caliente sobre el checkpoint original, que permanece intacto en disco.
 
-Su relevancia reside en que propone borradores especulativos para el modelo objetivo sin modificar las matematicas de este: cada token emitido se verifica contra los pesos originales de DeepSeek-V4.1-Flash-1214 con una divergencia declarada de 0,000000 de NLL, y se carga en arranque sin invalidar la cache empaquetada FastBoot. El overlay esta afinado para decodificacion multi-turno con etiquetas think, codigo y drafting estructurado, y valida 2.401 de 2.401 claves.
+Estos overlays estan disenados especificamente para el motor propietario ALDRISE Engine DSV41 en sus ramas V2.1 Quant (v2.1.0) y V2 Strict-Native / Legacy (v2.0.1 / v2.0.0), ejecutandose sobre un cluster de 4x NVIDIA DGX Spark con GPU GB10 (arquitectura Blackwell, sm_121a). La propuesta relevante es la verificacion sin perdida (lossless draft-only verification): los overlays solo generan propuestas de borrador que el modelo base verifica, sin modificar los pesos del checkpoint ni invalidar la cache empaquetada FastBoot.
+
+Al tratarse de un artefacto de infraestructura de inferencia y no de un modelo de proposito general, la informacion publicada se limita a los ficheros, checksums, comandos de despliegue y requisitos de entorno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Drafter especulativo MTP (Multi-Token Prediction) sobre el modelo base DeepSeek-V4.1-Flash-1214; arquitectura interna del drafter no disponible |
-| Parametros totales | No disponible en la informacion proporcionada (peso del overlay: 7.933.131.648 bytes, 7,39 GiB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FP8 (variante fp8_u9_spark_think) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp8_u9_spark_think.safetensors) |
+| Arquitectura | Overlay de drafter especulativo MTP (multi-token prediction) para DeepSeek-V4.1-Flash-1214; no disponible la arquitectura interna del modelo base |
+| Parametros totales | no disponible (los overlays pesan 7,39 GiB cada uno en FP8) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 (variantes u12, u11 y u9 segun la rama del motor) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+
+Ficheros incluidos en el repositorio (tamano del repo: 23,8 GB):
+
+| Rama del motor | Release | Fichero | Tamano | SHA-256 |
+|---|---|---|---:|---|
+| ALDRISE Engine DSV41 V2.1 Quant | v2.1.0 | fp8_u12_spark_super.safetensors | 7.933.131.648 B (7,39 GiB) | e1c02ccf88f3486431f4da1b8c38b787b99789435601b17f225041951bb85a68 |
+| ALDRISE Engine DSV41 V2 (Strict-Native) | v2.0.1 | fp8_u11_spark_super.safetensors | 7.933.131.648 B (7,39 GiB) | 59c4db4dbc3ea2b8bbf80710b3646a1e9f1d1f21ad84a05a29df285cb84d8fc8 |
+| ALDRISE Engine DSV41 V2 (Legacy) | v2.0.0 | fp8_u9_spark_think.safetensors | 7.933.131.648 B (7,39 GiB) | 3cb9eacc7885291ad9da028e42a1f1b5fd80dbfc80abb3a3a767c0a926214b37 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un overlay de decodificacion especulativa basado en MTP que se integra mediante la variable DSV41_MTP_OVERLAY_HOT en el motor ALDRISE Engine DSV41 V2. El drafter propone tokens candidatos y el modelo objetivo DeepSeek-V4.1-Flash-1214 los verifica contra sus pesos sin modificar, de modo que la distribucion final de salida no se altera (NLL delta de 0,000000 declarado por el autor). El overlay se carga en caliente al arrancar y no requiere reconstruir la cache .pack de FastBoot.
+Los overlays implementan un mecanismo de decodificacion especulativa basado en MTP (multi-token prediction): el drafter propone varios tokens candidatos por paso y el modelo base DeepSeek-V4.1-Flash-1214 los verifica, de modo que la salida final coincide con la del modelo sin overlay (verificacion "draft-only", sin perdida). Los pesos del overlay se cargan en caliente al arrancar (`DSV41_MTP_OVERLAY_HOT`) sin reconstruir la cache `.pack` de FastBoot, lo que permite alternar entre variantes u12, u11 y u9 segun la rama del motor (V2.1 Quant, V2 Strict-Native o V2 Legacy).
 
-El autor indica que el overlay fue entrenado como especialista con cobertura completa de coseno sobre las 2.401 claves del modelo, orientado a drafting multi-turno con etiquetas think, codigo y salida estructurada. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica la arquitectura interna del drafter (capas, atencion, dimensiones).
+No se publica informacion sobre el entrenamiento de estos overlays (datos, numero de tokens, composicion del dataset, tecnicas de optimizacion como RLHF o DPO) ni sobre la arquitectura interna del modelo base mas alla de su nombre. Las variantes se distinguen por su nivel de cuantizacion FP8 (u12, u11, u9) y por estar orientadas a configuraciones concretas de flags del motor (`golden_w73_v21_flags.json`, `golden_w72_flags.json`) y a un fichero auxiliar `assets/cfmlp_u12_w73.bin`, cuyo contenido no se detalla.
 
 ## Capacidades
 
-- Aceleracion de inferencia mediante decodificacion especulativa MTP sobre DeepSeek-V4.1-Flash-1214.
-- Generacion de borradores especializados para conversaciones multi-turno con etiquetas think.
-- Drafting orientado a codigo y salida estructurada.
-- Verificacion sin perdida: cada token se valida contra los pesos originales del modelo objetivo.
-- Carga en caliente (hot-swap) sin invalidar la cache FastBoot empaquetada.
-- Integracion con el motor ALDRISE Engine DSV41 V2 en despliegues multi-nodo sobre DGX Spark (GB10 sm_121a).
-- Capacidades propias del modelo base (generacion de texto, razonamiento, codigo) heredadas a traves de la verificacion contra DeepSeek-V4.1-Flash-1214; el detalle de estas no se documenta en la informacion disponible.
+- Aceleracion por decodificacion especulativa: el overlay actua como draft speculative drafter para el modelo base, no como generador autonomo.
+- Intercambio en caliente (hot-swap) entre variantes FP8 segun la rama del motor.
+- Verificacion sin perdida: la salida final se valida contra el modelo base, por lo que hereda exactamente las capacidades de DeepSeek-V4.1-Flash-1214 (generacion de texto, razonamiento, codigo, etc., segun lo publicado para el modelo base; no disponible en esta ficha el detalle).
+- Compatibilidad con FastBoot: carga sin invalidar la cache empaquetada `.pack`.
+- Orientado a despliegue en cluster: scripts `aldrise_cluster.sh` para arranque multi-nodo (4 nodos con IPs `10.77.x.x`).
+- Capacidades de tool calling, agentes, vision o audio: no disponibles como informacion propia de estos overlays; dependen del modelo base.
 
 ## Casos de uso
 
-- Servicio de chat multi-turno de baja latencia: el overlay reduce el coste por token al proponer borradores que el modelo objetivo verifica, manteniendo la calidad intacta gracias a la verificacion sin perdida.
-- Asistentes de codigo en produccion: el drafter esta afinado para codigo y salida estructurada, por lo que acelera la generacion de fragmentos y respuestas tecnicas en pipelines de desarrollo.
-- Despliegue en cluster DGX Spark: encaja en configuraciones de 4 nodos GB10 (sm_121a) con el motor ALDRISE Engine DSV41 V2 y el preset golden_w70_flags.json.
-- Razonamiento con modo think: el entrenamiento del overlay cubre multi-turno con etiquetas think, adecuado para tareas de razonamiento encadenado donde la latencia de generacion es critica.
-- Arranque rapido de servicios (FastBoot): al no invalidar la cache .pack, permite actualizar el drafter sin reconstruir artefactos de arranque en entornos de produccion.
-- Evaluacion comparativa de estrategias de decodificacion especulativa: sirve como pieza aislada para medir el impacto de un drafter especializado frente a uno generico sin tocar el modelo base.
+- Aceleracion de inferencia de DeepSeek-V4.1-Flash-1214 en produccion: desplegar el overlay u12 con la rama V2.1 Quant para reducir la latencia de generacion mediante MTP, manteniendo salidas identicas al modelo base.
+- Pruebas comparativas de motores de inferencia: alternar entre las variantes u12/u11/u9 y medir throughput y aceptacion de borradores con las distintas configuraciones `golden_w73_v21_flags.json` y `golden_w72_flags.json`.
+- Clusters DGX Spark / GB10 (sm_121a): uso previsto en entornos Blackwell de NVIDIA; el overlay esta optimizado para esta plataforma y no se documentan otros destinos.
+- Despliegue multi-nodo en laboratorio o servidor interno: el script `aldrise_cluster.sh` admite arranque con 4 nodos especificando IPs, puerto (21888) y directorio de modelo.
+- Integracion con la rama estricta (Strict-Native v2.0.1): entornos donde se exige el comportamiento nativo del modelo sin modificacion de checkpoint, usando `fp8_u11_spark_super.safetensors`.
+- Reproducibilidad de artefactos: los checksums SHA-256 publicados permiten verificar integridad de los ficheros descargados con `hf download` antes de desplegarlos en el cluster.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo declara una divergencia de 0,000000 de NLL frente a los pesos originales y la validacion de 2.401 de 2.401 claves, sin cifras de throughput, latencia ni tasas de aceptacion del drafter.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM del overlay: 7,39 GiB en FP8 para el fichero safetensors; se suma a la memoria requerida por el modelo base DeepSeek-V4.1-Flash-1214, cuyo consumo no se detalla en la informacion disponible.
-- GPU objetivo: NVIDIA DGX Spark con GB10 (Blackwell, sm_121a), en configuracion de 4 nodos segun el ejemplo de despliegue del autor.
-- Compatibilidad con GPU consumer: no disponible; el overlay esta etiquetado especificamente para GB10/sm_121a.
-- Opciones de despliegue: ALDRISE Engine DSV41 V2 mediante scripts/aldrise_cluster.sh con los parametros --mtp-overlay, --preset-json y --engram-dir. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- GPU: NVIDIA DGX Spark con GB10 (sm_121a, Blackwell); diseno orientado a cluster de 4 nodos.
+- VRAM: no disponible de forma oficial; el overlay FP8 pesa 7,39 GiB por fichero, adicional al checkpoint base DeepSeek-V4.1-Flash-1214 cargado por el motor.
+- GPU consumer (RTX 4090, etc.): no documentado; el soporte indicado es especificamente para GB10/sm_121a.
+- Despliegue: motor propietario ALDRISE Engine DSV41 (ramas V2.1 Quant, V2 Strict-Native y V2 Legacy) con `aldrise_cluster.sh`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles (no se publican tasas de aceptacion de los borradores ni ganancias medidas).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (drafters especulativos MTP para DeepSeek-V4.1-Flash-1214) ni datos de rendimiento que permitan una comparacion cuantitativa.
+| Modelo / overlay | Base | Tamano | Formato | Licencia | Hardware objetivo |
+|---|---|---:|---|---|---|
+| ALDRISE DSV41 SM121 (u12) | DeepSeek-V4.1-Flash-1214 | 7,39 GiB | safetensors FP8 | apache-2.0 | 4x DGX Spark GB10 (sm_121a) |
+| ALDRISE DSV41 SM121 (u11 / u9) | DeepSeek-V4.1-Flash-1214 | 7,39 GiB | safetensors FP8 | apache-2.0 | 4x DGX Spark GB10 (sm_121a) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (modelo base) | — | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre otros overlay de drafters especulativos comparables ni de sus resultados; la comparativa cuantitativa queda "no disponible".
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 y el motor ALDRISE Engine DSV41 V2 para funcionar.
-- Dependencia de hardware especifico: etiquetado para GB10 (sm_121a) en clusters DGX Spark; no se documenta su uso en otras GPU.
-- Licencia Apache 2.0 en el overlay, pero el uso comercial queda sujeto tambien a la licencia del modelo base, que no se detalla en la informacion disponible.
-- Sin datos de benchmarks, tasas de aceptacion del drafter ni latencia: no es posible estimar la ganancia real de rendimiento sin medirla en el entorno objetivo.
-- Sin informacion sobre sesgos, riesgo de alucinacion o cobertura idiomatica del overlay; estas propiedades dependen del modelo base y de la verificacion sin perdida.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario minimos.
-- El autor declara 100% de fidelidad matematica (0,000000 de NLL), pero esta afirmacion no va acompanada de una evaluacion independiente en la informacion disponible.
+- Uso restringido: los overlays solo funcionan con el motor ALDRISE Engine DSV41 y el modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214; no son modelos independientes.
+- Requieren el binario auxiliar `assets/cfmlp_u12_w73.bin` (para u12) y los presets `configs/golden_w73_v21_flags.json` / `configs/golden_w72_flags.json` del repositorio del motor; sin ellos no se documenta funcionamiento.
+- Plataforma muy especifica (NVIDIA GB10, sm_121a): no hay garantia de compatibilidad con otras GPU (Ampere, Ada, Hopper).
+- Repositorio con 0 descargas y 0 likes en el momento de redactar la ficha: validacion externa nula, riesgo alto para uso en produccion.
+- No se publican benchmarks, tasas de aceptacion, latencia ni requisitos exactos de memoria.
+- Licencia Apache-2.0 declarada en el tag y en el README; no obstante, el motor ALDRISE Engine DSV41 y los scripts de despliegue son un proyecto independiente y su licencia no se detalla aqui.
+- Riesgo de alucinacion, sesgos e idiomas: no se documentan para estos overlays; dependen del modelo base.
+- Posibles etiquetas "think" mencionadas en el nombre del fichero Legacy (`fp8_u9_spark_think.safetensors`): se refieren a la variante, no se detalla comportamiento de modo pensamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ALDRISE/DeepSeek-V4.1-Flash-1214-ALDRISE-SM121
+- Motor cuantizado (v2.1.0): https://github.com/Aldrise/aldrise-dsv41-spark-quant
+- Motor Strict-Native (v2.0.1): https://github.com/Aldrise/aldrise-dsv41-spark
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Motor ALDRISE Engine DSV41 V2: https://github.com/Aldrise/aldrise-dsv41-spark

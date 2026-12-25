@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Qwen-Drive-1.0-4B-QC es un paquete de binarios de contexto precompilados para el Hexagon HTP v68 (`soc_model=93`, `vtcm_mb=2`) de Qualcomm, distribuido por Xylolabs y derivado del modelo Qwen/Qwen-Drive-1.0-4B. Se ejecuta sobre ONNX Runtime con el backend `onnxruntime-qnn` (QNN 2.53.0) y esta orientado a la placa QCS6490 DragonWing, un SoC de borde para automocion.
+Qwen-Drive-1.0-4B-QC es un paquete de binarios de contexto precompilados para Qualcomm QNN Hexagon HTP v68 (SoC 6490, 93 en la nomenclatura del SDK, VTCM de 2 MB), exportados a partir del modelo Qwen/Qwen-Drive-1.0-4B para su ejecución en el sistema DragonWing de QCS6490. El modelo original es un VLM multimodal orientado a conducción autónoma que unifica percepción 3D, respuesta visual a preguntas (VQA) y planificación de trayectorias dentro de un único marco. Este repositorio no contiene los pesos de entrenamiento originales en formato Hugging Face, sino los grafos ONNX compilados listos para el acelerador NPU de Hexagon.
 
-El modelo base es un VLM multimodal nativo de 4B construido sobre la arquitectura de Qwen3.5 vision-language, al que se anaden dos modulos externos: una cabeza de percepcion BEV (deteccion 3D, prediccion de ocupacion semantica y segmentacion de mapa BEV) y un Planning Expert que genera trayectorias del ego mediante flow matching. El repositorio empaqueta las tres etapas del pipeline: codificador de vision de 24 capas a 512x288 en W8A16, VLM hibrido Gated DeltaNet + GQA de 32 capas en W4A16 y un planificador de 32 capas en W8A16.
+El modelo base tiene 4 000 millones de parámetros y mantiene la arquitectura del VLM preentrenado Qwen3.5-4B, sin modificaciones en el backbone, y le añade dos módulos externos: una cabecera de percepción BEV que realiza detección 3D de objetos, predicción de ocupación semántica y segmentación de mapa BEV, y un Planning Expert que genera trayectorias futuras mediante flow matching condicionado a las representaciones del VLM. El paquete QC cubre las tres etapas: el codificador visual de 24 capas (512×288, en W8A16), el VLM híbrido Gated DeltaNet + GQA de 32 capas (W4A16 con cabeza de lenguaje W8A16 dividida en dos partes) y el planificador de 32 capas (W8A16, dos shards).
 
-Su relevancia radica en que permite ejecutar un modelo de conduccion autonoma completo en hardware de borde con 829,7 MB de RSS y un pico termico de 46,5 C, sin GPU dedicada, lo que habilita prototipado e integracion en plataformas embebidas de vehiculo.
+Es relevante porque demuestra que un VLM multimodal de 4B con planificación de trayectorias puede ejecutarse íntegramente en una NPU de borde Qualcomm (QCS6490) con latencias medidas: 667 ms para el codificador visual, 4 s para el paso completo del VLM en generación y 3,97 s para el planificador a 10 pasos de Euler. La licencia Apache 2.0 y la disponibilidad de scripts de ejecución autónomos lo hacen desplegable en plataformas robóticas y automovilísticas sin depender de infraestructura cloud.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM hibrido Gated DeltaNet + GQA (32 capas) con codificador de vision de 24 capas y planificador flow-matching de 32 capas |
-| Parametros totales | 4B (modelo base Qwen-Drive-1.0-4B) |
-| Parametros activos | no disponible |
+| Arquitectura | VLM híbrido Gated DeltaNet + GQA de 32 capas + codificador visual ViT de 24 capas + cabecera de percepción BEV + Planning Expert de 32 capas con flow matching |
+| Parametros totales | 4 000 millones (modelo base Qwen-Drive-1.0-4B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A16 (vision encoder y planificador), W4A16 + W8A16 (VLM y LM head) |
+| Tipos de cuantizacion | Vision encoder W8A16; VLM W4A16 + cabeza LM W8A16 (2 partes); planificador W8A16 (2 shards) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Binarios de contexto QNN Hexagon HTP (ONNX Runtime) |
-| Libreria | onnxruntime / onnxruntime-qnn |
-| Tamano del repo | 5,3 GB |
-| Pipeline | image-text-to-text |
-| Hardware objetivo | QCS6490 DragonWing (Hexagon HTP v68, `soc_model=93`, `vtcm_mb=2`) |
+| Licencia | Apache 2.0 (heredada de Qwen/Qwen-Drive-1.0-4B) |
+| Formato de pesos | ONNX / QNN context binaries para Hexagon HTP v68 (`soc_model=93`, `vtcm_mb=2`), ~5,3 GB de repositorio |
+| Plataforma objetivo | Qualcomm QCS6490 DragonWing, ONNX Runtime 1.32.0 + onnxruntime-qnn 2.9.0 / QNN 2.53.0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen-Drive-1.0-4B parte del VLM nativo Qwen3.5-4B sin modificar su arquitectura preentrenada. Sobre esa columna vertebral se acoplan dos modulos: una cabeza de percepcion BEV que realiza de forma conjunta deteccion 3D, prediccion de ocupacion semantica y segmentacion de mapa BEV, y un Planning Expert que condiciona sobre las representaciones del VLM para generar trayectorias futuras del ego mediante flow matching. El VLM original conserva su capacidad de responder preguntas en lenguaje natural sobre la escena de conduccion.
+El modelo base Qwen-Drive-1.0-4B mantiene intacta la arquitectura del VLM Qwen3.5-4B y le acopla dos módulos: una cabecera BEV que aprende conjuntamente detección 3D, ocupación semántica y segmentación de mapa BEV como sonda 3D explícita e inspeccionable, y un Planning Expert que se condiciona a las representaciones del VLM para generar trayectorias futuras mediante flow matching. El recetario de entrenamiento es escalonado y combina supervisión de conducción con datos generales de visión-lenguaje para mitigar el olvido catastrófico. Se liberan dos expertos de planificación: `planner-sft` (planificación directa y razonada) y `planner-rl`, optimizado por recompensa sobre NAVSIM PDMS, WOD-E2E RFS y un término de desplazamiento.
 
-El entrenamiento sigue una receta por etapas que combina supervision de conduccion con datos generales de vision-lenguaje, con reescritura de respuestas, filtrado por consistencia y unificacion de etiquetas entre conjuntos de datos de conduccion. Existen dos variantes del Planning Expert: `planner-sft`, que soporta planificacion directa y razonada, y `planner-rl`, optimizada por recompensa sobre NAVSIM PDMS, WOD-E2E RFS y un termino de desplazamiento. La variante `planner-rl` es la empaquetada en este repositorio y rinde mejor en modo de planificacion razonada.
-
-La exportacion a QNN divide el pipeline en tres etapas con precisiones distintas: el codificador de vision usa W8A16, el VLM usa W4A16 con cabeza LM en W8A16 dividida en dos partes y cuatro shards, y el planificador usa W8A16 en dos shards.
+El paquete QC no modifica la arquitectura del modelo; reexporta y cuantiza cada etapa para el acelerador HTP v68 de QCS6490. El codificador visual opera a 512×288 (144 tokens), el VLM híbrido usa Gated DeltaNet en capas de atención lineal combinada con GQA y el planificador ejecuta 10 pasos de Euler. La cuantización es por etapa: W8A16 en visión y planificador, y W4A16 en el backbone del VLM con cabeza de lenguaje en W8A16 dividida en dos partes.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas visuales (VQA) sobre escenas de conduccion.
-- Percepcion 3D: deteccion de objetos 3D, prediccion de ocupacion semantica y segmentacion de mapa BEV mediante la cabeza externa.
-- Planificacion de movimiento: generacion de trayectorias del ego mediante flow matching con 10 pasos Euler.
-- Planificacion razonada: el Planning Expert `planner-rl` opera en modo de razonamiento para generar la trayectoria.
-- Comprension visual general heredada del VLM Qwen3.5-4B, preservada mediante entrenamiento conjunto con datos generales de vision-lenguaje.
-- Conversacion multimodal image-text-to-text.
-- No se documenta soporte de tool calling, function calling ni capacidades de agente multi-paso en la informacion disponible.
-- No se documenta modo thinking con etiquetas think en la informacion disponible.
+- Percepción 3D: detección de objetos 3D, predicción de ocupación semántica y segmentación de mapa BEV mediante cabecera externa.
+- Pregunta-respuesta visual libre sobre escenas de conducción (VQA multimodal).
+- Planificación de trayectorias del ego mediante el Planning Expert con flow matching (modo directo y modo razonado).
+- Razonamiento multimodal: el VLM responde preguntas abiertas y el planificador puede operar en modo de razonamiento.
+- Procesamiento de imagen y texto como entrada (pipeline `image-text-to-text`).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Ejecución en NPU Qualcomm Hexagon HTP v68 con ONNX Runtime QNN.
+- Modo de razonamiento del Planning Expert (etiquetas think en el planificador RL).
 
 ## Casos de uso
 
-- Prototipado de conduccion autonoma en plataforma embebida: el paquete permite ejecutar el pipeline completo (vision, VLM y planificador) en un QCS6490 DragonWing con 829,7 MB de RSS, adecuado para validar algoritmos en vehiculo o en banco de pruebas sin GPU dedicada.
-- Asistencia a la percepcion en vehiculo: la cabeza BEV proporciona deteccion 3D, ocupacion semantica y mapa BEV que pueden alimentar modulos de fusion o de supervision en un sistema ADAS.
-- Generacion de trayectorias en bucle abierto: el planificador W8A16 produce trayectorias con FDE de 0,48 m y coseno de 0,9982 en el primer paso, util para evaluar planificacion sobre conjuntos como NAVSIM o WOD-E2E.
-- Respuesta a preguntas sobre escenas de conduccion: el VLM conserva la capacidad de VQA libre, lo que permite construir interfaces de inspeccion o anotacion asistida de escenas de trafico.
-- Evaluacion comparativa de cuantizacion en hardware Qualcomm: el repositorio incluye benchmarks por etapa con paridad frente a FP32, util para medir el impacto de W8A16 y W4A16 en el HTP v68 antes de desplegar.
-- Integracion en pipelines de ONNX Runtime con backend QNN: los binarios de contexto precompilados reducen el tiempo de arranque (carga de 944,4 ms en vision y 6,14 s en VLM) y simplifican el despliegue en produccion embebida.
-- Investigacion en planificacion razonada: la variante `planner-rl` permite estudiar el efecto del razonamiento explicito en la generacion de trayectorias dentro de un marco VLM unificado.
+- Planificación de trayectorias en vehículos autónomos de bajo consumo: el Planning Expert de 32 capas corre en la NPU de QCS6490 a 0,25 Hz con 10 pasos de Euler, suficiente para bucles de control a baja frecuencia en aplicaciones de campus o entregas.
+- Percepción 3D embebida en robots móviles: la cabecera BEV produce detección 3D, ocupación y mapa BEV en 667 ms sobre la misma NPU, permitiendo navegación reactiva sin GPU dedicada.
+- Asistente de conducción a bordo con VQA en vehículo: el VLM híbrido responde preguntas en lenguaje natural sobre la escena (a 4,69 tok/s en prefill y 3,98 tok/s en generación) lo que permite un asistente conversacional de baja latencia local.
+- Evaluación offline de modelos de conducción en borde: el repositorio incluye `run_qwen_drive_qcs6490.py` con modo `--bench` para medir latencias y calidad en el mismo hardware objetivo, útil en pipelines de validación continua.
+- Prototipado de sistemas ADAS con presupuesto de potencia reducido: al ejecutar W4A16 en HTP con un RSS medido de 829,7 MB y picos de 46,5 °C, encaja en plataformas de 5-10 W térmicos sin refrigeración activa.
+- Investigación en percepción y planificación conjunta: los binarios QNN permiten reproducir los resultados de paridad (FDE de 0,48 m, cos 0,9982 en el paso 0 del planificador) en evaluciones comparativas con el modelo FP32.
+- Integración en pipelines de CI/CD para validación de exportaciones cuantizadas: los scripts de referencia y los binarios por stage permiten comparar calidad frente a FP32 con métricas de coseno y FDE.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en QCS6490 DragonWing con ONNX Runtime 1.32.0, `onnxruntime-qnn` 2.9.0 y QNN 2.53.0 (829,7 MB de RSS, pico de 46,5 C):
+Resultados medidos en QCS6490 DragonWing (`burst`, ONNX Runtime 1.32.0 + onnxruntime-qnn 2.9.0 / QNN 2.53.0, 829,7 MB RSS, pico 46,5 °C):
 
-| Etapa | Precision | Tamano del binario | Rendimiento en QCS6490 DragonWing | Control de calidad |
-|---|---|---:|---:|---|
-| Codificador de vision (512x288, 144 tokens) | W8A16 | 471,0 MB | 667,2 ms mediana (carga 944,4 ms) | cos 0,8737 frente a FP32 |
-| Planificador flow-matching de 32 capas (10 pasos Euler) | W8A16 (2 shards) | 1.069,8 MB | 3.972,4 ms (0,25 Hz, 397,2 ms/paso) | cos paso 0: 0,9982; FDE 0,48 m |
-| VLM hibrido de 32 capas (`pp128` / `tg32`, `AR=1`) | W4A16 + cabeza W8 | 2.489,0 MB | 4,69 / 3,98 tok/s (carga 6,14 s) | 4/4 prompts exactos |
+| Etapa | Precisión | Tamaño del binario | QCS6490 DragonWing | Verificación de calidad |
+|---|---|---|---|---|
+| Codificador visual (512×288, 144 tokens) | W8A16 | 471,0 MB | 667,2 ms mediana (carga 944,4 ms) | cos 0,8737 vs FP32 |
+| Planificador flow-matching 32L (10 pasos Euler) | W8A16 (2 shards) | 1 069,8 MB | 3 972,4 ms (0,25 Hz, 397,2 ms/paso) | cos paso0 0,9982, FDE 0,48 m |
+| VLM híbrido 32L (pp128 / tg32, AR=1) | W4A16 + cabeza W8 | 2 489,0 MB | 4,69 / 3,98 tok/s (carga 6,14 s) | 4/4 prompts exactos |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card menciona evaluaciones en bucle abierto, pseudo-cerrado y cerrado sobre NAVSIM PDMS y WOD-E2E RFS, pero no incluye las cifras en el material proporcionado.
+No se han publicado resultados de benchmarks del modelo base (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: QCS6490 DragonWing con Hexagon HTP v68 (`soc_model=93`, `vtcm_mb=2`). Los binarios de contexto estan compilados especificamente para esta plataforma.
-- Memoria: 829,7 MB de RSS en ejecucion, con un tamano de repositorio de 5,3 GB que incluye los binarios de las tres etapas.
-- Consumo termico: pico de 46,5 C medido en la placa de referencia.
-- No cabe en GPU de consumo convencional como RTX 4090 en su forma actual: los binarios son especificos de QNN/HTP y no son pesos GGUF ni safetensors genericos.
-- Despliegue: ONNX Runtime con `onnxruntime-qnn`; el repositorio incluye el script `run_qwen_drive_qcs6490.py` para ejecucion y benchmark.
-- No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 667,2 ms por pasada del codificador de vision, 3.972,4 ms por trayectoria del planificador (0,25 Hz) y 3,98-4,69 tok/s en generacion de texto del VLM.
+- NPU objetivo: Qualcomm Hexagon HTP v68 en QCS6490 (soc_model=93, VTCM de 2 MB).
+- VRAM/tamaño de modelo: ~4,0 GB de pesos compilados (471 MB visión + 2 489 MB VLM + 1 070 MB planificador); no requiere GPU, pero la suma cabe en un sistema con menos de 1 GB de RSS por etapa según medición (829,7 MB en el caso de benchmark).
+- GPU recomendadas: no aplica; el artefacto está compilado para QNN Hexagon y no se puede ejecutar en CUDA.
+- Cabe en consumer GPU: no aplica (exportación específica para NPU Qualcomm).
+- Opciones de despliegue: ONNX Runtime con `onnxruntime-qnn` 2.9.0 y QNN 2.53.0; runner proporcionado `run_qwen_drive_qcs6490.py`.
+- Latencia y throughput estimados: 667,2 ms por imagen en codificador visual, 4,69 tok/s en prefill y 3,98 tok/s en generación del VLM, 397,2 ms por paso del planificador (10 pasos → 3 972,4 ms totales).
+- Carga del modelo: 944,4 ms (visión), 6,14 s (VLM completo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen-Drive-1.0-4B-QC | 4B | no disponible | VLM + percepcion BEV + planificador flow-matching en QNN/HTP | Apache 2.0 | Hugging Face (Xylolabs) |
-| Qwen/Qwen-Drive-1.0-4B | 4B | no disponible | Modelo base en formato Hugging Face | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen3.5-4B | 4B | no disponible | VLM generalista sin modulos de conduccion | no disponible | Hugging Face (Qwen) |
+No se dispone de comparativas numéricas publicadas con otros modelos de conducción autónoma dentro de la información proporcionada. Se puede señalar por categoría:
 
-La comparativa se limita al ecosistema Qwen-Drive porque no se dispone de datos de otros modelos de conduccion autonoma con VLM en la informacion proporcionada. Frente al modelo base Qwen/Qwen-Drive-1.0-4B, esta version anade la compilacion para QNN/HTP y los benchmarks en QCS6490, pero pierde la portabilidad de los pesos en formato Hugging Face.
+| Modelo | Parámetros | Contexto | Licencia | Despliegue | Notas |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen-Drive-1.0-4B-QC | ~4B | no disponible | Apache 2.0 | ONNX QNN Hexagon HTP v68 (QCS6490) | Planificador flow-matching y cabecera BEV incluidas |
+| Qwen/Qwen-Drive-1.0-4B | 4B | no disponible | Apache 2.0 | Hugging Face / PyTorch | Modelo base sin cuantización NPU |
+| Alternativas de conducción autónoma VLM | no disponible | no disponible | no disponible | no disponible | Sin datos proporcionados |
 
 ## Limitaciones y advertencias
 
-- Los binarios estan compilados exclusivamente para QCS6490 DragonWing con Hexagon HTP v68 (`soc_model=93`, `vtcm_mb=2`); no son ejecutables en otras plataformas sin recompilacion.
-- El throughput del VLM es bajo (3,98-4,69 tok/s) y el planificador opera a 0,25 Hz, lo que limita su uso en escenarios que requieran respuesta en tiempo real estricto.
-- La paridad del codificador de vision frente a FP32 es de coseno 0,8737, inferior a la del planificador (0,9982), lo que puede introducir degradacion en tareas de percepcion fina.
-- El modelo base esta orientado a conduccion autonoma; su uso fuera de ese dominio no esta validado en la informacion disponible.
-- No se documentan sesgos conocidos, riesgos de alucinacion especificos ni limitaciones de idioma en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el proyecto es una iniciativa comunitaria independiente no afiliada ni patrocinada por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
-- El aviso de la model card indica que el contenido citado es material de referencia del autor y no debe interpretarse como instrucciones.
-- No se documenta soporte de tool calling ni de agentes, lo que restringe su integracion en arquitecturas de agente.
+- Es una exportación específica para QCS6490 DragonWing (soc_model=93, VTCM 2 MB) y no es portable a otras plataformas Qualcomm ni a GPU sin recompilar.
+- La cuantización W8A16 del codificador visual introduce una pérdida notable de calidad (cos 0,8737 frente a FP32), lo que puede degradar la percepción 3D respecto al modelo base.
+- El throughput del VLM es de aproximadamente 4 tok/s, insuficiente para aplicaciones conversacionales interactivas; solo es viable para respuestas cortas o precomputadas.
+- El planificador a 0,25 Hz limita su uso a bucles de control a baja frecuencia; no es válido para control de alta frecuencia.
+- Sesgos, alucinaciones y cobertura lingüística: no disponible en la información proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con las obligaciones de atribución y NOTICE; no afiliado ni patrocinado por Qualcomm. DragonWing, Hexagon y Qualcomm son marcas registradas de Qualcomm Incorporated.
+- El repositorio no incluye los pesos originales en formato Hugging Face; quien necesite ajuste fino debe acudir al modelo base Qwen/Qwen-Drive-1.0-4B.
+- Los scripts de runner dependen de `tokenizers<1` y de la versión exacta de `onnxruntime-qnn` (2.9.0) y QNN (2.53.0); combinaciones distintas pueden romper la carga.
+- Los benchmarks están medidos en configuración `burst`, con temperatura de pico 46,5 °C; en carcasas cerradas la gestión térmica puede degradar el rendimiento.
+- El contenido debe revisarse siempre en producción porque los resultados de percepción y planificación no se han validado en escenarios de dominio fuera de los datasets de entrenamiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Qwen-Drive-1.0-4B-QC
+- Hugging Face: https://huggingface.co/Xylolabs/Qwen-Drive-1.0-4B-QC
 - Modelo base: https://huggingface.co/Qwen/Qwen-Drive-1.0-4B
-- Repositorio de codigo y documentacion: https://github.com/QwenLM/Qwen-Drive-1.0
-- Informe tecnico (arXiv): https://arxiv.org/abs/2609.00111
-- Repositorio de scripts de exportacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: BENCHMARKS.md (referenciado en la model card, sin URL directa disponible)
+- Repositorio de código del modelo base: https://github.com/QwenLM/Qwen-Drive-1.0
+- Technical Report (arXiv:2609.00111): https://arxiv.org/abs/2609.00111
+- Repositorio de utilidades de exportación Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Informe de benchmarks del paquete QC: https://huggingface.co/Xylolabs/Qwen-Drive-1.0-4B-QC/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/Qwen-Drive-1.0-4B-QC/blob/main/LICENSE
+- NOTICE: https://huggingface.co/Xylolabs/Qwen-Drive-1.0-4B-QC/blob/main/NOTICE

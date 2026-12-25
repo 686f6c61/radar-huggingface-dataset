@@ -49,5 +49,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Verify your YouTube account - Google Help",
+      "url": "https://support.google.com/youtube/answer/171664?hl=en-GB",
+      "snippet": "Verify your YouTube account To verify your channel, you'll be asked to enter a phone number. We'll send a verification code by text …"
+    },
+    {
+      "title": "Crear una cuenta en YouTube - Ordenador - Ayuda de YouTube",
+      "url": "https://support.google.com/youtube/answer/161805?hl=es&co=GENIE.Platform%3DDesktop",
+      "snippet": "Crear una cuenta en YouTube Para iniciar sesión en YouTube, antes debes crear una cuenta de Google. Con ella, puedes utilizar …"
+    }
+  ]
 }

@@ -2,101 +2,103 @@
 
 ## Resumen
 
-Telemach 1.5B es un modelo especializado en generacion de codigo de 1.543.714.304 parametros (~1,5B) desarrollado por LaertesAI. Se construye como un ajuste fino (fine-tune) del modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct, entrenado con tecnicas de aprendizaje por refuerzo verificable (GRPO y RLVR) a partir de retroalimentacion de tests unitarios y compiladores. Su proposito es ejecutarse de forma local y rapida dentro del arnes Penelope (escrito en Rust) o en flujos de trabajo de programacion ligeros e independientes.
+Telemach-1.5B es un modelo de lenguaje especializado en generacion de codigo de 1.543.714.304 parametros, desarrollado por LaertesAI y publicado bajo licencia Apache 2.0. Se trata de un ajuste fino (finetune) del modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct, orientado a su uso como trabajador local de implementacion rapida dentro del arnes de agentes Penelope. La propuesta del autor es que un modelo pequeno y verificado localmente asuma la generacion de unidades de codigo acotadas y comprobables mediante pruebas, reduciendo el consumo de tokens en la nube.
 
-El modelo emplea la arquitectura Qwen2 (transformer decoder-only) en precision bfloat16, con un tamano de repositorio de 3,1 GB. Su relevancia radica en que, con solo 1,5B de parametros, mejora a su propio modelo base en los benchmarks oficiales EvalPlus (HumanEval, HumanEval+, MBPP y MBPP+) y, segun la model card, supera en HumanEval+ a modelos mucho mayores como Llama-3.1-8B-Instruct o Codestral-22B. Esta disponible bajo licencia Apache 2.0 y soporta los idiomas ingles y aleman.
+El modelo se ha post-entrenado con RLVR (reinforcement learning con recompensas verificables) basado en GRPO, empleando retroalimentacion de pruebas unitarias y del compilador. Segun los datos declarados por el autor, supera a su modelo base en todas las suites oficiales de EvalPlus, con incrementos de entre +2,4 y +5,3 puntos, y reduce el uso de tokens en la nube un 91,4 % en construcciones DAG multi-modulo verificadas con Penelope.
+
+Su relevancia actual reside en que demuestra que un modelo denso de 1,5B parametros puede alcanzar resultados competitivos en HumanEval+ (68,3 %) frente a modelos sensiblemente mayores, siendo ejecutable en portatiles y GPU de consumo gracias a sus cuantizaciones GGUF (Q4_K_M de aproximadamente 1,0 GB). Los idiomas declarados son ingles y aleman.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only) |
-| Parametros totales | 1.543.714.304 (~1,5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16 (pesos publicados); otras cuantizaciones no disponibles |
-| Idiomas soportados | ingles (en), aleman (de) |
+| Arquitectura | Transformer denso tipo Qwen2 (familia Qwen2.5-Coder) |
+| Parametros totales | 1.543.714.304 (aproximadamente 1,5B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (Q8_0, Q4_K_M); pesos nativos en BF16 |
+| Idiomas soportados | Ingles, aleman |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (transformers); GGUF en el repositorio LaertesAI/Telemach-1.5B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-Telemach 1.5B parte de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2. Sobre esa base se aplica un ajuste fino con GRPO (Group Relative Policy Optimization) y RLVR (Reinforcement Learning with Verifiable Rewards), utilizando como senal de recompensa la ejecucion de tests unitarios y la retroalimentacion de compiladores. Este enfoque de recompensa verificable penaliza las salidas que no pasan las pruebas deterministas, lo que explica las mejoras observadas en los benchmarks de codigo frente al modelo base.
+Telemach-1.5B es un transformer denso de decodificacion autoregresiva derivado de Qwen2.5-Coder-1.5B-Instruct, con 1.543.714.304 parametros. El ajuste se ha realizado mediante GRPO con recompensas verificables (RLVR), es decir, senales de recompensa obtenidas de pruebas unitarias ejecutables y de la salida del compilador, en lugar de preferencias humanas. No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases adicionales de RLHF o DPO.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases adicionales de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El modelo se distribuye en bfloat16 y esta disenado para integrarse en el arnes Penelope, que descompone tareas en unidades de codigo enfocadas y verificables antes de invocar al modelo localmente.
+El modelo esta pensado para integrarse en el arnes Penelope (implementado en Rust), que descompone una tarea en unidades de codigo pequenas y verificables mediante compuertas de prueba deterministas. No se han documentado innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal. El repositorio tiene un tamano de 3,1 GB, con los pesos BF16 ocupando aproximadamente 2,9 GB.
 
 ## Capacidades
 
-- Generacion de codigo en lenguajes de programacion habituales (Python, entre otros), orientada a funciones y modulos concretos.
-- Razonamiento de programacion asistido por retroalimentacion verificable (tests unitarios y compiladores) durante el entrenamiento.
-- Generacion de texto conversacional en formato chat (plantilla de chat de Qwen2).
-- Especializacion en implementacion de modulos y funciones dentro de un arnes con compuertas de test deterministas.
-- Soporte multilingue limitado a ingles y aleman.
-- No se documenta soporte explicito de tool calling, function calling, agentes autonomos, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Generacion de codigo: implementacion de funciones y modulos con foco en la correccion funcional verificada por tests.
+- Razonamiento de apoyo al codigo: descomposicion en unidades pequenas orientadas a una interfaz y una prueba concreta.
+- Generacion de texto conversacional: hereda el formato de chat del modelo base (apply_chat_template).
+- Soporte de agentes: preparado para el arnes Penelope y para flujos de implementacion por tareas acotadas.
+- Multilingue limitado: ingles y aleman declarados como idiomas de la model card.
+- No se dispone de informacion sobre capacidades de vision, audio, tool calling/function calling formal ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Implementacion local de funciones y modulos en un arnes de tests: Telemach 1.5B genera el codigo de una unidad concreta (por ejemplo, una cache TTL thread-safe en Python) y un test determinista valida el resultado, lo que permite iterar sin depender de la nube.
-- Reduccion de coste en pipelines hibridos local-nube: segun la model card, en una DAG de tres modulos (models -> storage -> service) el enfoque hibrido de Penelope con 8 de 8 slots rellenados localmente por Telemach 1.5B mantuvo 3/3 tareas aprobadas y redujo el consumo de tokens en la nube un 91,4% (de 56.977 a 4.890 tokens).
-- Asistente de codigo en el editor para desarrolladores con GPU de consumo: al ocupar 2,9 GB en bfloat16, cabe en tarjetas de gama media y ofrece respuestas rapidas en tareas acotadas.
-- Generacion de pruebas unitarias y pequenos scripts de automatizacion en entornos locales sin conexion a servicios externos.
-- Prototipado rapido de utilidades de linea de comandos y funciones auxiliares en Python dentro de flujos de CI/CD con compuertas de test.
-- Experimentacion en investigacion sobre RLVR y GRPO: el modelo sirve como referencia reproducible de ajuste fino con recompensas verificables sobre una base Qwen2.5-Coder-1.5B.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse localmente bajo licencia Apache 2.0, el codigo del usuario no sale de la infraestructura propia.
+- Implementacion de funciones y modulos en un arnes de pruebas deterministas: Penelope descompone el trabajo en unidades y Telemach las implementa localmente, validandose con tests que solo dejan pasar el codigo correcto. El modelo es adecuado porque se ha optimizado precisamente con retroalimentacion de pruebas y compilador.
+- Autocompletado y edicion en el IDE: al pesar 1,5B y disponer de GGUF Q4_K_M de aproximadamente 1,0 GB, puede ejecutarse en local en portatil o GPU de baja VRAM para sugerencias y ediciones de codigo con latencia baja, sin enviar codigo a la nube.
+- Reduccion de costes en pipelines de agentes: en lugar de delegar toda la generacion de codigo a un modelo remoto o a uno de mayor tamano, el modelo cubre los slots de implementacion repetitivos y deja para la nube solo la planificacion o las tareas complejas; el autor documenta un ahorro del 91,4 % de tokens en la nube en un DAG de tres modulos.
+- Generacion de pruebas unitarias y correccion de fragmentos: puede utilizarse para escribir tests y corregir funciones a partir de mensajes de error del compilador, aprovechando su entrenamiento con feedback compilador.
+- Entorno de desarrollo con aislamiento de datos: el despliegue local con Ollama, llama.cpp o LM Studio permite procesar codigo sensible sin salida a servidores externos, gracias a la licencia Apache 2.0 y a los formatos GGUF.
+- Evaluacion e investigacion en RLVR: sirve como linea base reproducible para estudiar recompensas verificables en modelos pequenos, comparando resultados frente al base Qwen2.5-Coder-1.5B-Instruct mediante el runner oficial de EvalPlus.
+- Despliegue en entornos con hardware modesto: mediante vLLM, Ollama o llama.cpp es viable atender peticiones de generacion de codigo de baja concurrencia en CPU o en GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados oficiales EvalPlus con el runner `evalplus.evaluate --backend vllm --greedy` (temperatura 0,0, suites completas), comparados frente a su modelo base:
+Los resultados que siguen son los declarados por el autor en el model-index y en la model card, evaluados con evalplus.evaluate --backend vllm --greedy (temperatura 0,0) sobre las suites completas. No estan verificados por terceros.
 
-| Benchmark | Qwen2.5-Coder-1.5B-Instruct (base) | Telemach 1.5B | Delta |
+| Suite | Qwen2.5-Coder-1.5B-Instruct (base) | Telemach-1.5B | Delta |
 |---|---:|---:|---:|
-| HumanEval (164 tareas) | 70,1% (115/164) | 73,2% (120/164) | +3,1 pts |
-| HumanEval+ (164 tareas) | 65,9% (108/164) | 68,3% (112/164) | +2,4 pts |
-| MBPP (378 tareas) | 68,5% (259/378) | 72,5% (274/378) | +4,0 pts |
-| MBPP+ (378 tareas) | 59,8% (226/378) | 65,1% (246/378) | +5,3 pts |
+| EvalPlus HumanEval (164 tareas), pass@1 | 70,1 % (115/164) | 73,2 % (120/164) | +3,1 pts |
+| EvalPlus HumanEval+ (164 tareas), pass@1 | 65,9 % (108/164) | 68,3 % (112/164) | +2,4 pts |
+| EvalPlus MBPP (378 tareas), pass@1 | 68,5 % (259/378) | 72,5 % (274/378) | +4,0 pts |
+| EvalPlus MBPP+ (378 tareas), pass@1 | 59,8 % (226/378) | 65,1 % (246/378) | +5,3 pts |
 
-La model card afirma ademas que, en HumanEval+ estricto, Telemach 1.5B (68,3%) supera a Llama-3.1-8B-Instruct (~63,4%), Codestral-22B (63,3%) y DeepSeek-Coder-V2-Lite-Instruct (16B MoE, 64,6%), y que en MBPP+ (65,1%) supera a Llama-3.1-8B-Instruct (~56-58%). Estos datos comparativos provienen de la propia model card y no se han verificado de forma independiente en la informacion disponible.
-
-Resultados de la evaluacion hibrida en Penelope:
-
-| Tarea / configuracion | Aprobadas | Tokens en nube | Tokens locales | Ahorro en nube |
+| Rendimiento en Penelope (DAG de 3 modulos: models -> storage -> service) | Pruebas superadas | Tokens en la nube | Tokens locales | Ahorro en la nube |
 |---|---:|---:|---:|---:|
-| DAG de 3 modulos (models -> storage -> service), solo nube | 3/3 | 56.977 | 0 | linea base |
-| DAG de 3 modulos, Penelope hibrido (8/8 slots locales con Telemach 1.5B) | 3/3 | 4.890 | 2.544 | -91,4% |
+| Monolito en la nube en solitario | 3 / 3 | 56.977 | 0 | Base |
+| Hibrido Penelope con Telemach-1.5B (8/8 slots en local) | 3 / 3 | 4.890 | 2.544 | -91,4 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,9 GB en bfloat16 para los pesos; el consumo real anade la cache KV, que depende de la longitud de contexto (no documentada).
-- GPU recomendadas: cualquier GPU con al menos ~4 GB de VRAM efectiva para bfloat16; se ejecuta con comodidad en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: si, en tarjetas consumer de gama media con 6-8 GB o superiores; en GPUs mas pequenas seria necesario cuantizar (no se publican pesos GGUF ni cuantizaciones alternativas).
-- Opciones de despliegue: transformers (ejemplo oficial en la model card); la evaluacion oficial se realizo con vLLM (`--backend vllm`); tambien es compatible con text-generation-inference y endpoints compatibles segun las etiquetas del repositorio. No se documenta soporte de llama.cpp ni Ollama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 3,1 GB en BF16 (pesos de 2,9 GB), en torno a 1,65 GB con GGUF Q8_0 y aproximadamente 1,0 GB con GGUF Q4_K_M.
+- GPU de centro de datos y servidor: A100, H100 y similares son compatibles, aunque el modelo esta sobredimensionado para esas tarjetas; se desplegaria con vLLM para atender varias peticiones simultaneas.
+- GPU de consumo: cabe con holgura en RTX 4090, RTX 3090 y cualquier GPU con 4 GB o mas de VRAM; tambien es viable en CPU con los GGUF.
+- Opciones de despliegue: vLLM (vllm serve LaertesAI/Telemach-1.5B --dtype bfloat16), Ollama con hf.co/LaertesAI/Telemach-1.5B-GGUF:Q8_0 o Q4_K_M, llama.cpp (llama-cli -hf LaertesAI/Telemach-1.5B-GGUF:Q8_0) y LM Studio buscando LaertesAI/Telemach-1.5B-GGUF. El tag text-generation-inference sugiere compatibilidad con TGI, aunque no se documentan detalles.
+- Latencia y throughput: no disponible. El autor describe el modelo como rapido y apto para portatiles y GPU de baja VRAM, pero no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | HumanEval+ | MBPP+ | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Telemach 1.5B | ~1,5B | no disponible | 68,3% | 65,1% | Apache 2.0 | Hugging Face (LaertesAI) |
-| Qwen2.5-Coder-1.5B-Instruct | ~1,5B | no disponible | 65,9% | 59,8% | Apache 2.0 | Hugging Face (Qwen) |
-| Llama-3.1-8B-Instruct | 8B | no disponible | ~63,4% (segun model card) | ~56-58% (segun model card) | Llama 3.1 Community | Hugging Face (Meta) |
-| DeepSeek-Coder-V2-Lite-Instruct | 16B MoE | no disponible | 64,6% (segun model card) | no disponible | DeepSeek License | Hugging Face (DeepSeek) |
+| Modelo | Parametros | Contexto | HumanEval+ (pass@1) | MBPP+ (pass@1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Telemach-1.5B | 1,5B | No disponible | 68,3 % (autor) | 65,1 % (autor) | Apache 2.0 | Hugging Face, GGUF, Ollama, LM Studio |
+| Qwen2.5-Coder-1.5B-Instruct (base) | 1,5B | No disponible | 65,9 % (autor) | 59,8 % (autor) | Apache 2.0 | Hugging Face |
+| Llama-3.1-8B-Instruct | 8B | No disponible | aproximadamente 63,4 % (cita del autor) | aproximadamente 56-58 % (cita del autor) | Llama 3.1 Community License | Hugging Face |
+| DeepSeek-Coder-V2-Lite-Instruct | 16B MoE | No disponible | 64,6 % (cita del autor) | No disponible | Licencia DeepSeek | Hugging Face |
+| Codestral-22B-v0.1 | 22B | No disponible | 63,3 % (cita del autor) | No disponible | Licencia Mistral (no Apache) | Hugging Face |
 
-Los datos de Llama-3.1-8B-Instruct y DeepSeek-Coder-V2-Lite-Instruct proceden de la model card de Telemach 1.5B; no se han contrastado con las fuentes originales en la informacion disponible.
+Las cifras de modelos de terceros provienen de la comparacion publicada en la model card y no se han verificado de forma independiente.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el modelo esta pensado para generacion local rapida de codigo y para la implementacion de modulos o funciones enfocadas dentro de un arnes con compuertas de test, no como sustituto autonomo de un modelo frontera en refactorizaciones de arquitectura sobre multiples repositorios.
-- Riesgo de alucinacion en tareas abiertas o de gran alcance: al tratarse de un modelo de 1,5B, la coherencia en contextos largos y tareas complejas es limitada.
-- Idiomas soportados restringidos a ingles y aleman; no se garantiza un rendimiento adecuado en castellano.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que dificulta planificar despliegues con entradas extensas.
-- No se publican cuantizaciones alternativas (GGUF, GPTQ, AWQ) ni pesos para motores como llama.cpp u Ollama, lo que limita el despliegue en hardware sin soporte de bfloat16.
-- Los resultados comparativos frente a modelos de mayor tamano provienen de la model card del autor y no se han verificado de forma independiente.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero debe conservarse el aviso de licencia y la atribucion correspondiente.
+- Sesgos: no se ha publicado documentacion sobre sesgos. Al heredar el prefiltrado y el entrenamiento del modelo base, puede reproducir los sesgos presentes en Qwen2.5-Coder, y no se ha auditado.
+- Alucinacion: como todo modelo de decodificacion, puede producir codigo plausible pero incorrecto. El propio autor recomienda usarlo dentro de un arnes con compuertas de prueba; sin verificacion determinista, el riesgo de errores silenciosos es alto.
+- Alcance: el autor advierte que no esta disenado para refactorizaciones de arquitectura abiertas sobre repositorios completos, sino para generacion local de funciones y modulos acotados.
+- Contexto: no se ha publicado la longitud de la ventana de contexto, lo que impide dimensionar tareas que requieran ficheros extensos o conversaciones largas; el modelo base de la familia Qwen2.5 admite ventanas mayores, pero no se confirma aqui.
+- Idiomas: solo se declaran ingles y aleman. No hay garantia de rendimiento en castellano ni en otros idiomas.
+- Verificacion de resultados: los benchmarks son declarados por el autor (verified: false) y la comparativa con modelos de terceros procede de su model card, sin replica independiente.
+- Licencia: Apache 2.0 permite uso comercial, pero el uso queda supeditado a lo que permita la licencia del modelo base Qwen2.5 (tambien Apache 2.0 en este caso).
+- Estado de publicacion: el repositorio se creo el 21 de diciembre de 2026 y se actualizo el 24 del mismo mes, con 235 descargas y 0 likes. Conviene no considerarlo un modelo asentado en el ecosistema hasta contar con evaluaciones independientes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LaertesAI/Telemach-1.5B
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- Telemach 7B (modelo hermano): https://huggingface.co/LaertesAI/Telemach-7B
-- Nostos 0.6B (especialista en tool calling): https://huggingface.co/LaertesAI/Nostos-0.6B
-- Arnes Penelope (Rust): https://github.com/LaertesAI/Penelope
+- [Hugging Face: LaertesAI/Telemach-1.5B](https://huggingface.co/LaertesAI/Telemach-1.5B)
+- [Hugging Face: LaertesAI/Telemach-1.5B-GGUF](https://huggingface.co/LaertesAI/Telemach-1.5B-GGUF)
+- [Hugging Face: LaertesAI/Telemach-7B](https://huggingface.co/LaertesAI/Telemach-7B)
+- [Hugging Face Spaces: Nostos-0.6B-Tool-Calling-Demo](https://huggingface.co/spaces/LaertesAI/Nostos-0.6B-Tool-Calling-Demo)
+- [GitHub: LaertesAI/Penelope](https://github.com/LaertesAI/Penelope)
+- [Imagen de portada](https://huggingface.co/LaertesAI/Telemach-1.5B/resolve/main/assets/telemach-1.5b-hero.png)
+- [Modelo base: Qwen/Qwen2.5-Coder-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct)

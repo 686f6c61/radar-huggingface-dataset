@@ -2,86 +2,76 @@
 
 ## Resumen
 
-BaiLu1619/bb-amp-weights es un repositorio de pesos derivados de ESM-2 650M, un modelo de lenguajes de proteinas basado en transformer, ajustado (fine-tune) por el autor BaiLu1619 para dos tareas de regresion en el ambito de los peptidos antimicrobianos (AMP): la prediccion de la concentracion inhibitoria minima (MIC) frente a E. coli y la concentracion hemolitica 50 (HC50). El repositorio contiene checkpoint en formato PyTorch (.pt) organizados en versiones (v020, v023, v024), con variantes que incorporan caracteristicas de modificacion quimica ademas de la secuencia.
+BB-AMP-weights es un repositorio de pesos publicado por el usuario BaiLu1619 que contiene dos ajustes finos (fine-tunes) de ESM-2 de 650 millones de parámetros, orientados a la generación y evaluación de péptidos antimicrobianos (AMP). Los checkpoints, denominados `v023/ecoli_mic_sequence_finetune.pt` y `v023/hc50_sequence_finetune.pt`, son los utilizados por la demo web BB-AMP-Generator para predecir valores de MIC frente a *E. coli* y de HC50 (concentración hemolítica) a partir de secuencias peptídicas.
 
-El modelo no es un LLM generativo: es un encoder de secuencias proteicas orientado a regresion numerica, por lo que su uso se limita a pipelines bioinformaticos de cribado de peptidos. El autor advierte explicitamente que las puntuaciones son salidas del modelo y no valores medidos de MIC o HC50, lo que subraya su caracter de herramienta de priorizacion y no de sustituto experimental.
+El interés del repositorio es acotado pero técnico: proporciona los pesos entrenados de un pipeline de diseño biológico asistido por modelos de lenguaje de proteínas, lo que permite reproducir o extender la demo sin depender de una API. El repositorio ocupa 13,0 GB y la ficha no documenta métricas de validación ni composición del conjunto de entrenamiento.
 
-Su relevancia radica en la creciente demanda de modelos de proteinas para el diseno y filtrado de candidatos antimicrobianos; ESM-2 650M es una base consolidada y ampliamente utilizada, y estos fine-tunes ofrecen checkpoints especificos para dos endpoints toxicológicos y de actividad relevantes en el desarrollo de antibioticos peptidicos.
+Debe subrayarse que los valores devueltos por los checkpoints son salidas del modelo, no mediciones experimentales de MIC ni de HC50, tal y como advierte la propia model card.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ESM-2), fine-tune para regresion |
-| Parametros totales | ~650 millones (modelo base ESM-2 650M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (limitada por la arquitectura ESM-2 de entrada de secuencia) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de secuencias proteicas, no de lenguaje natural) |
-| Licencia | other |
-| Formato de pesos | PyTorch (.pt) |
-| Tamano del repositorio | 10,4 GB |
-| Pipeline | no disponible |
+| Arquitectura | ESM-2 (transformer basado en attention, ajustado fino sobre el backbone de 650M) |
+| Parámetros totales | Aproximadamente 650 millones por checkpoint (ESM-2 650M) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos en PyTorch, formato `.pt`) |
+| Idiomas soportados | No disponible (modelo de secuencias biológicas, no de texto natural) |
+| Licencia | `other` (licencia personalizada no detallada en la ficha) |
+| Formato de pesos | PyTorch (`.pt`) |
+| Tamaño del repositorio | 13,0 GB |
+| Checkpoints incluidos | `v023/ecoli_mic_sequence_finetune.pt`, `v023/hc50_sequence_finetune.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ESM-2 650M, un transformer encoder preentrenado con enmascaramiento de tokens sobre bases de datos de secuencias proteicas. Sobre esa base, el autor ha realizado fine-tunes supervisados para dos cabezas de regresion: prediccion de MIC en E. coli y prediccion de HC50. Los checkpoints se distribuyen en tres versiones (v020, v023, v024) y en dos modalidades: basada solo en secuencia y basada en secuencia mas caracteristicas de modificacion quimica del peptido.
+Los dos checkpoints son ajustes finos del backbone ESM-2 de 650M parámetros, un transformer de lenguaje de proteínas entrenado previamente de forma auto-supervisada sobre secuencias biológicas. Sobre esa base, cada checkpoint se ha ajustado para una tarea de regresión secuencia-a-escalar: el primero predice MIC frente a *E. coli* y el segundo predice HC50, una medida de hemólisis asociada a toxicidad.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de regularizacion o validacion, ni sobre innovaciones tecnicas adicionales. El autor indica que se trata de un proyecto personal.
+La model card no especifica el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO (poco habituales en este dominio). Tampoco documenta hiperparámetros, protocolo de validación ni métricas de error del ajuste fino. Las etiquetas del repositorio apuntan a un uso dentro del ecosistema BB-AMP-Generator, una demo web de generación de AMP, pero no se detalla si los checkpoints se entrenaron de forma independiente o como parte de un pipeline mayor.
 
 ## Capacidades
 
-- Regresion de MIC frente a E. coli a partir de la secuencia de un peptido.
-- Regresion de HC50 (hemolisis) a partir de la secuencia de un peptido.
-- Variantes que incorporan caracteristicas de modificacion quimica del peptido ademas de la secuencia.
-- Representaciones de secuencias proteicas derivadas de ESM-2 650M, potencialmente reutilizables para otras tareas de regresion o clasificacion.
-- No soporta generacion de texto, tool calling, agentes, vision ni audio.
-- No dispone de capacidades multilingues en el sentido de lenguaje natural.
+- Predicción de MIC frente a *E. coli* a partir de una secuencia peptídica (salida escalar del modelo).
+- Predicción de HC50 (toxicidad hemolítica) a partir de una secuencia peptídica.
+- Integración dentro del pipeline de la demo web BB-AMP-Generator.
+- Aprovechamiento del backbone ESM-2 para generar embeddings de péptidos y proteínas.
+- No hay soporte documentado de tool calling, razonamiento multi-paso, agentes ni multilingüismo en el sentido de procesamiento de texto natural.
 
 ## Casos de uso
 
-- Cribado virtual de bibliotecas de peptidos antimicrobianos: el checkpoint de MIC permite puntuar secuencias candidatas y priorizar las de menor MIC predicha antes de sintesis y ensayo experimental.
-- Filtrado de toxicidad por hemolisis: el checkpoint de HC50 permite descartar peptidos con HC50 bajo (mayor riesgo hemolitico) en fases tempranas del diseno.
-- Diseno iterativo de peptidos con modificaciones: las variantes con caracteristicas de modificacion permiten evaluar el efecto predicho de cambios quimicos sobre MIC y HC50 sin sintetizar cada variante.
-- Integracion en pipelines de aprendizaje activo: las puntuaciones del modelo pueden guiar la seleccion de la siguiente ronda de experimentos en un bucle de diseno-sintesis-ensayo.
-- Analisis comparativo de familias de peptidos: el modelo puede usarse para explorar tendencias de actividad y toxicidad dentro de una familia de secuencias relacionadas.
-- Generacion de caracteristicas para modelos posteriores: los embeddings de ESM-2 650M y las salidas de regresion pueden servir como variables de entrada en modelos de clasificacion o de optimizacion multiobjetivo.
-- Documentacion de referencia en proyectos de bioinformatica: los checkpoints versionados permiten reproducir experimentos de un proyecto personal con trazabilidad de versiones.
+- Filtrado en pipelines de diseño de péptidos antimicrobianos: evaluar secuencias candidatas con el checkpoint de MIC antes de seleccionar un subconjunto para síntesis o validación experimental.
+- Priorización por toxicidad: usar el checkpoint de HC50 para descartar péptidos con riesgo hematológico alto dentro de una librería generada.
+- Reproducción de la demo BB-AMP-Generator en infraestructura propia, evitando depender de un servicio externo.
+- Investigación en aprendizaje sobre proteínas: reutilizar los checkpoints como punto de partida para reajustes con nuevos datos de MIC o HC50 de otros organismos o cepas.
+- Extracción de embeddings ESM-2: usar el backbone subyacente para generar representaciones de secuencias y entrenar clasificadores secundarios.
+- Screening de librerías masivas: aplicar los dos modelos de forma encadenada para reducir el espacio combinatorio de péptidos con criterios de actividad y toxicidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 650 millones de parametros requiere aproximadamente 2,6 GB en precision FP32, unos 1,3 GB en FP16/BF16, mas memoria para activaciones y el tamano de lote; el repositorio completo ocupa 10,4 GB en disco.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para inferencia en FP16 con lotes pequenos; GPU de datacenter como A100 o H100 no son necesarias pero aceleran el procesamiento por lotes.
-- Cabe en GPU de consumo: si, en GPUs como RTX 3060, RTX 4070 o RTX 4090 con cuantizacion o precision reducida.
-- Opciones de despliegue: al ser checkpoints PyTorch de un encoder ESM-2, el despliegue tipico es mediante scripts de PyTorch o la libreria transformers de Hugging Face; no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: alrededor de 3-6 GB en FP16/BF16 para un solo checkpoint de ESM-2 650M (no documentado oficialmente en la ficha).
+- GPU recomendadas: NVIDIA A100, H100 o V100 para lotes grandes; RTX 4090 o RTX 3090 para uso individual.
+- Compatibilidad con GPU de consumo: sí, ESM-2 650M cabe en GPUs de 8-12 GB con batching moderado.
+- Opciones de despliegue: scripts de PyTorch; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (son pesos `.pt` de un modelo de proteínas, no de texto).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BaiLu1619/bb-amp-weights | ~650M | no disponible | Regresion MIC y HC50 de peptidos | other | Hugging Face |
-| ESM-2 650M (base) | 650M | no disponible | Representaciones de proteinas | MIT (segun el modelo base) | Hugging Face |
-| ESM-2 150M | 150M | no disponible | Representaciones de proteinas | MIT (segun el modelo base) | Hugging Face |
-| ESM-2 3B | 3B | no disponible | Representaciones de proteinas | MIT (segun el modelo base) | Hugging Face |
-
-La comparativa se limita al modelo base y a variantes de tamano de ESM-2; no se dispone de informacion sobre otros fine-tunes especificos de MIC y HC50 para comparar directamente.
+No disponible. La información entregada no incluye modelos comparables ni métricas que permitan una comparación cuantitativa. En el dominio de péptidos antimicrobianos existen otras aproximaciones, pero no se aportan datos de referencia en la ficha.
 
 ## Limitaciones y advertencias
 
-- Las salidas son predicciones del modelo y no valores medidos de MIC o HC50; no deben interpretarse como resultados experimentales.
-- El autor califica el proyecto como personal, sin documentacion de validacion externa, metricas ni conjuntos de prueba.
-- La licencia es "other" y no se especifican los terminos; es necesario consultar el repositorio antes de cualquier uso comercial.
-- No se dispone de informacion sobre sesgos, dominio de aplicabilidad, distribucion de secuencias de entrenamiento ni riesgo de extrapolacion fuera de ese dominio.
-- Al ser un modelo de regresion, no genera texto ni secuencias; no debe usarse como generador.
-- No se indica soporte para cuantizacion ni para formatos GGUF u otros formatos de inferencia optimizada.
-- El repositorio no incluye pipeline ni idiomas, lo que limita su integracion directa en frameworks estandar sin trabajo adicional.
+- Los valores de MIC y HC50 son salidas del modelo, no mediciones experimentales; no deben interpretarse como resultados de laboratorio.
+- La model card no documenta el dataset de entrenamiento, la distribución de secuencias ni el sesgo hacia determinadas longitudes o composiciones.
+- Riesgo de alucinación en el sentido de predicciones plausibles pero biológicamente irreales para secuencias fuera de la distribución de entrenamiento.
+- No se detalla la licencia (`other`), por lo que el uso comercial requiere revisar los términos específicos del autor antes de cualquier despliegue.
+- Falta de métricas de validación publicadas, lo que impide evaluar el error esperado en MIC y HC50.
+- La demo web asociada y los checkpoints están versionados como `v023`; no hay garantía de compatibilidad con versiones anteriores o futuras.
+- El tamaño del repositorio (13,0 GB) implica costes de descarga y almacenamiento considerables para entornos de producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BaiLu1619/bb-amp-weights
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

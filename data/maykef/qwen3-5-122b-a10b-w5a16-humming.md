@@ -2,108 +2,101 @@
 
 ## Resumen
 
-Qwen3.5-122B-A10B-W5A16-Humming es una conversión cuantizada en precisión mixta del modelo Qwen3.5-122B-A10B, publicada por el usuario maykef en Hugging Face. Se trata de un checkpoint de 84,9 GB que comprime los 12.288 expertos enrutados del modelo MoE a 5 bits, manteniendo en 8 bits los expertos compartidos y las proyecciones de atención completa, y en BF16 el resto de componentes (embeddings, cabeza de salida, routers, normas y codificador de visión).
+Qwen3.5-122B-A10B-W5A16-Humming es una conversión independiente de precisión mixta del modelo Qwen/Qwen3.5-122B-A10B, publicada por el usuario maykef en Hugging Face. El checkpoint comprime los pesos originales de 250,2 GB en BF16 hasta 87,5 GB mediante cuantización mixta (expertos enrutados a 5 bits, proyecciones de atención y expertos compartidos a 8 bits), lo que permite servir el modelo completo en una única GPU NVIDIA RTX PRO 6000 Blackwell de 96 GB.
 
-El objetivo es permitir la ejecución completa del modelo base en una única GPU NVIDIA RTX PRO 6000 Blackwell de 96 GB, usando vLLM estándar con kernels Humming. Según el autor, la conversión no requirió datos de calibración, entrenamiento ni ajuste fino, y la perplejidad aumentó solo un 0,15 % respecto al modelo BF16 original sobre 65.536 tokens de texto evaluados.
+El modelo resuelve un problema práctico de despliegue: el Qwen3.5-122B-A10B original no cabe en una sola GPU, y esta conversión reduce tanto el espacio en disco como la memoria de vídeo necesaria sin requerir datos de calibración, entrenamiento ni ajuste fino. Emplea vLLM estándar y aprovecha la capa de predicción multi-token (MTP) nativa del modelo para decodificación especulativa.
 
-Es relevante porque demuestra que un MoE de 122.000 millones de parámetros totales con 10.000 millones activos puede servirse en hardware de gama profesional de un solo nodo con pérdida mínima de calidad, lo que reduce de forma sustancial el coste de despliegue frente a configuraciones multi-GPU.
+Es relevante porque demuestra que un modelo MoE de 122B parámetros totales y 10B activos puede servirse en hardware de gama profesional (una sola tarjeta de 96 GB) con velocidades de 192 a 241 tokens/s según la tarea y un consumo energético de 1,66 a 2,06 J por token generado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 MoE (transformer con atención completa y DeltaNet de atención lineal) |
-| Parametros totales | 122B (según el nombre del modelo base) |
-| Parametros activos | 10B (según el nombre del modelo base) |
-| Longitud de contexto | 32.768 tokens por secuencia en el lanzador probado (límite configurado, no necesariamente el máximo del modelo base) |
-| Tipos de cuantizacion | Precisión mixta: expertos enrutados a 5 bits empaquetados (escala BF16 cada 64 pesos); expertos compartidos y proyecciones Q/K/V/O de atención completa a 8 bits; embeddings, cabeza de salida, routers, normas, codificador de visión y resto en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE híbrida con atención lineal DeltaNet y atención completa; 48 capas, 12.288 expertos enrutados (8 activos por token) |
+| Parametros totales | 122B (según nombre del modelo; recuento del repo sin verificar) |
+| Parametros activos | 10B (según nombre del modelo) |
+| Longitud de contexto | 32.768 tokens por defecto (`MAX_CONTEXT`), configurable |
+| Tipos de cuantizacion | Precisión mixta: expertos enrutados a 5 bits empaquetados (escala BF16 por cada 64 pesos); expertos compartidos, proyecciones Q/K/V/output de atención completa, DeltaNet y capa MTP a 8 bits; embeddings, cabeza de salida, routers, normas y codificador de visión en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (49 archivos, 84,9 GB en disco) |
+| Formato de pesos | Safetensors (empaquetado de precisión mixta Humming), servido con vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-122B-A10B es un transformer con mezcla de expertos (MoE) de 48 capas y 12.288 expertos enrutados, de los cuales cada token activa ocho por capa. Combina atención completa con DeltaNet, un mecanismo de atención lineal, lo que reduce el coste de contexto largo. Esta conversión no modifica la arquitectura: solo cambia la representación numérica de los pesos.
+El modelo base, Qwen3.5-122B-A10B, es un transformer de mezcla de expertos (MoE) con 48 capas y 12.288 expertos enrutados, de los cuales se activan 8 por token. La arquitectura combina atención lineal DeltaNet con atención completa. La conversión de maykef no modifica la arquitectura ni entrena nuevos pesos: reorganiza los tensores en representaciones empaquetadas de precisión mixta (5 bits para expertos enrutados, 8 bits para el resto de componentes sensibles) con una escala BF16 por cada 64 pesos, manteniendo las activaciones en BF16.
 
-La cuantización se aplica de forma selectiva. Los expertos enrutados, que concentran la mayor parte del peso, se almacenan como enteros de 5 bits empaquetados con una escala BF16 por cada 64 pesos, ocupando 76,1 GB en total. Los expertos compartidos y las proyecciones de atención completa (Q, K, V y salida) se guardan a 8 bits con el mismo esquema de escalas. Las proyecciones `in_proj_qkv`, `in_proj_z` y `out_proj` de DeltaNet también van a 8 bits. Embeddings, cabeza de salida, routers, normas, codificador de visión y tensores restantes se copian en su precisión original, mayoritariamente BF16. Las activaciones de las capas lineales se mantienen en BF16, sin rotación Hadamard. El módulo opcional de predicción multi-token del modelo base se omite.
-
-El proceso de conversión no usó datos de calibración ni ajuste posterior. El autor indica que esta es una conversión independiente y que el equipo de Qwen no la produjo ni la respalda.
+La innovación destacada es la inclusión de la capa MTP (multi-token prediction) nativa del modelo a 8 bits, que actúa como borrador en decodificación especulativa: propone tres tokens por paso que el modelo completo verifica. Según la model card, esto eleva el rendimiento de decodificación de 122,5 a 227,5 tokens/s con prompt de 512 tokens, y de 118,5 a 193,7 tokens/s con prompt de 16K. El backend de atención Triton, combinado con MTP, reduce la penalización por contexto largo. No hubo RLHF ni DPO adicionales durante la conversión; el modelo base conserva su entrenamiento original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat compatible con la API de OpenAI.
-- Modo de razonamiento (thinking) activado por defecto, desactivable mediante `enable_thinking: false` en `chat_template_kwargs`; emplea etiquetas think.
-- Procesamiento de imagen y texto: el pipeline declarado es `image-text-to-text` y el codificador de visión se conserva en BF16. El autor validó una imagen simple por petición; el vídeo no se probó.
-- Soporte de contexto largo de hasta 32.768 tokens por secuencia en la configuración del lanzador.
-- Servicio concurrente: el lanzador programa hasta ocho secuencias compartiendo la caché KV (capacidad efectiva de seis a siete secuencias completas de 32K en modo solo texto).
-- Ejecución con vLLM estándar y kernels Humming, con endpoint compatible con OpenAI en `http://127.0.0.1:8000/v1`.
-- Capacidades de tool calling, agentes y multilingüismo: no disponible en la información proporcionada (dependen del modelo base, no verificadas en esta conversión).
+- Generación de texto conversacional con modo de razonamiento activado por defecto (etiquetas think) y opción de desactivarlo mediante `enable_thinking`.
+- Razonamiento matemático y de código de alto rendimiento (241 tokens/s en matemáticas, 240 en código según la model card).
+- Capacidades de visión: pipeline `image-text-to-text`, con soporte de una imagen por petición (`--limit-mm-per-prompt`). El vídeo no se ha probado.
+- Tool calling y function calling, con parser `qwen3_coder` y `--enable-auto-tool-choice`.
+- Decodificación especulativa mediante MTP con 3 tokens propuestos por paso (configurable con `MTP_TOKENS`).
+- Razonamiento multi-paso en cadenas largas dentro de la ventana de 32.768 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Separación del texto de razonamiento mediante `--reasoning-parser qwen3`.
 
 ## Casos de uso
 
-- Asistente interactivo de un solo usuario con respuestas largas: el checkpoint alcanza 122,5 tokens/s en decodificación con un prompt de 512 tokens, por lo que es adecuado para sesiones donde una persona genera textos extensos y valora la velocidad de decodificación.
-- Despliegue en un único servidor con una RTX PRO 6000 Blackwell de 96 GB: los pesos residentes ocupan 78,4 GiB en modo solo texto y 79,2 GiB con visión, lo que deja margen para buffers y caché KV sin necesidad de multi-GPU.
-- Análisis de documentos largos de hasta 32K tokens: mantiene 118,5 tokens/s de decodificación con prompts de 16K y un tiempo total de 3,80 s para prompts de 16K, adecuado para resúmenes y preguntas sobre contratos o informes.
-- Atención al cliente automatizada con concurrencia moderada: el lanzador admite hasta ocho secuencias simultáneas con una salida agregada de 263 tokens/s en ocho prompts de 4K, suficiente para un equipo pequeño de agentes conversacionales.
-- Procesamiento de imagen y texto en un solo paso: con `--limit-mm-per-prompt '{"image": 1, "video": 0}'` se habilita una imagen por petición, útil para descripción de capturas, extracción de datos de formularios o moderación visual básica.
-- Evaluación e investigación de cuantización de MoE: al publicar la receta exacta por componente y las métricas frente a GPTQ INT4 y NVFP4, sirve como referencia reproducible para estudiar el equilibrio entre precisión, memoria y velocidad en modelos de mezcla de expertos.
-- Inferencia con restricción energética: 3,33 J por token decodificado medidos con el contador NVML de la GPU, relevante en entornos donde el consumo por petición es un criterio de diseño.
+- Atención al cliente automatizada: el modelo maneja conversaciones multi-turno con 32.768 tokens de contexto y 192 tokens/s en modo conversacional, adecuado para diálogos largos con historial extenso en una sola GPU.
+- Generación de código en producción: con 240 tokens/s en tareas de código y soporte de tool calling, puede integrarse en asistentes de IDE o pipelines que requieran invocar herramientas.
+- Razonamiento matemático y análisis técnico: 241 tokens/s en matemáticas permite resolver problemas complejos en línea sin modelos externos.
+- Procesamiento de imágenes con preguntas: el soporte de una imagen por petición permite tareas de descripción, extracción de información o clasificación visual en entornos de servidor único.
+- Agentes autónomos con uso de herramientas: la combinación de razonamiento extendido y function calling habilita flujos multi-paso con verificación de acciones.
+- Despliegue en infraestructura con restricciones de energía: el consumo de 1,66 a 2,06 J por token permite servir el modelo dentro de límites térmicos y de potencia (400 W) en centro de datos.
+- Sustitución de modelos de mayor latencia en aplicaciones interactivas: 192–241 tokens/s en un solo GPU ofrece respuesta casi en tiempo real sin clústeres distribuidos.
 
 ## Benchmarks y rendimiento
 
-El autor publica comparativas de velocidad y energía frente a Qwen GPTQ INT4 y Red Hat NVFP4, todas ejecutadas en la misma RTX PRO 6000 Blackwell con límite de 400 W, mismo build de vLLM y sin decodificación especulativa. Medianas de cinco ejecuciones con 256 tokens de salida, caché de prefijo desactivada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos numéricos son internos de la model card:
 
-| Carga de trabajo | W5 (este) | GPTQ INT4 | NVFP4 |
-|---|---:|---:|---:|
-| Decodificación, prompt de 512 tokens (tokens/s) | 122,5 | 95,8 | 102,2 |
-| Decodificación, prompt de 16K (tokens/s) | 118,5 | 93,4 | 99,7 |
-| Energía de decodificación, prompt de 512 (J/token) | 3,33 | 4,28 | 3,96 |
-| Tiempo hasta el primer token, prompt de 512 (ms) | 70 | 63 | 73 |
-| Prefill, prompt de 4K (tokens/s) | 11.067 | 11.089 | 16.899 |
-| Tiempo total, prompt de 4K (s) | 2,47 | 3,05 | 2,75 |
-| Tiempo total, prompt de 16K (s) | 3,80 | 4,44 | 3,73 |
-| Ocho prompts concurrentes de 4K, salida agregada (tokens/s) | 263 | 257 | 299 |
-| Pesos residentes solo texto (GiB) | 78,4 | 67,7 | 70,5 |
+| Metrica | Valor |
+|---|---|
+| Decodificación, prompt 512 tokens (paso 1: pesos mixtos) | 122,5 tokens/s |
+| Decodificación, prompt 512 tokens (paso 4: MTP + Triton) | 227,5 tokens/s |
+| Decodificación, prompt 16K (paso 1) | 118,5 tokens/s |
+| Decodificación, prompt 16K (paso 4) | 193,7 tokens/s |
+| Energía por token, 512/16K (paso 1) | 3,33 / 3,44 J |
+| Energía por token, 512/16K (paso 4) | 1,71 / 2,03 J |
+| Velocidad en conversación (1 petición, 400 W) | 192 tokens/s |
+| Velocidad en código | 240 tokens/s |
+| Velocidad en matemáticas | 241 tokens/s |
 
-En perplejidad, el autor informa de un incremento del 0,15 % respecto al modelo BF16 original sobre 65.536 tokens de texto puntuados, usando el mismo método capa por capa. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Mediana de cinco ejecuciones, una petición, 256 tokens generados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 78,4 GiB de pesos residentes en modo solo texto y 79,2 GiB con visión habilitada, más buffers de ejecución y caché KV. El tamaño en disco del repositorio es de 84,9 GB.
-- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell de 96 GB, único hardware validado por el autor. Otras GPU, runtimes y versiones no se han validado.
-- Cabe en GPU consumer: no disponible; el tamaño de pesos supera la VRAM de cualquier GPU de consumo actual.
-- Opciones de despliegue: vLLM 0.30.1rc1.dev143+g29468dde8 con `humming-kernels 0.1.16`, driver NVIDIA 595.84, Linux y Docker con acceso a GPU. El lanzador `serve.sh` expone un endpoint compatible con OpenAI. No se mencionan soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 122,5 tokens/s de decodificación con prompt de 512 tokens; 70 ms hasta el primer token; 11.067 tokens/s de prefill con prompt de 4K; 263 tokens/s agregados con ocho prompts concurrentes de 4K.
-- Arranque: la primera ejecución tardó más de tres minutos en compilar kernels; las posteriores, unos 66 segundos con la caché de kernels intacta.
+- VRAM estimada: 87,5 GB de pesos en disco; el checkpoint se sirve completo en una RTX PRO 6000 Blackwell de 96 GB con uso del 92 % de memoria GPU (`GPU_MEMORY`).
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (96 GB, validada). Otras GPU no han sido validadas.
+- ¿Cabe en GPU de consumo? No: el tamaño de 87,5 GB excede la VRAM de cualquier GPU consumer disponible (RTX 4090 = 24 GB).
+- Opciones de despliegue: vLLM estándar (imagen fijada por digest en `serve.sh`), con endpoint OpenAI-compatible en `http://127.0.0.1:8000/v1`. No requiere kernels personalizados ni parches.
+- Latencia y throughput: 192–241 tokens/s de decodificación; 2,0 s hasta el primer token con prompt de 16K (backend Triton). Arranque del servidor: ~2 min la primera vez (compilación de kernels), 35–55 s posteriores.
+- Entorno probado: Linux, Docker con acceso a GPU, driver 595.84, vLLM 0.36.0rc1.dev564.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Decodificación (512 tokens, tokens/s) | Peso residente (GiB) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.5-122B-A10B-W5A16-Humming | 122B totales / 10B activos | 32.768 (configuración del lanzador) | 122,5 | 78,4 | Apache 2.0 | Hugging Face, vLLM |
-| Qwen3.5-122B-A10B-GPTQ-Int4 | 122B totales / 10B activos | no disponible | 95,8 | 67,7 | Apache 2.0 | Hugging Face, vLLM (Marlin) |
-| Red Hat Qwen3.5-122B-A10B-NVFP4 | 122B totales / 10B activos | no disponible | 102,2 | 70,5 | Apache 2.0 | Hugging Face, vLLM (FlashInfer) |
-| Qwen3.5-122B-A10B (BF16 original) | 122B totales / 10B activos | no disponible | no disponible | 250,2 GB en disco | Apache 2.0 | Hugging Face |
-
-Las tres alternativas cuantizadas son del mismo modelo base y se compararon en el mismo hardware. W5 gana en velocidad de decodificación y energía por token, mientras que GPTQ INT4 y NVFP4 dejan más memoria libre para contexto y NVFP4 es más rápido en prefill y en concurrencia.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-122B-A10B-W5A16-Humming (este) | 122B totales / 10B activos | 32.768 tokens por defecto | Apache 2.0 | Hugging Face, vLLM | Cuantizado a precisión mixta, 87,5 GB, una GPU de 96 GB |
+| Qwen/Qwen3.5-122B-A10B (base) | 122B / 10B activos | No disponible | Apache 2.0 | Hugging Face | 250,2 GB en BF16; no cabe en una sola GPU |
+| Otros MoE de escala similar | No disponible | No disponible | No disponible | No disponible | No se proporcionan comparables en la información |
 
 ## Limitaciones y advertencias
 
-- Conversión independiente: el equipo de Qwen no produjo ni respaldó este checkpoint; conviene validar su comportamiento antes de usarlo en producción.
-- Validación restringida: solo se probó en una RTX PRO 6000 Blackwell de 96 GB con un build concreto de vLLM y kernels Humming; otros entornos no han sido verificados.
-- Capacidad de contexto efectiva: el lanzador limita a 32.768 tokens por secuencia y la caché compartida no permite ocho secuencias completas de 32K a la vez (capacidad real de seis a siete).
-- Visión limitada: solo se comprobó una imagen simple por petición; el vídeo no se probó y la modalidad visual está desactivada por defecto.
-- Módulo de predicción multi-token omitido: no se incluye la capacidad de decodificación especulativa del modelo base.
-- Prefill y concurrencia inferiores a NVFP4: en prompts largos y en cargas concurrentes, NVFP4 rinde mejor, y GPTQ INT4 consume menos memoria residente.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; son heredados del modelo base y no se han evaluado en esta conversión.
-- Idiomas soportados: no disponible; no se ha verificado el rendimiento multilingüe del checkpoint cuantizado.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantías sobre la calidad de la cuantización.
-- Integridad de los pesos: el repositorio incluye un archivo `SHA256SUMS` que el autor recomienda verificar antes de arrancar el servidor.
+- Conversión independiente: el equipo de Qwen no produjo ni respalda este checkpoint; el rendimiento y la calidad pueden diferir de los del modelo base.
+- Solo se ha validado en una GPU NVIDIA RTX PRO 6000 Blackwell de 96 GB con el entorno y la versión de vLLM documentados; otros hardware y versiones no están verificados.
+- La cuantización a 5 bits en expertos enrutados puede degradar la calidad frente al BF16 original; la model card solo menciona que la perplejidad quedó dentro de la variación entre ejecuciones en un subconjunto pequeño, sin datos de benchmarks estándar.
+- El modo de razonamiento está activado por defecto, lo que consume tokens adicionales y latencia; requiere `enable_thinking: false` para respuestas cortas.
+- El vídeo no se ha probado; la multimodalidad se limita a una imagen por petición.
+- Los idiomas soportados no están documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y aviso de cambios; el archivo LICENSE proviene del modelo base y debe respetarse.
+- Las configuraciones de MTP y Triton pueden afectar a la latencia de primer token en prompts largos (2,0 s frente a 1,6 s en 16K).
+- El recuento de parámetros del repo no está verificado; no deben extraerse conclusiones de memoria o tamaño de pesos a partir de él.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/maykef/Qwen3.5-122B-A10B-W5A16-Humming
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-122B-A10B/blob/main/LICENSE
-- Qwen GPTQ INT4: https://huggingface.co/Qwen/Qwen3.5-122B-A10B-GPTQ-Int4
-- Red Hat NVFP4: https://huggingface.co/RedHatAI/Qwen3.5-122B-A10B-NVFP4
+- [Hugging Face: maykef/Qwen3.5-122B-A10B-W5A16-Humming](https://huggingface.co/maykef/Qwen3.5-122B-A10B-W5A16-Humming)
+- [Modelo base: Qwen/Qwen3.5-122B-A10B](https://huggingface.co/Qwen/Qwen3.5-122B-A10B)
+- [Licencia Apache 2.0 del modelo base](https://huggingface.co/Qwen/Qwen3.5-122B-A10B/blob/main/LICENSE)

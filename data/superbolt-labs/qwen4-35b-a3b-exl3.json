@@ -5,7 +5,7 @@
   "author": "superbolt-labs",
   "url": "https://huggingface.co/superbolt-labs/Qwen4-35B-A3B-EXL3",
   "created_at": "2026-12-16T06:25:32.000Z",
-  "updated_at": "2026-12-23T04:04:52.000Z",
+  "updated_at": "2026-12-24T16:55:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 96,
+  "downloads_30d": 111,
   "trending_score": 0,
   "parameters": 10097079936,
   "parameters_human": "10.10B",

@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "canoz3/eristem-history-coach-14b-v52-sft",
+  "slug": "canoz3-eristem-history-coach-14b-v52-sft",
+  "author": "canoz3",
+  "url": "https://huggingface.co/canoz3/eristem-history-coach-14b-v52-sft",
+  "created_at": "2026-12-25T12:59:19.000Z",
+  "updated_at": "2026-12-25T13:08:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "peft",
+    "turkish",
+    "education",
+    "socratic-tutor",
+    "history",
+    "accessibility",
+    "blind-accessibility",
+    "qwen3",
+    "dora",
+    "rslora",
+    "gguf",
+    "llama-cpp",
+    "eristem",
+    "text-generation",
+    "tr",
+    "base_model:Qwen/Qwen3-14B",
+    "base_model:adapter:Qwen/Qwen3-14B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-14B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Evidence-Grounded Turkish Socratic History Tutoring (Guarded)",
+      "dataset": "ErişSTEM Sealed Closed-Test Split (0% overlap with train/dev)",
+      "metric": "Guarded Contract Pass Rate (SocraGate + Self-Repair)",
+      "value": 0.8056
+    },
+    {
+      "task": "Evidence-Grounded Turkish Socratic History Tutoring (Guarded)",
+      "dataset": "ErişSTEM Sealed Closed-Test Split (0% overlap with train/dev)",
+      "metric": "Ungrounded Hallucination Rate",
+      "value": 0
+    },
+    {
+      "task": "Evidence-Grounded Turkish Socratic History Tutoring (Guarded)",
+      "dataset": "ErişSTEM Sealed Closed-Test Split (0% overlap with train/dev)",
+      "metric": "Lexical Diversity (Distinct-2)",
+      "value": 0.8488
+    }
+  ],
+  "sources": []
+}

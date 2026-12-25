@@ -2,97 +2,106 @@
 
 ## Resumen
 
-Qwen-Image-2.1-Turbo-GGUF es una versión cuantizada en formato GGUF del modelo de generación y edición de imágenes Qwen-Image-2.1-Turbo, publicado por Xylolabs. Se trata de un checkpoint acelerado del modelo base de Qwen (7B de parámetros en su transformer de imagen) que genera o edita imágenes en 8 pasos de denoising, con CFG=1 por defecto y caché KV de prefijo que reutiliza el contexto de texto e imagen de referencia entre pasos. El repositorio contiene únicamente el transformer de imagen en GGUF; el codificador de texto (Qwen3-VL-8B-Instruct) y el VAE se descargan por separado.
+Qwen-Image-2.1-Turbo-GGUF es la conversion a formato GGUF del checkpoint acelerado Qwen-Image-2.1-Turbo de Alibaba (Qwen), un modelo de generacion y edicion de imagenes que produce resultados en 8 pasos de denoising. Esta publicacion concreta la mantiene Xylolabs, que ha convertido el transformer de imagenes a GGUF, ha fusionado tensores (`gate_layer` y `proj` de cada bloque en un unico tensor) y ha aplicado cuantizacion con imatrix.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de difusión de alta calidad en hardware de consumo mediante cuantización con imatrix, con métricas de fidelidad publicadas frente al modelo BF16 (error de predicción, LPIPS y PSNR). El modelo está pensado para flujos de trabajo con stable-diffusion.cpp y ComfyUI, y su licencia Qwen Research restringe el uso comercial sin licencia adicional de Qwen.
+El modelo base emplea una arquitectura de generacion visual de 7B de parametros (7.115.124.736 segun los metadatos del Hub) y se distribuye sin el codificador de texto ni el VAE, que deben descargarse por separado (Qwen3-VL-8B-Instruct en GGUF para el codificador y `qwen_image_2.1_vae_bf16.safetensors` para el VAE). Esta pensado para ejecutarse en stable-diffusion.cpp y ComfyUI, lo que permite inferencia local en hardware de consumo.
+
+Su relevancia actual radica en que traslada un modelo de difusion de 7B a infraestructura de inferencia ligera: las cuantizaciones Q4_K_M (4,20 GB) y Q3_K_M (3,17 GB) permiten generar imagenes en GPUs consumer, manteniendo un error de prediccion frente al modelo BF16 del 3,1 % y 6,3 % respectivamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión para generación de imagen (7B en el transformer de imagen) |
+| Arquitectura | Transformer de difusion para generacion de imagenes (modelo visual de 7B), cuantizado a GGUF con imatrix |
 | Parametros totales | 7.115.124.736 (metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF: Q8_0, Q5_K_M, Q4_K_M (con imatrix) |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Qwen Research License Agreement (uso no comercial; uso comercial requiere licencia aparte de Qwen) |
-| Formato de pesos | GGUF (safetensors para VAE y codificador de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M |
+| Idiomas soportados | en, zh |
+| Licencia | qwen-research (Qwen Research License Agreement; solo uso no comercial) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusión de 7B de parámetros para generación y edición de imágenes, derivado de Qwen-Image-2.1 y acelerado en un checkpoint "Turbo" entrenado para 8 pasos de denoising. La generación utiliza CFG=1 por defecto y una caché KV de prefijo que reutiliza el contexto de texto y de imagen de referencia a lo largo de los pasos de denoising, lo que reduce el coste computacional por paso. El checkpoint incluye su programación de muestreo recomendada (sigmas `qwen-image-2.1-turbo`), de modo que no es necesario configurar manualmente el scheduler.
+El modelo es un transformer de difusion de 7B de parametros para generacion texto-a-imagen y edicion de imagenes, acelerado mediante destilacion para converger en 8 pasos de denoising con CFG=1 por defecto. El checkpoint incluye su calendario de muestreo recomendado (`--sigmas qwen-image-2.1-turbo`), de modo que no es necesario configurar el scheduler manualmente. Ademas, emplea prefix KV caching para reutilizar el contexto de texto y de imagen de referencia entre pasos de denoising.
 
-Los pesos de este repositorio han sido convertidos a GGUF por Xylolabs, fusionando el `gate_layer` y el `proj` de cada bloque en un único tensor antes de cuantizar con imatrix. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada. El modelo se carga en Diffusers mediante `QwenImage21Pipeline` (requiere Diffusers con soporte de sigmas configuradas en el pipeline, añadido en el PR #14950) o se ejecuta con stable-diffusion.cpp.
+Esta variante GGUF de Xylolabs no entrena el modelo: convierte los pesos del checkpoint original (`fc13ba1986`) a GGUF, fusiona los tensores `gate_layer` y `proj` de cada bloque y cuantiza el resultado con imatrix. No se han publicado datos sobre el conjunto de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) en la informacion disponible. El codificador de texto (Qwen3-VL-8B-Instruct) y el VAE no estan incluidos en este repositorio.
 
 ## Capacidades
 
-- Generación de texto a imagen (text-to-image) en 8 pasos de denoising con CFG=1.
-- Edición de imágenes (image-editing) usando imagen de referencia como contexto.
-- Soporte de múltiples relaciones de aspecto (el benchmark interno evalúa cuatro aspect ratios).
-- Generación en inglés y chino.
-- Integración con stable-diffusion.cpp mediante `sd-cli` y con ComfyUI.
-- Caché KV de prefijo para reutilizar contexto de texto e imagen entre pasos.
-- No se menciona soporte de tool calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
+- Generacion de imagenes texto-a-imagen en 8 pasos de denoising, en multiples proporciones de aspecto (la evaluacion del autor cubre cuatro).
+- Edicion de imagenes, indicada como capacidad del modelo base.
+- Soporte de prompt en ingles y chino.
+- Inferencia local mediante stable-diffusion.cpp (`sd-cli`) y ComfyUI.
+- Compatibilidad con el pipeline `QwenImage21Pipeline` de Diffusers en el modelo base (no aplica directamente a los pesos GGUF, que usan stable-diffusion.cpp).
+- Inferencia con CFG=1 simplificado por defecto y calendario de sigmas especifico.
 
 ## Casos de uso
 
-- Generación de ilustraciones en local para prototipado rápido: con Q4_K_M (4,20 GB) el modelo cabe en GPUs de consumo y permite iterar sobre prompts en 8 pasos, adecuado para diseñadores que necesitan borradores sin depender de servicios en la nube.
-- Edición de imágenes con referencia: el modelo acepta una imagen de referencia como contexto, lo que permite tareas de edición guiada (cambios de estilo, composición o fondo) en flujos de trabajo con ComfyUI.
-- Automatización de assets para documentación técnica: generación de diagramas, pósters o ilustraciones de apoyo en inglés y chino con una ventana de pasos reducida que acelera la producción por lotes.
-- Investigación en cuantización de modelos de difusión: los archivos Q8_0, Q5_K_M y Q4_K_M con métricas de error de predicción, LPIPS y PSNR publicadas permiten estudiar el impacto de la cuantización en la fidelidad de la generación.
-- Despliegue en entornos con recursos limitados: la versión Q4_K_M (4,20 GB) y Q5_K_M (5,39 GB) permiten ejecutar el transformer en GPUs consumer, con el codificador de texto Qwen3-VL-8B-Instruct y el VAE como descargas separadas.
-- Evaluación comparativa de publishers de GGUF: el repositorio incluye BENCHMARKS.md y accuracy-by-size.csv con métricas de otros publishers, útil para seleccionar la cuantización adecuada según el presupuesto de VRAM.
+- Generacion de ilustraciones locales sin conexion: con la cuantizacion Q4_K_M (4,20 GB) el modelo se ejecuta en GPUs consumer mediante stable-diffusion.cpp, generando imagenes 1024x1024 en 8 pasos con CFG=1, lo que reduce considerablemente el coste computacional frente a modelos de 20-50 pasos.
+- Integracion en ComfyUI para flujos de trabajo creativos: el formato GGUF es compatible con los nodos GGUF de ComfyUI, por lo que puede encajarse en pipelines de upscaling, inpainting o composicion existentes.
+- Prototipado de herramientas de edicion de imagenes: la capacidad de edicion del modelo base permite construir demos de retoque o edicion guiada por texto antes de pasar a produccion.
+- Evaluacion comparativa de cuantizaciones en pipelines de I+D: el repositorio publica tablas de error de prediccion, LPIPS y PSNR por cuantizacion, utiles para decidir el equilibrio calidad/memoria en un proyecto.
+- Generacion de imagenes con prompts bilingues (ingles/chino) para mercados asiaticos o contenido multilingue.
+- Despliegue en entornos con memoria limitada: Q3_K_M (3,17 GB) permite ejecutar el modelo en equipos con menos de 8 GB de VRAM, asumiendo una perdida de calidad notable (PSNR 19,9 dB).
+- Investigacion academica: la licencia qwen-research permite uso no comercial, adecuada para experimentos universitarios o publicaciones de investigacion.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados comparan cada cuantización con el modelo BF16 usando 16 prompts, el mismo ruido inicial y cuatro relaciones de aspecto. El error de predicción mide la distancia de un paso de denoising respecto a BF16 partiendo del mismo latente; LPIPS y PSNR comparan las imágenes finales.
+El autor publica una evaluacion de fidelidad frente al modelo BF16 generando las mismas 16 prompts desde el mismo ruido en cuatro proporciones de aspecto. El error de prediccion mide la desviacion de un paso de denoising respecto del BF16 partiendo del mismo latente; LPIPS y PSNR comparan las imagenes finales (el autor advierte que con 16 imagenes son demasiado ruidosas para ordenar ficheros de tamano similar).
 
 | Cuantizacion | Tamano | Error de prediccion | LPIPS | PSNR |
 |---|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 7,61 GB | 0,8% | 0,014 | 35,3 dB |
-| Xylolabs Q5_K_M | 5,39 GB | 1,5% | 0,043 | 29,9 dB |
-| Xylolabs Q4_K_M | 4,20 GB | 3,1% | 0,118 | 23,8 dB |
+| Xylolabs Q8_0 | 7,61 GB | 0,8 % | 0,014 | 35,3 dB |
+| Xylolabs Q6_K | 6,27 GB | 1,1 % | 0,029 | 32,8 dB |
+| Xylolabs Q5_K_M | 5,39 GB | 1,5 % | 0,043 | 29,9 dB |
+| Xylolabs Q4_K_M | 4,20 GB | 3,1 % | 0,118 | 23,8 dB |
+| Xylolabs Q3_K_M | 3,17 GB | 6,3 % | 0,219 | 19,9 dB |
 
-El autor advierte que, con 16 imágenes, LPIPS y PSNR son demasiado ruidosos para ordenar archivos de tamaño similar. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al tratarse de un modelo de generación de imagen.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al tratarse de un modelo de generacion de imagenes. El repositorio incluye `BENCHMARKS.md` y `accuracy-by-size.csv` con numeros de otros publicadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el transformer de imagen: aproximadamente 4,2 GB (Q4_K_M), 5,4 GB (Q5_K_M) y 7,6 GB (Q8_0), a lo que hay que sumar el codificador de texto Qwen3-VL-8B-Instruct (en Q4_K_M) y el VAE en bf16.
-- GPU recomendadas: no se especifican modelos concretos en la información disponible; por tamaño de pesos, el transformer Q4_K_M cabe en GPUs consumer de 8 GB o más, mientras que Q8_0 requiere alrededor de 8 GB solo para el transformer.
-- Cabe en GPU consumer: sí, en el caso de Q4_K_M y Q5_K_M, siempre que se sume la memoria del codificador de texto y el VAE.
-- Opciones de despliegue: stable-diffusion.cpp (`sd-cli`), ComfyUI y Diffusers (`QwenImage21Pipeline`, con pesos en safetensors del modelo base).
-- Latencia y throughput estimados: no disponibles; el modelo está entrenado para 8 pasos de denoising con CFG=1, lo que reduce el número de pasos frente a modelos de difusión convencionales.
+- VRAM estimada para el transformer de imagenes: aproximadamente 8 GB con Q8_0 (7,61 GB de pesos), 5-6 GB con Q5_K_M (5,39 GB), 4-5 GB con Q4_K_M (4,20 GB) y 3-4 GB con Q3_K_M (3,17 GB). A esta cifra hay que anadir la del codificador de texto Qwen3-VL-8B-Instruct (que tambien puede cuantizarse a Q4_K_M) y el VAE en bf16.
+- GPU recomendadas: no hay recomendaciones explicitas del autor; por tamano y formato GGUF, resulta adecuado para GPUs consumer como RTX 4070, RTX 4080 o RTX 4090, y puede ejecutarse en GPUs de 8-12 GB con Q4_K_M o Q3_K_M combinandolo con un codificador de texto cuantizado.
+- Cabe en GPU consumer: si, siempre que se cuantice tambien el codificador de texto y se elija Q4_K_M o Q3_K_M.
+- Opciones de despliegue: stable-diffusion.cpp (`sd-cli`, con las opciones `--diffusion-model`, `--llm`, `--vae`, `--sigmas`) y ComfyUI. El modelo base (no GGUF) es compatible con Diffusers mediante `QwenImage21Pipeline`, aunque requiere una version de Diffusers con soporte de sigmas configuradas en el pipeline (PR #14950) y `transformers>=5.17.0`.
+- Latencia y throughput estimados: no disponibles. El autor solo indica 8 pasos de denoising, CFG=1 y prefix KV caching, pero no publica tiempos de generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen-Image-2.1-Turbo-GGUF (este) | 7,1B (transformer) | No disponible | Error de prediccion 0,8-3,1% frente a BF16 | Qwen Research (no comercial) | GGUF en Hugging Face |
-| Qwen-Image-2.1-Turbo (BF16) | 7B | No disponible | Referencia BF16 | Qwen Research (no comercial) | safetensors en Hugging Face |
-| Qwen-Image-2.1 | No disponible | No disponible | No disponible | No disponible | Hugging Face, ModelScope |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, la version BF16 del mismo modelo (Qwen/Qwen-Image-2.1-Turbo) ofrece fidelidad completa pero requiere el conjunto completo de pesos sin cuantizar; esta version GGUF cambia calidad por reduccion de memoria. No se han encontrado datos de otros modelos de generacion de imagenes de tamano y licencia equivalentes en el material disponible.
 
-No se dispone de datos de otros modelos de generación de imagen comparables en la información proporcionada.
+| Modelo | Parametros | Tamano en disco | Licencia | Formato | Contexto | Notas |
+|---|---|---|---|---|---|---|
+| Qwen-Image-2.1-Turbo-GGUF (Q8_0) | 7,1B | 7,61 GB | qwen-research | GGUF | no disponible | Error 0,8 % frente a BF16 |
+| Qwen-Image-2.1-Turbo-GGUF (Q4_K_M) | 7,1B | 4,20 GB | qwen-research | GGUF | no disponible | Error 3,1 % frente a BF16 |
+| Qwen-Image-2.1-Turbo (BF16) | 7,1B | no disponible | qwen-research | safetensors | no disponible | Referencia de calidad |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible | Sin datos en el material |
 
 ## Limitaciones y advertencias
 
-- Licencia Qwen Research: solo permite uso no comercial; el uso comercial requiere una licencia separada de Qwen.
-- El repositorio contiene únicamente el transformer de imagen en GGUF; el codificador de texto y el VAE deben descargarse por separado, lo que complica el despliegue.
-- Idiomas limitados a inglés y chino; no se garantiza calidad en otros idiomas.
-- La cuantización Q4_K_M introduce un error de predicción del 3,1% y un PSNR de 23,8 dB frente a BF16, con posible pérdida de detalle en imágenes finales.
-- Las métricas LPIPS y PSNR se basan en 16 imágenes y el propio autor indica que son demasiado ruidosas para ordenar archivos de tamaño similar.
-- Riesgo de alucinación visual y sesgos inherentes al dataset de entrenamiento del modelo base: no disponibles en la información proporcionada.
-- Requiere Diffusers con soporte de sigmas configuradas en el pipeline (PR #14950) o stable-diffusion.cpp actualizado.
-- No se especifican limitaciones de longitud de contexto ni de resolución máxima en la información disponible.
+- Licencia: Qwen Research License Agreement, solo uso no comercial. Cualquier uso comercial requiere una licencia separada de Qwen.
+- Sesgos conocidos: no se han documentado en la informacion disponible; al ser un modelo entrenado principalmente en ingles y chino, es previsible un sesgo cultural hacia esos idiomas y contextos.
+- Riesgo de alucinacion visual y errores de fidelidad al prompt: no se han publicado metricas de alineacion prompt-imagen en la informacion disponible.
+- Limitaciones de idioma: solo se declaran en y zh; los prompts en castellano u otros idiomas no estan soportados oficialmente.
+- La cuantizacion Q3_K_M tiene un error de prediccion del 6,3 % y un PSNR de 19,9 dB, valores que el propio autor desaconseja salvo en configuraciones con memoria muy limitada.
+- El repositorio no incluye codificador de texto ni VAE: es necesario descargar Qwen3-VL-8B-Instruct en GGUF y el VAE por separado, y la ruta de ejecucion esta ligada a stable-diffusion.cpp y ComfyUI.
+- Los pesos han sido modificados por Xylolabs (conversion a GGUF, fusion de `gate_layer` y `proj`, cuantizacion); no son bit-exactos respecto al checkpoint original.
+- Los benchmarks de fidelidad publicados usan solo 16 prompts y cuatro proporciones, por lo que el propio autor reconoce que no permiten ordenar cuantizaciones de tamano similar.
+- Requiere Diffusers con la PR #14950 y `transformers>=5.17.0` si se usa el modelo base en Python.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen-Image-2.1-Turbo-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
-- Modelo Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
-- GitHub de Qwen-Image-2.1: https://github.com/QwenLM/Qwen-Image-2.1
-- Blog de Qwen-Image-2.1: https://qwen.ai/blog?id=qwen-image-2.1
-- stable-diffusion.cpp: https://github.com/leejet/stable-diffusion.cpp
+- Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
 - ModelScope: https://modelscope.cn/models/Qwen/Qwen-Image-2.1-Turbo
+- GitHub: https://github.com/QwenLM/Qwen-Image-2.1
+- Blog de Qwen-Image-2.1: https://qwen.ai/blog?id=qwen-image-2.1
+- Discord: https://discord.gg/BEYSk3pkSu
+- stable-diffusion.cpp: https://github.com/leejet/stable-diffusion.cpp
 - Diffusers PR #14950: https://github.com/huggingface/diffusers/pull/14950
-- Discord de Qwen: https://discord.gg/BEYSk3pkSu
+- Benchmark detallado (repositorio del autor): `BENCHMARKS.md` y `accuracy-by-size.csv` en el repositorio Hugging Face
+- Licencia: `LICENSE` en el repositorio Hugging Face
+- Avisos: `NOTICE` en el repositorio Hugging Face

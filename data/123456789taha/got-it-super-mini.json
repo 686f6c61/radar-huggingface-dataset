@@ -41,5 +41,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Supermarchés Lidl en France",
+      "url": "https://www.lidl.fr/s/fr-FR/supermarches/",
+      "snippet": "Trouver les offres et prospectus du supermarché Lidl le plus proche."
+    },
+    {
+      "title": "Supermarchés et Horaires - Lidl.fr",
+      "url": "https://www.lidl.fr/c/supermarches-et-horaires/s10019824",
+      "snippet": "Sélectionnez votre supermarché Lidl pour bénéficier d'offres spéciales dans votre région"
+    },
+    {
+      "title": "Lidl Cergy (95000) : magasins, horaires et supermarché proche",
+      "url": "https://www.telephone.city/enseigne/lidl/cergy-36029/",
+      "snippet": "Pour localiser un Lidl autour de vous à Cergy, consultez la liste des magasins disponibles et choisissez celui qui correspond le mieux …"
+    }
+  ]
 }

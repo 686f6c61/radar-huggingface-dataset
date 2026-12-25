@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Ales999/GigaAM-v4-GGUF",
+  "slug": "ales999-gigaam-v4-gguf",
+  "author": "Ales999",
+  "url": "https://huggingface.co/Ales999/GigaAM-v4-GGUF",
+  "created_at": "2026-12-25T17:05:58.000Z",
+  "updated_at": "2026-12-25T19:27:13.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "gguf",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "gigaam",
+    "speech-to-text",
+    "asr",
+    "automatic-speech-recognition",
+    "ru",
+    "en",
+    "base_model:ai-sage/GigaAM-v4",
+    "base_model:quantized:ai-sage/GigaAM-v4",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1339777,
+  "parameters_human": "1.3M",
+  "storage_bytes": 494657952,
+  "storage_human": "495 MB",
+  "context_length": null,
+  "base_model": "ai-sage/GigaAM-v4",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

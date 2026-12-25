@@ -2,109 +2,107 @@
 
 ## Resumen
 
-Kanana-2-v-decide-3b-2611-QC es una compilación de pesos del modelo multimodal de decisión por embeddings (Embedding Decision Model, EDM) de Kakao Corp, `kakaocorp/kanana-2-v-decide-3b-2611`, preparada por Xylolabs para ejecutarse en la NPU Hexagon HTP v68 del SoC Qualcomm QCS6490 DragonWing. En lugar de generar texto, el modelo codifica conjuntamente un estado de entrada (texto, JSON o conversación, opcionalmente con imágenes) y una pregunta, y calcula la probabilidad de cada respuesta candidata mediante similitud coseno en un espacio de embeddings compartido de 2.560 dimensiones.
+Kanana-2-v-decide-3b-2611-QC es una compilación cuantizada para ONNX Runtime QNN del modelo multimodal kakaocorp/kanana-2-v-decide-3b-2611, un Embedding Decision Model (EDM) de Kakao. En lugar de generar texto, el modelo codifica el estado de entrada (texto, JSON o conversación, opcionalmente con imágenes) y cada respuesta candidata en un espacio de embeddings compartido de 2.560 dimensiones, y calcula las probabilidades mediante softmax sobre las similitudes coseno. Responde tres tipos de pregunta: elección entre opciones (choice), sí/no (noul) y puntuación en escala ordinal (score).
 
-El modelo base combina el lenguaje Kanana-2-3b (3,18B parámetros) con el codificador de visión Kanana (0,49B parámetros), para un total de 3,67B parámetros. Soporta tres tipos de pregunta: elección entre opciones (choice), sí/no (noul) y puntuación ordinal (score), con hasta 10 imágenes y 20.480 tokens de contexto por petición. Esta variante QC distribuye los pesos en dos formatos cuantizados (W8A16 para el codificador de visión y W4A16 con proyecciones down selectivas en W8 para el backbone de 32 capas) y se ejecuta sobre dos FastRPC Protection Domains.
+Esta variante, publicada por Xylolabs, contiene binarios precompilados para el Hexagon HTP v68 de la NPU Qualcomm QCS6490 DragonWing. El encoder de visión gated-attention de 384x384 se empaqueta en W8A16 (694,7 MB) y el backbone de 32 capas en W4A16 con proyecciones down selectivas en W8 (1.701,9 MB), distribuido en cuatro shards AR=64 y dos FastRPC Protection Domains. El repositorio ocupa 3,1 GB.
 
-Su relevancia radica en que permite inferencia de un modelo de decisión multimodal de 3,67B en hardware de borde sin GPU, con una paridad medida frente a PyTorch BF16 de 0,9866 de coseno en el codificador de visión y 0,9992 de coseno medio de embeddings en el backbone, manteniendo 6/6 decisiones idénticas en los casos evaluados.
+El interés reside en llevar un modelo de decisión multimodal calibrado a hardware de borde con NPU: sin generación autoregresiva, con hasta 10 imágenes y 20.480 tokens de contexto, y con paridad reportada frente a PyTorch BF16 (coseno medio de embeddings de 0.9992 y 6/6 decisiones coincidentes). El modelo base es de Kakao Corp. y la licencia resultante es la Kanana Open License.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con codificador de visión de atención con compuerta (384x384) y backbone de embeddings de 32 capas |
-| Parametros totales | 3,67B (codificador de visión 0,49B, modelo de lenguaje 3,18B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 20.480 tokens de entrada; contexto de ejecución configurado a 1.024 en el benchmark de la NPU |
-| Tipos de cuantizacion | W8A16 (codificador de visión) y W4A16 con proyecciones down selectivas en W8 (backbone, cuatro shards AR=64) |
+| Arquitectura | Vision-language basada en embeddings (EDM): encoder de visión gated-attention 384x384 + backbone de 32 capas |
+| Parametros totales | 3,67B (encoder de visión 0,49B; modelo de lenguaje 3,18B) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | Hasta 20.480 tokens en el modelo base; 1.024 tokens en el benchmark QCS6490 |
+| Tipos de cuantizacion | Vision encoder W8A16; backbone W4A16 con proyecciones down selectivas W8; shards AR=64 |
 | Idiomas soportados | Coreano (ko) y inglés (en) |
-| Licencia | Kanana Open License (Kakao Corp); pesos compilados sujetos a la licencia upstream |
-| Formato de pesos | ONNX / QNN precompilados para Hexagon HTP v68 (soc_model=93, vtcm_mb=2) |
+| Licencia | kanana-open-license (other) |
+| Formato de pesos | ONNX con binarios QNN (Hexagon HTP v68, soc_model=93, vtcm_mb=2) |
 | Dimension de embedding | 2.560 |
-| Entradas | Texto, JSON o mensajes de chat; hasta 10 imágenes |
-| Tipos de pregunta | choice, noul, score (cualquier número por petición) |
-| Tamano del repo | 3,1 GB |
-| Libreria | onnxruntime (con onnxruntime-qnn) |
+| Entrada multimodal | Texto, JSON o mensajes de chat; hasta 10 imágenes |
 | Pipeline | zero-shot-classification |
+| Libreria | onnxruntime / onnxruntime-qnn |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de dos torres sobre un backbone tipo transformer: un codificador de visión de 384x384 con atención con compuerta (0,49B parámetros) y un modelo de lenguaje Kanana-2-3b de 32 capas (3,18B parámetros). Como EDM, el modelo no genera tokens de respuesta: codifica el estado y la pregunta en un embedding de consulta, codifica cada respuesta candidata de forma independiente en el mismo espacio de 2.560 dimensiones, y aplica softmax sobre las similitudes coseno para obtener una distribución de probabilidad calibrada sobre las opciones.
+El modelo se construye sobre Kanana-2-v-3b, que combina el modelo de lenguaje Kanana-2-3b (3,18B) con el encoder de visión de Kanana (0,49B). Como Embedding Decision Model, el estado y la pregunta se codifican conjuntamente, mientras que cada respuesta candidata se codifica de forma independiente en el mismo espacio de embeddings. Las probabilidades de cada opción se obtienen aplicando softmax a las similitudes coseno entre la consulta y los embeddings de los candidatos. Por tanto, no existe decodificación autoregresiva: la salida es una distribución de probabilidad completa y calibrada sobre las opciones suministradas, con cualquier número de preguntas por petición.
 
-La compilación QC de Xylolabs divide la ejecución en dos FastRPC Protection Domains sobre Hexagon HTP v68. El codificador de visión se cuantiza a W8A16 (694,7 MB) y el backbone de 32 capas a W4A16 con proyecciones down selectivas en W8 repartidas en cuatro shards con rango de activación AR=64 (1.701,9 MB). No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en la información proporcionada.
+La variante QCS6490 despliega el encoder de visión en W8A16 y un backbone de 32 capas en W4A16 con capas down selectivas en W8, dividido en cuatro shards con rank de adaptadores 64 y ejecutado sobre dos FastRPC Protection Domains en Hexagon HTP v68. La compilación mantiene paridad frente a PyTorch BF16 (coseno 0.9866 en visión y 0.9992 medio en embeddings de texto). No se dispone de datos sobre tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Clasificación zero-shot mediante distribución de probabilidad calibrada sobre opciones candidatas, sin generación de texto.
-- Tres modalidades de pregunta: elección entre opciones (choice), respuesta sí/no (noul) y puntuación en escala ordinal (score), con cualquier número de preguntas por petición.
-- Entrada multimodal: texto, JSON estructurado o conversaciones, con hasta 10 imágenes adjuntas.
-- Procesamiento de contexto largo: hasta 20.480 tokens de entrada.
-- Soporte bilingüe coreano e inglés, con evaluación específica en coreano (Kanana Decision Bench).
-- Ejecución en NPU Hexagon HTP v68 mediante onnxruntime-qnn, con paridad numérica frente a PyTorch BF16.
-- No se menciona soporte de tool calling, function calling ni modo de razonamiento explícito en la información disponible.
+- Clasificación zero-shot multimodal mediante embeddings, sin generación de texto.
+- Tres modalidades de pregunta: choice (elegir entre opciones), noul (sí/no) y score (escala ordinal), con cualquier número de preguntas por petición.
+- Entrada de texto, JSON estructurado o conversación de chat.
+- Soporte multimodal con hasta 10 imágenes por petición (encoder de visión 384x384).
+- Ventana de hasta 20.480 tokens en el modelo base.
+- Salida probabilística calibrada: distribución completa sobre los candidatos, útil para umbralizar o comparar confianza.
+- Capacidades multilingües en coreano e inglés.
+- Ejecución en NPU Qualcomm Hexagon HTP v68 (QCS6490 DragonWing) mediante ONNX Runtime QNN.
+- No se documentan tool calling, agentes ni modo de razonamiento (thinking) en la información disponible.
 
 ## Casos de uso
 
-- Moderación y clasificación de contenido en dispositivos de borde: el modelo puede recibir un mensaje o conversación y devolver la probabilidad de cada categoría de política, ejecutándose íntegramente en la NPU del QCS6490 sin conexión a la nube.
-- Enrutamiento de consultas en asistentes conversacionales: dado un turno del usuario, calcular la probabilidad de cada intención candidata (choice) para dirigir la petición al flujo adecuado, aprovechando la calibración de probabilidades.
-- Evaluación automática de calidad de respuestas: usar la modalidad score para asignar una puntuación ordinal a respuestas generadas por otro modelo, con hasta 20.480 tokens de contexto para incluir la conversación completa.
-- Verificación visual en inspección industrial: adjuntar hasta 10 imágenes junto con una pregunta sí/no (noul) para decidir si una pieza cumple un criterio, ejecutando la inferencia en el propio dispositivo.
-- Filtrado de datos JSON estructurados: clasificar registros o campos de un JSON mediante preguntas choice o noul, útil en pipelines de limpieza de datos en el borde.
-- Detección de intención en coreano para aplicaciones locales: el modelo obtiene 72,50 en Kanana Decision Bench (texto), 18 puntos por encima del siguiente modelo comparado, lo que lo hace adecuado para clasificación en coreano en dispositivos QCS6490.
-- Decisión multimodal en robótica o wearables: combinar una imagen de cámara con una pregunta de elección entre acciones candidatas, con latencia de codificación de visión de 1.021,9 ms mediana en la NPU.
+- Enrutado de decisiones en dispositivos de borde: en un SoC QCS6490 (por ejemplo, embarcados o cámaras inteligentes), clasificar una imagen más una pregunta en opciones discretas sin generación, con latencia de encoder de visión de ~1 s y prefill de 69,37 tok/s.
+- Moderación y etiquetado de contenido: puntuar publicaciones o mensajes en una escala ordinal (score) usando las probabilidades calibradas para fijar umbrales de revisión.
+- Atención al cliente por clasificación de intención: con hasta 20.480 tokens de contexto, clasificar conversaciones multi-turno en categorías o respuestas sí/no sin decodificar texto.
+- Extracción de decisiones sobre datos estructurados: clasificar registros JSON (por ejemplo, tickets o formularios) en opciones predefinidas y obtener distribución de confianza por campo.
+- Sistemas de pregunta-respuesta sobre documentos con imágenes: responder preguntas de opción múltiple o sí/no sobre capturas o diagramas, hasta 10 imágenes por petición.
+- Filtrado previo (gate) en pipelines generativos: usar el EDM como etapa barata de decisión antes de invocar un LLM generativo, aprovechando la salida probabilística para descartar o aceptar casos.
+- Análisis de contenido coreano en tiempo real: con 72,50 en Kanana Decision Bench (texto), aplicar decisiones en coreano en flujos de moderación o triaje localizados, 18 puntos por delante del siguiente modelo comparado.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en QCS6490 DragonWing (Radxa Dragon Q6A, 12 GiB LPDDR5, QNN HTP v68 en modo burst, contexto 1.024):
+Resultados publicados en la model card para la variante QCS6490 DragonWing (Radxa Dragon Q6A, 12 GiB LPDDR5, QNN HTP v68 burst, contexto 1.024):
 
 | Componente | Precision | Tamano (MB) | Latencia / velocidad | Paridad vs HF BF16 |
 |---|---|---:|---:|---:|
-| Codificador de visión (384x384) | W8A16 | 694,7 | 1.021,9 ms mediana | 0,9866 coseno |
-| Backbone de decisión de 32 capas (2-PD, AR=64) | W4A16 + W8 selectivo | 1.701,9 | 69,37 tok/s en prefill | 0,9992 coseno medio de embeddings, 6/6 decisiones |
+| Encoder de visión (384x384) | W8A16 | 694,7 | 1.021,9 ms mediana | 0.9866 coseno |
+| Backbone de decisión 32L (2-PD, AR=64) | W4A16 + W8 selectivo | 1.701,9 | 69,37 tok/s prefill | 0.9992 coseno medio, 6/6 decisiones |
 
-Resultados del modelo base publicados por Kakao:
+Métricas del modelo base reportadas por el autor:
 
 | Metrica | Valor |
 |---|---|
-| Media en Decision Index y Decision Index Vision | 61,23 (el más alto entre los modelos comparados) |
-| Decision Index Vision | Mejor puntuación entre los modelos comparados |
-| Kanana Decision Bench (texto, coreano) | 72,50 (18 puntos por encima del siguiente modelo) |
+| Media en Decision Index y Decision Index Vision | 61,23 (la más alta entre los modelos comparados) |
+| Decision Index Vision | Primer puesto entre los modelos comparados |
+| Kanana Decision Bench (texto, coreano) | 72,50 (18 puntos por delante del siguiente) |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los pesos compilados ocupan aproximadamente 2,4 GB (694,7 MB de visión + 1.701,9 MB de backbone); el repo completo pesa 3,1 GB. La placa de referencia dispone de 12 GiB de LPDDR5.
-- Hardware objetivo: SoC Qualcomm QCS6490 DragonWing con NPU Hexagon HTP v68 (soc_model=93, vtcm_mb=2). No está pensado para GPU de escritorio ni para GPU de consumo.
-- GPU recomendadas: no aplica; la ejecución es sobre NPU Hexagon mediante QNN. Para el modelo base en PyTorch BF16 se requeriría una GPU con memoria suficiente para 3,67B parámetros, pero no se proporcionan datos concretos.
-- Despliegue: onnxruntime con onnxruntime-qnn y tokenizers en la placa QCS6490; se incluye el runner `run_kanana_v_decide_qcs6490.py` con opción `--bench`.
-- Latencia y throughput medidos: 1.021,9 ms mediana por codificación de visión y 69,37 tok/s en prefill del backbone con contexto 1.024.
+- Hardware objetivo de esta variante: QCS6490 DragonWing con NPU Hexagon HTP v68 (soc_model=93, vtcm_mb=2); la referencia usa una Radxa Dragon Q6A con 12 GiB LPDDR5.
+- El repo ocupa 3,1 GB; los binarios QNN suman aproximadamente 2,4 GB (694,7 MB visión + 1.701,9 MB backbone).
+- No se dispone de estimaciones de VRAM para GPU ni de compatibilidad con GPUs de consumo (RTX 4090, etc.) en la información proporcionada.
+- Despliegue en el dispositivo objetivo: ONNX Runtime con `onnxruntime-qnn` y `tokenizers`, ejecutando el runner incluido `run_kanana_v_decide_qcs6490.py` con la opción `--bench`.
+- El modelo base dispone de soporte en vLLM desde v0.36.0rc0 mediante el endpoint `/v1/systemone` (no confirmado para esta variante cuantizada para QNN).
+- Rendimiento medido en QCS6490: 1.021,9 ms mediana para el encoder de visión y 69,37 tok/s de prefill en el backbone. Los tiempos de carga y lecturas térmicas se remiten a BENCHMARKS.md.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos detallados de modelos comparables en la información proporcionada. La model card indica que el modelo base obtiene la media más alta (61,23) en Decision Index y Decision Index Vision frente a los modelos comparados, y 72,50 en Kanana Decision Bench, pero no se enumeran los modelos de referencia ni sus cifras.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kanana-2-v-decide-3b-2611-QC (esta ficha) | 3,67B | 20.480 tokens | Kanana Open License | ONNX/QNN para QCS6490 |
-| Kanana-2-v-decide-3b-2611 (base) | 3,67B | 20.480 tokens | Kanana Open License | Hugging Face, vLLM desde v0.36.0rc0 |
-| Otros modelos de decisión comparados | no disponible | no disponible | no disponible | no disponible |
+No hay datos publicados en la información disponible sobre modelos comparables concretos (nombre, parámetros y contexto). El autor indica únicamente que el modelo base obtiene la media más alta (61,23) en Decision Index y Decision Index Vision, el primer puesto en Decision Index Vision y 72,50 en Kanana Decision Bench, frente a un conjunto de modelos no identificados en la ficha. Como referencia directa de comparación estructural sí consta el propio modelo base sin cuantizar, kakaocorp/kanana-2-v-decide-3b-2611 (3,67B, contexto 20.480, licencia kanana-open-license), respecto al cual esta variante mantiene paridad con coseno 0.9992 en embeddings y 6/6 decisiones coincidentes.
 
 ## Limitaciones y advertencias
 
-- Solo soporta coreano e inglés; no hay soporte declarado de otros idiomas, incluido el español.
-- El modelo devuelve probabilidades sobre opciones predefinidas; no genera texto libre, por lo que no sirve para tareas generativas.
-- La licencia Kanana Open License es una licencia personalizada de Kakao Corp; es necesario revisar sus términos antes de cualquier uso comercial. Los pesos compilados quedan sujetos a la licencia upstream.
-- La compilación está atada a la NPU Hexagon HTP v68 del QCS6490 (soc_model=93, vtcm_mb=2); no es portable a otras NPU o GPU sin recompilación.
-- El contexto de ejecución del benchmark está configurado a 1.024 tokens, muy por debajo del máximo de entrada de 20.480 tokens; el rendimiento con contextos largos en la NPU no está documentado.
-- La paridad frente a BF16 es de 0,9866 de coseno en visión, lo que implica una pequeña degradación numérica respecto al modelo original.
-- No se han documentado sesgos específicos ni tasas de alucinación en la información disponible; al tratarse de un modelo de clasificación, el riesgo se traslada a la calibración de probabilidades.
-- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Qualcomm Incorporated.
+- No genera texto: solo produce distribuciones de probabilidad sobre opciones proporcionadas; no sirve para tareas generativas.
+- Idiomas limitados a coreano e inglés; no se garantiza rendimiento en castellano ni en otras lenguas.
+- La variante QC está compilada específicamente para Hexagon HTP v68 sobre QCS6490 (soc_model=93); no se indica portabilidad a otras NPUs o SoCs.
+- Hardware específico y escaso soporte comunitario: el repo tiene 43 descargas y 0 likes en el momento de la consulta; los benchmarks están medidos con contexto 1.024, no con los 20.480 tokens del modelo base.
+- El modelo base puede alucinar en el sentido de asignar alta probabilidad a opciones incorrectas; las salidas son cosméticas de calibración y deben umbralizarse en producción.
+- Sesgos no documentados en la información disponible.
+- Licencia Kanana Open License (other): los pesos compilados siguen sujetos a los términos de Kakao Corp.; es necesario revisar LICENSE antes de uso comercial. El runner y scripts de empaquetado son Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Qualcomm Incorporated; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm.
+- La entrada admite hasta 10 imágenes; superar ese límite o el contexto de 20.480 tokens (1.024 en el benchmark) no está soportado.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta compilación: https://huggingface.co/Xylolabs/kanana-2-v-decide-3b-2611-QC
-- Modelo base en Hugging Face: https://huggingface.co/kakaocorp/kanana-2-v-decide-3b-2611
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/kanana-2-v-decide-3b-2611-QC
+- Modelo base: https://huggingface.co/kakaocorp/kanana-2-v-decide-3b-2611
 - Blog de Kakao (coreano): https://tech.kakao.com/posts/846
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/kakaocorp/kanana-2-v-decide-3b-2611
-- Soporte en vLLM (PR): https://github.com/vllm-project/vllm/pull/68878
-- Documentación de vLLM para modelos de decisión estructurada: https://docs.vllm.ai/en/latest/models/structured_decisions_models/#kanana-2-v-decide
-- Repositorio de scripts de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Soporte vLLM (PR): https://github.com/vllm-project/vllm/pull/68878
+- Documentación vLLM de modelos de decisión estructurada: https://docs.vllm.ai/en/latest/models/structured_decisions_models/#kanana-2-v-decide
+- Repositorio de scripts Tensix BFP GPTQ (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "cstr/audar-asr-v1-flash-GGUF",
+  "slug": "cstr-audar-asr-v1-flash-gguf",
+  "author": "cstr",
+  "url": "https://huggingface.co/cstr/audar-asr-v1-flash-GGUF",
+  "created_at": "2026-12-25T13:00:23.000Z",
+  "updated_at": "2026-12-25T13:06:33.000Z",
+  "license": "audarai-open-license-v1.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "asr",
+    "arabic",
+    "qwen3-asr",
+    "crispasr",
+    "automatic-speech-recognition",
+    "ar",
+    "en",
+    "base_model:audarai/Audar-ASR-V1-Flash",
+    "base_model:quantized:audarai/Audar-ASR-V1-Flash",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 938034704,
+  "parameters_human": "938.0M",
+  "storage_bytes": 3559150816,
+  "storage_human": "3.6 GB",
+  "context_length": null,
+  "base_model": "audarai/Audar-ASR-V1-Flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

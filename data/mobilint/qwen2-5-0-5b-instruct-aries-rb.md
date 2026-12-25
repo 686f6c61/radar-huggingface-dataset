@@ -2,28 +2,28 @@
 
 ## Resumen
 
-Qwen2.5-0.5B-Instruct-aries-rb es una compilación cuantizada del modelo Qwen2.5-0.5B-Instruct de Alibaba Qwen, publicada por Mobilint para su acelerador NPU aries-rb. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue que incluye los pesos convertidos a un formato propietario (`.mxq`) junto con el runtime necesario para ejecutarlo en hardware específico de Mobilint.
+Qwen2.5-0.5B-Instruct-aries-rb es una compilacion del modelo Qwen2.5-0.5B-Instruct optimizada por Mobilint para ejecutarse en su NPU aries-rb. El modelo original, desarrollado por Qwen (Alibaba), es un transformer causal de 0,5 mil millones de parametros orientado a generacion de texto y conversacion, con una ventana de contexto nativa de hasta 32.000 tokens en su version original.
 
-El modelo base es un transformer decoder-only de 0,5 mil millones de parámetros (136.134.656 parámetros según los metadatos del Hub), orientado a generación de texto conversacional e instrucciones. La compilación para NPU aplica cuantización mixta de 4 y 8 bits en los pesos, con activaciones de 8 y 16 bits según la proyección, y limita la longitud de secuencia a 1024 tokens con una caché máxima de 16384.
+Esta variante no es un modelo nuevo, sino una version cuantizada y compilada para hardware especifico: los pesos se transforman a formatos de baja precision (4 y 8 bits segun la proyeccion) y se acompanan de artefactos de ejecucion propietarios (`decoder.mxq`, `HF_RUNTIME_MANIFEST.json`) que permiten desplegar el modelo en el acelerador aries-rb mediante las librerias `transformers-mblt` y `vllm-mblt`. La evaluacion publicada mide la retencion de precision frente al modelo en punto flotante: un 93,68% en MMLU (0,4259 en NPU frente a 0,4546 en float).
 
-Su relevancia radica en que permite ejecutar un LLM instructivo en hardware de borde o aceleradores dedicados con un consumo de memoria reducido (el archivo `decoder.mxq` ocupa aproximadamente 357 MB) y una retención de precisión del 93,68 % en MMLU respecto al modelo en punto flotante. Está pensado para desarrolladores que despliegan inferencia en dispositivos con NPU aries-rb, no para uso general en GPU.
+La relevancia de este lanzamiento radica en que demuestra un flujo de cuantizacion y compilacion reproducible para llevar un LLM de tamano pequeno a un NPU dedicado, con artefactos de trazabilidad completos (hash SHA-256 por fichero, configuracion de compilacion efectiva y protocolo de evaluacion). Es util para quienes despliegan inferencia de bajo consumo en hardware edge o embebido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2, compilado para NPU aries-rb) |
-| Parámetros totales | 136.134.656 (0,5B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1024 tokens de secuencia máxima; caché máxima 16384 |
-| Tipos de cuantización | Mixta: pesos de 4 y 8 bits; activaciones de 8 y 16 bits (formato `.mxq` propietario) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `model.safetensors` (544.538.760 bytes) y `decoder.mxq` (357.497.079 bytes, formato NPU) |
+| Arquitectura | Transformer causal (Qwen2, compilada para NPU aries-rb) |
+| Parametros totales | 136.134.656 (metadatos del Hub) |
+| Parametros activos | No es MoE |
+| Longitud de contexto | maxSequenceLength 1024; maxCacheLength 16384; prefill cache lengths [4096, 8192, 12288] |
+| Tipos de cuantizacion | Pesos 4 bits y 8 bits segun proyeccion; activaciones 8 y 16 bits (ver detalle) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (5,0 MB) y `decoder.mxq` (357,5 MB) para el runtime NPU |
 
-Detalle de anchos de bits por proyección:
+Detalle de precision por proyeccion en la configuracion de compilacion efectiva:
 
-| Proyección | Bits de peso | Bits de activación |
+| Proyeccion | Bits de peso | Bits de activacion |
 |---|---|---|
 | ffn.down | 4 | 16 |
 | ffn.gate | 4 | 16 |
@@ -35,69 +35,72 @@ Detalle de anchos de bits por proyección:
 | router | 8 | 8 |
 | value | 8 | 8 |
 
+No existen sobreescrituras de precision por capa.
+
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-0.5B-Instruct: un transformer decoder-only con atención completa y mecanismo de router (presente en el grafo de compilación, con cuantización de 8 bits). La compilación para aries-rb define modos de núcleo `single`, `global4` y `global8` (por defecto `global8`), con tamaños de chunk de prefill de 128, 256 y 512 respectivamente, y longitudes de caché de prefill de 4096, 8192 y 12288. El runtime trabaja con batch size 1.
+El modelo base es Qwen2.5-0.5B-Instruct, un transformer causal denso de aproximadamente 0,5 mil millones de parametros con atencion de tipo grouped-query y tokenizador BPE (vocabulario de 151.936 tokens en la familia Qwen2.5). El checkpoint exacto de partida es `Qwen/Qwen2.5-0.5B-Instruct@7ae557604adf67be50417f59c2c2f167def9a775`. La cuantizacion y compilacion se realizaron sobre una variante denominada `llm-s1024-c16k-cut3-all`, ejecutada en el run `20261219T051816Z-58029680`, utilizando el dataset de calibracion `mobilint/Qwen2.5-0.5B-Instruct_CalibrationDataset`.
 
-No se proporciona información sobre el entrenamiento del modelo base en esta ficha (número de tokens, composición del dataset, RLHF/DPO). La model card indica únicamente la procedencia: checkpoint `Qwen/Qwen2.5-0.5B-Instruct@7ae557604adf67be50417f59c2c2f167def9a775`, dataset de calibración `mobilint/Qwen2.5-0.5B-Instruct_CalibrationDataset`, variante `llm-s1024-c16k-cut3-all` y ejecución `20261219T051816Z-58029680`. Las innovaciones técnicas destacables son propias de la compilación: cuantización mixta por proyección, compilación de múltiples modos de núcleo en un mismo artefacto y salidas bit-exactas entre las celdas de despliegue y de evaluación batch.
+En cuanto a la innovacion tecnica de esta variante, el despliegue usa un esquema de inferencia denominado `all` con tres modos de nucleo (`single`, `global4`, `global8`) compilados conjuntamente; `config.json` selecciona uno al cargar, por defecto `global8`. Los tamanos de chunk de prefill por modo son 128, 256 y 512 respectivamente, con tamano de lote de runtime fijado a 1 y `maxCoreDataLength` de 256. El repositorio incluye un `proxy_qwen2.py` que adapta la interfaz de Qwen2 al runtime de Mobilint. No se dispone de datos sobre el proceso de entrenamiento original (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional e instrucciones en inglés.
-- Razonamiento básico y respuesta a preguntas de conocimiento general (MMLU 42,59 % en NPU).
-- Soporte de etiquetas think heredado del modelo base Qwen2.5-Instruct (no verificado en esta compilación).
-- Capacidad multilingüe limitada: solo inglés declarado.
-- No se documenta soporte de tool calling, function calling, agentes o visión en esta compilación.
-- Ejecución en NPU aries-rb mediante `transformers-mblt==0.8.0` y `vllm-mblt==0.11.0`.
+- Generacion de texto conversacional en ingles, con formato instruct (heredado de Qwen2.5-0.5B-Instruct).
+- Razonamiento basico y tareas de respuesta a preguntas de opcion multiple (evaluado en MMLU con 5-shot).
+- Capacidad multilingue muy limitada: la ficha declara unicamente `en` como idioma soportado, aunque el modelo base Qwen2.5 tiene cobertura multilingue que no esta garantizada tras la compilacion.
+- No se documentan capacidades de tool calling, function calling, agentes, modos de razonamiento extendido, vision ni audio en la informacion proporcionada.
+- Soporte de ejecucion via `transformers-mblt` y `vllm-mblt` con `trust_remote_code=True`.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo de borde: el modelo cabe en 357 MB en formato `.mxq` y opera con batch size 1, adecuado para chatbots locales en hardware con NPU aries-rb sin conexión a la nube.
-- Clasificación y extracción de información en inglés: con 1024 tokens de contexto puede procesar documentos cortos, correos o reseñas para tareas de resumen y extracción estructurada.
-- Generación de respuestas en sistemas embebidos: la caché de 16384 tokens y los modos de núcleo configurables permiten ajustar latencia y consumo según el dispositivo.
-- Prototipado de pipelines de inferencia con vLLM: la integración con `vllm-mblt` facilita pruebas de despliegue antes de pasar a producción en NPU.
-- Evaluación de cuantización: útil como referencia para medir la retención de precisión (93,68 % en MMLU) al comparar configuraciones de bits por proyección.
-- Automatización de tareas de texto cortas en inglés: respuestas a consultas frecuentes, generación de plantillas o completado de texto en aplicaciones con requisitos de memoria estrictos.
+- **Inferencia en edge con NPU dedicado**: el modelo esta compilado para el acelerador aries-rb de Mobilint, lo que permite ejecutar generacion de texto de 0,5B con lote 1 en un dispositivo de bajo consumo sin GPU x86. Es adecuado cuando el objetivo es reducir consumo energetico y latencia en hardware especifico.
+- **Asistentes de texto locales en ingles**: con contexto efectivo de 1.024 tokens configurado por defecto (`maxSequenceLength`), sirve para responder preguntas cortas y mantener dialogos breves en aplicaciones embebidas (paneles de control, kioscos, dispositivos domesticos).
+- **Clasificacion y extraccion de informacion**: la precision retenida en MMLU (93,68% respecto al float) sugiere que el modelo conserva capacidades de comprension y seleccion de respuestas sobre textos cortos, utilizables en tareas de etiquetado o triage de consultas.
+- **Prototipado y validacion de pipelines de cuantizacion**: el repositorio expone el manifiesto, la configuracion de precision por proyeccion y los hashes SHA-256, lo que lo convierte en referencia reproducible para ingenieros que quieran validar su propio flujo de compilacion NPU.
+- **Servicio de inferencia via vLLM-mblt**: la evaluacion se ejecuto con `vllm-mblt 0.11.0`, de modo que el modelo puede servirse en un endpoint interno compatible con la API de vLLM para integraciones de backend en ingles.
+- **Benchmark de retencion de precision en hardware**: util para comparar el impacto de la cuantizacion mixta 4/8 bits en un checkpoint concreto frente a la version float (0,4259 frente a 0,4546 en MMLU).
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Protocolo | Conjunto | Muestras | Métrica | NPU | Float | Retención |
+| Benchmark | Protocolo | Conjunto de evaluacion | Muestras | Metrica | NPU | Float | Retencion |
 |---|---|---|---|---|---|---|---|
-| mmlu_validation | mmlu-validation-5shot-accuracy@1 | validation/all-1531 | 1531 | Acc | 0.4259 | 0.4546 | 93,68 % |
+| mmlu_validation | mmlu-validation-5shot-accuracy@1 | validation/all-1531 | 1531 | Acc | 0.4259 | 0.4546 | 93.68% |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+Notas sobre la evaluacion: la celda de despliegue (`llm-s1024-c16k-cut3-all`) y la celda de batch (`llm-b16-s1024-c4k-cut3-global8`) se compilan desde el mismo NDE y producen salidas identicas bit a bit, por lo que comparten la puntuacion. El modelo en float se puntuo sobre el mismo conjunto, protocolo y seleccion de muestras. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el artefacto `decoder.mxq` ocupa 357.497.079 bytes (aproximadamente 341 MiB) y `model.safetensors` 544.538.760 bytes (aproximadamente 519 MiB). El tamaño total del repo es de 6,4 GB.
-- GPU recomendadas: no aplica; el modelo está compilado para NPU aries-rb de Mobilint.
-- Cabe en GPU consumer: no está documentado; el formato `.mxq` es específico de la NPU aries-rb.
-- Opciones de despliegue: `transformers-mblt==0.8.0` con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)` y `vllm-mblt==0.11.0` con `vllm.LLM`.
-- Latencia y throughput: no disponibles en la información proporcionada. El runtime opera con batch size 1.
+- **Acelerador objetivo**: NPU aries-rb de Mobilint, con inferencia en esquema `all` y lote de runtime 1.
+- **VRAM estimada para inferencia en GPU**: no disponible en la informacion proporcionada. A modo orientativo por tamano de pesos (0,5B) cabria en GPUs consumer de 4-8 GB, pero no hay mediciones publicadas para esta compilacion.
+- **GPU recomendadas**: no disponibles. El proposito del artefacto es ejecutar en NPU aries-rb, no en GPU.
+- **Opciones de despliegue**: `transformers-mblt` (0.8.0 evaluado) o `vllm-mblt` (0.11.0 evaluado), ambos con `trust_remote_code=True`. No se documenta soporte de llama.cpp, Ollama ni TGI para este repositorio.
+- **Latencia y throughput**: no disponibles. El repositorio solo indocumenta configuracion de compilacion (chunk de prefill por modo de nucleo, tamano de lote 1) sin cifras de rendimiento medidas.
+- **Tamano del repositorio**: 6,4 GB en total, con `decoder.mxq` de 357,5 MB y `model.safetensors` de 544,5 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen2.5-0.5B-Instruct-aries-rb | 0,5B | 1024 (caché 16384) | Apache-2.0 | Hugging Face, NPU aries-rb |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | 32768 (según modelo base) | Apache-2.0 | Hugging Face, GPU/CPU |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32768 | Apache-2.0 | Hugging Face, GPU/CPU |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| mobilint/Qwen2.5-0.5B-Instruct-aries-rb | ~0,5B (136M segun metadatos) | 1024 maxSequenceLength, cache hasta 16384 | en | Apache 2.0 | Hugging Face (815 descargas, 0 likes) |
+| Qwen/Qwen2.5-0.5B-Instruct | ~0,5B | Hasta 32.000 tokens en la version original | Multilingue | Apache 2.0 | Hugging Face, upstream |
+| Otras variantes cuantizadas de Qwen2.5-0.5B-Instruct (GGUF, AWQ, etc.) | ~0,5B | Depende del runtime | Multilingue | Apache 2.0 | Amplia disponibilidad en el Hub |
 
-La comparativa se limita a la familia Qwen2.5; no se dispone de datos de rendimiento de los modelos alternativos en la información proporcionada.
+La principal diferencia frente al modelo original es el hardware objetivo: la version de Mobilint esta compilada para NPU aries-rb y no es portable a GPU sin reconstruir los artefactos. Frente a cuantizaciones GGUF/AWQ, esta variante ofrece trazabilidad de calibracion y evaluacion de retencion, a cambio de una dependencia fuerte de librerias propietarias (`transformers-mblt`, `vllm-mblt`).
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no se declaran otros idiomas.
-- Contexto efectivo de 1024 tokens, muy inferior al del modelo base, lo que limita tareas de contexto largo.
-- Riesgo de alucinación inherente a un modelo de 0,5B; la precisión en MMLU (42,59 %) es baja en términos absolutos.
-- Requiere hardware específico (NPU aries-rb) y paquetes propietarios (`transformers-mblt`, `vllm-mblt`); no es portable a GPU estándar sin reconversión.
-- Licencia Apache-2.0 heredada del modelo base; el repositorio no concede derechos adicionales.
-- El uso de `trust_remote_code=True` implica ejecutar código del repositorio; revisar `proxy_qwen2.py` antes de desplegar.
-- No se documentan capacidades de tool calling ni de agentes en esta compilación.
+- **Idioma**: solo se declara ingles (`en`); no hay garantia de calidad en castellano ni en otros idiomas pese a las capacidades multilingues del modelo base.
+- **Contexto reducido**: `maxSequenceLength` de 1024 frente a los 32.000 del Qwen2.5 original; las tareas que requieran contexto largo no estan soportadas en esta configuracion.
+- **Riesgo de alucinacion**: inherente a un modelo de 0,5B parametros, agravado por la cuantizacion 4 bits en la mayoria de proyecciones (pierde un 6,32% de precision en MMLU respecto al float).
+- **Vulnerabilidad del codigo remoto**: el uso requiere `trust_remote_code=True` y la instalacion de librerias de terceros (`transformers-mblt`, `vllm-mblt`), con los riesgos de seguridad que implica en produccion.
+- **Dependencia de hardware**: sin NPU aries-rb, el modelo no es utilizable directamente mediante las rutas documentadas.
+- **Licencia**: Apache 2.0, sin derechos adicionales otorgados por el repositorio; el aviso de licencia remite a la model card de Qwen.
+- **Madurez del repositorio**: 815 descargas y 0 likes; ultima actualizacion el 2026-12-24 y creacion el 2025-12-09, sin evidencia de uso extendido en produccion.
+- **Ausencia de datos de rendimiento**: no hay cifras de latencia, throughput ni consumo energetico publicadas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mobilint/Qwen2.5-0.5B-Instruct-aries-rb
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Dataset de calibración: https://huggingface.co/datasets/mobilint/Qwen2.5-0.5B-Instruct_CalibrationDataset/tree/14dbad3717b6d04a241474bc09ec5b754cbc091c
-- Licencia: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Checkpoint exacto del base: `Qwen/Qwen2.5-0.5B-Instruct@7ae557604adf67be50417f59c2c2f167def9a775`
+- Dataset de calibracion: https://huggingface.co/datasets/mobilint/Qwen2.5-0.5B-Instruct_CalibrationDataset/tree/14dbad3717b6d04a241474bc09ec5b754cbc091c

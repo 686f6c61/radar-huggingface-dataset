@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "lamonster87/sciencebot-8b-gguf",
+  "slug": "lamonster87-sciencebot-8b-gguf",
+  "author": "lamonster87",
+  "url": "https://huggingface.co/lamonster87/sciencebot-8b-gguf",
+  "created_at": "2026-12-20T14:34:28.000Z",
+  "updated_at": "2026-12-25T17:22:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "qwen3",
+    "scientific-method",
+    "physics",
+    "astrophysics",
+    "black-holes",
+    "mathematics",
+    "statistics",
+    "code-verification",
+    "sciencebot",
+    "lawrence",
+    "sidequestai",
+    "text-generation",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:quantized:Qwen/Qwen3-8B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 10069412708,
+  "storage_human": "10.1 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Science & STEM Reasoning",
+      "dataset": "ARC-Challenge (50-item test slice)",
+      "metric": "Accuracy (50 test)",
+      "value": 96
+    },
+    {
+      "task": "Math Word Problems",
+      "dataset": "GSM8K (50-item test slice)",
+      "metric": "Accuracy (50 test)",
+      "value": 92
+    },
+    {
+      "task": "College STEM Knowledge",
+      "dataset": "MMLU-STEM (60 test: College Physics, Chemistry, Math, Astronomy)",
+      "metric": "Accuracy (60 test)",
+      "value": 68.3
+    },
+    {
+      "task": "College STEM Knowledge",
+      "dataset": "MMLU-STEM (60 test: College Physics, Chemistry, Math, Astronomy)",
+      "metric": "College Physics (15 test)",
+      "value": 93.3
+    },
+    {
+      "task": "Competition Math",
+      "dataset": "MATH-500 (50-item test slice, 2200-token cap)",
+      "metric": "Accuracy (50 test)",
+      "value": 38
+    },
+    {
+      "task": "Science & STEM Reasoning",
+      "dataset": "ARC-Challenge (50-item test slice)",
+      "metric": "Accuracy (50 test)",
+      "value": 92
+    },
+    {
+      "task": "Math Word Problems",
+      "dataset": "GSM8K (50-item test slice)",
+      "metric": "Accuracy (50 test)",
+      "value": 90
+    },
+    {
+      "task": "College STEM Knowledge",
+      "dataset": "MMLU-STEM (60 test: College Physics, Chemistry, Math, Astronomy)",
+      "metric": "Accuracy (60 test)",
+      "value": 66.7
+    },
+    {
+      "task": "College STEM Knowledge",
+      "dataset": "MMLU-STEM (60 test: College Physics, Chemistry, Math, Astronomy)",
+      "metric": "College Physics (15 test)",
+      "value": 80
+    }
+  ],
+  "sources": []
+}

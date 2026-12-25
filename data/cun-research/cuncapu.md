@@ -1,111 +1,109 @@
 # cun-research/CunCAPU
 
 ## Resumen
-CunCAPU es un modelo compacto de restauracion de mayusculas y puntuacion para vietnamita, desarrollado por Cun Research y publicado en Hugging Face. Resuelve un problema muy concreto de preprocesado: textos sin puntuacion y en minusculas (por ejemplo, salidas de ASR, transcripciones o texto normalizado) se convierten en texto correctamente capitalizado y puntuado. Se distribuye como modelo ONNX cuantizado en INT8 y esta pensado para inferencia offline en CPU y dispositivos de borde mediante ONNX Runtime.
 
-Tecnicamente es una red TCN de convoluciones dilatadas con dos cabezas (puntuacion y capitalizacion), destilada del modelo profesor viBERT-CAPU GECToR (licencia CC-BY-SA-4.0) y complementada con frases doradas de Wikipedia verificadas manualmente. La version base tiene 5.958.955 parametros y la version lite 2.154.235, con tamanos de artefacto de 6,11 MB y 2,25 MB respectivamente en INT8. La relevancia actual esta en que ofrece una alternativa de 20 a 75 veces mas pequena y aproximadamente 100 veces mas rapida en CPU que el profesor, con una precision casi identica en texto visto y una degradacion controlada en dominio abierto.
+CunCAPU es un conjunto de modelos ligeros de la organizacion cun-research especializados en restaurar signos de puntuacion y mayusculas en texto vietnamita que carece de ellos. El problema que resuelve es habitual en salidas de reconocimiento automatico del habla, chats, subtitulos o cualquier texto generado en minusculas: el modelo anade la marca de puntuacion tras cada silaba y decide su capitalizacion. La version actual es la v1.3.0 y se distribuye en formato ONNX cuantizado a INT8.
+
+La arquitectura no es un transformer, sino una red convolucional temporal dilatada (TCN) con embeddings de silaba y una pequena CNN de caracteres, con dos cabezas de salida. Existen tres variantes: lite (3,25 M de parametros), base (10,24 M) y max (18,93 M), todas con el mismo vocabulario. El modelo se entrena por destilacion de tres encoders ajustados para la tarea y funciona en CPU sin conexion, con implementaciones en Rust para Windows, Android, WebAssembly y Python.
+
+Su relevancia radica en la eficiencia: segun el autor, es entre 11 y 44 veces mas pequeno que viBERT-CAPU y entre 72 y 208 veces mas rapido en CPU, con una precision conjunta de 0,9816 en el conjunto de evaluacion reservado. El repositorio ocupa 0,1 GB y la licencia es CC BY-SA 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TCN de convoluciones dilatadas con dos cabezas (puntuacion y capitalizacion) |
-| Parametros totales | 5.958.955 (base); 2.154.235 (lite) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesa fragmentos; el profesor se ejecuta en bloques de <=128 palabras con limite de 512 subtokens) |
-| Tipos de cuantizacion | INT8 (recomendado) y FP32 (artefacto `max`) |
-| Idiomas soportados | vietnamita (vi) |
-| Licencia | CC-BY-SA-4.0 para los pesos (codigo Apache-2.0) |
-| Formato de pesos | ONNX (ejecutable con ONNX Runtime) |
-
-Detalle de artefactos:
-
-| Artefacto | Fichero | Parametros | Tamano |
-|---|---|---:|---:|
-| Base INT8 (recomendado) | `cun-capu.onnx` | 5.958.955 | 6,11 MB |
-| Base FP32 (`max`) | `cun-capu-max.onnx` | 5.958.955 | 23,86 MB |
-| Lite INT8 | `cun-capu-lite.onnx` | 2.154.235 | 2,25 MB |
+| Arquitectura | Red convolucional temporal dilatada (TCN) con embedding de silaba y CNN de caracteres; dos cabezas (marca de puntuacion y capitalizacion) |
+| Parametros totales | 10.244.643 (base); 3.248.899 (lite); 18.928.675 (max) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT8 (ONNX cuantizado) |
+| Idiomas soportados | Vietnamita (vi) |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | ONNX (INT8); implementaciones en Rust para Windows, Android, WebAssembly y paquete Python |
 
 ## Arquitectura y entrenamiento
-CunCAPU es una red de convoluciones dilatadas de tipo TCN con dos cabezas de salida, una para etiquetas de puntuacion y otra para etiquetas de capitalizacion, enmarcada en la tarea de `token-classification`. La configuracion base usa dimension oculta de 320, embeddings de 160 y 7 bloques con dilataciones de 1 a 64. La configuracion lite reduce la dimension oculta a 160, los embeddings a 80 y usa 6 bloques con dilataciones de 1 a 32, compartiendo el mismo vocabulario (`vocab.json`) que la version base.
 
-El entrenamiento combina destilacion de conocimiento desde el profesor viBERT-CAPU GECToR (ONNX int4/fp32, no incluido en esta release) sobre datos plateados etiquetados por el profesor, junto con frases doradas verificadas manualmente. Los conjuntos de test congelados se comprueban por solapamiento con los datos de entrenamiento antes de cada ejecucion. El modelo se distribuye unicamente como grafo ONNX; el contrato de entradas y salidas se documenta en `docs/ONNX_CONTRACT.md` del repositorio de GitHub.
+CunCAPU emplea una red convolucional temporal dilatada con embedding de silaba y una pequena CNN de caracteres. Las tres variantes comparten vocabulario: base con hidden 288, embedding 160, 12 bloques y dilataciones de 1 a 32; lite con hidden 128, embedding 80, 10 bloques y dilataciones de 1 a 32; max con hidden 512, embedding 160, 12 bloques y dilataciones de 1 a 32. La salida se divide en dos tareas: la marca de puntuacion posterior a cada silaba y su capitalizacion.
+
+El entrenamiento se realizo por destilacion desde tres encoders ajustados para la tarea (dragonSwing/vibert-capu, dragonSwing/xlm-roberta-capu y jhu-clsp/mmBERT-base), de modo que el estudiante aprende de la media de sus salidas. Solo el tercero fue entrenado con saltos de linea, lo que explica las mejoras de la v1.3.0 en poemas, dialogos, listas, encabezados y texto con saltos arbitrarios. Los datos de entrenamiento proceden de Wikipedia en vietnamita (CC BY-SA), texto web de FineWeb-2 vietnamita (ODC-By) y una pequena proporcion de chat y preguntas sinteticas generadas con modelos de lenguaje Apache-2.0. Se eliminaron las filas de entrenamiento que compartian ocho palabras consecutivas con un conjunto de test.
 
 ## Capacidades
-- Restauracion de puntuacion en vietnamita: inserta comas, puntos, signos de exclamacion e interrogacion en texto sin puntuar.
-- Restauracion de mayusculas: capitaliza inicios de frase y nombres propios.
-- Procesamiento de texto sin diacriticos: mantiene precision razonable (word acc 0,886 en base INT8) cuando la entrada omite acentos.
-- Robustez ante texto en mayusculas sostenidas (ALL CAPS) y saltos de linea arbitrarios, con la opcion `join_lines=True`.
-- Ejecucion offline en CPU y dispositivos de borde mediante ONNX Runtime, sin dependencia de GPU.
-- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales.
+
+- Restauracion de signos de puntuacion en texto vietnamita sin puntuar.
+- Restauracion de mayusculas (capitalizacion) tras cada silaba.
+- Clasificacion de tokens (pipeline token-classification) con dos etiquetas por silaba: marca y caja.
+- Ejecucion offline en CPU, sin dependencias externas en la implementacion Rust.
+- Distribucion multiplataforma: programa y DLL para Windows, libreria Android, WebAssembly y paquete Python.
+- Manejo de saltos de linea arbitrarios, poemas, dialogos, listas y encabezados (mejorado en v1.3.0).
+- Entrada sin diacriticos: el modelo tolera texto tecleado sin signos diacriticos (con cierta perdida de precision).
+- No dispone de tool calling, agentes, vision ni audio.
 
 ## Casos de uso
-- Postprocesado de transcripciones ASR: las salidas de reconocimiento de voz suelen venir sin puntuacion y en minusculas; CunCAPU restaura ambos en una pasada de 2 a 4 ms por parrafo en CPU, lo que permite aplicar la correccion en tiempo real sobre el flujo de transcripcion.
-- Normalizacion de texto para pipelines de NLP: antes de enviar texto a un analizador morfosintactico o a un modelo de clasificacion, CunCAPU recupera la puntuacion y las mayusculas que se perdieron en etapas previas de limpieza.
-- Generacion de subtitulos y transcripciones legibles: en aplicaciones de subtitulado automatico, mejora la legibilidad del texto final sin coste computacional apreciable, gracias a su tamano de 2,25-6,11 MB.
-- Procesamiento en dispositivos de borde: su huella de 6,11 MB en INT8 y su velocidad de 23.089 silabas/s (base, 1 hilo) permiten integrarlo en aplicaciones moviles o embebidas con ONNX Runtime sin acceso a red.
-- Limpieza de texto web y foros: en corpus como FineWeb-2, el modelo mantiene una precision de palabras de 0,910 en dominio abierto, util para normalizar datos antes de indexarlos o entrenar otros modelos.
-- Recuperacion de formato en documentos escaneados por OCR: cuando el OCR devuelve texto plano sin estructura, CunCAPU reinserta puntuacion y mayusculas para reconstruir parrafos legibles en una etapa de postprocesado barata.
+
+- Postprocesado de salidas de ASR: el texto reconocido por voz suele carecer de puntuacion y mayusculas; CunCAPU lo restaura en CPU y sin conexion, lo que permite integrarlo en el propio dispositivo.
+- Subtitulado automatico: los subtitulos generados en minusculas se puntuan y capitalizan por linea, con el manejo de saltos de linea arbitrarios de la v1.3.0.
+- Normalizacion de chats y mensajes: conversaciones de mensajeria sin puntuar se pasan por el modelo para producir texto legible antes de almacenarlo o mostrarlo.
+- Preparacion de corpus para entrenamiento: texto web en minusculas (FineWeb-2) se puntua y capitaliza para construir datasets de mayor calidad.
+- Procesado en movil: la variante lite (3,25 M de parametros, ONNX INT8) cabe en Android y puede ejecutarse en dispositivos de gama baja.
+- Edicion editorial de poemas y canciones: la v1.3.0 mejora el rendimiento en poemas (F1 de puntuacion 0,520 frente a 0,200 en v1.2.0) y en versos con forma de canciones (0,530 frente a 0,194).
+- Transcripcion de entrevistas y dialogos: el modelo distingue un hablante por linea y coloca la puntuacion correspondiente (F1 de 0,738 en dialogos con un hablante por linea).
 
 ## Benchmarks y rendimiento
-Resultados declarados por el autor (model-index, no verificados de forma independiente):
+
+Resultados declarados por el autor (model-index y model card):
 
 | Metrica | Valor |
 |---|---|
-| benchmark summary (F1) | 0,9799 |
+| Precision conjunta de puntuacion y caja, conjunto reservado | 0,9816 |
+| Exactitud manual (25 frases) | 0,88 |
+| Precisión conjunta en Wikipedia 1 | 0,9329 |
+| Precisión conjunta en Wikipedia 2 | 0,9202 |
 
-Resultados detallados por artefacto (datos de la model card):
+Comparativa entre variantes (fichero ONNX INT8):
 
-| Artefacto | Tamano | Gold sentence-exact | Held-out punct+case acc | Wiki-gold punct+case acc | Wiki2 punct+case acc |
+| Fichero | Tamano | Manual, exacta | Reservado, acc conjunta | Wikipedia 1, acc conjunta | Wikipedia 2, acc conjunta |
 |---|---:|---:|---:|---:|---:|
-| `cun-capu-max.onnx` (FP32) | 23,86 MB | 0,88 | 0,9798 | 0,9239 | 0,9186 |
-| `cun-capu.onnx` (INT8) | 6,11 MB | 0,88 | 0,9799 | 0,9237 | 0,9189 |
-| `cun-capu-lite.onnx` (INT8) | 2,25 MB | 0,96 | 0,9776 | 0,9218 | 0,9105 |
+| `cun-capu.onnx` (base) | 10,43 MB | 0,88 | 0,9816 | 0,9329 | 0,9202 |
+| `cun-capu-lite.onnx` | 3,36 MB | 0,84 | 0,9772 | 0,9234 | 0,9078 |
+| `cun-capu-max.onnx` | 19,20 MB | 0,88 | 0,9815 | 0,9333 | 0,9216 |
 
-Resultados sobre texto no visto (llamadas reales a `restore()`):
-
-| Conjunto de test | base INT8 (word acc / punct F1) | lite INT8 (word acc / punct F1) |
-|---|---:|---:|
-| 6 ensayos, parrafos | 0,914 / 0,537 | 0,907 / 0,511 |
-| Wikipedia, articulos no vistos (parrafos) | 0,920 / 0,659 | 0,914 / 0,638 |
-| Web fuera de dominio (FineWeb-2 test, parrafos) | 0,910 / 0,549 | 0,907 / 0,537 |
-| Texto sin diacriticos | 0,886 / 0,408 | 0,885 / 0,415 |
-| Todo en mayusculas (ALL CAPS) | 0,912 / 0,580 | 0,908 / 0,570 |
-| Saltos de linea arbitrarios (`join_lines=True`) | 0,914 / 0,583 | 0,910 / 0,571 |
-| Velocidad, silabas/s (1 hilo) | 23.089 | 45.778 |
+Segun el autor, viBERT-CAPU (basado en BERT) es entre 11 y 44 veces mas grande que base y entre 72 y 208 veces mas lento en CPU. El F1 de coma en parrafos web es 0,651 para base, 0,652 para max y 0,631 para viBERT-CAPU. La variante lite es 3,1 veces mas pequena y 3,2 veces mas rapida que base.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: 0 GB; el modelo esta disenado para ejecutarse en CPU mediante ONNX Runtime.
-- GPU recomendadas: no aplica; no se documenta uso en GPU.
-- Cabe en cualquier CPU moderna y en dispositivos de borde; el artefacto lite INT8 ocupa 2,25 MB en disco.
-- Opciones de despliegue: ONNX Runtime (libreria oficial del modelo), con el paquete Python opcional `cuncapu` del repositorio de GitHub. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 4,0 ms por parrafo para la version base INT8 y 2,1 ms para la lite (CPU, 1 hilo); 23.089 y 45.778 silabas/s respectivamente. El profesor viBERT-CAPU tarda 130,1 ms por parrafo en INT8 y 374,9 ms en FP32.
+
+- Inferencia en CPU: disenado para ejecutarse en CPU sin GPU; la implementacion Rust no requiere librerias externas.
+- VRAM estimada: no aplica (ejecucion en CPU); los ficheros ONNX INT8 ocupan 3,36 MB (lite), 10,43 MB (base) y 19,20 MB (max).
+- GPU recomendadas: ninguna requerida; no se publican requisitos de GPU.
+- Cabe en consumer GPU: si, aunque el uso previsto es CPU; el tamano de los pesos permite ejecucion en cualquier GPU consumer.
+- Opciones de despliegue: ONNX Runtime, programa y DLL para Windows, libreria Android, WebAssembly, paquete Python y codigo Rust en el repositorio de GitHub.
+- Latencia y throughput: no se publican valores absolutos; solo relaciones relativas (lite 3,2 veces mas rapida que base; base entre 72 y 208 veces mas rapida que viBERT-CAPU en CPU, 1 hilo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Ensayos | Wikipedia (parrafos) | Web (parrafos) | Comma F1 (web) | ms / parrafo |
-|---|---:|---:|---:|---:|---:|---:|
-| CunCAPU base (INT8) | 6,11 MB | 0,914 / 0,537 | 0,920 / 0,659 | 0,910 / 0,549 | 0,458 | 4,0 |
-| CunCAPU lite (INT8) | 2,25 MB | 0,907 / 0,511 | 0,914 / 0,638 | 0,907 / 0,537 | 0,458 | 2,1 |
-| viBERT-CAPU INT8 | 115,71 MB | 0,922 / 0,645 | 0,879 / 0,614 | 0,918 / 0,596 | 0,623 | 130,1 |
-| viBERT-CAPU FP32 | 459,45 MB | 0,926 / 0,666 | 0,901 / 0,627 | 0,923 / 0,616 | 0,636 | 374,9 |
-
-Celdas = word acc / punct F1. Entrada = texto de referencia en minusculas y sin puntuacion; mismo scorer, CPU, 1 hilo. viBERT-CAPU ejecuta 2 iteraciones sobre bloques de <=128 palabras (limite de 512 subtokens). CunCAPU es un estudiante destilado: es aproximadamente 20-75 veces mas pequeno y unas 100 veces mas rapido en CPU que el profesor, con precision ligeramente inferior en puntuacion (especialmente comas) y comparable o superior en precision de palabras.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CunCAPU base | 10,24 M | no disponible | Acc conjunta reservado 0,9816; F1 coma web 0,651 | CC BY-SA 4.0 | ONNX en HF; Rust en GitHub |
+| viBERT-CAPU (dragonSwing) | 11-44 veces mayor que base | no disponible | F1 coma web 0,631; 72-208 veces mas lento en CPU | CC BY-SA 4.0 | HF |
+| xlm-roberta-capu (dragonSwing) | no disponible | no disponible | no disponible | CC BY-SA 4.0 | HF |
+| mmBERT-base (jhu-clsp) | no disponible | no disponible | no disponible | MIT | HF |
 
 ## Limitaciones y advertencias
-- No dispone de etiquetas dedicadas para `;` ni `…`: se mapean a `,` o se mantienen literalmente.
-- Las comas son el signo con menor certeza en texto largo no visto (Comma F1 de 0,458 en web frente a 0,623-0,636 del profesor).
-- Los signos `!` y `?` en texto conversacional o informal se subpredicen.
-- Los bloques CDATA/HTML no se protegen como spans, por lo que pueden recibir puntuacion indebida.
-- La confianza de salida no esta calibrada.
-- El modelo es un estudiante destilado y no sustituye a todos los casos de uso del profesor: en dominios con puntuacion compleja la precision de puntuacion cae de forma apreciable.
-- La licencia CC-BY-SA-4.0 de los pesos exige atribucion al profesor (viBERT-CAPU) y comparte la misma licencia en obras derivadas; el codigo es Apache-2.0.
-- Solo soporta vietnamita; no hay capacidades multilingues.
+
+- Solo cubre vietnamita; no es multilingue.
+- La licencia CC BY-SA 4.0 impone atribucion y compartir bajo la misma licencia; revisar implicaciones para uso comercial en productos derivados.
+- Los datos de evaluacion reservados fueron etiquetados por viBERT-CAPU, no verificados manualmente; el autor los declara como no verificados.
+- En el conjunto dificil, el rendimiento cae notablemente en poemas (word acc 0,885, F1 de puntuacion 0,520) y versos con forma de canciones (word acc 0,857, F1 0,530).
+- El texto tecleado sin diacriticos reduce la precision (word acc 0,921, F1 0,654 en base).
+- Los cambios de v1.2.0 a v1.3.0 empeoran ligeramente algunas metricas, como la precision en parrafos de ensayos (de 0,941 a 0,935) o las lineas arbitrarias en la llamada por defecto (F1 de 0,703 a 0,666).
+- El modelo no genera texto ni razona; solo etiqueta tokens, por lo que su uso fuera de la restauracion de puntuacion y caja no esta respaldado.
+- No se publican datos sobre sesgos linguisticos ni sobre el comportamiento con jerga o dialectos.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/cun-research/CunCAPU
-- Repositorio GitHub: https://github.com/cun-research/CunCAPU
-- Modelo profesor viBERT-CAPU: https://huggingface.co/dragonSwing/vibert-capu
-- Protocolo de benchmarks: `docs/BENCHMARK.md` (en el repositorio GitHub)
-- Contrato ONNX: `docs/ONNX_CONTRACT.md` (en el repositorio GitHub)
-- Conjuntos de benchmark referenciados (no redistribuidos): UD Vietnamese-VTB y UD Vietnamese-TueCL, CC BY-SA 4.0
+- GitHub: https://github.com/cun-research/CunCAPU
+- Releases (Windows, Android, WebAssembly, Python): https://github.com/cun-research/CunCAPU/releases
+- Modelo base: https://huggingface.co/dragonSwing/vibert-capu
+- Modelo base: https://huggingface.co/dragonSwing/xlm-roberta-capu
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
+- arXiv (referenciado en tags): https://arxiv.org/abs/2509.06888

@@ -91,12 +91,6 @@
     },
     {
       "task": "Mathematical Reasoning",
-      "dataset": "ArithMark-4",
-      "metric": "Experimental Mean Scoring",
-      "value": 29.74
-    },
-    {
-      "task": "Mathematical Reasoning",
       "dataset": "ArithMark-3.0",
       "metric": "Experimental Sum Scoring",
       "value": 31.2

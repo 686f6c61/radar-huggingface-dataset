@@ -2,100 +2,95 @@
 
 ## Resumen
 
-APUS-Reflex4-MLX-4bit es una edición cuantizada a 4 bits en formato MLX del modelo APUS-Reflex4-10M, desarrollada por apus-ailab y orientada a ejecución local en Apple Silicon. El modelo está etiquetado como multimodal y de toma de decisiones (*decision-making*), y su runner incluido admite entradas de texto, capturas de pantalla y secuencias de seis fotogramas ordenados. La arquitectura declarada en los metadatos es `qwen4_moe`, lo que indica un transformer de mezcla de expertos, aunque no se publican detalles de capas, expertos ni parámetros activos.
+APUS Reflex4 MLX 4-bit es la edicion cuantizada oficial para Apple Silicon del modelo APUS Reflex4-10M, un modelo multimodal de tipo Sparse MoE con backbone declarado como `35B-A3B` (35.000 millones de parametros totales y 3.000 millones activos) desarrollado por apus-ailab. La cuantizacion se aplica unicamente al backbone de lenguaje mediante cuantizacion afin MLX de 4 bits con `group_size=64`, mientras que las proyecciones de decision de capa superior, la cabeza de decision Transformer de 64M, el bucle latente de seis ranuras, el codificador de vision y los selectores APUS-2KV se mantienen en precision completa dentro de un paquete offline autocontenido de 33,22 GB.
 
-El modelo se presenta como candidato privado con un paquete completo de 33,22 GB y soporte para dos modos de inferencia: T1, que puntúa opciones de forma inmediata, y T3, que revisa evidencia en un bucle latente de seis ranuras. La longitud de contexto estándar es de 4.096 tokens, con un modo experimental de documentos largos. Es relevante ahora porque propone un flujo de decisión multimodal ejecutable en portátiles Mac con cuantización de 4 bits, aunque el propio autor advierte de que las pruebas de extremo a extremo del paquete completo en Mac están pendientes y que ni la variante de 1M ni la de 10M han sido validadas de principio a fin.
+El modelo resuelve dos tareas diferenciadas: generacion conversacional multimodal texto-imagen y toma de decisiones con puntuacion de opciones candidatas. Su caracteristica tecnica mas distintiva es el modo T1, que evalua opciones candidatas en una sola pasada sin generar tokens de cadena de pensamiento, frente a los modos T2 y T3, que revisitan la evidencia a traves de seis ranuras latentes locales a la peticion. Esta combinacion de decision de bajo coste y contexto multimodal lo hace relevante para agentes que deben seleccionar acciones sobre capturas de pantalla o secuencias de fotogramas sin incurrir en el coste de latencia de una generacion autoregresiva larga.
+
+La ficha se centra en la edicion MLX 4-bit; el modelo base BF16 (aproximadamente 115 GB) y una edicion GGUF Q4_K_M (37,46 GB) se distribuyen como repositorios hermanos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`qwen4_moe` segun metadatos) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 4.096 tokens (modo estandar); modo de documento largo experimental |
-| Tipos de cuantizacion | 4 bits en formato MLX |
-| Idiomas soportados | Ingles y chino |
+| Arquitectura | Transformer Sparse MoE (`35B-A3B`) con bucle latente de seis ranuras y cabeza de decision Transformer de 64M |
+| Parametros totales | 35B (declarado por el autor como `35B-A3B`); el recuento del repositorio no esta verificado |
+| Parametros activos | 3B (declarado en el identificador `35B-A3B`) |
+| Longitud de contexto | No disponible. El runner limita la generacion a 4095 `--max-tokens` y 4096 tokens totales; el modo `memory` admite `--max-tokens` de 1 a 256 |
+| Tipos de cuantizacion | MLX 4-bit afin (`group_size=64`) en el backbone de lenguaje; capas APUS y codificador de vision en precision completa |
+| Idiomas soportados | Ingles (`en`) y chino (`zh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria MLX) |
-| Tamano del repositorio | 33,2 GB |
-| Modelo base | apus-ailab/APUS-Reflex4-10M (relacion: cuantizado) |
-| Libreria de inferencia | MLX |
-| Plataforma objetivo | Apple Silicon (entorno nativo arm64) |
+| Formato de pesos | MLX safetensors (33 shards `model-00001..00033-of-00033.safetensors` mas `runtime/apus.safetensors` y `readout.safetensors`); existe edicion GGUF `Q4_K_M` en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-Los metadatos identifican la arquitectura como `qwen4_moe`, es decir, una mezcla de expertos basada en la familia Qwen, cuantizada a 4 bits para MLX. El paquete incluye un runner propio que soporta dos profundidades de decisión: T1, que puntúa las opciones candidatas de forma directa, y T3, que revisa la evidencia en un bucle latente de seis ranuras. Las puntuaciones son relativas a las opciones presentadas, no probabilidades absolutas.
+El backbone de lenguaje sigue una arquitectura Transformer MoE dispersa. Sobre el se anaden componentes propietarios de la familia APUS: proyecciones de decision en las capas superiores, una cabeza de decision Transformer de 64M de parametros, un bucle latente de seis ranuras y selectores denominados APUS-2KV, ademas de un codificador de vision para entrada multimodal. Estos componentes no se cuantizan y se sirven en precision completa, lo que explica que el paquete ocupe 33,22 GB pese a la cuantizacion de 4 bits del backbone (que aporta unos 29,1 GiB en 2.271 tensores).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones de decodificación especulativa ni mecanismos de atención lineal. El modelo base declarado es APUS-Reflex4-10M, del que esta variante es una cuantización; el autor indica que el paquete completo de 33,22 GB no ha sido probado de extremo a extremo en Mac y que el modo de documento largo es experimental.
+El mecanismo de inferencia se organiza en profundidades: T1 (`--depth 1`) puntua opciones candidatas en una sola pasada con cero tokens de cadena de pensamiento, mientras que T2 y T3 (`--depth 2` o `3`) revisitan la evidencia a traves de las seis ranuras latentes, que son locales a la peticion. La model card no aporta datos sobre volumen de tokens de entrenamiento, composicion del dataset ni sobre si se emplearon RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en ingles y chino.
-- Toma de decisiones entre opciones con puntuación relativa (modo T1, inmediato).
-- Razonamiento en profundidad con revisión de evidencia en bucle latente de seis ranuras (modo T3).
-- Entrada multimodal: texto, capturas de pantalla y secuencias de seis fotogramas ordenados.
-- Consultas sobre documentos largos en modo experimental (`memory`), con la pregunta al final del documento.
-- Ejecución local en Apple Silicon mediante el runner incluido y la librería MLX.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo de razonamiento con etiquetas think.
+- Generacion de texto conversacional en ingles y chino.
+- Comprension de imagen: acepta una captura de pantalla o seis fotogramas de video ordenados, en tareas de generacion y de decision.
+- Toma de decisiones por puntuacion de opciones candidatas, con tres niveles de profundidad (T1, T2, T3).
+- Modo T1 sin tokens de cadena de pensamiento, orientado a decisiones de latencia minima.
+- Razonamiento multi-paso mediante el bucle latente de seis ranuras en modos T2 y T3.
+- Memoria de largo alcance experimental (APUS-HASA y FlashKV) para preguntas sobre documentos extensos, con la pregunta colocada al final del fichero.
+- Inferencia completamente offline una vez desplegado el entorno.
+- No se documenta soporte de tool calling, function calling ni modo de vision para audio.
 
 ## Casos de uso
 
-- Selección entre opciones con restricciones numéricas: el ejemplo oficial plantea elegir entre A (coste 18) y B (coste 24) con presupuesto 20; el modelo puntúa ambas opciones y devuelve A como elección. Es adecuado porque el runner está diseñado para puntuar candidatos de forma relativa.
-- Revisión de decisiones con evidencia adicional: el modo T3 recorre la evidencia en un bucle latente de seis ranuras, útil para casos donde la primera impresión puede ser engañosa y se requiere reconsiderar.
-- Análisis de capturas de pantalla: el runner acepta screenshots como entrada, por lo que puede emplearse para evaluar interfaces o estados visuales y elegir una acción entre alternativas.
-- Evaluación de secuencias de vídeo cortas: admite seis fotogramas ordenados, lo que permite decidir sobre acciones a partir de una secuencia temporal breve.
-- Consultas sobre documentos extensos: el modo `memory` experimental permite formular una pregunta situada al final de un documento, siempre que se cuente con almacenamiento temporal suficiente.
-- Prototipado local en Mac: al ser un paquete MLX de 4 bits con scripts de inicio rápido (`verify`, `setup`, `generate`, `check`, `decide`), es adecuado para experimentar con flujos de decisión multimodal sin infraestructura en la nube.
-- Evaluación comparativa de opciones en entornos de bajo presupuesto: la puntuación relativa entre alternativas permite integrarlo en procesos de selección simples donde no se requiere una probabilidad calibrada.
+- Seleccion de acciones en agentes de interfaz grafica: dado un conjunto de acciones candidatas y una captura de pantalla, el modo `decide --depth 1` puntua las opciones en una sola pasada sin generar texto intermedio, lo que reduce la latencia en bucles de interaccion donde cada paso debe ser rapido.
+- Revision de flujos de video cortos: el runner acepta seis fotogramas ordenados (`clip-01..06.png`), de modo que se puede evaluar una secuencia concreta como evidencia para una decision puntuada en lugar de un resumen textual del clip.
+- Enrutado de decisiones en pipelines de produccion: con el bucle latente de seis ranuras en `--depth 2` o `3`, el modelo puede reconsiderar la evidencia antes de emitir una puntuacion, algo util cuando el coste de un error de clasificacion es alto.
+- Asistente local en Mac para desarrolladores: el paquete se ejecuta en Apple Silicon con 48 GB o mas de memoria unificada y funciona sin red tras el `setup`, lo que encaja en entornos con requisitos de privacidad o sin conectividad.
+- Preguntas y respuestas sobre documentos largos (experimental): el subcomando `memory` aplica APUS-HASA y FlashKV con hasta 256 tokens de respuesta y puede usar un directorio de disco como memoria auxiliar.
+- Generacion multimodal de texto: el subcomando `generate` admite texto plano o texto acompanado de uno o varios fotogramas, con un limite de 4096 tokens totales, adecuado para descripciones cortas o respuestas de formato controlado.
+- Verificacion de integridad en distribucion: el paquete incluye `SHA256SUMS` para los 82 ficheros rastreados y un comando `doctor` que comprueba el trazado de tensores entre el runtime y los 33 shards, util en entornos donde se audita la procedencia de los pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la seccion de evaluacion del modelo base BF16 (`APUS-Reflex4-10M`), que no se ha incluido en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- Plataforma objetivo: Apple Silicon con entorno nativo arm64; el runner está pensado para macOS.
-- Tamano del paquete: 33,22 GB, por lo que se requiere espacio en disco y almacenamiento temporal adicional para el modo de documento largo.
-- VRAM unificada estimada: no disponible; el recuento de parámetros del repositorio no está verificado y el autor no publica cifras de memoria.
-- GPU recomendadas: no disponible. El modelo está orientado a chips de Apple (serie M), no a GPU NVIDIA.
-- Cabe en GPU de consumo: no disponible como dato verificado; el formato MLX apunta a memoria unificada de Apple Silicon, no a CUDA.
-- Opciones de despliegue: runner propio del paquete (`quickstart.sh` con subcomandos `verify`, `setup`, `generate`, `check`, `decide` y `memory`) sobre la librería MLX; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Requisitos de entorno: Python 3.12, Bash y la CLI de Hugging Face (`hf download`), con conexión de red para la instalación; la inferencia se ejecuta en local.
+- Almacenamiento: 33,22 GB de pesos (30,93 GiB en 82 ficheros rastreados; el listado de estructura del paquete menciona 84 ficheros).
+- Memoria: 48 GB o mas de memoria unificada en Mac con Apple Silicon (arm64), segun la insignia y la tabla de la model card.
+- Aceleradores recomendados: exclusivamente Apple Silicon; la edicion BF16 del modelo base se orienta a una GPU NVIDIA de 96 GB o mas de VRAM.
+- Compatibilidad con GPU de consumo: no hay soporte para GPU NVIDIA o AMD en esta edicion; el requisito es memoria unificada de 48 GB, lo que excluye las configuraciones de Mac de gama base.
+- Opciones de despliegue: entorno Python 3.12 aislado creado por `quickstart.sh setup` (por defecto en `~/.cache/apus-reflex4/portable-mlx`, sobreescribible con `APUS_ENV_HOME`), con `hf` CLI para la descarga. Para Linux o macOS con `llama.cpp` existe la edicion hermana GGUF `Q4_K_M` de 37,46 GB con `mmproj` en F16.
+- Latencia y throughput: no disponibles. El diseno T1 elimina la generacion de tokens de cadena de pensamiento, pero no se publican cifras de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de parámetros que permitan una comparación cuantitativa fiable con alternativas de la misma categoría. La información disponible solo permite comparar aspectos de formato y licencia:
+| Modelo | Formato y tamano | Plataforma | Contexto | Licencia |
+|---|---|---|---|---|
+| APUS-Reflex4-MLX-4bit (esta ficha) | MLX 4-bit `g64`, 33,22 GB | Apple Silicon, 48 GB+ | No disponible | Apache 2.0 |
+| APUS-Reflex4-10M | BF16 safetensors, ~115 GB | GPU NVIDIA de 96 GB+ | No disponible | Apache 2.0 |
+| APUS-Reflex4-GGUF-Q4_K_M | GGUF `Q4_K_M` + `F16` mmproj, 37,46 GB | Linux y macOS con `llama.cpp` | No disponible | Apache 2.0 |
 
-| Aspecto | APUS-Reflex4-MLX-4bit | Alternativas comparables |
-|---|---|---|
-| Categoria | Toma de decisiones multimodal en MLX | No disponible |
-| Parametros | No disponible | No disponible |
-| Contexto | 4.096 tokens | No disponible |
-| Licencia | Apache 2.0 | No disponible |
-| Disponibilidad | Hugging Face, 14 descargas, 0 likes | No disponible |
+Las tres ediciones proceden del mismo modelo base y se diferencian unicamente en formato, tamano, plataforma y conjunto de capacidades habilitado: la edicion BF16 es la de produccion y dispone de benchmarks publicados; la GGUF esta orientada a `llama.cpp` y a ejecucion portable con mmap; la MLX es la unica con el runner offline autocontenido y con los subcomandos `check`, `decide` y `memory` documentados. No se han proporcionado datos sobre modelos de terceros comparables en la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El autor lo declara candidato privado: las pruebas del paquete completo en Mac están pendientes.
-- Ni la variante de 1M ni la de 10M han sido validadas de extremo a extremo.
-- El modo de documento largo es experimental y requiere almacenamiento temporal suficiente.
-- El contexto estándar es de solo 4.096 tokens, insuficiente para muchas tareas de producción con documentos extensos.
-- Solo se declaran ingles y chino; no hay soporte documentado de otros idiomas, incluido el castellano.
-- El recuento de parámetros del repositorio no está verificado; no deben inferirse tamaño de pesos ni requisitos de VRAM a partir de él.
-- Las puntuaciones de decisión son relativas a las opciones presentadas, no probabilidades calibradas, lo que limita su uso como estimador de confianza.
-- No se documentan sesgos conocidos ni tasas de alucinación, pero al no haber benchmarks ni validación end-to-end el riesgo en producción es alto.
-- Dependencia de Apple Silicon y de la librería MLX: no es desplegable en infraestructura CUDA sin conversión adicional.
-- La licencia Apache 2.0 permite uso comercial, pero el estado de candidato privado y la ausencia de validación desaconsejan su uso en producción sin evaluación propia.
-- El paquete incluye avisos de terceros (`runtime/LICENSE-ms-swift`) que conviene revisar antes de redistribuir.
+- Cobertura idiomatica limitada a ingles y chino; no se declara soporte de castellano.
+- Ventana de generacion restringida: `--max-tokens` admite de 1 a 4095 y el total de tokens no puede superar 4096, lo que condiciona el uso en conversaciones largas.
+- El modo de memoria para documentos largos esta marcado como experimental y limita la respuesta a 256 tokens, con la pregunta obligatoriamente al final del fichero.
+- La cuantizacion de 4 bits solo afecta al backbone de lenguaje, por lo que la calidad de la parte cuantizada no equivale a la de la edicion BF16; no se publican evaluaciones comparativas de la degradacion.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM a partir de el.
+- Dependencia de plataforma: no hay ruta de ejecucion para GPU NVIDIA en esta edicion; el requisito de 48 GB de memoria unificada limita los equipos compatibles.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y de aviso de cambios del fichero `LICENSE` del repositorio.
+- El `setup` requiere acceso a red una unica vez para crear el entorno virtual; conviene inspeccionar `quickstart.sh` antes de ejecutarlo.
+- No se documentan evaluaciones de sesgos ni de tasas de alucinacion para esta edicion.
+- Existe un riesgo de confusion de nombre con entidades homonimas ajenas al proyecto (el genero de aves Apus y la constelacion Apus), sin relacion con este modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/apus-ailab/APUS-Reflex4-MLX-4bit
-- Modelo base: https://huggingface.co/apus-ailab/APUS-Reflex4-10M
-- Pesos fuente (revision fijada): https://huggingface.co/apus-ailab/APUS-Reflex4-10M/tree/9a7d48843a38a92656bb952a3e4e847f3b6546db
-- Avisos de ms-swift: https://huggingface.co/apus-ailab/APUS-Reflex4-MLX-4bit/blob/main/runtime/LICENSE-ms-swift
-- Sumas de verificacion: https://huggingface.co/apus-ailab/APUS-Reflex4-MLX-4bit/blob/main/SHA256SUMS
+- Repositorio Hugging Face: https://huggingface.co/apus-ailab/APUS-Reflex4-MLX-4bit
+- Modelo base BF16: https://huggingface.co/apus-ailab/APUS-Reflex4-10M
+- Edicion GGUF Q4_K_M: https://huggingface.co/apus-ailab/APUS-Reflex4-GGUF-Q4_K_M
 - README en chino: https://huggingface.co/apus-ailab/APUS-Reflex4-MLX-4bit/blob/main/README_zh.md
 - Licencia: https://huggingface.co/apus-ailab/APUS-Reflex4-MLX-4bit/blob/main/LICENSE
+- Sumas de verificacion: https://huggingface.co/apus-ailab/APUS-Reflex4-MLX-4bit/blob/main/SHA256SUMS
+- Ejemplo de decision textual: https://huggingface.co/apus-ailab/APUS-Reflex4-MLX-4bit/blob/main/examples/smoke.jsonl
+- Imagen de portada: https://huggingface.co/apus-ailab/APUS-Reflex4-10M/resolve/main/docs/assets/cover.png

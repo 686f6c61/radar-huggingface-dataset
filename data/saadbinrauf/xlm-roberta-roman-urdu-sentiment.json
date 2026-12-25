@@ -5,7 +5,7 @@
   "author": "saadbinrauf",
   "url": "https://huggingface.co/saadbinrauf/xlm-roberta-roman-urdu-sentiment",
   "created_at": "2026-12-22T22:02:13.000Z",
-  "updated_at": "2026-12-22T22:02:43.000Z",
+  "updated_at": "2026-12-24T14:12:49.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -17,7 +17,7 @@
   "tags": [
     "safetensors",
     "xlm-roberta",
-    "Roman Urdu",
+    "Roman-Urdu",
     "code-mixed",
     "sentiment-analysis",
     "sequence-classification",
@@ -29,12 +29,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 24,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 278045955,
   "parameters_human": "278.0M",
-  "storage_bytes": 1129311533,
-  "storage_human": "1.1 GB",
+  "storage_bytes": 3353732966,
+  "storage_human": "3.4 GB",
   "context_length": null,
   "base_model": "FacebookAI/xlm-roberta-base",
   "formats": [

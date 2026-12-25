@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "ramy4r/moonshine-tiny-weight-surgery-onnx",
+  "slug": "ramy4r-moonshine-tiny-weight-surgery-onnx",
+  "author": "ramy4r",
+  "url": "https://huggingface.co/ramy4r/moonshine-tiny-weight-surgery-onnx",
+  "created_at": "2026-12-25T12:32:53.000Z",
+  "updated_at": "2026-12-25T12:33:26.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "moonshine",
+    "automatic-speech-recognition",
+    "asr",
+    "speech-to-text",
+    "weight-space-surgery",
+    "int8",
+    "cpu",
+    "edge-ai",
+    "en",
+    "base_model:moonshine-ai/moonshine-tiny",
+    "base_model:quantized:moonshine-ai/moonshine-tiny",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 67586862,
+  "storage_human": "68 MB",
+  "context_length": null,
+  "base_model": "UsefulSensors/moonshine-tiny, onnx-community/moonshine-tiny-ONNX",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Aaron Rodgers Stats, Height, Weight, Position, Draft, College | Pro ...",
+      "url": "https://www.pro-football-reference.com/players/R/RodgAa00.htm",
+      "snippet": "Checkout the latest stats for Aaron Rodgers. Get info about his position, age, height, weight, college, draft, and more on Pro-football …"
+    }
+  ]
+}

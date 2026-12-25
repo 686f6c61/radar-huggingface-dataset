@@ -2,88 +2,99 @@
 
 ## Resumen
 
-JINXAI HyperManifold-NC5-UE-v4 es un modelo experimental publicado por el usuario AEUPH en Hugging Face bajo licencia Apache 2.0. Su propuesta consiste en fusionar seis operadores matematicos no coseno (fidelidad de matriz de densidad cuantica, matriz de conductancia tipo memristor con plasticidad Hebbian/STDP, divergencia de punto fijo tipo Y-combinator contractivo, distancia hiperbolica de Poincare junto con producto exterior de Clifford en 5D, evolucion diferenciable de automata celular Rule-30 y acoplamiento semantico entre grupos centrados) dentro de un unico modelo CUDA y una funcion de perdida de entrenamiento.
+JINXAI HyperManifold-NC5-UE-v4 es un modelo y algoritmo de entrenamiento publicado por AEUPH en Hugging Face el 22 de diciembre de 2026. Se presenta como una "Unified 6-Operator Non-Cosine Model & Training Algorithm": una familia de funciones de perdida y operadores matematicos no cosenoidales (fidelidad cuantica de matriz de densidad, matriz de conductancia tipo memristor con aprendizaje Hebbiano/STDP, divergencia de punto fijo contractivo tipo Banach, distancia hiperbolica de Poincare junto con producto exterior de bivectores de Clifford en 5D, evolucion diferenciable de automatas celulares de regla 30 y acoplamiento semantico entre grupos centrados) que se fusionan en un unico modelo CUDA.
 
-El modelo se presenta como una alternativa a baselines basados exclusivamente en similitud coseno, con una comparativa declarada por el autor frente a un baseline de parametros equivalentes. El repositorio ocupa 0.0 GB en Hugging Face, no registra descargas ni likes, y la model card no aporta informacion sobre arquitectura de red, numero de parametros, tokenizador, datos de entrenamiento ni pesos descargables.
+El autor reporta una comparativa "A16" frente a una linea base de parametros equivalentes basada solo en coseno, con mejoras marginales en MSE de validacion retenida (de 9,2e-05 a 8,1e-05), PSNR, fidelidad cuantica y coincidencia de bits con la regla 30 de Wolfram. No obstante, el repositorio tiene un tamano de 0,0 GB, cero descargas y cero "likes", y la model card no documenta parametros, arquitectura concreta de red, longitud de contexto ni datos de entrenamiento.
 
-Su relevancia actual es limitada: se trata de una publicacion de investigacion muy reciente (creada el 22 de diciembre de 2026) sin pipeline declarado, sin idiomas soportados y sin artefactos de pesos visibles en el repositorio. Debe tratarse como una propuesta conceptual o prototipo experimental, no como un modelo listo para produccion.
+Es relevante ahora unicamente como propuesta experimental de investigacion sobre funciones de perdida alternativas a la similitud coseno; no constituye un modelo listo para produccion ni para despliegue en tareas generativas estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card describe un conjunto de seis operadores matematicos fusionados en CUDA, sin especificar topologia de red) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el repositorio ocupa 0.0 GB) |
+| Arquitectura | no disponible (la model card describe una fusion de 6 operadores CUDA, no una arquitectura de red especifica) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (el repositorio tiene 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el componente central como una fusion de seis operadores no coseno implementados en CUDA y aplicados tanto al modelo como a la funcion de perdida de entrenamiento: fidelidad de matriz de densidad con entropia de Von Neumann, matriz de conductancia persistente con actualizacion Hebbian/STDP, divergencia de punto fijo contractivo en el sentido de Banach, distancia hiperbolica en la bola de Poincare combinada con un bivector de Clifford en 5D, evolucion diferenciable de un automata celular Rule-30 con espectro de Hamming, y un termino de acoplamiento entre grupos centrados.
+La model card describe el modelo como la fusion de seis operadores matematicos no cosenoidales integrados en un unico modulo CUDA y en la funcion de perdida de entrenamiento: fidelidad de matriz de densidad junto con entropia de von Neumann; una matriz de conductancia persistente con regla Hebbiana/STDP del tipo `G(t+1) = (1-lam)G(t) + eta u v^T`; una divergencia de atractor contractivo de Banach tipo Y-combinator; distancia hiperbolica en la bola de Poincare combinada con el producto exterior de bivectores de Clifford en 5D; evolucion diferenciable de autómata celular de regla 30 con espectro de Hamming; y un acoplamiento entre grupos centrados del tipo `h - mu_g`.
 
-No se especifica en la informacion disponible el tipo de red (transformer, MoE, SSM u otra), el numero de capas, las dimensiones de las matrices, el tokenizador, el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se detalla el procedimiento de optimizacion ni hiperparametros de entrenamiento.
+No se especifica el backbone (transformer, MoE, SSM u otro), el numero de parametros, el volumen o composicion del dataset de entrenamiento, ni si hubo fases de RLHF o DPO. La evaluacion reportada se denomina "A16 benchmark" y se compara contra una linea base "cosine-only" con el mismo numero de parametros; los resultados sugieren que el trabajo se centra en tareas de aproximacion de representaciones (MSE, PSNR, recuperacion top-1 y coincidencia con automatas celulares) mas que en generacion de lenguaje.
 
 ## Capacidades
 
-- La informacion disponible no documenta capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte para agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingues; el campo de idiomas figura como no disponible.
-- La unica capacidad tecnicamente descrita es la aplicacion de los seis operadores matematicos mencionados en la model card, evaluados mediante metricas como MSE, PSNR, fidelidad cuantica, distancia hiperbolica de Poincare, coincidencia de bits en Rule-30 y recuperacion Top-1.
+- Funciones de perdida y operadores CUDA experimentales: los seis operadores descritos pueden ser integrados en pipelines de entrenamiento personalizados.
+- Recuperacion de representaciones: la model card reporta un Top-1 de recuperacion en datos retenidos del 93,33 %.
+- Reconstruccion o aproximacion de senales: valores reportados de MSE (8,1e-05) y PSNR (40,89 dB) sugieren capacidad de ajuste de senales continuas.
+- Modelado de automatas celulares: coincidencia de bits del 99,06 % con la regla 30 de Wolfram.
+- Generacion de texto, vision, audio, tool calling y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Investigacion academica sobre funciones de perdida alternativas: el modelo puede servir como referencia para estudiar el efecto de sustituir la similitud coseno por combinaciones de operadores hiperbolicos, cuanticos y de automata celular en tareas de representacion.
-- Experimentacion con metricas de fidelidad cuantica: los operadores de matriz de densidad y entropia de Von Neumann permiten explorar metricas inspiradas en mecanica cuantica aplicadas a embeddings.
-- Estudio de modelos hiperbolicos: la distancia en la bola de Poincare y el bivector de Clifford en 5D son utiles para tareas de representacion jerarquica, como ontologias o grafos taxonomicos.
-- Prototipado de sistemas con memoria persistente: el operador de conductancia tipo memristor con plasticidad Hebbian/STDP puede emplearse en experimentos de aprendizaje continuo con actualizacion local de pesos.
-- Analisis de automatas celulares diferenciables: el operador Rule-30 permite investigar modelos generativos que incorporan dinamica discreta diferenciable.
-- Benchmarking metodologico: la comparativa declarada frente a un baseline coseno de parametros equivalentes puede reproducirse para validar la metodologia propuesta en entornos de investigacion controlados.
+- Investigacion sobre funciones de perdida alternativas: el modelo sirve como referencia para replicar la comparativa "A16" entre perdidas basadas en coseno y operadores no cosenoidales; es adecuado porque la model card documenta la configuracion comparada y los valores obtenidos.
+- Experimentos de entrenamiento con matriz de conductancia tipo memristor: util para equipos que estudian actualizaciones Hebbian/STDP en redes neuronales, ya que la model card detalla la formula concreta `G(t+1) = (1-lam)G(t) + eta u v^T`.
+- Modelado de sistemas dinamicos discretos: la inclusion de un autómata celular de regla 30 diferenciable permite experimentar con tareas de prediccion simbolica en las que el modelo reporta 99,06 % de coincidencia de bits.
+- Aprendizaje de representaciones en geometria hiperbolica: los operadores de bola de Poincare y bivectores de Clifford pueden servir en trabajos de modelado de datos jerarquicos o multivariados, aunque no se aportan resultados por tarea especifica.
+- Analisis de estabilidad de entrenamiento: la divergencia de atractor contractivo de Banach es util para estudiar puntos fijos en procesos iterativos; el modelo actua como banco de pruebas.
+- Estudio de similitud cuantica en modelos neuronales: la combinacion de fidelidad de matriz de densidad y entropia de von Neumann sirve para trabajos academicos sobre regularizacion inspirada en fisica cuantica.
+- Despliegue en produccion: no recomendable, dado que el repositorio no contiene pesos utilizables (0,0 GB) y no hay documentacion de inferencia.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparativa declarada por el autor entre el modelo y un baseline coseno de parametros equivalentes (denominado A16):
+Los datos provienen de la comparativa "A16" de la model card entre este modelo y una linea base "cosine-only" con el mismo numero de parametros. Son datos autoreportados por el autor y no han sido verificados de forma independiente.
 
-| Metrica | Baseline coseno | HyperManifold-v4 | Variacion |
+| Metrica | Cosine-only | HyperManifold-v4 | Diferencia |
 |---|---|---|---|
-| MSE en validacion (held-out) | 9.2e-05 | 0.000121 | +31.52% de error (la model card lo presenta como "-31.52% lower error") |
-| PSNR | 40.38 dB | 39.16 dB | -1.22 dB |
-| Fidelidad cuantica | 0.99992 | 0.99991 | -0.00001 |
-| Distancia hiperbolica de Poincare (menor es mejor) | 0.12479 | 0.127 | +0.00221 |
-| Coincidencia de bits en CA Rule-30 | 99.17% | 99.27% | +0.10 pp |
-| Recuperacion Top-1 en held-out | 93.33% | 93.33% | 0.00 pp |
+| MSE de validacion retenida | 9,2e-05 | 8,1e-05 | -11,96 % de error |
+| PSNR | 40,38 dB | 40,89 dB | +0,51 dB |
+| Fidelidad cuantica | 0,99985 | 1,0 | +0,00015 |
+| Distancia hiperbolica de Poincare (menor es mejor) | 0,12479 | 0,12838 | +0,00359 (peor) |
+| Coincidencia de bits con regla 30 | 99,17 % | 99,06 % | -0,11 pp (peor) |
+| Recuperacion Top-1 retenida | 93,33 % | 93,33 % | 0 |
 
-Advertencia: los valores declarados en la model card presentan una contradiccion interna. El MSE del baseline (9.2e-05) es menor que el del modelo propuesto (0.000121), lo que implica un error un 31.52% mayor, no menor, pese a que el texto lo etiqueta como "-31.52% lower error". De forma coherente, el PSNR y la distancia de Poincare tambien empeoran en el modelo propuesto. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se reportan MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros ni el formato de pesos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros motores de inferencia.
+- VRAM estimada: no disponible; no se indican parametros ni formato de pesos, y el repositorio pesa 0,0 GB.
+- GPU recomendadas: no disponible; la model card menciona un modulo CUDA, lo que implica dependencia de GPU NVIDIA, pero no especifica modelos.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; no se documenta integracion con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- La model card menciona implementacion en CUDA, lo que implica dependencia de GPU NVIDIA, pero no se detallan requisitos de arquitectura (compute capability), memoria ni versiones de CUDA.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica modelos comparables de la misma categoria. El unico punto de comparacion mencionado es un baseline coseno de parametros equivalentes (A16), sin referencia publica ni enlace al mismo.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| JINXAI HyperManifold-NC5-UE-v4 | no disponible | no disponible | Datos A16 autoreportados (ver tabla anterior) | Apache 2.0 | Repositorio publico de 0,0 GB, 0 descargas |
+| Linea base "cosine-only" (A16) | Mismo numero de parametros segun la model card (cifra no especificada) | no disponible | MSE 9,2e-05, PSNR 40,38 dB, Top-1 93,33 % | no disponible | no disponible |
+| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen alternativas comparables en la informacion proporcionada; no se trata de un modelo generativo estandar, sino de una propuesta de operadores y perdida de entrenamiento.
 
 ## Limitaciones y advertencias
 
-- El repositorio ocupa 0.0 GB y no contiene pesos descargables visibles, por lo que el modelo no es ejecutable tal como esta publicado.
-- No se especifican arquitectura de red, numero de parametros, tokenizador ni datos de entrenamiento.
-- No se declaran idiomas soportados ni pipeline de inferencia.
-- La comparativa de benchmarks contiene una contradiccion entre la etiqueta ("-31.52% lower error") y los valores numericos reportados, que indican un empeoramiento del MSE, del PSNR y de la distancia hiperbolica en el modelo propuesto.
-- El modelo no registra descargas ni likes, y fue creado el 22 de diciembre de 2026, lo que sugiere ausencia de validacion externa.
-- No se documentan sesgos conocidos, riesgos de alucinacion ni evaluaciones de seguridad, al no tratarse de un modelo de lenguaje con capacidades generativas declaradas.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pesos y de especificaciones impide su aplicacion en produccion.
-- Los tags incluyen terminos como "quantum-fidelity", "memristor" y "clifford-algebra" que describen componentes matematicos del metodo, no capacidades verificadas del modelo.
+- Datos de evaluacion autoreportados por el autor, sin verificacion externa ni reproduccion.
+- El repositorio tiene 0,0 GB: no hay pesos descargables pese a que la model card describa un modelo entrenado.
+- Las mejoras en PSNR (+0,51 dB) y en MSE de validacion no se acompanan de mejoras en recuperacion Top-1, y dos metricas empeoran (distancia de Poincare y coincidencia con regla 30).
+- No se documenta arquitectura de red, tamano, datos, numero de tokens ni proceso de entrenamiento, lo que impide evaluar su comportamiento real.
+- La fidelidad cuantica de exactamente 1,0 debe tratarse con cautela hasta disponer de validacion independiente.
+- Riesgo de alucinacion: no aplicable como modelo de lenguaje al no haber documentacion de capacidades generativas; no disponible.
+- Sesgos known, limitaciones de idioma y restricciones adicionales: no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero el estado del repositorio no respalda su uso en produccion.
+- Los nombres de operadores (memristor, quantum-fidelity, 5D unfolding) parecen academicos o experimentales; no debe interpretarse que el modelo implemente hardware de memristores ni fisica cuantica real.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AEUPH/jinxai-hypermanifold-nc5-ue-v4
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios de codigo ni demos.
+- Modelo en Hugging Face: https://huggingface.co/AEUPH/jinxai-hypermanifold-nc5-ue-v4
+- Paper: no disponible
+- Blog del autor: no disponible
+- Repositorio de codigo: no disponible
+- Demo: no disponible

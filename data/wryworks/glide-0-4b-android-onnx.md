@@ -2,111 +2,109 @@
 
 ## Resumen
 
-GLiDE-0.4B-Android-ONNX es una conversión cuantizada a 4 bits en formato ONNX del modelo de decisión fastino/GLiDE-0.4B, realizada por WryWorks Labs y no publicada oficialmente por Fastino. El modelo original responde preguntas de opción múltiple en una sola pasada y devuelve una probabilidad para cada opción, por lo que se encuadra en la categoría de modelos de decisión y clasificación de texto, no en la de generación libre.
+GLiDE-0.4B-Android-ONNX es una conversión a ONNX cuantizada en 4 bits del modelo fastino/GLiDE-0.4B, un modelo de decisión (decision model) de 0,4B parámetros especializado en responder preguntas de opción múltiple en una sola pasada y devolver una probabilidad para cada opción. La conversión la ha realizado WryWorks Labs y no es una publicación oficial de Fastino, desarrollador del modelo original.
 
-La relevancia de esta versión concreta está en el despliegue: se distribuye como un único archivo de 294 MB (más un tokenizador de 2 MB) que se ejecuta en la CPU de un teléfono Android con ONNX Runtime. En un Samsung Galaxy S10 5G (Snapdragon 855, Android 12) con 4 hilos, mide 0,68 s por pregunta (mediana de 185 tokens), carga en 1,2 s y consume 528 MB en ejecución con un pico de 771 MB. Mantiene el 97,1 % de las respuestas principales idénticas al original en fp32 sobre 969 prompts en PC y el 98,8 % sobre 160 prompts en teléfono.
+El objetivo de esta variante es la ejecución completamente local en dispositivos Android, sin conexión a servidor: un único archivo de 292 MB que corre en la CPU de un móvil con ONNX Runtime. Se apoya en ModernBERT como arquitectura base (heredada de Ettin-encoder-400m) y emplea cuantización GPTQ con capas QKV de atención en 8 bits y el resto de capas lineales en 4 bits simétricos en bloques de 32, el diseño para el que ONNX Runtime tiene sus kernels más rápidos en teléfono.
 
-El modelo base es un encoder de 0,4B parámetros derivado de Ettin-encoder-400m (Johns Hopkins University CLSP, licencia MIT), distribuido bajo Fastino Community License. Está orientado a inglés y a decisiones cotidianas: listas de tareas, reglas de planificación, menús y elecciones diarias.
+Es relevante por su perfil de despliegue: en un Samsung Galaxy S10 5G (Snapdragon 855, Android 12) procesa una pregunta de 185 tokens (mediana) en 0,68 s, con 1,2 s de carga y 528 MB de memoria en ejecución (771 MB de pico), manteniendo el 97,1 % de las respuestas principales idénticas al modelo fp32 en 969 prompts de PC y el 98,8 % en 160 de teléfono. No se ha reentrenado: la pérdida de fidelidad respecto al original se mitiga solo con la cuantización y las capas QKV a 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo ModernBERT (base: Ettin-encoder-400m), exportado a ONNX y cuantizado con GPTQ |
-| Parametros totales | 0,4B (modelo base GLiDE-0.4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits simétrico en bloques de 32 para capas lineales y tabla de palabras; capas QKV de atención en 8 bits; readout final en precisión completa |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Fastino Community License (license: other, license_name: fastino-community) |
-| Formato de pesos | ONNX (294 MB) + tokenizador (2 MB); repo de 0,3 GB |
+| Arquitectura | Transformer tipo encoder (ModernBERT / Ettin-encoder-400m), exportado a ONNX |
+| Parametros totales | ~0,4B (0,4B según el nombre del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GPTQ 4-bit simétrico en bloques de 32 para capas lineales; capas QKV de atención en 8 bits; tabla de tokens (word table) en 4 bits; salida final (readout) en precisión completa |
+| Idiomas soportados | en (inglés) |
+| Licencia | fastino-community (Fastino Community License, misma que el original) |
+| Formato de pesos | ONNX (un archivo de 292 MB + tokenizer de 2 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder de 0,4B parámetros construido sobre Ettin-encoder-400m. Esta versión no ha sido reentrenada: WryWorks cargó los pesos originales en el modelo ModernBERT estándar, verificó las probabilidades contra las publicadas por Fastino (diferencia máxima de 0,0044), exportó a ONNX y aplicó cuantización GPTQ con 320 prompts de ajuste que no forman parte del conjunto de test. Las capas QKV de atención conservan 8 bits y el resto de capas lineales usan 4 bits simétricos en bloques de 32, disposición para la que ONNX Runtime tiene sus kernels más rápidos en teléfono. La tabla de palabras queda en 4 bits y el readout final en precisión completa.
+El modelo hereda la arquitectura encoder de ModernBERT a partir de Ettin-encoder-400m (Johns Hopkins University CLSP, licencia MIT), carga los pesos originales de fastino/GLiDE-0.4B en la implementación estándar de ModernBERT y verifica las probabilidades frente a las publicadas en la model card de Fastino (diferencia máxima de 0,0044). A continuación se exporta a ONNX y se cuantiza con GPTQ usando 320 prompts de ajuste que no pertenecen al conjunto de test.
 
-En una simulación que redondeaba solo las capas lineales sobre los mismos 969 prompts, la coincidencia de respuesta principal con fp32 fue del 94,7 % con 4 bits plano, del 96,0 % con GPTQ de 4 bits y del 97,3 % con GPTQ de 4 bits más QKV en 8 bits. No se menciona en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+No hubo reentrenamiento. La cuantización reduce el tamaño de 0,3 GB en el repositorio y la fidelidad de la respuesta principal frente a fp32 se mide sobre los mismos 969 prompts: 4 bits simple alcanza el 94,7 %, GPTQ en 4 bits el 96,0 % y GPTQ en 4 bits con QKV en 8 bits el 97,3 % (97,1 % en la medición real en PC). El prompt wrapper de decide.py debe usarse exactamente tal cual está escrito; la entrada es solo `input_ids`, una pregunta a la vez y sin padding, y la salida son 255 puntuaciones de las que se usan las primeras, una por opción, aplicando softmax para obtener probabilidades.
 
 ## Capacidades
 
-- Respuesta a preguntas de opción múltiple en una sola pasada, devolviendo una probabilidad por opción mediante softmax sobre las puntuaciones de salida.
-- Clasificación de texto (pipeline declarado: text-classification).
-- Salida de 255 puntuaciones; solo las primeras corresponden a las opciones de la pregunta.
-- Sensibilidad al objetivo: con un objetivo explícito en el prompt acertó 57 de 60 veces; sin él, 8 de 60 (10 elecciones de juego de cartas, cada una con las opciones en 6 órdenes).
-- Ejecución en dispositivo (on-device) en CPU de Android con ONNX Runtime, sin conexión a red.
-- No se documentan capacidades de generación libre de texto, código, matemáticas, visión, tool calling ni agentes en la información disponible.
+- Clasificación de texto en formato de pregunta de opción múltiple, con una probabilidad por opción en una sola pasada.
+- Selección de la opción ganadora a partir de las probabilidades devueltas.
+- Sensibilidad a objetivos (goals) en el prompt: con un objetivo explícito acertó 57 de 60 veces; sin él, 8 de 60 (10 decisiones de juego de cartas, cada una con las opciones en 6 órdenes distintos).
+- Inferencia sobre dominios cotidianos en inglés: listas de tareas, reglas de planificación, menús y decisiones diarias (el conjunto de test de 969 prompts lo escribió WryWorks Labs con respuestas propias).
+- Ejecución en dispositivo con ONNX Runtime, tanto en escritorio como en Android mediante `com.microsoft.onnxruntime:onnxruntime-android`.
+- No dispone de generación de texto libre, código, matemáticas, visión, audio, tool calling ni razonamiento multi-turno: es un modelo de decisión, no un modelo generativo.
 
 ## Casos de uso
 
-- Asistentes de decisión en aplicaciones Android sin conexión: el modelo evalúa opciones y devuelve probabilidades por alternativa en 0,68 s por pregunta en un Snapdragon 855, lo que permite integrarlo en flujos de UI que necesitan respuesta inmediata sin llamadas a servidor.
-- Gestión de listas de tareas y priorización: con prompts del tipo "¿qué hago primero?" y opciones generadas por la app, el modelo ordena alternativas; el prompt wrapper de `decide.py` debe replicarse exactamente.
-- Reglas de planificación y menús: clasificación de elecciones cotidianas (menús, horarios, selección de opciones) en inglés, ámbito para el que se construyó el conjunto de evaluación de 969 prompts.
-- Automatización de decisiones en juegos y simuladores: el ejemplo de la model card muestra elecciones de cartas con probabilidades por opción (por ejemplo, 0,97 para una opción frente a 0,028 y 0,002 para las demás), útil para agentes de juego con reglas fijas.
-- Filtrado y enrutado previo en pipelines móviles: usar las probabilidades para descartar opciones con confianza baja antes de escalar a un modelo mayor en servidor, aprovechando que el modelo cabe en 528 MB de memoria en ejecución.
-- Evaluación de preferencias en formularios y encuestas: puntuar alternativas discretas en inglés con una pasada por pregunta, sin necesidad de generar texto.
-- Prototipado de modelos de decisión en investigación: el repositorio incluye `decide.py` como ejemplo completo reproducible con `onnxruntime`, `tokenizers` y `numpy`.
+- Asistentes de productividad en móvil: elegir entre opciones de una to-do list o una regla de planificación directamente en el terminal, con 0,68 s por consulta y sin red, lo cual evita latencia de servidor y problemas de privacidad.
+- Recomendación dentro de juegos o aplicaciones lúdicas en Android: seleccionar la mejor carta o acción entre las disponibles (el ejemplo de la model card devuelve probabilidades para Pommel Strike, Shrug It Off y Carnage), aprovechando la capacidad de reordenar las opciones sin degradar la elección.
+- Filtrado y enrutado de soporte en primer nivel: clasificar una entrada del usuario entre categorías predefinidas con su probabilidad y escalar a un humano cuando el margen entre la primera y la segunda opción sea pequeño.
+- Automatización de encuestas y cuestionarios offline: procesar respuestas de opción múltiple en dispositivos sin conectividad, con 528 MB de memoria en ejecución y 771 MB de pico, viable en móviles de gama media-alta.
+- Clasificación de contenido en la propia app para moderación ligera: al devolver probabilidades por opción, permite fijar umbrales y marcar casos dudosos (la propia card advierte de tratar como empate los márgenes estrechos).
+- Punto de decisión local en pipelines sin conexión: un motor de reglas puede consultar el modelo para resolver ambigüedades entre opciones definidas por el desarrollador, manteniendo el tráfico y los datos en el dispositivo.
+- Evaluación comparativa de cuantización: el repositorio incluye el script decide.py y el procedimiento de validación frente a fp32, útil como referencia para medir el impacto de GPTQ en otros modelos encoder pequeños.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
+| Medida | Resultado |
 |---|---|
-| Coincidencia de respuesta principal con fp32 (PC, 969 prompts) | 97,1 % |
-| Coincidencia de respuesta principal con fp32 (telefono, 160 prompts) | 98,8 % |
-| Precision frente a respuestas de referencia (original fp32) | 78,3 % |
-| Precision frente a respuestas de referencia (esta version) | 78,8 % |
-| Acierto con objetivo en el prompt | 57 de 60 |
-| Acierto sin objetivo en el prompt | 8 de 60 |
-| Latencia por pregunta (Galaxy S10 5G, 4 hilos) | 0,68 s (mediana de 185 tokens) |
-| Tiempo de carga | 1,2 s |
-| Memoria en ejecucion / pico | 528 MB / 771 MB |
+| Misma respuesta principal que el original fp32 (969 prompts, PC) | 97,1 % |
+| Misma respuesta principal que el original fp32 (160 prompts, teléfono) | 98,8 % |
+| Velocidad en teléfono de 2019 | 0,68 s por pregunta (mediana, 185 tokens) |
+| Tiempo de carga y memoria en teléfono | 1,2 s, 528 MB en ejecución, 771 MB de pico |
+| Tamaño | 292 MB + 2 MB de tokenizer |
+| Acierto frente a las respuestas de WryWorks Labs (969 prompts) | Original 78,3 %; esta versión 78,8 % |
+| Con objetivo en el prompt / sin objetivo | 57/60 / 8/60 |
 
-Simulación de redondeo sobre los mismos 969 prompts:
-
-| Redondeo | Coincidencia con fp32 |
+| Redondeo (simulación, 969 prompts) | Misma respuesta principal que fp32 |
 |---|---|
-| 4 bits plano | 94,7 % |
+| 4 bits simple | 94,7 % |
 | GPTQ 4 bits | 96,0 % |
-| GPTQ 4 bits con QKV en 8 bits | 97,3 % |
+| GPTQ 4 bits + QKV 8 bits | 97,3 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Teléfono de prueba: Samsung Galaxy S10 5G (Snapdragon 855, Android 12), ONNX Runtime 1.32.0, 4 hilos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: 528 MB en ejecución y 771 MB de pico en un Galaxy S10 5G; el archivo de modelo ocupa 294 MB más 2 MB de tokenizador.
-- GPU recomendadas: no se documentan; el caso de uso principal es CPU de teléfono Android con ONNX Runtime 1.32.0 y 4 hilos.
-- Cabe en GPU de consumo: no hay datos de despliegue en GPU en la información disponible; por tamaño (0,4B en 4 bits) es viable en cualquier GPU con unos pocos GB de memoria, pero no se aportan cifras verificadas.
-- Opciones de despliegue: ONNX Runtime en Android (`com.microsoft.onnxruntime:onnxruntime-android`), ONNX Runtime en escritorio con Python (`onnxruntime`, `tokenizers`, `numpy`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 0,68 s por pregunta en Snapdragon 855; no se publica throughput agregado.
-- Nota de telemetría: el paquete Android de ONNX Runtime informa de uso a Microsoft por defecto; se desactiva con `ORT_DISABLE_TELEMETRY=1` antes de cargar y eliminando el proveedor `ai.onnxruntime.TelemetryInitializer` del manifiesto.
+- Inferencia en móvil: 528 MB de memoria en ejecución y 771 MB de pico medidos en un Galaxy S10 5G con 4 hilos de CPU; el archivo de modelo ocupa 292 MB.
+- Sobremesa y servidor: la card indica 969 prompts evaluados en PC sin especificar GPU; al ser un modelo de 0,4B cuantizado a 4 bits, la inferencia puede hacerse en CPU y, con cuantización fp32, cabe holgadamente en cualquier GPU consumer de 4–8 GB de VRAM.
+- GPU recomendadas: no disponible (no hay datos de GPU concretas en la información proporcionada).
+- Opciones de despliegue: ONNX Runtime en escritorio (Python, `onnxruntime` + `tokenizers` + `numpy`) y `com.microsoft.onnxruntime:onnxruntime-android` en Android. No hay mención de vLLM, llama.cpp, Ollama ni TGI, coherente con que el formato es ONNX y no GGUF.
+- Latencia y throughput: 0,68 s por pregunta en Snapdragon 855; no se han publicado cifras de throughput ni de latencia en GPU o escritorio.
+- Telemetría: el paquete Android de ONNX Runtime envía uso a Microsoft por defecto; desactivarlo con `ORT_DISABLE_TELEMETRY=1` antes de la carga y eliminando el proveedor `ai.onnxruntime.TelemetryInitializer` del manifiesto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLiDE-0.4B-Android-ONNX (esta version) | 0,4B, 4 bits | No disponible | ONNX | Fastino Community | Hugging Face, 29 descargas |
-| fastino/GLiDE-0.4B (original) | 0,4B, fp32 | No disponible | Pesos originales | Fastino Community | Hugging Face |
-| Ettin-encoder-400m | 0,4B | No disponible | Pesos originales | MIT | Hugging Face |
+| GLiDE-0.4B-Android-ONNX (este) | ~0,4B, 4-bit ONNX (292 MB) | no disponible | 97,1 % de coincidencia con fp32; 78,8 % de acierto en el test de WryWorks | fastino-community | Hugging Face, solo inglés |
+| fastino/GLiDE-0.4B (fp32) | ~0,4B | no disponible | 78,3 % de acierto en el mismo test | fastino-community | Hugging Face, solo inglés |
+| Ettin-encoder-400m | 400m | no disponible | no disponible | MIT | Hugging Face |
+| fastino/GLiDE-0.4B en formato GGUF | no disponible | no disponible | no disponible | fastino-community | no disponible |
 
-La comparación con alternativas de la misma categoría (modelos de decisión de opción múltiple) no está disponible en la información proporcionada. Frente al original, esta versión reduce el tamaño a 294 MB y habilita ejecución en CPU de teléfono a costa de una pérdida del 2,9 % de coincidencia de respuesta principal en PC.
+El único comparable directo con datos es el modelo original fp32, del que esta versión hereda licencia, idioma y comportamiento con una pérdida de fidelidad del 2,9 % en PC (97,1 % de coincidencia). Para despliegue en móvil no se han documentado alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: el modelo está etiquetado únicamente con `en`; no hay datos de rendimiento en castellano ni en otros idiomas.
-- No es un modelo generativo: devuelve 255 puntuaciones y solo las primeras corresponden a las opciones; no produce texto libre.
-- El prompt wrapper de `decide.py` debe usarse exactamente como está escrito; cambios en el formato degradan los resultados.
-- Dependencia fuerte del objetivo: sin un objetivo explícito en el prompt, el acierto cae de 57/60 a 8/60 en el experimento de la model card.
-- Respuestas ajustadas: cuando la diferencia entre la primera y la segunda opción es pequeña, debe tratarse como empate.
-- Riesgo de alucinación y sesgo: no se documentan análisis de sesgo ni tasas de error fuera del conjunto de evaluación propio de WryWorks (969 prompts escritos por el propio conversor).
-- Restricción de licencia: Fastino Community License; las organizaciones con ingresos anuales superiores a 10 millones de dólares necesitan un acuerdo propio con Fastino para uso comercial en producción, y los productos comerciales deben mostrar "Built with Fastino GLiDE".
-- No apto para decisiones médicas, legales, financieras o de seguridad, según la propia model card.
-- Telemetría activada por defecto en ONNX Runtime para Android; requiere configuración explícita para desactivarla.
-- Conversión no oficial: WryWorks Labs no está afiliado a Fastino; la precisión de 78,8 % se midió contra respuestas escritas por el propio conversor, no contra un benchmark público independiente.
+- Es un modelo de decisión, no un generador: no produce texto libre, solo puntuaciones por opción; usarlo fuera de ese formato requiere adaptar el prompt wrapper de decide.py.
+- Solo inglés: la model card declara `language: en` y todos los tests se hicieron en inglés.
+- Dependencia fuerte del contexto: sin un objetivo explícito en el prompt, el acierto cae de 57/60 a 8/60; el wrapper debe usarse exactamente como está escrito.
+- Los resultados de precisión (78,8 % frente a 78,3 % del original) se midieron contra respuestas escritas por el propio WryWorks Labs, no contra un benchmark público independiente.
+- Riesgo de respuestas dudosas en márgenes estrechos: la card recomienda tratar como empate las diferencias pequeñas entre la primera y la segunda opción.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo base encoder entrenado mayoritariamente en inglés, se esperan los sesgos propios de esos datos.
+- Alucinación: el formato de opción múltiple restringe la salida a opciones dadas, pero las probabilidades pueden estar mal calibradas; no es apto para decisiones médicas, legales, financieras o de seguridad, según la propia card.
+- Licencia: Fastino Community License, no estándar; las organizaciones con ingresos anuales superiores a 10 M USD necesitan un acuerdo propio con Fastino para uso comercial en producción, y los productos comerciales deben mostrar "Built with Fastino GLiDE".
+- Base subyacente bajo MIT (Ettin-encoder-400m, © 2025 Johns Hopkins University CLSP) y pesos GLiDE © 2026 Fastino Inc.; la conversión y cuantización son de WryWorks Labs LLC.
+- Telemetría activada por defecto en ONNX Runtime para Android, tal como se detalla en los requisitos de hardware.
+- Repositorio con escasa tracción: 82 descargas y 0 likes en el momento de la consulta; conviene validar la reproducibilidad de la conversión antes de integrarla en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wryworks/GLiDE-0.4B-Android-ONNX
+- Hugging Face: https://huggingface.co/wryworks/GLiDE-0.4B-Android-ONNX
 - Modelo base: https://huggingface.co/fastino/GLiDE-0.4B
-- Paper original: https://arxiv.org/abs/2611.26509
-- Ejemplo de uso: `decide.py` incluido en el repositorio del modelo
-- Licencia: archivo `LICENSE` en el repositorio del modelo (Fastino Community License)
-- Licencia del modelo base Ettin-encoder-400m: `licenses/Ettin-encoder-400m-LICENSE` (MIT)
+- Script de ejemplo: https://huggingface.co/wryworks/GLiDE-0.4B-Android-ONNX/blob/main/decide.py
+- Licencia: https://huggingface.co/wryworks/GLiDE-0.4B-Android-ONNX/blob/main/LICENSE
+- Licencia de la base Ettin-encoder-400m: https://huggingface.co/wryworks/GLiDE-0.4B-Android-ONNX/blob/main/licenses/Ettin-encoder-400m-LICENSE
+- Paper de GLiDE: https://arxiv.org/abs/2611.26509

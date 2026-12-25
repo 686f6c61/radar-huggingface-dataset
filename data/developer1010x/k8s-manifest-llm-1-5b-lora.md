@@ -2,99 +2,95 @@
 
 ## Resumen
 
-k8s-manifest-llm-1.5b-lora es un adaptador LoRA desarrollado por Developer1010x sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. Su proposito concreto es convertir peticiones en lenguaje natural en manifiestos de Kubernetes escritos en YAML, usando las API estables de la version 1.33. No es un modelo entrenado desde cero: el repositorio contiene unicamente los pesos del adaptador, por lo que es imprescindible cargar tambien el modelo base.
+`k8s-manifest-llm-1.5b-lora` es un adaptador LoRA publicado por el usuario Developer1010x sobre el modelo base Qwen2.5-1.5B-Instruct. Su proposito es convertir peticiones en lenguaje natural (en ingles) en manifiestos de Kubernetes escritos en YAML, orientados a las APIs estables de Kubernetes v1.33. No se trata de un modelo entrenado desde cero, sino de un ajuste fino sobre el modelo de Qwen de 1.500 millones de parametros.
 
-El adaptador se ha entrenado con LoRA de rango 8 en las 28 capas del transformer base, con 9.232.384 parametros entrenables, durante 600 iteraciones con tamano de lote 4 sobre 2.240 ejemplos sinteticos generados a partir de plantillas. El entrenamiento se completo en 97,5 minutos sobre un Apple M4 con 24 GB de memoria unificada, y la libreria de referencia es MLX-LM, orientada a Apple silicon.
+El adaptador, de aproximadamente 35 MB, se distribuye en formato MLX y esta pensado para ejecutarse en Macs con Apple Silicon (M1 o superior) mediante `mlx-lm`. El modelo base se descarga por separado desde Qwen (unos 2,9 GB). La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
 
-Su relevancia radica en que demuestra una mejora medible sobre el modelo base en una tarea de dominio muy acotada: pasa del 22,9% al 56,2% de prompts que superan todas las comprobaciones de validez frente a los esquemas de Kubernetes 1.33, y del 56,2% al 87,5% en validacion estricta con kubeconform. Al mismo tiempo, la propia model card advierte de fallos sistematicos, como omitir el namespace en peticiones formuladas como "it should live in X".
+La relevancia de esta ficha radica en que el propio autor publica una evaluacion muy transparente y honesta: el ajuste mejora sustancialmente la conformidad con los esquemas de Kubernetes (87,5% en `kubeconform -strict` frente al 56,2% del base) y la validez sintactica del YAML (100%), pero sigue fallando 84 de las 192 pruebas y tiene un fallo sistematico grave con el namespace, por lo que nunca debe aplicarse sin validacion previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA de rango 8 sobre transformer decoder-only Qwen2.5-1.5B-Instruct (28 capas) |
-| Parametros totales | No disponible para el adaptador; 9.232.384 parametros entrenables en el LoRA |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Transformer (Qwen2.5) con adaptador LoRA; inferencia en formato MLX |
+| Parametros totales | Aproximadamente 1.500 millones (modelo base Qwen2.5-1.5B-Instruct); el adaptador LoRA pesa unos 35 MB |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (se distribuye en MLX; el autor no documenta cuantizaciones) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 (pesos); datos y codigo de entrenamiento MIT |
-| Formato de pesos | Adaptador LoRA para MLX (libreria mlx); tamano del repo 0,0 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX (adaptador LoRA en el repositorio; el modelo base se descarga aparte, ~2,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.500 millones de parametros. El ajuste se realizo con LoRA de rango 8 en las 28 capas del modelo base, lo que da lugar a 9.232.384 parametros entrenables. El entrenamiento consistio en 600 iteraciones con tamano de lote 4 sobre 2.240 ejemplos sinteticos, generados a partir de plantillas y cubriendo diez tipos de recursos de Kubernetes. La revision del modelo base utilizada fue `989aa7980e4cf806f80c7fef2b1adb7bc71aa306`.
+El modelo es un ajuste fino tipo LoRA de Qwen2.5-1.5B-Instruct. La arquitectura subyacente es la de un transformer decoder-only de Qwen2.5, con aproximadamente 1.500 millones de parametros, que se mantiene congelado; solo se entrena un conjunto de pesos de bajo rango (LoRA) que modifica el comportamiento del modelo base. El adaptador resultante ocupa unos 35 MB, frente a los ~2,9 GB del modelo base completo.
 
-No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales. La innovacion principal no es arquitectonica, sino de especializacion: el adaptador condiciona al modelo base para que responda exclusivamente con YAML valido, sin explicaciones ni bloques de codigo Markdown, separando multiples recursos con `---` y usando valores de relleno en los Secret. El entrenamiento se ejecuto en MLX-LM sobre Apple silicon (M4 de 24 GB), y la carga con `transformers` o vLLM no ha sido probada por el autor.
+El entrenamiento se realizo con 2.240 ejemplos resueltos de tareas de Kubernetes, segun indica la model card. La evaluacion se hace sobre 192 prompts retenidos (168 sinteticos y 24 escritos a mano), con decodificacion greedy y comprobacion programatica contra los esquemas de Kubernetes 1.33 y frente a los valores solicitados, sin juez LLM. El autor indica que los datos y el generador estan disponibles en un repositorio de GitHub. No se documentan detalles sobre tecnicas de RLHF, DPO ni sobre el regimen de entrenamiento (tasa de aprendizaje, epochs, rango de LoRA, etc.).
 
 ## Capacidades
 
-- Generacion de manifiestos YAML de Kubernetes a partir de peticiones en ingles, usando API estables de Kubernetes v1.33.
-- Cobertura de diez tipos de recursos de Kubernetes (el detalle concreto no se especifica en la informacion disponible).
-- Generacion de multiples recursos en una sola respuesta, separados por una linea con `---`.
-- Salida restringida a YAML sin explicaciones ni vallas de codigo, segun el prompt de sistema de entrenamiento.
-- Uso de valores de relleno en Secret para evitar credenciales reales.
-- Capacidades heredadas del modelo base Qwen2.5-1.5B-Instruct (razonamiento, codigo general, multilingue), aunque el adaptador esta especializado en la tarea de manifiestos y no se han evaluado esas capacidades tras el ajuste.
-- No se indica soporte de tool calling, function calling, agentes, vision ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de texto en ingles orientada a la produccion de manifiestos YAML validos para Kubernetes v1.33.
+- Conversacion con plantilla de chat (se usa el `apply_chat_template` del tokenizador de Qwen), con un prompt de sistema recomendado que instruye al modelo a devolver solo YAML.
+- Generacion de recursos de Kubernetes como Deployment, Service, HorizontalPodAutoscaler, CronJob, Namespace y Secret (con valores de marcador de posicion), entre otros.
+- Separacion de multiples recursos mediante el separador YAML `---`.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
+- Capacidad multilingue limitada al ingles segun la metadata del repositorio.
 
 ## Casos de uso
 
-- Generacion asistida de manifiestos en flujos de desarrollo: un desarrollador describe un Deployment, Service o ConfigMap en lenguaje natural y obtiene el YAML listo para revisar y aplicar, siempre que pase antes por `kubeconform -strict` o `kubectl apply --dry-run=server`.
-- Prototipado rapido de entornos de pruebas: crear recursos basicos (Deployment con N replicas, Service, ConfigMap) en clusters de desarrollo sin escribir YAML a mano, aprovechando que el adaptador produce YAML parseable en el 100% de los casos evaluados.
-- Integracion en herramientas internas de plataforma: el modelo puede actuar como paso previo a un validador automatico en un pipeline que genere borradores de manifiestos y los someta a comprobaciones de esquema antes de cualquier aplicacion.
-- Educacion y documentacion: generar ejemplos de manifiestos para tutoriales o formacion interna sobre Kubernetes, con la advertencia de revisar manualmente cada salida.
-- Normalizacion de peticiones en ingles: convertir descripciones informales en recursos estructurados para alimentar plantillas o generadores posteriores, aprovechando la mejora del 22,9% al 56,2% en prompts que superan todas las comprobaciones.
-- Ejecucion local en Apple silicon: al estar pensado para MLX-LM, permite generar manifiestos en un portatil Mac sin GPU dedicada, util para entornos sin acceso a la nube.
-- Generacion de borradores para revision humana en equipos de operaciones: el modelo acelera la escritura inicial de recursos y un ingeniero corrige namespace, valores y tipos antes de aplicar.
+- Generacion de borradores de manifiestos de Kubernetes para desarrolladores: dado un requerimiento en ingles ("Create a Deployment named chai-shop in namespace bengaluru with 3 replicas of nginx:1.27"), el modelo produce YAML que despues se valida con `kubeconform -strict` y `kubectl apply --dry-run=server`. Es util por la alta validez sintactica (100% de YAML parseable) aunque la conformidad estricta es del 87,5%.
+- Prototipado rapido de configuraciones de scaling: el modelo genera HorizontalPodAutoscalers a partir de descripciones de minimo/maximo de replicas y umbral de CPU, como se muestra en el ejemplo del prompt "tatkal-hpa".
+- Asistencia en la redaccion de plantillas para equipos de plataforma: util como primer borrador antes de revision humana, especialmente para recursos repetitivos (Deployments, Services, Namespaces).
+- Aprendizaje y documentacion: el modelo sirve para generar ejemplos de manifiestos didacticos en entornos formativos de Kubernetes, siempre con validacion posterior.
+- Generacion de CronJobs y tareas programadas a partir de lenguaje natural, para prototipos de automatizacion en clústeres de pruebas.
+- Integracion en un pipeline de CI/CD como generador de borradores que se validan automaticamente: el YAML generado se pasa por `kubeconform -strict` y un linter antes de admitirse; el fallo se captura en el pipeline.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 192 prompts reservados (168 sinteticos y 24 escritos a mano), decodificacion greedy, con comprobacion programatica frente a esquemas de Kubernetes 1.33 y los valores solicitados. Sin juez LLM.
+Evaluacion sobre 192 prompts retenidos (168 sinteticos, 24 escritos a mano), decodificacion greedy, comprobacion programatica contra esquemas de Kubernetes 1.33, sin juez LLM.
 
-| Metrica | Base, zero-shot | Base, 2 ejemplos | Este fine-tune |
+| Metrica | Base zero-shot | Base con 2 ejemplos | Este fine-tune |
 |---|---|---|---|
-| YAML parsea correctamente | 94,8% | 93,2% | 100,0% |
+| YAML parseable | 94,8% | 93,2% | 100,0% |
 | `kubeconform -strict` | 56,2% | 55,7% | 87,5% |
 | Todos los valores solicitados correctos | 39,6% | 45,3% | 59,9% |
 | Todas las comprobaciones superadas | 22,9% | 29,7% | 56,2% |
 
-Dato adicional de la model card: en peticiones formuladas como "it should live in X", el modelo base acerto el namespace 23 veces de 31, mientras que este adaptador lo acerto 0 veces de 31. El adaptador falla 84 de los 192 prompts de prueba.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia via MLX-LM en Apple silicon; el entrenamiento se realizo en un Apple M4 con 24 GB de memoria unificada, por lo que un equipo de esa gama es suficiente para ejecutar el adaptador junto al modelo base de 1,5B.
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; para un modelo de 1,5B en precision completa se situa en el orden de unos pocos GB, y menos con cuantizacion, aunque el autor no publica cifras.
-- GPU recomendadas: no disponibles; el autor solo documenta ejecucion en Apple silicon con MLX-LM.
-- Compatibilidad con GPU consumer (RTX 4090 y similares): no probada; la carga con `transformers` o vLLM no ha sido testeada segun la model card.
-- Opciones de despliegue: MLX-LM (`mlx_lm.load` con `adapter_path`). vLLM, llama.cpp, Ollama y TGI no estan documentados ni probados.
+- VRAM/espacio para inferencia: aproximadamente 3 GB para el modelo base Qwen2.5-1.5B-Instruct en formato MLX mas unos 35 MB del adaptador. El primer arranque descarga unos 3 GB.
+- Plataforma soportada: obligatoriamente Apple Silicon (M1 o superior), ya que el adaptador esta en formato MLX y la model card indica `uv` + `mlx-lm`.
+- GPU recomendadas: no se documentan; el flujo oficial es en Mac con Apple Silicon. El modelo base, teoricamente, podria ejecutarse en GPUs con >=3-4 GB de memoria mediante otras herramientas, pero no es el flujo soportado por este adaptador.
+- Cabe en GPUs consumer: si, en equipos Apple Silicon con al menos 8 GB de memoria unificada (recomendable 16 GB). En GPU NVIDIA consumer (RTX 3060 o superior), solo si se reexporta el adaptador a otro formato, lo cual no documenta el autor.
+- Opciones de despliegue documentadas: `mlx-lm` en Apple Silicon. No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Foco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| k8s-manifest-llm-1.5b-lora (este adaptador) | 1,5B base + 9,2M LoRA | No disponible | 56,2% prompts con todas las comprobaciones superadas | Apache 2.0 (pesos), MIT (datos y codigo) | Hugging Face, 0 descargas, libreria MLX |
-| Qwen2.5-1.5B-Instruct (base, zero-shot) | 1,5B | No disponible | 22,9% prompts con todas las comprobaciones superadas | Apache 2.0 | Hugging Face, ampliamente disponible |
-| Qwen2.5-1.5B-Instruct (base, 2 ejemplos) | 1,5B | No disponible | 29,7% prompts con todas las comprobaciones superadas | Apache 2.0 | Hugging Face, ampliamente disponible |
+| Developer1010x/k8s-manifest-llm-1.5b-lora (este) | ~1,5B (base Qwen2.5) + LoRA 35 MB | No disponible | Generacion de manifiestos K8s en YAML | Apache 2.0 | Hugging Face (MLX) |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | ~1,5B | No disponible | Chat/generacion general | Apache 2.0 | Hugging Face |
+| Qwen2.5-Coder-1.5B-Instruct | ~1,5B | No disponible | Codigo general | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos especializados en generacion de manifiestos de Kubernetes en la informacion proporcionada para ampliar la comparativa.
+El modelo base Qwen2.5-1.5B-Instruct es la referencia directa: el adaptador mejora su conformidad con Kubernetes (87,5% vs 56,2%) a cambio de especializarse y perder generalidad fuera de ese dominio. No se dispone de datos comparativos frente a otros modelos especializados en generacion de manifiestos de Kubernetes.
 
 ## Limitaciones y advertencias
 
-- Omite sistematicamente el namespace cuando la peticion se formula como "it should live in X": 0 aciertos de 31 frente a 23 de 31 del modelo base. Conviene escribir "in namespace X".
-- Falla 84 de los 192 prompts de prueba y puede inventar valores invalidos, como `type: Public` en un Service.
-- El entrenamiento se basa en plantillas sinteticas de diez tipos de recursos, por lo que la redaccion poco habitual es su punto debil.
-- Toda salida debe validarse con `kubeconform -strict` o `kubectl apply --dry-run=server` y revisarse manualmente antes de aplicarla; la model card lo advierte de forma explicita ("Do not apply its output unchecked").
-- Solo soporta ingles; no hay datos de rendimiento en otros idiomas.
-- La carga con `transformers` o vLLM no ha sido probada; el uso documentado es exclusivamente con MLX-LM en Apple silicon.
-- El repositorio contiene solo el adaptador; sin el modelo base Qwen2.5-1.5B-Instruct no es funcional.
-- Licencia Apache 2.0 en los pesos (heredada del modelo base) y MIT en datos y codigo; se permite uso comercial, pero los pesos fueron modificados mediante LoRA.
-- Riesgo de alucinacion en valores de configuracion, nombres de recursos y campos opcionales, dado el bajo porcentaje de prompts con todos los valores solicitados correctos (59,9%).
-- Repositorio sin descargas ni likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- **Namespace**: el adaptador falla sistematicamente cuando la peticion usa formulaciones del tipo "it should live in X". El base acerto 23 de 31 veces; el adaptador, 0 de 31. El autor recomienda escribir "in namespace X" de forma explicita.
+- **Tasa de fallo**: falla 84 de las 192 prompts de prueba. Puede inventar valores invalidos, por ejemplo `type: Public` en un Service.
+- **Validacion obligatoria**: el autor insiste en validar con `kubeconform -strict` o `kubectl apply --dry-run=server` antes de aplicar cualquier manifiesto, y en revisarlo manualmente.
+- **Idioma**: solo ingles; no hay soporte documentado de castellano ni otros idiomas.
+- **Dominio muy restringido**: especializado en Kubernetes v1.33; no es fiable para otra tematica.
+- **Plataforma**: requiere Apple Silicon y `mlx-lm`; no hay flujo oficial para Linux/GPU.
+- **Contexto**: longitud de contexto no documentada, lo que impide planificar prompts largos.
+- **Secretos**: el prompt de sistema recomendado instruye a usar marcadores de posicion y nunca credenciales reales; debe respetarse para evitar filtración de secretos.
+- **Popularidad**: 0 descargas y 0 likes en el momento de la ficha; no hay evidencia de uso en produccion por parte de terceros.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Developer1010x/k8s-manifest-llm-1.5b-lora
+- Repositorio Hugging Face: https://huggingface.co/Developer1010x/k8s-manifest-llm-1.5b-lora
+- Repositorio GitHub (codigo, generador de datos, evaluacion): https://github.com/Developer1010x/k8s-manifest-llm
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repositorio con codigo, generador de datos y evaluacion: https://github.com/Developer1010x/k8s-manifest-llm
-- MLX-LM: https://github.com/ml-explore/mlx-lm

@@ -5,7 +5,7 @@
   "author": "xiaobaiyuan666",
   "url": "https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF",
   "created_at": "2026-12-15T12:56:46.000Z",
-  "updated_at": "2026-12-15T15:47:23.000Z",
+  "updated_at": "2026-12-24T20:12:38.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 2211,
+  "downloads_30d": 2518,
   "trending_score": 0,
   "parameters": 748494643824,
   "parameters_human": "748.49B",

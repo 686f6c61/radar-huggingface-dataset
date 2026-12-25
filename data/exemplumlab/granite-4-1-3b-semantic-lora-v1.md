@@ -2,81 +2,94 @@
 
 ## Resumen
 
-`ExemplumLab/granite-4.1-3b-semantic-lora-v1` es un adaptador LoRA de ambito de tarea (semantic routing) publicado por ExemplumLab sobre el modelo base `ibm-granite/granite-4.1-3b` de IBM. No es un modelo completo: es un release solo de adaptador que debe cargarse con PEFT sobre el modelo base fijado. El metodo de entrenamiento declarado es `sft_lora` (supervision fina con LoRA) en precision bf16.
+ExemplumLab/granite-4.1-3b-semantic-lora-v1 es un adaptador LoRA de ajuste supervisado (SFT) publicado por ExemplumLab sobre el modelo base ibm-granite/granite-4.1-3b, de 3.000 millones de parametros. No es un modelo completo, sino un conjunto de pesos delta (adapter_model.safetensors) que debe cargarse con PEFT sobre la revision fijada c0650403e44e78ec0262dab1c90914c65b196c4e del modelo base.
 
-El adaptador ocupa unos 0,1 GB en el repositorio y esta orientado a enrutamiento semantico: clasificar o dirigir peticiones hacia la tarea o el flujo adecuado. La model card aporta una medicion concreta de huella en vLLM 0.10.2 con bf16 y contexto de 4096 en una RTX 4500 Ada: 8,17 GiB no-KV (6,44 de pesos + 0,93 de activacion pico + 0,02 no-torch + 0,78 de CUDA graph), con 10 GB recomendados para dejar margen a la cache KV.
+El adaptador esta orientado a tareas semanticas acotadas: clasificacion de intenciones, rellenado de slots, emparejamiento de parafrasis y verificacion de si un pasaje respalda una afirmacion. Para utilizarlo, el prompt debe incluir el esquema de etiquetas o slots y las reglas de decision. Su relevancia radica en el bajo coste de despliegue (8,17 GiB medidos en bf16 con vLLM) y en evidencia de evaluacion reproducible incluida en el propio repositorio.
 
-Su relevancia es limitada y acotada: se trata de un adaptador de nicho, con 0 descargas y 0 likes en el momento de la consulta, sin datos de benchmarks generales publicados y con una unica evidencia de evaluacion (30/30 en un pack dev de semantic-match). Es util como ejemplo de release reproducible con checksums y evidencia de evaluacion, no como modelo de proposito general.
+La publicacion es reciente (22 de diciembre de 2026), con 0 descargas y 0 likes en el momento de la consulta, y el repositorio ocupa 0,1 GB, coherente con un release solo de adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer `ibm-granite/granite-4.1-3b` |
-| Parametros totales | 3,0 B (modelo base); parametros del adaptador no disponibles |
+| Arquitectura | LoRA (PEFT) sobre transformer ibm-granite/granite-4.1-3b |
+| Parametros totales | 3B (modelo base); parametros del adaptador: no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 (contexto medido en la evaluacion de vLLM) |
-| Tipos de cuantizacion | bf16 (unico declarado) |
+| Longitud de contexto | 4096 tokens (perfil de servicio bf16-vllm) |
+| Tipos de cuantizacion | bf16 (no se incluyen GGUF ni MLX) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT: `adapter_model.safetensors`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT: adapter_model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante `sft_lora` sobre el modelo base Granite 4.1 3B de IBM. El repositorio incluye los ficheros PEFT (`adapter_config.json`, `adapter_model.safetensors`), plantilla de chat (`chat_template.jinja`), tokenizador y metadatos de release (`manifest.json`, `SHA256SUMS`). No se publican detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; tampoco se documenta ninguna innovacion tecnica adicional mas alla del propio ajuste LoRA.
+El adaptador se entrena mediante LoRA SFT sobre el modelo base ibm-granite/granite-4.1-3b con la receta semantic-routing-sft-lora-v2 (ruta tuning/optimization/semantic-routing-sft-lora-v2/recipe.yaml) y el pack de entrenamiento semantic-routing-basics. El conjunto consta de 450 ejemplos de entrenamiento y 150 de validacion, con hashes SHA-256 publicados para ambos (62fbdc1e... para train y 4c21c6bf... para validacion). El calendario es de 60 pasos con tasa de aprendizaje 0,0001.
 
-La carga prevista es con PEFT sobre el modelo base fijado: se instancia `AutoModelForCausalLM.from_pretrained('ibm-granite/granite-4.1-3b')` y se envuelve con `PeftModel.from_pretrained(base, 'adapter')`. El release es solo de adaptador: no incluye pesos fusionados, GGUF ni bundles MLX. La evaluacion incluida (`eval/dev-semantic-match-2027-01.json`, `eval/summary.json`, `eval/training-metrics.json`) corresponde a un pack dev determinista de semantic-match con 30 aciertos sobre 30 casos, que el autor advierte explicitamente que no constituye una afirmacion de capacidad general.
+El release incluye tokenizer.json, tokenizer_config.json y chat_template.jinja dentro de adapter/, de modo que la plantilla de chat evaluada puede reproducirse exactamente. No se documentan detalles sobre composicion del dataset, tecnicas de RLHF o DPO, ni innovaciones de atencion; la ficha se limita a lo declarado por el autor. El perfil de servicio declarado es bf16-vllm con runtime vllm 0.10.2 y parser de herramientas hermes, lo que indica compatibilidad con tool calling en el formato Hermes.
 
 ## Capacidades
 
-- Enrutamiento semantico de tareas: clasificar o dirigir peticiones hacia el flujo o la tarea adecuada, que es el proposito declarado del adaptador.
-- Generacion de texto heredada del modelo base Granite 4.1 3B (capacidades concretas del base no documentadas en esta ficha).
-- Carga mediante PEFT sobre el modelo base fijado, con plantilla de chat incluida.
-- Evaluacion reproducible con checksums SHA-256 y manifiesto de release.
-- No se documentan capacidades de tool calling, agentes, vision, audio, modo de razonamiento ni multilingues especificas de este adaptador.
+- Clasificacion de intenciones (intent classification) a partir de un esquema de etiquetas proporcionado en el prompt.
+- Rellenado de slots (slot filling) segun el esquema indicado en el prompt.
+- Emparejamiento de parafrasis (paraphrase matching).
+- Verificacion de respaldo de una afirmacion por un pasaje (claim support / entailment binario o etiquetado).
+- Generacion de texto condicionada a las reglas de decision incluidas en el prompt.
+- Soporte de tool calling segun el parser hermes de vLLM.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en un asistente: el adaptador clasifica la intencion de la peticion y la dirige al flujo o modelo especializado correspondiente, aprovechando su entrenamiento especifico en semantic routing.
-- Clasificacion de tickets de soporte: asignar cada ticket a la cola o al agente adecuado segun su contenido semantico, con un modelo de 3 B que cabe en GPU consumer.
-- Pre-filtrado en pipelines RAG: decidir si una consulta requiere recuperacion documental o puede resolverse directamente, reduciendo llamadas innecesarias al retriever.
-- Despliegue ligero en produccion: servir el adaptador con vLLM 0.10.2 en bf16 a 4096 de contexto sobre una RTX 4500 Ada con 10 GB recomendados, segun la medicion del autor.
-- Validacion de releases de modelos: usar el manifiesto y los checksums SHA-256 como referencia para verificar integridad antes de cargar el adaptador en un entorno controlado.
-- Experimentacion con PEFT: servir como ejemplo reproducible de adaptador LoRA con evidencia de evaluacion incluida para comparar metodologias de ajuste.
+- Enrutamiento de intenciones en asistentes conversacionales: el adaptador clasifica la intencion del usuario contra un esquema de etiquetas incluido en el prompt; con 4096 tokens de contexto cabe el historial reciente y el esquema completo.
+- Extraccion estructurada de slots en formularios y back office: rellena campos definidos en el prompt (fechas, importes, identificadores) a partir de texto libre, con el modelo base fijado a una revision concreta para reproducibilidad.
+- Deduplicacion y agrupacion de tickets o consultas: el emparejamiento de parafrasis permite detectar solicitudes equivalentes redactadas de forma distinta antes de asignarlas a colas.
+- Verificacion de afirmaciones en pipelines de documentacion o RAG: dado un pasaje recuperado y una afirmacion generada, el adaptador decide si el pasaje la respalda, util como filtro de groundedness.
+- Clasificacion previa a tool calling: combinado con el parser hermes de vLLM, el adaptador decide la intencion y el modelo base puede emitir la llamada a herramienta correspondiente en un unico flujo.
+- Evaluacion de calidad de datos etiquetados: el adaptador sirve como referencia para contrastar etiquetas humanas en conjuntos de intenciones y slots, con evidencia de evaluacion incluida en eval/.
+- Servicio de bajo coste en produccion: con 8,17 GiB medidos en bf16 y 10 GB recomendados, puede desplegarse en una unica GPU consumer de gama alta o en una GPU de datacenter compartida.
 
 ## Benchmarks y rendimiento
 
-| Pack | Version | Aprobados | Total | Estado |
-|---|---|---:|---:|---|
-| `semantic-match` | `2027-01` | 30 | 30 | verificado |
+| Pack | Version | Base | Adapter | p50 base | p50 adapter | Plataforma |
+|---|---|---:|---:|---:|---:|---|
+| semantic-match | 2027-01 | 27/30 | 30/30 | 962 ms | 672 ms | verified |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor indica que las puntuaciones de tarea son mediciones deterministas de un pack dev y no afirmaciones de capacidad general.
+Los resultados corresponden a casos superados en packs publicos de desarrollo y miden exclusivamente esta tarea, no la calidad general del modelo. La evidencia sellada (sealed evidence) es solo de recuento privado y no se incluye en el release. No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Huella medida por el autor en vLLM 0.10.2, bf16, contexto 4096, RTX 4500 Ada: 8,17 GiB no-KV (6,44 GiB de pesos + 0,93 GiB de activacion pico + 0,02 GiB no-torch + 0,78 GiB de CUDA graph).
-- VRAM recomendada: 10 GB para dejar margen a la cache KV.
-- GPU de referencia: RTX 4500 Ada. No se documentan mediciones en A100, H100 ni RTX 4090.
-- Cabe en GPU consumer de gama alta con al menos 10 GB de VRAM; no se confirma su encaje en GPUs de 8 GB.
-- Despliegue: vLLM 0.10.2 (medido); carga con PEFT y Transformers. No se incluyen pesos fusionados, GGUF ni MLX, por lo que llama.cpp y Ollama requeririan fusionar y convertir el adaptador.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 8,17 GiB medidos en bf16 con vLLM 0.10.2; 10 GB recomendados por el autor.
+- GPU recomendadas: cualquier GPU con al menos 10 GB de VRAM; en el perfil declarado se ha medido con vLLM sobre hardware no especificado.
+- GPU consumer: cabe en tarjetas de 12 GB o superiores (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090); en tarjetas de 8 GB no hay margen con el perfil medido.
+- Opciones de despliegue: vLLM 0.10.2 con parser hermes es el runtime evaluado; PEFT + transformers es la via de carga documentada. No se incluyen pesos fusionados, GGUF ni MLX, por lo que llama.cpp, Ollama o TGI requeririan fusionar previamente el adaptador con el modelo base.
+- Latencia: p50 de 672 ms con el adaptador frente a 962 ms del modelo base en el pack semantic-match (plataforma verificada).
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de rendimiento ni especificaciones de modelos comparables en la informacion disponible.
+| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ExemplumLab/granite-4.1-3b-semantic-lora-v1 | 3B (base) + LoRA | 4096 tokens | 30/30 en semantic-match (dev) | Apache-2.0 | Adaptador PEFT en Hugging Face |
+| ibm-granite/granite-4.1-3b (base) | 3B | 4096 tokens (perfil evaluado) | 27/30 en semantic-match (dev) | Apache-2.0 | Pesos completos en Hugging Face |
+| Otros adaptadores de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparacion con datos es frente a su propio modelo base, que mejora de 27/30 a 30/30 y reduce la latencia p50 de 962 ms a 672 ms en el pack evaluado.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA, no un modelo autonomo: requiere el modelo base `ibm-granite/granite-4.1-3b` y su licencia apache-2.0.
-- No incluye pesos fusionados, GGUF ni MLX; los formatos de despliegue habituales (llama.cpp, Ollama) requieren conversion previa.
-- La unica evidencia de evaluacion es un pack dev determinista de 30 casos de semantic-match; no respalda capacidades generales.
-- Riesgo de alucinacion y sesgos del modelo base: no documentados en esta ficha.
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingue.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin adopcion publica documentada.
-- Verificar la integridad con `sha256sum -c SHA256SUMS` antes de usar el release.
-- Licencia apache-2.0 permisiva para uso comercial, sujeta a las condiciones del modelo base.
+- Es un adaptador acotado a tarea, no un modelo de chat general; su uso fuera de las tareas descritas no esta respaldado por evidencia.
+- Requiere cargarse sobre la revision exacta c0650403e44e78ec0262dab1c90914c65b196c4e del modelo base y respetar la licencia Apache-2.0 de este.
+- Los prompts deben incluir el esquema de etiquetas o slots y las reglas de decision; sin ellos, el comportamiento no esta garantizado.
+- Las puntuaciones de evaluacion provienen solo del split de desarrollo publico (30 casos en semantic-match); la evidencia sellada no se publica y no permite verificar generalizacion.
+- No se incluyen pesos fusionados, GGUF ni MLX, lo que limita el despliegue a runtimes que soporten PEFT o a un paso previo de fusion.
+- Riesgo de alucinacion y sesgos: no documentados por el autor; al heredar el modelo base, persisten los sesgos de este.
+- Idiomas soportados: no disponibles; no hay evidencia publicada de comportamiento multilingue.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no existe validacion comunitaria independiente.
+- Antes de cargar, el autor recomienda ejecutar sha256sum -c SHA256SUMS y revisar manifest.json.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ExemplumLab/granite-4.1-3b-semantic-lora-v1
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-3b
+- Repositorio de evaluacion y manifiesto: incluidos en el propio repositorio (eval/, manifest.json, SHA256SUMS)
+- Paper, blog, demo o repositorio adicional: no disponibles en la informacion proporcionada

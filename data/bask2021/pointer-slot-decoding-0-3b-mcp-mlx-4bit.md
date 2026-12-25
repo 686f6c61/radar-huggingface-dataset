@@ -2,113 +2,107 @@
 
 ## Resumen
 
-Pointer-Slot Decoding (PSD) 0.3B MCP MLX 4-bit es un paquete de referencia publicado por el usuario Bask2021 que empaqueta el checkpoint `Bask2021/pointer-slot-decoding-0.3b-mcp` en formato MLX de 4 bits para Apple Silicon. Se construye sobre la arquitectura Qwen3 del modelo `taobao-mnn/MNN-Pocket-0.3B` (Apache-2.0) y demuestra la metodología Pointer-Slot Decoding, un esquema de decodificación estructurada que combina un backbone causal estándar con una cabeza externa de punteros y cascada de 2,04 MB en FP32 para enrutado en Stage-1 y salida temprana con 0 tokens generados.
+Pointer-Slot Decoding (PSD) es una arquitectura de decodificacion por punteros y ranuras (pointer-slot) para espacios de accion discretos, empaquetada aqui como checkpoint de referencia de 0,3B para llamadas a herramientas y servidores MCP (Model Context Protocol) en formato Apple MLX de 4 bits. El paquete lo publica el usuario Bask2021 sobre el checkpoint `yes999zc/pointer-slot-decoding-0.3b-mcp`, construido a su vez sobre el backbone Qwen3 de `taobao-mnn/MNN-Pocket-0.3B` (licencia Apache-2.0).
 
-El modelo está orientado a ejecución en el borde (edge AI) sobre chips Apple M1 a M4, con un peso total del núcleo de 169,15 MiB y sin dependencia de PyTorch en inferencia. Su caso de uso principal es el tool calling y la ejecución estructurada sobre catálogos MCP (Model Context Protocol) con K=32 herramientas, incluyendo capacidades de abstención contrafactual y ejecución paralela de dos herramientas.
+La propuesta tecnica combina un backbone causal 1D estandar con dos cabezas externas en FP32 (1,95 MiB / 2,04 MB, 509.984 parametros) que mapean la salida del modelo a punteros sobre un catalogo de herramientas y a una ranura de accion. Esto permite enrutamiento en una etapa (Stage-1) con salida temprana de 0 tokens y ejecucion estructurada, sin generar la llamada a la herramienta token a token.
 
-Es relevante ahora porque propone una alternativa ligera y offline a los flujos de function calling basados en LLM de gran tamaño, mostrando latencias de extremo a extremo por debajo de 100 ms en modo warm KV sobre Apple M2 Ultra y una huella de memoria inferior a 500 MiB en RSS.
+Es relevante ahora por dos motivos: reduce el backbone a 169,15 MiB en pesos empaquetados (4,502 bits efectivos por peso, 3,55 veces menos que el BF16 de 578 MiB) para inferencia en Apple Silicon con Metal y sin PyTorch, y ejemplifica un patron de despliegue edge para tool calling bajo MCP. Conviene leerlo como una referencia metodologica y no como un enrutador conversacional listo para produccion: se entreno con 2.400 consultas sinteticas en ingles con plantillas fijas y su rendimiento fuera de distribucion sobre BFCL v3 live es bajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal Qwen3 con cabeza externa de punteros y cascada (Pointer-Slot Decoding) |
-| Parametros totales | Backbone 0.3B (etiqueta del modelo); cabeza externa dual FP32 de 509.984 parametros |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit packed MLX (bits=4, group_size=64, mode="affine", 4,502 bits por peso efectivos); cabezas externas en FP32 sin cuantizar |
-| Idiomas soportados | Ingles (en) y chino (zh) |
+| Arquitectura | Transformer causal 1D (backbone Qwen3) con cabezas externas FP32 de puntero y ranura (Pointer-Slot Decoding) |
+| Parametros totales | 0,3B en el backbone (el recuento de parametros del repo figura sin verificar); cabezas duales: 509.984 parametros |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Packed 4-bit MLX (`bits=4`, `group_size=64`, `mode="affine"`), 4,502 bits efectivos por peso; W4A16 con calibracion PTQ-floor; cabezas externas en FP32 sin cuantizar |
+| Idiomas soportados | Ingles y chino declarados en el repo; el entrenamiento del checkpoint MCP es solo en ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX): `model.safetensors` 4-bit packed y `dual_heads.safetensors` FP32 |
+| Formato de pesos | MLX safetensors (`model.safetensors` 162,60 MiB / 170,50 MB y `dual_heads.safetensors` 1,95 MiB / 2,04 MB) |
+
+Otros datos verificables del paquete: 197 tensores `uint32` empaquetados, con `embed_tokens` atado; tamano total del repo 0,2 GB; libreria `mlx`; pipeline `text-generation`; 71 descargas y 0 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene un backbone causal 1D estándar basado en Qwen3 (heredado de `taobao-mnn/MNN-Pocket-0.3B`) y añade una cabeza externa de punteros y cascada en FP32 de 2,04 MB (`dual_heads.safetensors`, 509.984 parametros) que se monta durante la inferencia para realizar el enrutado en Stage-1 y permitir una salida temprana con 0 tokens generados cuando la consulta debe abstenerse o escalarse. La metodología PSD se presenta como agnóstica al dominio: la misma arquitectura de KV único puede adaptarse a espacios discretos de acciones como APIs de herramientas/MCP, controles GUI de escritorio, dispositivos de domótica o habilidades robóticas simplemente sustituyendo o reentrenando la cabeza de punteros.
+PSD es una arquitectura de KV unico y agnostica de dominio: un backbone causal estandar (en este checkpoint, Qwen3 de 0,3B) se empareja con un puntero externo y una cabeza en cascada de 2,04 MB en FP32 para espacios de accion discretos. El puntero indexa exclusivamente sobre el catalogo de herramientas suministrado, de modo que la salida nunca puede inventar un nombre de herramienta fuera del catalogo. La cabeza de ranura decide si se ejecuta la accion (early exit de 0 tokens) o se abstiene. Las cabezas se mantienen en FP32 porque la calibracion W4A16 y la politica de seleccion se ajustan sobre validacion y se documentan en `heads_meta.json`.
 
-El paquete es una cuantización PTQ (post-training quantization) a 4 bits del checkpoint original `psd_w4a16 (PTQ-floor)` con calibración W4A16 ajustada en validación y una política de selección registrada en `heads_meta.json`. El backbone cuantizado contiene 197 tensores `uint32` empaquetados (incluido `embed_tokens` con pesos atados) y 507 tensores BF16 de normalización, escala y sesgo, lo que reduce el tamaño del backbone de 578 MiB en BF16 a 162,60 MiB (factor 3,55×). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El entrenamiento del checkpoint MCP se realizo sobre 2.400 consultas sinteticas en ingles con plantillas, con 3 plantillas fijas de tipo `server + op + k=v` por particion, sin corpus de chino, sin conversacion abierta y con argumentos primitivos planos. La adaptacion de dominio prevista por el autor es la receta Stage 3A/3B: LoRA de un solo adaptador con `r=32` y `alpha=64` sobre `q/k/v/o/gate/up/down`, junto con las dos cabezas FP32 de Stage-1 sin congelar, entrenando con datos del dominio vertical, borrado contrafactual y barajado dinamico del catalogo. Si se aplica el QAT W4A16 de Stage 3C, las cabezas de Stage-1 deben permanecer descongeladas: en el ablation A3 sobre A100, congelarlas cuesta 9,83 puntos porcentuales frente al QAT completo. Entrenar solo las cabezas con el backbone congelado sirve para sondas rapidas, no para cambio de idioma ni de registro conversacional.
 
 ## Capacidades
 
-- Generación de texto conversacional en ingles y chino.
-- Tool calling y function calling estructurado sobre catálogos MCP con K=32 herramientas.
-- Ejecución de una sola herramienta y ejecución paralela de dos herramientas en una misma consulta.
-- Abstención contrafactual con salida temprana de 0 tokens cuando la consulta no corresponde a ninguna herramienta del catálogo.
-- Escalado (escalate) controlado hacia etapas superiores cuando la confianza del enrutado es insuficiente.
-- Decodificación estructurada mediante Pointer-Slot Decoding, con punteros a slots de acción en lugar de generación libre de texto.
-- Inferencia offline en Apple Silicon con MLX, sin PyTorch en tiempo de ejecución.
-- No se documentan capacidades de visión, audio, razonamiento matemático avanzado ni modo de pensamiento (etiquetas think).
+- Generacion de texto con backbone Qwen3 de 0,3B, aunque el punto de entrada previsto es el enrutamiento a herramientas, no la generacion libre.
+- Tool calling estructurado sobre un catalogo MCP de K=32 operaciones, con puntero a `server + op` y argumentos en ranuras.
+- Ejecucion de una sola herramienta y ejecucion paralela de dos herramientas.
+- Abstencion contrafactual con salida temprana de 0 tokens: la cabeza de ranura puede rechazar la ejecucion antes de generar texto.
+- Razonamiento en varios pasos: no disponible de forma nativa; el alcance documentado es el enrutamiento de una llamada.
+- Soporte de agentes: limitado al bucle de seleccion de herramienta; el control de politicas y permisos queda fuera del modelo.
+- Capacidades multilingues: solo ingles en el entrenamiento del checkpoint MCP; el chino figura como idioma declarado en el repo pero no esta cubierto por los datos de entrenamiento.
+- Capacidad especial: decodificacion por punteros que garantiza 0,00% de alucinacion fuera de catalogo por construccion.
 
 ## Casos de uso
 
-- Automatización de operaciones cloud: el modelo puede recibir consultas como "invoke gcs -> presign url [bucket=..., key=...]" y enrutar directamente a la herramienta MCP correspondiente con los argumentos rellenos en los slots, gracias al catálogo K=32 y a la cabeza de punteros que evita generar texto libre.
-- Asistentes de escritorio offline en Mac: al ejecutarse en MLX sobre Apple Silicon con 169 MiB de pesos y sin PyTorch, es adecuado para integrarse en aplicaciones nativas que necesitan invocar acciones del sistema o controles GUI sin conexión a red.
-- Enrutado de agentes multi-herramienta: la capacidad de ejecución paralela de dos herramientas permite resolver consultas que requieren combinar dos llamadas MCP en una sola pasada, con latencia E2E p50 de 176,89 ms en modo warm KV sobre M2 Ultra.
-- Filtrado y abstención en pipelines de atención al cliente: la salida temprana con 0 tokens (39,29 ms p50 en modo warm KV) permite descartar consultas fuera de dominio antes de invocar un LLM mayor, reduciendo coste y latencia.
-- Domótica y control de dispositivos: la metodología PSD es agnóstica al dominio y permite sustituir la cabeza de punteros para adaptar el mismo backbone a un catálogo de dispositivos del hogar con acciones discretas.
-- Prototipado de habilidades robóticas: la cabeza externa de 2,04 MB puede reentrenarse para mapear consultas a un espacio discreto de skills robóticas, manteniendo el backbone Qwen3 0.3B congelado y cuantizado en 4 bits.
-- Evaluación de metodologías de decodificación estructurada: el paquete incluye un runner standalone (`demo_mlx_4bit.py`) y resultados de benchmark verificados, lo que facilita reproducir experimentos de PSD frente a generación libre.
+- Enrutamiento de llamadas MCP en un asistente local de Apple Silicon: usar `demo_mlx_4bit.py` o `MLXPSDPredictor` para mapear la peticion a una operacion del catalogo K=32 y ejecutarla sin generacion autoregresiva, lo que reduce la latencia en comparacion con un LLM que emite JSON.
+- Automatizacion de infraestructura en nube con operaciones tipo `gcs -> presign url`: el ejemplo del propio autor muestra seleccion de operacion y extraccion de argumentos `bucket` y `key` del texto de la consulta, con ejecucion paralela cuando la peticion requiere dos herramientas.
+- Control de domotica: el benchmark #1 del autor, con datos de domotica y la receta LoRA Stage 3A/3B, alcanza 98,33% y 98,4% con el backbone en MLX 4-bit, lo que lo hace viable para comandos de dispositivos en un hub local.
+- Control de interfaz grafica de escritorio y automatizacion de acciones discretas: la arquitectura declara soporte para espacios de accion de mandos GUI, con la advertencia de que hay que reentrenar sobre el dominio.
+- Prototipado de agentes edge sin dependencia de PyTorch: el paquete se ejecuta en Metal con `mlx`, `mlx-lm`, `safetensors` y `numpy`, util para demos offline en un portatil y para validar la metodologia antes de portarla a otro backend.
+- Filtro de seguridad previo a la ejecucion: la abstenccion por ranura y la garantia de 0,00% de nombres fuera de catalogo permiten descartar peticiones no cubiertas antes de invocar herramientas, siempre accompagnado de una capa externa de politicas.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en Apple M2 Ultra con MLX puro y sin PyTorch (`torch_imported=false`):
+Los datos disponibles se refieren a evaluaciones del autor, no a una bateria estandar de LLM. La comprobacion fuera de distribucion (sin reentrenamiento) sobre BFCL v3 live (`n=2.190`, `mean K=2,93`, `TEST n=1.122`) se resume asi:
 
 | Metrica | Valor |
 |---|---|
-| Tamano backbone 4-bit MLX | 162,60 MiB (170,50 MB), 4,502 bpw, 3,55× menor que BF16 |
-| Tamano cabezas duales FP32 | 1,95 MiB (2,04 MB), 509.984 parametros |
-| Huella total del nucleo | 169,15 MiB (177,37 MB) |
-| Tiempo de carga en GPU Metal | 380–441 ms |
-| Peak RSS (demo standalone / eval N=600) | 402,9 MiB / 428,4 MiB |
-| Peak memoria GPU Metal MLX (demo / eval N=600) | 415,7 MiB / 1.166,6 MiB |
+| Cobertura de ejecucion por defecto | 0,6% |
+| AUROC de puntuacion unica | 0,32-0,54 |
+| Cobertura con `p_exec@FPR<=5%` | 3,7% (riesgo de error 51,2%) |
+| AURC | 0,57-0,62 (aceptar todo: 0,61) |
+| Top-1 del puntero sin puerta | 66,3% (aleatorio: 42,1%) |
+| Benchmark #1, domotica, 4-bit MLX tras adaptacion | 98,33% / 98,4% |
+| Alucinacion fuera de catalogo | 0,00% por construccion |
+| Ablation A3, cabezas congeladas en QAT (A100) | -9,83 pp frente a QAT completo |
 
-Latencia por slice de trafico (catalogo MCP K=32, warm KV):
-
-| Slice | Stage-1 p50 (ms) | Stage-2 p50 (ms) | E2E p50 (ms) | E2E p95 (ms) | Tokens generados medios |
-|---|---|---|---|---|---|
-| Abstain contrafactual (N=32) | 39,29 | 0,00 | 39,29 | 96,23 | 0,0 |
-| Escalate (N=12) | 37,50 | 0,00 | 37,50 | 39,14 | 0,0 |
-| Single-Tool Exec (N=24) | 36,86 | 45,28 | 79,80 | 118,22 | 10,75 |
-| All Exec single + paralelo (N=32) | 37,31 | 61,20 | 101,88 | 320,26 | 20,88 |
-| Parallel 2-Tool Exec (N=16) | 37,86 | 140,22 | 176,89 | 340,74 | 41,44 |
-| All Exec cold prefill (N=32) | 87,09 | 58,24 | 157,40 | 436,57 | 22,69 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el nucleo completo ocupa 169,15 MiB en disco; en ejecucion el peak RSS medido es de 402,9 MiB en demo standalone y 428,4 MiB en evaluacion N=600, con pico de memoria GPU Metal de 415,7 MiB y 1.166,6 MiB respectivamente.
-- GPU recomendadas: exclusivamente Apple Silicon (M1, M2, M3, M4) mediante el framework MLX; los benchmarks se midieron en Apple M2 Ultra.
-- Cabe en cualquier Mac con chip Apple Silicon; no se documenta soporte para GPU NVIDIA, AMD ni CPU x86.
-- Opciones de despliegue: runner standalone `demo_mlx_4bit.py` incluido en el repositorio, o la clase `MLXPSDPredictor` del repositorio `yes999zc/pointer-slot-decoding`. Los runners genericos como `mlx_lm.generate`, Ollama o LM Studio no montan `dual_heads.safetensors` y por tanto no ejecutan el flujo PSD completo.
-- Latencia y throughput estimados: E2E p50 de 39,29 ms en abstención, 79,80 ms en ejecución de una herramienta y 176,89 ms en ejecución paralela de dos herramientas en modo warm KV; en cold prefill, 157,40 ms p50 para el conjunto de ejecución.
-- Requisitos de software: Python 3.11 o superior, paquetes `mlx`, `mlx-lm`, `safetensors` y `numpy`; no requiere PyTorch.
+- Entorno: Apple Silicon (M1, M2, M3, M4) con GPU Metal, Python 3.11+; no requiere PyTorch ni instalacion del repositorio.
+- VRAM/unified memory: los pesos suman aproximadamente 0,2 GB (170,50 MB de backbone empaquetado mas 2,04 MB de cabezas FP32), por lo que cabe en cualquier Mac Apple Silicon; no se publica uso de memoria en ejecucion ni tamano de cache KV.
+- GPU recomendadas: Apple Silicon integrado; no se documentan requisitos para CUDA y los datos de A100 solo aparecen en el ablation de entrenamiento QAT.
+- Cabe en GPU de consumo: en Apple Silicon si; en GPU NVIDIA no hay ruta de despliegue documentada para este paquete MLX.
+- Opciones de despliegue: `demo_mlx_4bit.py` incluido en el repo, o `MLXPSDPredictor` del repositorio `yes999zc/pointer-slot-decoding`. Los runners genericos (`mlx_lm.generate`, Ollama, LM Studio) no cargan `dual_heads.safetensors`, por lo que no producen el comportamiento de enrutamiento y abstenccion.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el autor menciona un "warm bench" dentro del script de demo, sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pointer-Slot Decoding 0.3B MCP MLX 4-bit | 0.3B backbone + 509.984 params en cabezas | No disponible | MLX safetensors 4-bit | Apache-2.0 | Tool calling MCP con decodificacion por punteros |
-| taobao-mnn/MNN-Pocket-0.3B | 0.3B | No disponible | No disponible | Apache-2.0 | Backbone Qwen3 base sobre el que se construye PSD |
-| Bask2021/pointer-slot-decoding-0.3b-mcp | 0.3B | No disponible | No disponible | Apache-2.0 | Checkpoint original sin cuantizar en MLX 4-bit |
+| PSD 0,3B MCP (este paquete) | 0,3B backbone + 509.984 de cabezas | no disponible | Pointer-slot + MCP, MLX 4-bit | Apache-2.0 | Hugging Face y ModelScope |
+| `Bask2021/pointer-slot-decoding-0.3b-mcp` | 0,3B | no disponible | Checkpoint PSD original (psd_w4a16 PTQ-floor) | no disponible | Hugging Face |
+| `yes999zc/pointer-slot-decoding-0.3b-mcp` | 0,3B | no disponible | Modelo base PSD | no disponible | Hugging Face |
+| `taobao-mnn/MNN-Pocket-0.3B` | 0,3B | no disponible | Backbone Qwen3 de proposito general | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
+No se proporcionan modelos comparables de tool calling de tamano equivalente con cifras publicadas en la informacion disponible; la comparacion se limita a las variantes de la propia familia PSD y al backbone Qwen3.
 
 ## Limitaciones y advertencias
 
-- Los runners genericos de LLM (`mlx_lm.generate`, Ollama, LM Studio) no cargan `dual_heads.safetensors`, por lo que no ejecutan el flujo PSD completo; es obligatorio usar `demo_mlx_4bit.py` o `MLXPSDPredictor`.
-- El modelo esta restringido a Apple Silicon con MLX; no hay soporte documentado para CUDA, ROCm ni CPU.
-- Solo soporta ingles y chino; no se documenta cobertura multilingue adicional.
-- El alcance del recuento de parametros en Hugging Face figura como no verificado, por lo que el tamano "0.3B" debe tratarse como etiqueta del autor y no como dato confirmado.
-- La cuantizacion 4-bit PTQ puede degradar la precision del enrutado en consultas ambiguas o con argumentos complejos; se recomienda validar la politica de seleccion de `heads_meta.json` en el dominio de despliegue.
-- El catalogo MCP de demostracion tiene K=32 herramientas; ampliar K puede afectar a la latencia y a la precision del enrutado, aunque no se documentan mediciones para K mayores.
-- Riesgo de alucinacion en generacion de texto libre: el modelo esta optimizado para decodificacion estructurada por punteros, no para generacion abierta de calidad.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base `taobao-mnn/MNN-Pocket-0.3B` tambien es Apache-2.0, por lo que no se identifican restricciones adicionales conocidas.
-- No hay informacion sobre sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad.
+- No es un enrutador conversacional zero-shot: fuera de distribucion sobre BFCL v3 live, la cobertura por defecto cae al 0,6% y la recalibracion de umbrales no recupera una precision usable (3,7% de cobertura con 51,2% de riesgo de error).
+- Sesgo de dominio e idioma: entrenado con 2.400 consultas sinteticas en ingles, 3 plantillas fijas por particion y argumentos primitivos planos; sin datos de chino ni de habla natural, pese a figurar el chino como idioma declarado en el repo.
+- Riesgo de alucinacion de argumentos, no de nombres de herramienta: la garantia del 0,00% fuera de catalogo se debe al indice de punteros y no cubre valores de argumentos erróneos.
+- Seguridad: la restriccion de catalogo no impide ejecutar acciones peligrosas internas al catalogo; las comprobaciones de acciones destructivas, rutas y permisos deben aplicarse en una capa externa de politicas.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y conservacion de avisos; implica tambien obligaciones estandar de la licencia (estado de cambios, clausulas de patentes) sobre el modelo y sus derivados.
+- Caveat de despliegue: los runners genericos ignoran `dual_heads.safetensors`; usarlos por defecto elimina el enrutamiento por puntero y la abstenccion y deja un modelo de 0,3B sin su comportamiento caracteristico.
+- Adaptacion obligatoria: para uso real en un dominio vertical hay que aplicar la receta LoRA Stage 3A/3B con las cabezas descongeladas; congelarlas y entrenar solo las cabezas sirve unicamente para sondas.
+- No se documenta longitud de contexto, formato de chat soportado ni tamano de cache KV, datos necesarios para dimensionar despliegues multi-turno.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Bask2021/pointer-slot-decoding-0.3b-mcp-mlx-4bit
-- Modelo base: https://huggingface.co/Bask2021/pointer-slot-decoding-0.3b-mcp
-- Backbone original: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B
-- Repositorio de la metodologia PSD: https://github.com/yes999zc/pointer-slot-decoding
-- Mirror en ModelScope: `CONG_ZHANG/pointer-slot-decoding-0.3b-mcp-mlx-4bit`
+- Repositorio Hugging Face de este paquete: https://huggingface.co/Bask2021/pointer-slot-decoding-0.3b-mcp-mlx-4bit
+- Checkpoint base PSD: https://huggingface.co/Bask2021/pointer-slot-decoding-0.3b-mcp
+- Modelo original de la familia: https://huggingface.co/yes999zc/pointer-slot-decoding-0.3b-mcp
+- Backbone Qwen3 0,3B: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B
+- Codigo y predictor `MLXPSDPredictor`: https://github.com/yes999zc/pointer-slot-decoding
+- Espejo en ModelScope: `CONG_ZHANG/pointer-slot-decoding-0.3b-mcp-mlx-4bit`
+- Script de demo incluido en el repo: `demo_mlx_4bit.py`

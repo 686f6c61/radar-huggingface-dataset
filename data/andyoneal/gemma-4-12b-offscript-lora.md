@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Gemma-4-12B-Offscript-LoRA es un adaptador LoRA de rango 32 en precisión BF16 (aproximadamente 250 MB) desarrollado por el usuario andyoneal sobre el modelo base `google/gemma-4-12B-it`. Su propósito es aumentar la variedad de respuestas y de tramas en escenarios de roleplay y escritura creativa sin necesidad de elevar la temperatura de muestreo ni degradar la coherencia del texto generado. El adaptador se distribuye como un repositorio PEFT de 0,3 GB bajo licencia Apache 2.0.
+Gemma-4-12B-Offscript-LoRA es un adaptador LoRA de rango 32 en precisión BF16 (~250 MB) desarrollado por el usuario andyoneal sobre el modelo instruct `google/gemma-4-12B-it`. Su propósito es concreto: reducir la repetición estructural entre regeneraciones ("swipes") en tareas de rol y escritura creativa, sin elevar la temperatura de muestreo ni degradar la coherencia del texto. En el modelo base, dos swipes consecutivos siguen el mismo plan narrativo aproximadamente el 78% de las veces, y subir la temperatura a 1.5 no lo mitiga (la tasa de mismo plan se mantiene cerca del 80%).
 
-El problema que aborda es concreto: al regenerar respuestas (swipes) con el modelo instruct original, dos generaciones siguen el mismo plan narrativo aproximadamente el 78 % de las veces, y subir la temperatura hasta 1,5 no corrige este comportamiento. La solución propuesta destila en un único LoRA una regla de dos modelos que combina las distribuciones del modelo pretrenado (`google/gemma-4-12B`) y del modelo instruct (`google/gemma-4-12B-it`) mediante destilación por KL directa. Se trata de un checkpoint experimental (piloto), entrenado sobre 166 escenas de roleplay en unos 11 minutos en una sola GPU.
+El adaptador destila una regla de dos modelos en un único LoRA: en cada token de respuesta, el modelo pretrain (`google/gemma-4-12B`) aporta la distribución de siguiente token cuando su propio token más probable tiene una confianza inferior al 50%; en caso contrario se conserva la distribución del modelo instruct. La masa de probabilidad sobre tokens especiales y aperturas de línea con nombre de personaje se preserva siempre para mantener el formato de chat.
 
-Es relevante ahora porque demuestra un método reproducible para inyectar diversidad estructural en modelos conversacionales sin sacrificar formato ni coherencia, y porque el propio autor publica las utilidades de reproducción del método para aplicarlo a otros pares instruct/pretrained.
+Se trata de un checkpoint experimental ("work in progress") entrenado sobre 166 escenas de rol en unos 11 minutos en una sola GPU. El autor lo publica tal cual porque ya funciona y facilita su reproducción, pero advierte de que presenta asperezas conocidas. Es relevante ahora porque ejemplifica una técnica de destilación forward-KL para controlar la diversidad de muestreo sin tocar el decodificador, y porque demuestra que un LoRA de menos de 300 MB puede modificar un comportamiento de generación medible en un modelo de 12B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) de rango 32 sobre transformer Gemma 4 (`Gemma4UnifiedForConditionalGeneration`) |
-| Parametros totales | No disponible (adaptador de ~250 MB; modelo base de 12B) |
+| Arquitectura | LoRA (PEFT) sobre transformer `Gemma4UnifiedForConditionalGeneration` (modelo base `google/gemma-4-12B-it`) |
+| Parametros totales | No disponible para el adaptador; el modelo base es de 12B (rango LoRA 32) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No especificados para el adaptador; el modelo fusionado admite cuantizacion estándar (GGUF, etc.) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); fusionable a checkpoint estándar Gemma 4 12B |
+| Tipos de cuantizacion | No disponible para el adaptador; el modelo base puede cuantizarse tras fusionar (GGUF, vLLM, llama.cpp) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); fusionable a checkpoint estandar Gemma 4 12B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 en BF16 aplicado sobre `google/gemma-4-12B-it`. El entrenamiento se basa en una regla de destilación denominada internamente `switch50`: en cada token de respuesta, el modelo pretrenado (`google/gemma-4-12B`) aporta la distribución del siguiente token cuando su propio token top tiene una confianza inferior al 50 %; en caso contrario se conserva la distribución del modelo instruct. Además, se preserva siempre la masa de probabilidad del modelo instruct sobre tokens especiales y aperturas de línea con nombre de personaje para mantener el formato del chat.
+El adaptador es un LoRA de rango 32 en BF16 de aproximadamente 250 MB, acoplado al modelo base `google/gemma-4-12B-it`. El modelo base utiliza la clase `Gemma4UnifiedForConditionalGeneration`, que requiere `transformers >= 5.25` y `peft`. El proceso de entrenamiento destila una regla de enrutado entre dos modelos: por cada token de respuesta, si el token más probable del modelo pretrain (`google/gemma-4-12B`) tiene confianza inferior al 50%, se usa su distribución; en caso contrario, se usa la del modelo instruct. La destilación se realiza mediante forward-KL, de modo que el LoRA aprende las probabilidades del "teacher" sin necesidad de ejecutar dos modelos de 12B en inferencia.
 
-El adaptador aprende las probabilidades del profesor mediante destilación por KL directa (forward-KL), evitando ejecutar dos modelos de 12B en paralelo durante la inferencia. El conjunto de entrenamiento proviene del dataset `Gryphe/Sonnet3.5-Charcard-Roleplay` y comprende 166 escenas de roleplay. El prompt del modelo instruct usa la plantilla de chat estándar con el modo de razonamiento desactivado, mientras que el modelo pretrenado recibe la misma conversación como transcripción plana `Nombre: mensaje` terminada en `NombrePersonaje:`. El autor publica en `reproduce/method.py` las utilidades de referencia para replicar el método con otros pares de modelos o mezclas de prompts.
+El dataset de entrenamiento es `Gryphe/Sonnet3.5-Charcard-Roleplay`, con 166 escenas de rol, y el entrenamiento completo duró aproximadamente 11 minutos en una sola GPU. Se trata, por tanto, de un piloto experimental (nombre interno del experimento: `switch50`), no de un modelo afinado a gran escala. La innovación técnica destacable es el mecanismo de enrutado por confianza del token top (umbral 50%) combinado con la preservación de la masa de probabilidad sobre tokens especiales y aperturas de línea con nombre de personaje, lo que mantiene el formato de chat aun alterando la distribución de tokens de contenido.
 
 ## Capacidades
 
-- Generación de texto orientada a roleplay y escritura creativa en inglés.
-- Aumento de la diversidad de tramas y respuestas entre regeneraciones (swipes) sin elevar la temperatura.
-- Preservación del formato de chat: tokens especiales y aperturas de línea con nombre de personaje.
-- Respeto del estilo de diálogo de la escena (por ejemplo, no fuerza comillas cuando el personaje no las usa).
-- Compatibilidad con el modo de razonamiento del modelo base mediante el parámetro `enable_thinking` (recomendado desactivado para roleplay).
-- No se documentan capacidades de tool calling, agentes, visión ni audio en la información disponible.
+- Generación de texto en inglés orientada a rol y escritura creativa.
+- Aumento de la diversidad de respuestas entre regeneraciones (swipes) sin subir la temperatura.
+- Mantenimiento del formato de chat: tokens especiales y aperturas de línea con nombre de personaje preservados.
+- Respeto del estilo de diálogo de la escena: reduce la inserción forzada de comillas cuando el personaje no las usa (del 73-77% al 36%).
+- Decodificación con el sampler estándar de Gemma 4 (`temperature=1.0`, `top_k=64`, `top_p=0.95`).
+- Soporte de `enable_thinking=False` para chat de rol (el modo de razonamiento se desactiva).
+- Capacidades heredadas del modelo base instruct (`google/gemma-4-12B-it`): razonamiento, código, matemáticas y tool calling, aunque el adaptador no las ha sido entrenado específicamente y no se documentan en la model card.
+- Fusión del adaptador (`merge_and_unload`) para inferencia independiente en vLLM, llama.cpp o GGUF.
 
 ## Casos de uso
 
-- Roleplay conversacional multi-turno: el adaptador reduce la tasa de respuestas con el mismo plan narrativo del 78 % al 48-52 %, lo que mejora la experiencia al regenerar respuestas en aplicaciones de chat con personajes.
-- Escritura creativa asistida: útil para generar variantes de una misma escena sin subir la temperatura, manteniendo coherencia y formato de diálogo.
-- Sistemas de chat con personajes que no usan comillas: el adaptador reduce del 73-77 % al 36 % la inserción forzada de comillas, respetando el estilo definido en la ficha del personaje.
-- Investigación en destilación de modelos: el método `switch50` y las utilidades de reproducción permiten experimentar con otros pares instruct/pretrained y otras mezclas de prompts.
-- Evaluación de diversidad en generación: sirve como referencia para medir tasas de "same-plan" entre regeneraciones y comparar con técnicas de temperatura.
-- Prototipado de pipelines de inferencia con LoRA: al ser un adaptador PEFT estándar, se integra con `transformers` + `peft` y puede fusionarse para servir con vLLM, llama.cpp o GGUF.
-- Fine-tuning posterior: el adaptador puede servir como punto de partida para experimentos adicionales de ajuste sobre Gemma 4 12B en dominios creativos.
+- Escritura de ficción interactiva por capítulos: el adaptador permite regenerar respuestas manteniendo la coherencia pero con planes narrativos distintos (48-52% de pares con mismo plan frente al 78% del base), lo que sirve para explorar variantes de una escena sin perder el tono.
+- Generación de diálogos de personaje en videojuegos y novelas visuales: respeta el estilo de diálogo de cada personaje (incluida la ausencia de comillas) y evita que el modelo fuerce convenciones que el personaje no usa.
+- Herramientas de rol con interfaz de "swipe": aplicaciones que ofrecen al usuario varias alternativas de respuesta pueden usar este LoRA para reducir respuestas redundantes sin tocar los parámetros de muestreo.
+- Investigación sobre diversidad de muestreo: sirve como caso reproducible de destilación forward-KL para comparar el efecto del LoRA frente a subir la temperatura con el mismo presupuesto KL (0.93 nats/token en ambos casos).
+- Evaluación de técnicas de destilación de modelos: el pipeline de dos modelos (pretrain/instruct) con regla de confianza es reutilizable para validar métodos de enrutado en otros modelos base.
+- Servido con vLLM o llama.cpp: al fusionar el adaptador en un checkpoint estándar de Gemma 4 12B, se puede cuantizar y desplegar en producción con los motores habituales, aunque el uso previsto es investigación.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 46 escenas de roleplay reservadas (disjuntas del entrenamiento), comparando el modelo stock, el modelo stock con temperatura ajustada a la misma distancia KL (`T = 3.54`) y el LoRA. Las tasas de "same-plan" se juzgaron por pares entre swipes.
+Evaluación sobre 46 escenas de rol no vistas durante el entrenamiento, comparando el base stock, el base "aplanado" con temperatura equivalente en KL (T = 3.54) y este LoRA. Las tasas de mismo plan se midieron por pares de swipes.
 
-| Modelo / condicion | Pares swipe same-plan | KL respecto a stock (nats/tok) | Respuestas con reglas rotas (de 460) | Anade comillas cuando el personaje no usa (32 escenas) |
+| Modelo / condicion | Pares con mismo plan | KL respecto a stock (nats/tok) | Respuestas rotas (de 460) | Añade comillas cuando el personaje no las usa (32 escenas) |
 |---|---:|---:|---:|---:|
-| Stock (`gemma-4-12B-it`, `T=1.0`) | 78% | 0.02 | ~14/460 | 73% |
-| Stock aplanado con KL equivalente (`T=3.54`) | 66% | 0.93 | 27/460 | 77% |
-| Offscript LoRA (`T=1.0`) | 48% - 52% | 0.93 | 8/460 | 36% |
+| Stock (`gemma-4-12B-it`, T=1.0) | 78% | 0.02 | ~14/460 | 73% |
+| Stock aplanado con KL equivalente (T=3.54) | 66% | 0.93 | 27/460 | 77% |
+| **Offscript LoRA (T=1.0)** | **48% - 52%** | **0.93** | **8/460** | **36%** |
 
-Conclusiones clave del autor: el LoRA supera al aplanado por temperatura con el mismo presupuesto KL (14 puntos menos de pares same-plan, `p = 0.003`) y con muchas menos roturas de formato o de escritura extranjera (8 frente a 27). Además, respeta el estilo de diálogo de la escena.
+Conclusiones del autor: el LoRA supera el aplanado por temperatura con el mismo presupuesto KL (14 puntos menos de pares con mismo plan, p = 0.003) y con muchas menos roturas de formato (8 frente a 27). No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al estar sobre un modelo base de 12B en BF16, se requiere aproximadamente el espacio del modelo base más el adaptador (~250 MB). La cuantizacion del modelo fusionado reduce los requisitos.
-- GPU recomendadas: no especificadas en la información disponible; el entrenamiento se realizó en una sola GPU en unos 11 minutos para 166 escenas.
-- Cabe en GPU de consumo: no confirmado en la documentación; depende de la cuantizacion del modelo base fusionado.
-- Opciones de despliegue: `transformers` + `peft` (carga directa del adaptador); fusión con `merge_and_unload()` para servir con vLLM, llama.cpp o GGUF cuando el motor no soporta LoRA en vivo sobre `Gemma4UnifiedForConditionalGeneration`.
+- VRAM estimada para inferencia: depende del modelo base `google/gemma-4-12B`; no se proporcionan medidas concretas en la model card.
+- GPU recomendadas: no especificadas. El entrenamiento del adaptador (166 escenas) se realizó en una sola GPU en 11 minutos; la inferencia con el modelo base fusionado requiere hardware capaz de alojar 12B en BF16.
+- Cabe en GPU de consumo: no disponible; la viabilidad depende de la cuantización del checkpoint fusionado (GGUF), no documentada.
+- Opciones de despliegue: `transformers` + `peft` para usar el adaptador en vivo; tras `merge_and_unload()` se obtiene un checkpoint estándar compatible con vLLM, llama.cpp y GGUF. Algunos motores aún no soportan overlays LoRA en vivo sobre `Gemma4UnifiedForConditionalGeneration`.
 - Latencia y throughput: no disponibles.
-- Requisitos de software: `transformers >= 5.25` y `peft`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en rol | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma-4-12B-Offscript-LoRA | Adaptador LoRA sobre 12B | No disponible | Same-plan 48-52 % frente a 78 % del stock; 8/460 roturas de formato | Apache 2.0 | Hugging Face (PEFT) |
-| `google/gemma-4-12B-it` (stock) | 12B | No disponible | Same-plan 78 % a T=1.0; ~14/460 roturas | No disponible en la información | Hugging Face |
-| `google/gemma-4-12B` (pretrained) | 12B | No disponible | 36 % de pares same-plan en las mismas escenas | No disponible en la información | Hugging Face |
+| Gemma-4-12B-Offscript-LoRA (este) | LoRA r32 sobre 12B (~250 MB) | No disponible | 48-52% mismo plan; 8/460 roturas | Apache-2.0 | Hugging Face (16 descargas) |
+| `google/gemma-4-12B-it` (base) | 12B | No disponible | 78% mismo plan; ~14/460 roturas | No disponible en la model card | Hugging Face (base) |
+| `google/gemma-4-12B` (pretrain) | 12B | No disponible | 36% pares mismo plan en las mismas escenas | No disponible en la model card | Hugging Face (base) |
+| Stock aplanado por temperatura (T=3.54) | 12B | No disponible | 66% mismo plan; 27/460 roturas | No disponible | Configuración de decodificación |
 
-No se dispone de datos de benchmarks de modelos comparables de otros autores en la información proporcionada.
+El resto de adaptadores LoRA de rol comparables no se ha identificado en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental (piloto): el autor advierte de que es un trabajo en curso con asperezas esperables.
-- Entrenado sobre solo 166 escenas de roleplay; la generalización a otros dominios o estilos no está verificada.
-- Solo soporta inglés; no hay evidencia de comportamiento multilingüe.
-- Riesgo de alucinación no evaluado en la información disponible.
-- Sesgos conocidos no documentados.
-- La licencia Apache 2.0 se aplica al adaptador; las condiciones del modelo base (`google/gemma-4-12B-it`) deben consultarse por separado antes de uso comercial.
-- Algunos motores de inferencia no soportan LoRA en vivo sobre `Gemma4UnifiedForConditionalGeneration`; en esos casos es necesario fusionar el adaptador antes de servir.
-- Se recomienda usar la configuración de muestreo estándar de Gemma 4 (`temperature=1.0`, `top_k=64`, `top_p=0.95`, `enable_thinking=False` para roleplay); no es necesario elevar la temperatura.
-- El método asume acceso al modelo pretrenado `google/gemma-4-12B` para la fase de destilación; la inferencia solo requiere el adaptador.
+- Checkpoint experimental ("work in progress"): entrenado con 166 escenas en 11 minutos; el autor advierte de asperezas conocidas.
+- Solo inglés: la model card declara únicamente `en` como idioma. Hay riesgo de caracteres o scripts extranjeros en la generación (en el base stock se observaron ~14/460 respuestas con roturas de formato; el LoRA lo reduce a 8/460, pero no lo elimina).
+- Riesgo de alucinación: no evaluado en la model card; las métricas miden diversidad y formato, no veracidad.
+- Sesgos: no documentados. El dataset de entrenamiento es de rol y puede heredar sesgos de los personajes y del modelo base.
+- Licencia Apache-2.0 en el adaptador, pero el uso comercial depende también de los términos del modelo base `google/gemma-4-12B-it`, que no se detallan en la información disponible.
+- Requiere `transformers >= 5.25` y `peft`; el uso en vivo del LoRA sobre `Gemma4UnifiedForConditionalGeneration` no está soportado en todos los motores de inferencia y obliga a fusionar los pesos.
+- No se especifican longitud de contexto, cuantizaciones validadas ni requisitos de VRAM; la calidad en producción con cuantización del checkpoint fusionado no está verificada.
+- Las métricas de evaluación proceden de 46 escenas y 460 respuestas, una muestra pequeña con una única evaluación del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/andyoneal/Gemma-4-12B-Offscript-LoRA
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Modelo pretrenado (profesor): https://huggingface.co/google/gemma-4-12B
+- Modelo en Hugging Face: https://huggingface.co/andyoneal/Gemma-4-12B-Offscript-LoRA
+- Modelo base instruct: https://huggingface.co/google/gemma-4-12B-it
 - Dataset de entrenamiento: https://huggingface.co/datasets/Gryphe/Sonnet3.5-Charcard-Roleplay
-- Utilidades de reproducción: `reproduce/method.py` (dentro del repositorio del adaptador)

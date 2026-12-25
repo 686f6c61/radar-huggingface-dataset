@@ -1,89 +1,80 @@
 # ggufvault/Qwen3.5-2B-GGUF
 
 ## Resumen
+Qwen3.5-2B-GGUF es la distribucion cuantizada en formato GGUF del modelo Qwen/Qwen3.5-2B, publicada por ggufvault con llama.cpp. El modelo base es un modelo multimodal de tipo imagen-texto a texto de aproximadamente 2,27 mil millones de parametros, derivado de la familia Qwen3.5, y disenado para inferencia local en entornos de consumo. La cuantizacion permite ejecutar el modelo en GPUs de gama media, CPU y Apple Silicon, manteniendo una ventana de conversacion con plantilla ChatML compatible con razonamiento tipo think y tool calling.
 
-Qwen3.5-2B-GGUF es la version cuantizada en formato GGUF del modelo Qwen3.5-2B, desarrollado originalmente por el equipo Qwen (Alibaba) y cuantizado por el usuario ggufvault. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura Qwen3_5ForConditionalGeneration, disenado para procesar tanto texto como imagenes y videos, y orientado a despliegue local en entornos con recursos limitados.
+Este repositorio resulta relevante porque la familia Qwen3.5-2B es una opcion pequena pero multimodal, capaz de procesar imagenes junto con texto en un mismo pipeline, algo poco comun en modelos de este tamano. ggufvault ofrece niveles Q8_0, Q6_K, Q5_K_M y Q4_K_M, lo que permite ajustar el compromiso entre precision y uso de memoria. El repo ocupa 7,3 GB y contiene los pesos en formato GGUF mas un archivo mmproj para la parte de vision.
 
-El modelo cuenta con aproximadamente 2.270 millones de parametros segun la model card (1.942.653.248 parametros registrados en los metadatos del Hub) y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas. Su relevancia actual radica en que ofrece capacidades multimodales y de razonamiento en un tamano que cabe en GPUs de consumo, con soporte para llama.cpp, Ollama, LM Studio y otros runtimes locales.
-
-La cuantizacion se ha realizado con llama.cpp mediante cuantizacion estatica K-Quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) y un proyector multimodal (mmproj) para el procesamiento de vision. El repositorio ocupa 7,3 GB e incluye la plantilla de chat ChatML con soporte para tool calling y modo thinking.
+El modelo se publica bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en aplicaciones locales. Al estar en formato GGUF, es directamente consumible por Ollama, llama.cpp, LM Studio, Jan y Open WebUI, sin requerir conversion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal) |
-| Parametros totales | 2,27B (1.942.653.248 segun metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (multimodal, transformer con vision encoder) |
+| Parametros totales | 2,27B segun model card; 1.942.653.248 segun metadatos del Hub |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quants); IQ4_NL, IQ4_XS, IQ3_M en repositorio separado i1-GGUF |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (static GGUF); familia iQuants IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con mmproj para vision) |
+| Formato de pesos | GGUF (llama.cpp) + mmproj para vision |
 
 ## Arquitectura y entrenamiento
+La arquitectura declarada es Qwen3_5ForConditionalGeneration, lo que corresponde a un modelo multimodal que combina un codificador de vision con un modelo de lenguaje. El repositorio incluye archivos mmproj para la parte visual, y la plantilla de chat contiene tokens especiales de vision como los correspondientes a imagen y video (vision_start, image_pad, vision_end, video_pad), lo que indica soporte de entrada de imagenes y video. Los detalles concretos del transformer, numero de capas, dimensiones, objetivo de atencion o mecanismo exacto de fusion modal no se especifican en la informacion disponible.
 
-El modelo base Qwen/Qwen3.5-2B emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que acepta entradas de texto, imagen y video. La plantilla Jinja2 embebida en el GGUF incluye tokens especiales de vision (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de video (`<|video_pad|>`), lo que confirma el soporte multimodal nativo. El modelo deriva de Qwen/Qwen3.5-2B-Base y ha pasado por un proceso de ajuste conversacional (la model card lo etiqueta como "conversational" y "Thinking-Ready").
-
-La cuantizacion se realizo con llama.cpp usando el corpus de calibracion bartowski_v6 en su variante GGUFVault v6 Hybrid, que combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esta mezcla estratificada cubre chat multi-turno, function/tool calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo. Los parametros de calibracion fueron `--chunks 40` y `--chunk 512`, aproximadamente 20.480 tokens de calibracion. No se dispone de informacion sobre el numero total de tokens de entrenamiento del modelo base ni sobre el uso de RLHF o DPO.
+La cuantizacion se realizo con llama.cpp y los parametros de calibracion son explicitos: corpus bartowski_v6 con mezcla de chat, tool calling, codigo y chain-of-thought; datos de Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca; 40 chunks de 512 tokens, aproximadamente 20.480 tokens de calibracion. No se especifican datos de entrenamiento del modelo base, ni si hubo RLHF, DPO u otras tecnicas de alineamiento. La plantilla de chat es ChatML de Qwen, lista para etiquetas think y para tool calling, con tokens de parada <|im_end|> y <|im_start|>.
 
 ## Capacidades
-
 - Generacion de texto conversacional multi-turno con plantilla ChatML.
-- Procesamiento de imagenes (image-text-to-text) mediante proyector mmproj.
-- Procesamiento de video, segun los tokens especiales de la plantilla Jinja2.
-- Soporte de tool calling / function calling con formato `<tool_call>` y `<function=...>`.
-- Modo thinking (razonamiento explicito) segun la etiqueta "Thinking-Ready" de la plantilla.
-- Razonamiento matematico y cadena de pensamiento (el corpus de calibracion incluye GSM8K).
-- Generacion de codigo (el corpus incluye instrucciones de codigo Python).
-- Capacidades multilingues: no disponible (no se especifican idiomas).
-- Compatible con endpoints de inferencia (tag "endpoints_compatible").
+- Razonamiento con soporte de modo thinking (plantilla etiquetada como Thinking-Ready con etiquetas think).
+- Tool calling / function calling con formato XML dentro de etiquetas tool_call.
+- Capacidad multimodal: entrada de imagenes y video mediante tokens de vision y archivo mmproj.
+- Procesamiento de lenguaje natural y respuesta a instrucciones con formato de sistema.
+- Uso en agentes multi-paso gracias a la compatibilidad de plantilla con bloque de herramientas y salidas estructuradas.
+- Capacidades multilingues: no se documentan idiomas concretos.
 
 ## Casos de uso
-
-- Asistente conversacional local: el modelo puede gestionar conversaciones multi-turno con plantilla ChatML en equipos de consumo, usando cuantizaciones Q4_K_M o Q5_K_M para reducir el uso de VRAM.
-- Analisis de imagenes en local: gracias al proyector mmproj, permite describir, clasificar o extraer informacion de imagenes sin enviar datos a la nube, adecuado para entornos con requisitos de privacidad.
-- Automatizacion con tool calling: el soporte nativo de function calling permite integrar el modelo en agentes que invocan APIs o funciones externas, con el formato `<tool_call>` documentado en la plantilla.
-- Generacion de codigo asistida: el modelo ha sido calibrado con instrucciones de codigo Python y puede usarse en editores o pipelines para autocompletado y generacion de fragmentos.
-- Razonamiento matematico paso a paso: el modo thinking y la calibracion con GSM8K lo hacen util para resolver problemas aritmeticos con explicacion intermedia.
-- Despliegue en Ollama, LM Studio o Jan: al estar en GGUF, se integra directamente en estos runtimes para prototipado rapido y demos locales.
-- Procesamiento de video en local: la plantilla soporta tokens de video, lo que permite tareas de descripcion o resumen de clips en entornos sin GPU de datacenter.
+- Asistente local para escritorio con vision: integrado en LM Studio, Ollama o Jan, el modelo analiza capturas de pantalla o fotos y responde en chat, aprovechando el archivo mmproj.
+- Descripcion y etiquetado de imagenes en flujo local: para catalogar fotos o documentos escaneados sin enviar datos a la nube.
+- Automatizacion de atencion al cliente en dispositivos de borde: con tool calling puede consultar APIs internas y mantener contexto conversacional.
+- Analisis de codigo con asistencia conversacional: la calibracion incluye codigo y tool calling, y puede integrarse en editores o scripts de revision.
+- Prototipado de agentes con herramientas: la plantilla ChatML con bloque de herramientas permite implementar agentes que invoquen funciones definidas por el usuario en entornos locales.
+- Educacion y demostraciones de IA multimodal: su tamano de 2B permite ejecutarlo en hardware modesto para ensenar conceptos de vision-lenguaje sin infraestructura cloud.
+- Clasificacion y resumen de documentos con imagen: extraccion de informacion de capturas o fotos de tablas y formularios combinando OCR visual y texto.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la etiqueta "eval-results" pero no incluye tablas con metricas (MMLU, HumanEval, GSM8K u otras) ni comparaciones numericas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 2,27B parametros, la cuantizacion Q4_K_M ocupa aproximadamente 1,4-1,6 GB de pesos; Q5_K_M alrededor de 1,7-1,9 GB; Q6_K cerca de 2,0-2,2 GB; Q8_0 en torno a 2,5-2,8 GB. A ello hay que sumar el proyector mmproj (unos cientos de MB) y el overhead de contexto KV.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM puede ejecutar las cuantizaciones Q4_K_M y Q5_K_M; para Q8_0 se recomienda 6 GB o mas. GPUs de datacenter como A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 (8 GB), RTX 4070, RTX 4090, e incluso en GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. La model card indica compatibilidad con `--jinja` para la plantilla de chat.
-- Latencia y throughput estimados: no disponible (no se proporcionan mediciones).
+- VRAM estimada para inferencia: con Q4_K_M se puede inferir en torno a 2-3 GB incluyendo overhead; Q5_K_M y Q6_K entre 3 y 4 GB; Q8_0 alrededor de 4-5 GB; a ello se suma el mmproj y el contexto KV cache.
+- GPU recomendadas: cualquier GPU con 8 GB o mas como RTX 3060, RTX 4060, RTX 4070, RTX 4090, A10, A100, H100; para Q4_K_M puede ser suficiente una GPU de 4 GB en modo GPU parcial o total.
+- Cabe en GPUs de consumo: si, especialmente en configuraciones Q4_K_M y Q5_K_M de 4 a 8 GB; Q8_0 requiere al menos 6-8 GB para contexto moderado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; la libreria declarada es transformers, pero el formato GGUF esta pensado para llama.cpp y derivados.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-
 | Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-GGUF (este) | 2,27B | no disponible | Si (imagen y video) | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-2B (base) | 2,27B | no disponible | Si | Apache 2.0 | Pesos originales en Hugging Face |
-| ggufvault/Qwen3.5-2B-i1-GGUF | 2,27B | no disponible | Si | Apache 2.0 | GGUF iQuants en Hugging Face |
+| Qwen3.5-2B-GGUF (este) | ~2,27B | no disponible | si (imagen/video) | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3.5-2B (base) | ~2,27B | no disponible | si | Apache 2.0 | safetensors en Hugging Face |
+| Qwen3.5-2B-i1-GGUF | ~2,27B | no disponible | si | Apache 2.0 | iQuants en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni con modelos de otros desarrolladores de tamano similar, por lo que la comparativa se limita a parametros, licencia y formato de distribucion.
+No se dispone de datos comparativos de rendimiento con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo de 2,27B entrenado por Qwen, es previsible que herede sesgos del corpus de entrenamiento del modelo base, pero no se documentan.
-- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje de este tamano; la cuantizacion puede incrementar ligeramente la degradacion en tareas de razonamiento complejo respecto a los pesos originales.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada en la ficha; los idiomas soportados tampoco se especifican, aunque la plantilla ChatML y el ecosistema Qwen sugieren soporte multilingue amplio no confirmado aqui.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales.
-- Caveats para produccion: al ser una cuantizacion de terceros (ggufvault), conviene validar la calidad frente a los pesos originales en las tareas criticas; el corpus de calibracion es limitado (unos 20.480 tokens) y puede no representar dominios muy especializados. La cuantizacion Q4_K_M es la mas agresiva del conjunto y la que mayor perdida de precision puede introducir.
+- El dato de parametros no es consistente entre metadatos del Hub (1.942.653.248) y la model card (2,27B); conviene verificar en el modelo base.
+- No se documentan idiomas soportados, tamano de contexto ni resultados de benchmarks, lo que limita la evaluacion previa a produccion.
+- Al ser un modelo de 2B, la probabilidad de alucinacion es mayor que en modelos de mayor tamano; requiere validacion en tareas criticas.
+- Los sesgos conocidos del modelo base no se documentan en la model card.
+- El soporte multimodal depende de usar el archivo mmproj correspondiente y de la version de llama.cpp; sin el, no hay capacidad de vision.
+- La licencia Apache 2.0 permite uso comercial, pero se deben cumplir las obligaciones de atribucion y avisos; no hay restricciones adicionales documentadas.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo original; en tareas de vision y razonamiento conviene validar frente a las versiones Q6_K o Q8_0.
+- Para produccion, no se dispone de datos de latencia, throughput ni estabilidad bajo carga.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3.5-2B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3.5-2B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Modelo base upstream: https://huggingface.co/Qwen/Qwen3.5-2B-Base
-- Repositorio iQuants: https://huggingface.co/ggufvault/Qwen3.5-2B-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Repositorio de iQuants: https://huggingface.co/ggufvault/Qwen3.5-2B-i1-GGUF
+- Perfil de ggufvault: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

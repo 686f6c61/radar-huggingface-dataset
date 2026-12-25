@@ -1,88 +1,84 @@
 # medalion-tech/pl-med-aos-specjalizacja-router
 
 ## Resumen
+`medalion-tech/pl-med-aos-specjalizacja-router` es un modelo de clasificación de texto en polaco desarrollado por medalion-tech que enruta breves mensajes de pacientes sobre visitas planificadas hacia una de las 31 especialidades de la atención ambulatoria especializada (AOS) y atención primaria (POZ) del sistema sanitario polaco (NFZ), o bien devuelve la etiqueta `NEEDS_CLARIFICATION` cuando la intención no está clara. Está construido sobre el encoder médico multilingüe `jhu-clsp/mmBERT-base` y se distribuye únicamente en formato ONNX cuantizado (w8a32) para ejecutarse localmente en CPU con ONNX Runtime, con un peso de repo de 0,3 GB (pesos de 312 MB).
 
-`pl-med-aos-specjalizacja-router` es un modelo de clasificación de texto en polaco desarrollado por medalion-tech, orientado a la investigación sobre el enrutamiento de solicitudes de consulta ambulatoria planificada (AOS) hacia una de 31 especialidades médicas (AOS y POZ) o a la abstención cuando la petición es ambigua. Está construido sobre `jhu-clsp/mmBERT-base` (arquitectura transformer encoder multitilingüe) y se distribuye en formato ONNX con cuantización W8A32 (312 MB), pensado para ejecución en CPU mediante `onnxruntime`.
+El problema que aborda es el triaje administrativo: dado un texto breve en polaco (por ejemplo, "quiero pedir cita para una radiografía del yeso tras una fractura de muñeca"), el modelo devuelve un código NFZ y su especialidad asociada, además de un ranking `top_k` con probabilidades, señales de abstención (`needs_clarification`, `abstain_reason`), aviso de baja confianza (`low_confidence`), detección de consultas administrativas y reglas heurísticas para derivaciones y edad pediátrica. Es relevante porque combina un encuadre práctico en el dominio sanitario polaco con un despliegue de bajo coste (CPU, ONNX), algo poco habitual en modelos clínicos.
 
-El modelo es relevante porque aborda un problema real de la sanidad pública polaca (clasificación de derivaciones según el catálogo de la NFZ) con un enfoque conservador: incorpora reglas de abstención, detección de servicios fuera de catálogo y verificación de requisitos de derivación. Sin embargo, el propio autor advierte de que se trata de un modelo exclusivamente experimental, entrenado con datos sintéticos, sin validación clínica y con errores documentados en auditoría, por lo que no es apto para uso clínico ni para automatizar decisiones.
+El modelo es de uso exclusivamente investigador (licencia `cc-by-nc-4.0`) y el autor advierte explícitamente de que se entrenó con datos sintéticos, no ha pasado validación clínica y no debe usarse para agendar visitas automáticamente ni para determinar derechos del paciente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (base: jhu-clsp/mmBERT-base) |
-| Parametros totales | no disponible (modelo base mmBERT-base; cifra exacta no publicada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A32 (ONNX) |
-| Idiomas soportados | polaco (pl) |
-| Licencia | Apache 2.0 (ver NOTICE del repositorio para detalles) |
-| Formato de pesos | ONNX (onnxruntime), 312 MB |
+| Arquitectura | Transformer tipo encoder (derivado de `jhu-clsp/mmBERT-base`), con cabecera de clasificación y post-procesado por reglas |
+| Parámetros totales | no disponible (modelo base mmBERT-base; cifra exacta no publicada en la model card) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 384 tokens de entrada (incluyendo 2 tokens especiales); si el texto excede, se conservan los primeros 127 y los últimos 255 tokens de contenido |
+| Tipos de cuantización | w8a32 (pesos en 8 bits, activaciones en 32 bits) sobre ONNX Runtime |
+| Idiomas soportados | Polaco (pl) |
+| Licencia | CC BY-NC 4.0 (`cc-by-nc-4.0`), solo uso no comercial |
+| Formato de pesos | ONNX (librería `onnxruntime`); no se distribuye safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo se construye sobre `jhu-clsp/mmBERT-base`, un encoder multilingüe de dominio médico, al que se añade una cabecera de clasificación para las 31 clases de especialidad más la clase de abstención `NEEDS_CLARIFICATION`. La inferencia se realiza en ONNX Runtime con pesos cuantizados w8a32, lo que permite ejecución local en CPU (el ejemplo de la model card usa `threads=4`). Sobre la salida de la red se aplican reglas deterministas de post-procesado que generan los campos `effective_nfz_code` (ajuste por edad), `referral_status`, `referral_required_nfz`, `low_confidence`, `input_truncated` y la detección de consultas administrativas (por ejemplo, peticiones de factura).
 
-El modelo se basa en `jhu-clsp/mmBERT-base`, un encoder transformer multitilingüe, y se ha ajustado para una tarea de clasificación de texto con 31 clases de especialidad más clases de abstención y aclaración. La inferencia se realiza sobre ONNX Runtime con cuantización W8A32, lo que reduce el tamaño a 312 MB y permite ejecución en CPU. El pipeline declarado es `text-classification`.
-
-Según la model card, el modelo se entrenó exclusivamente con datos sintéticos y no ha pasado validación clínica. La versión descrita corresponde a "pesos mmBERT-base v6, código v6.5". No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. El sistema combina la salida de la red neuronal con reglas heurísticas posteriores (por ejemplo, `verify_dental_specialty`, `verify_eye_specialty`, detección de servicios no soportados y gestión de requisitos de derivación según los artículos 57 y 59 de la ley polaca de prestaciones sanitarias).
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO. El autor indica que el modelo se entrenó con datos sintéticos. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal; se trata de un encoder clásico con cuantización int8 y reglas externas.
 
 ## Capacidades
-
-- Clasificación de solicitudes de consulta ambulatoria planificada en 31 especialidades AOS y POZ.
-- Abstención explícita (`abstain_reason`, `needs_clarification`, `low_confidence`) cuando la petición es ambigua o fuera de alcance.
-- Detección de servicios fuera del catálogo (por ejemplo, optometría) y derivación a verificación humana (`unsupported_service`).
-- Propuesta de código NFZ efectivo (`effective_nfz_code`) considerando la edad del paciente.
-- Evaluación de requisitos de derivación (`referral_required_by_default`, `referral_required_nfz`) con estados de verificación estatutaria (VIH, tuberculosis, rehabilitación art. 59, venereología 1202).
-- Procesamiento por lotes (`route_batch`) y entrada con edad del paciente (`route(text, patient_age_years=...)`).
-- Salida estructurada con `primary_code`, `top_k`, `raw_top_k`, `confidence`, `independent_review_required=True` en todos los casos.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Clasificación de texto corto en polaco hacia 31 especialidades AOS/POZ del sistema NFZ, devolviendo código numérico y nombre corto en polaco.
+- Detección de abstención (`NEEDS_CLARIFICATION`) con motivo (`abstain_reason`), por ejemplo cuando la consulta es administrativa (facturación) y no clínica.
+- Ranking de candidatas (`top_k` y `raw_top_k`) con probabilidades por clase, útil para comparar con la decisión de un evaluador humano.
+- Ajuste por edad: si se proporciona `patient_age_years`, tiene prioridad sobre la inferencia textual; para menores de 18 años puede proponer código pediátrico (código base + 1). El campo `pediatric_age_disagreement` señala discrepancias.
+- Reglas simplificadas de derivación (`referral_status`, `referral_required_nfz`), con valor `None` cuando no hay resolución.
+- Señal de truncado (`input_truncated`) cuando el mensaje supera el límite de tokens.
+- No dispone de tool calling, capacidad de agente, visión, audio ni modo de razonamiento extendido; es un clasificador puro.
 
 ## Casos de uso
-
-- Investigación sobre enrutamiento de derivaciones en el sistema sanitario polaco: el modelo permite estudiar cómo un clasificador automático distribuye solicitudes entre especialidades AOS/POZ y en qué casos conviene abstenerse, sirviendo como banco de pruebas para diseñar sistemas de triaje asistido.
-- Análisis offline de corpus de solicitudes sintéticas: al ejecutarse en CPU con ONNX W8A32 (312 MB), permite procesar lotes de documentos en entornos sin GPU para evaluar la cobertura del catálogo de especialidades.
-- Detección de solicitudes fuera de catálogo: las reglas de `unsupported_service` identifican peticiones como optometría y las marcan para verificación, útil en estudios de calidad de derivaciones.
-- Evaluación de requisitos de derivación: el modelo propone estados `required_by_default`, `not_required_by_default` o `possible_statutory_exemption_verify`, lo que permite analizar el impacto de las reglas del art. 57 y 59 en un conjunto de solicitudes.
-- Auditoría de sesgos y errores del propio sistema: los fallos documentados en la auditoría R10 (por ejemplo, reumatología clasificada como urología con 0,9567) sirven como casos de prueba para investigar robustez de clasificadores clínicos.
-- Prototipado de interfaces de revisión humana: la salida incluye `independent_review_required=True` y campos de aclaración, adecuada para diseñar flujos donde un revisor humano valida cada sugerencia antes de cualquier acción.
-- Estudio de sensibilidad a formato de entrada: la model card documenta que sustituir un salto de línea por un espacio elimina la señal de VIH en un ejemplo, lo que convierte al modelo en un caso de estudio sobre preprocesado de texto clínico.
+- Triaje administrativo en atención primaria: el modelo enruta mensajes breves de pacientes hacia la especialidad correcta antes de que un agente humano revise, aprovechando el vocabulario clínico polaco de mmBERT y el conjunto cerrado de 31 códigos NFZ.
+- Asistencia a recepcionistas de centros sanitarios: integrado localmente en un formulario, sugiere la especialidad y muestra `top_k` con probabilidades para que el personal elija entre las tres primeras candidatas.
+- Detección de consultas no clínicas: el campo `needs_clarification` con motivo `administrative_query` filtra peticiones de facturación o trámites que no deben rutarse a especialidades, evitando falsos positivos.
+- Análisis retrospectivo de bandejas de entrada: procesamiento por lotes (`route_batch`) de miles de mensajes para estudiar la distribución de demandas por especialidad y comparar con la codificación real de las citas.
+- Validación de modelos previos: el campo `raw_top_k` permite auditar discrepancias entre la red y las reglas de post-procesado, útil en investigación sobre sistemas de derivación automática.
+- Investigación en PLN clínico en polaco: como baseline reproducible y ligero (CPU, 312 MB) para experimentos de clasificación de especialidades médicas, comparando contra encoders más grandes.
+- Prototipado de asistentes de cita en entornos sin GPU: al ejecutarse en CPU con ONNX Runtime, cabe en portátiles y servidores modestos con 4 hilos, lo que facilita demos y pilotos de investigación.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona métricas como ECE (calibración) y resultados de una auditoría independiente (R10) con ejemplos concretos de error, pero no ofrece tablas comparativas con MMLU, HumanEval, GSM8K ni métricas estándar de clasificación.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no aplica en modo CPU; el artefacto ONNX W8A32 ocupa 312 MB, por lo que la memoria RAM necesaria es del orden de cientos de MB.
-- GPU recomendadas: no se especifican; el modelo está diseñado para CPU con `onnxruntime`.
-- Cabe en cualquier equipo consumer: sí, al ser un encoder base cuantizado de 312 MB.
-- Opciones de despliegue: ONNX Runtime (librería declarada `onnxruntime`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia: entorno a 0,3 GB de pesos más overhead de ONNX Runtime; ejecución viable en CPU con 4 hilos según el ejemplo oficial.
+- GPU recomendadas: no son necesarias; el modelo está orientado a CPU. Cualquier GPU con soporte ONNX Runtime (por ejemplo, RTX 3060 o superiores) podría servir para lotes grandes, aunque el autor no publica cifras.
+- Cabe en cualquier consumer GPU y también en equipos sin GPU (portátiles, contenedores pequeños), gracias a la cuantización w8a32.
+- Opciones de despliegue: ONNX Runtime (librería oficial, con el script `predict.py` y `AOSSpecialtyRouterONNX`); vLLM, llama.cpp, Ollama o TGI no son aplicables a un encoder ONNX de este tipo.
+- Latencia y throughput: no disponibles. La model card solo indica `threads=4` en el ejemplo, sin cifras de latencia ni de mensajes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `medalion-tech/pl-med-aos-specjalizacja-router` | no disponible (base mmBERT-base) | no disponible | Clasificación de especialidad médica (31 clases) en polaco | Apache 2.0 | Hugging Face, ONNX |
-| `jhu-clsp/mmBERT-base` | no disponible en la información | no disponible | Modelo base multitilingüe | no disponible en la información | Hugging Face |
+| `medalion-tech/pl-med-aos-specjalizacja-router` | no disponible (base mmBERT-base) | 384 tokens | Clasificación de especialidad NFZ (31 clases + abstención) | CC BY-NC 4.0 | Hugging Face (ONNX) |
+| `jhu-clsp/mmBERT-base` (modelo base) | no disponible en la ficha | no disponible | Encoder médico multilingüe genérico | no disponible en la ficha | Hugging Face |
 | Otros clasificadores clínicos en polaco | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para comparar con alternativas específicas de la misma categoría.
+No se identifican en la información proporcionada otros modelos comparables de clasificación de especialidades NFZ en polaco ni con el mismo esquema de abstención y reglas de edad.
 
 ## Limitaciones y advertencias
-
-- Uso exclusivamente offline y de investigación: el modelo no ha pasado validación clínica y no debe emplearse para evaluar riesgo vital, determinar derechos, emitir derivaciones ni automatizar citas.
-- Entrenado con datos sintéticos: el rendimiento en texto clínico real no está garantizado.
-- Errores documentados en auditoría R10: solicitudes de reumatología clasificadas como urología con confianza 0,9567; peticiones explícitas de neurología o cirugía general mal dirigidas; solicitud de psicología por ansiedad derivada a psiquiatría sin aviso; pérdida de la señal de VIH al sustituir un salto de línea por un espacio.
-- El parámetro `routine_confirmed_by_reviewer` es una declaración del llamador; la aplicación debe garantizar una revisión humana real. Ambos modelos devuelven `independent_review_required=True`.
-- Riesgo de alucinación en la clasificación: la red puede proponer especialidades incoherentes (por ejemplo, cirugía vascular para "control de glaucoma") que las reglas posteriores solo mitigan parcialmente; el ranking de la red sigue siendo erróneo.
-- Limitaciones de idioma: solo polaco.
-- Limitaciones de contexto: no se especifica la longitud máxima; la model card advierte de que las heurísticas de separación de resultados de laboratorio y de detección de servicios administrativos son frágiles.
-- Restricciones de licencia: Apache 2.0, pero la model card remite a un fichero NOTICE con detalles adicionales que deben revisarse antes de uso comercial.
-- Advertencia sobre edad y titularidad: el modelo puede sugerir porradnias pediátricas para adultos y no resuelve a quién pertenece un resultado analítico; debe indicarse la edad de la persona concernida.
-- Las reglas de derivación reflejan casos seleccionados de los artículos 57 y 59 de la ley polaca de 2025; deben verificarse las normas vigentes y el contrato del centro antes de cualquier uso.
+- Uso estrictamente investigador: la licencia CC BY-NC 4.0 prohíbe uso comercial, lo que excluye su implantación en producción sanitaria real.
+- Entrenado con datos sintéticos y sin validación clínica; cada propuesta requiere revisión humana. No debe usarse para agendar visitas automáticamente ni para determinar derechos del paciente.
+- No evalúa la urgencia del mensaje; la model card lo indica de forma explícita.
+- Riesgo de confusión entre especialidades: el autor advierte que el nombre de un especialista puede perder frente a la descripción de una enfermedad; el ranking `top_k` muestra esa ambigüedad (por ejemplo, 0,6193 para traumatología frente a 0,3352 para rehabilitación en un caso de movilidad tras retirar el yeso).
+- `low_confidence=False` no garantiza acierto: la model card señala que se producen propuestas erróneas incluso con esa bandera desactivada.
+- Truncado agresivo: con más de 384 tokens se preservan solo los primeros 127 y los últimos 255; si el objetivo de la visita aparece en el centro del mensaje, puede perderse (se marca `input_truncated=True`).
+- El código pediátrico se calcula como código base + 1; en cada centro puede regir otro código, por lo que `effective_nfz_code` debe contrastarse con el catálogo del centro sanitario.
+- Sin capacidades multilingües: está entrenado solo para polaco.
+- Repositorio con 0 descargas y 0 likes en el momento de redactar esta ficha; modelo muy reciente (creado el 22 de diciembre de 2026), sin validación independiente.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/medalion-tech/pl-med-aos-specjalizacja-router
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Texto consolidado de la ley polaca de prestaciones sanitarias de 2025 (referencia citada en la model card): https://eli.gov.pl/api/acts/DU/2025/1461/text/O/D20251461.pdf#page=84
+- Repositorio en Hugging Face: https://huggingface.co/medalion-tech/pl-med-aos-specjalizacion-router
+- Modelo base: jhu-clsp/mmBERT-base (referenciado en la model card)
+- Requisitos de ejecución: `requirements.txt` en el repositorio del modelo
+- Ilustración de ejemplo (modo claro): https://huggingface.co/medalion-tech/pl-med-aos-specjalizacion-router/resolve/main/assets/example_light.png
+- Ilustración de ejemplo (modo oscuro): https://huggingface.co/medalion-tech/pl-med-aos-specjalizacion-router/resolve/main/assets/example_dark.png
+- Ilustración del ranking (modo claro): https://huggingface.co/medalion-tech/pl-med-aos-specjalizacion-router/resolve/main/assets/ranking_light.png
+- Ilustración del ranking (modo oscuro): https://huggingface.co/medalion-tech/pl-med-aos-specjalizacion-router/resolve/main/assets/ranking_dark.png

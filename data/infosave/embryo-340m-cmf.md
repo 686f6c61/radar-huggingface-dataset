@@ -2,104 +2,110 @@
 
 ## Resumen
 
-Embryo-340M-cmf es un modelo de lenguaje pequeno (340 millones de parametros) desarrollado por infosave, disenado especificamente para function calling, uso de herramientas y consultas sobre tablas en lenguaje natural. Pertenece a la familia CMF (Constant Memory Framework) y se ejecuta exclusivamente mediante el motor `cortiq`, escrito en Rust, que separa el razonamiento del modelo (seleccion de operacion y columna) del calculo aritmetico (realizado por el propio motor). Esto permite que un modelo de 340M parametros resuelva tareas de agregacion sobre tablas con precision superior a modelos mucho mayores.
+Embryo-340M-cmf es un modelo de lenguaje compacto de 340 millones de parametros desarrollado por infosave, disenado especificamente para function calling, uso de herramientas (tool use) y consultas sobre tablas en lenguaje natural sin acceso a red ni dependencias externas. Se ejecuta mediante el motor propio **cortiq** (implementado en Rust, con binarios para Linux, macOS y Windows), y se distribuye como un unico archivo de 1.010 MB en formato CMF (un cuantizado q8_2f), no como pesos de tipo safetensors.
 
-La propuesta tecnica se apoya en dos innovaciones: atencion "o1" con enrutamiento por resonancia y un "task router" que decide que habilidad aplicar. El modelo mantiene un estado de dialogo de 20,1 MB constante para contextos de entre 512 y 131.072 tokens, lo que lo hace adecuado para entornos con memoria limitada. Incluye un modo de razonamiento con etiquetas think cuyo contenido se devuelve separado como `reasoning_content`.
+El modelo destaca por su enfoque de "memoria constante": el estado de una conversacion se mantiene en unos 20,1 MB independientemente de que la ventana de contexto vaya de 512 a 131.072 tokens, gracias a mecanismos propietarios de atencion (o1-attention) y enrutamiento (resonance-routing, task-router). Ademas, incorpora una "capa de memoria de tablas" que permite ensenar al modelo un metodo nuevo con un solo ejemplo y guardarlo dentro del propio archivo CMF (crece unos 300 bytes por metodo).
 
-Su relevancia actual radica en demostrar que modelos de menos de 500M parametros pueden competir en tareas estructuradas (tool calling, consultas tabulares) cuando la arquitectura y el runtime estan co-disenados, reduciendo drasticamente los requisitos de hardware frente a alternativas de 7B o superiores.
+Es relevante ahora porque propone una alternativa verificable y ligera frente a LLMs de gran tamano para tareas acotadas de agentes: con solo 340M de parametros consigue 50,5% en BFCL v4 (function calling) y 267/300 pasos exactos en llamadas de herramienta de Hermes Agent, con velocidad de generacion de 768 tok/s en RTX 3060. Es un experimento abierto (Apache 2.0) con articulo en arXiv.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion "o1", resonance routing y task router (CMF) |
-| Parametros totales | 340M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 131.072 tokens (estado de 20,1 MB constante) |
-| Tipos de cuantizacion | q8_2f (formato CMF propietario, 1.049 MB) |
-| Idiomas soportados | en, ru (identidad declarada en 7 idiomas) |
+| Arquitectura | Transformer con mejoras propietarias: o1-attention, resonance-routing, task-router y capa de memoria CMF; memoria de estado constante (no crece con el contexto) |
+| Parametros totales | 340 millones (340M) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 512 a 131.072 tokens (estado de ~20,1 MB constante) |
+| Tipos de cuantizacion | Formato CMF cuantizado q8_2f (cortiq); no se listan otras cuantizaciones disponibles |
+| Idiomas soportados | Ingles y ruso (la model card anade que responde sobre identidad en siete idiomas distintos del par principal) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CMF (formato propietario, no safetensors ni GGUF) |
+| Formato de pesos | CMF (un unico archivo .cmf de 1.010 MB); no compatible con cargadores Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer de 16 capas con dos mecanismos diferenciados: atencion "o1" con resonance routing, que selecciona patrones de atencion segun la tarea, y un task router que enruta la peticion hacia la habilidad adecuada (function calling, consulta tabular, identidad, chat). El estado de dialogo se mantiene en 20,1 MB independientemente de si el contexto tiene 512 o 131.072 tokens, lo que sugiere un mecanismo de memoria de longitud constante en lugar de un KV cache clasico.
+Embryo-340M-cmf es un transformer de 340 millones de parametros **(segun la informacion disponible no se detallan el numero de capas ni redes de atencion concretas mas alla de que la model card menciona una "soft mask on all 16 layers", lo que sugiere 16 capas)**. Incorpora dos componentes destacados: *o1-attention* (mecanismo de atencion orientado a razonamiento de tipo o1) y *resonance-routing* con un *task-router* que seleccionan dinamicamente rutas de procesamiento segun la tarea. Ademas, un "soft mask" de 245 KB sobre las neuronas de las 16 capas distingue tres tipos de cantidades ("cuantas filas", "cuantas por fila", "cuantas en total"); segun la model card, en 80 preguntas sobre temas no vistos obtiene 63 aciertos, 4 errores y 13 rechazos.
 
-El entrenamiento se complementa con una "quantity skill" (DTG-MA): una mascara suave de 245 KB sobre las neuronas de las 16 capas que distingue entre cantidades ("cuantas filas", "cuantas por fila", "cuantas en total") sin modificar los pesos. El modelo tambien soporta aprendizaje en contexto de nuevas tablas: con un unico ejemplo, el motor guarda el metodo (suma, minimo, maximo, agrupaciones, producto) en el propio archivo CMF (crece unos 300 bytes) sin almacenar los datos de la tabla. No se han publicado detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO.
+El entrenamiento se orienta a tres tareas concretas: function calling (BFCL v4 con 1.298 tareas), resolucion de preguntas sobre tablas combinando modelo + motor aritmetico externo, y generacion de llamadas de herramienta para el agente Hermes. La model card menciona cifras de ablation ("el archivo antes: 37,9% en BFCL; 13/300 en Hermes") que muestran experimentos comparativos entre versiones del mismo modelo. **No se publican en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si se empleo RLHF o DPO.** Una innovacion destacable es la capa de memoria de tablas: permite almacenar metodos (sumar, minimo, maximo, agrupar, producto, etc.) en el propio archivo, sin modificar pesos, y aplicarlos a tablas nuevas.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles y ruso.
-- Function calling y tool use: 37,9% en BFCL v4 (1.298 tareas) y 267/300 llamadas exactas en Hermes Agent.
-- Consultas sobre tablas en lenguaje natural: selecciona operacion y columna; el motor cortiq realiza la aritmetica.
-- Aprendizaje en contexto de nuevas tablas con un solo ejemplo (metodos: sum, smallest, largest, which has the least, which has the most, over groups, units per group, product).
-- Razonamiento con etiquetas think (el bloque se devuelve como `reasoning_content`).
-- Identidad y metadatos sobre si mismo en 7 idiomas (283/322 aciertos en preguntas no vistas).
-- Rechazo explicito de preguntas con condiciones no aplicables (86/86 declinadas).
-- Segunda via de herramientas para Hermes Agent.
-- Memoria de estado constante (20,1 MB) para contextos largos.
+- Generacion de texto en ingles y ruso, con salida greedy por defecto y bloque de razonamiento separado (etiquetas think que devuelven en el campo `reasoning_content`).
+- Function calling / tool calling orientado a BFCL v4 (50,5% de acierto).
+- Uso de agentes y multi-step reasoning, con soporte especifico para llamadas de herramienta de Hermes Agent (267/300 pasos exactos).
+- Consultas en lenguaje natural sobre tablas CSV: el modelo selecciona operacion y columna, y el motor cortiq realiza la aritmetica exacta.
+- Metodos de agregacion soportados: sum, smallest, largest, which has the least, which has the most, agrupacion, unidades por grupo y producto.
+- Aprendizaje en un disparo de metodos nuevos sobre tablas ("show one example"), guardado en el propio archivo CMF (~300 bytes por metodo).
+- Memoria de estado constante en conversaciones largas (512 a 131.072 tokens con ~20,1 MB de estado).
+- Identidad: responde quien es y quien lo creo en siete idiomas no vistos durante el entrenamiento (283/322 correctas).
+- Deteccion de condiciones no aplicables: rechaza explicitamente preguntas con condiciones en las que la tabla no puede aplicarse (86/86 rechazos).
 
 ## Casos de uso
 
-- Consultas analiticas sobre tablas CSV: el usuario pega una tabla y pregunta "que escuela tiene mas alumnos en total"; el modelo elige la operacion y columna, y cortiq calcula. Adecuado porque separa razonamiento de calculo y evita errores aritmeticos.
-- Integracion en agentes con function calling: el modelo puede actuar como planificador ligero en pipelines de agentes (Hermes Agent, clientes OpenAI-compatibles) gracias a su soporte de tool calling y su servidor compatible con la API de OpenAI.
-- Atencion al cliente con consultas sobre datos tabulares: hoteles, teatros, escuelas o huertos (proyectos incluidos en el archivo) permiten responder preguntas agregadas sin exponer la tabla al modelo.
-- Despliegue en hardware modesto: con 1.049 MB de pesos y 768 tok/s en RTX 3060, es viable en portatiles, Raspberry Pi o entornos edge para tareas de extraccion y agregacion.
-- Clasificacion y enrutado de tareas: el task router interno puede reutilizarse para decidir si una peticion requiere consulta tabular, llamada a herramienta o respuesta conversacional.
-- Procesamiento multilingue EN/RU en back-office: empresas con documentacion en ingles y ruso pueden usar un unico modelo para consultas sobre tablas en ambos idiomas sin reentrenar.
-- Aprendizaje rapido de dominios nuevos: con un ejemplo y `cortiq memory learn`, un equipo puede ensenar al modelo un esquema tabular nuevo (panaderias, inventarios) en minutos sin reentrenamiento.
+- Analisis de tablas en lenguaje natural sin Python ni pandas: el usuario envia la tabla en CSV y una pregunta como "¿que colegio tiene mas alumnos en total?", y el modelo selecciona la operacion; perfecto para integrarlo en notebooks, formularios o bots de consulta donde no se quiere ejecutar codigo arbitrario.
+- Atencion al cliente y asistentes sobre catalogos tabulares: gracias al estado constante de ~20 MB y ventana de hasta 131.072 tokens, sirve para consultas multi-turno sobre inventarios, tarifas o listados con miles de filas sin que la memoria crezca.
+- Agentes que llaman funciones en produccion: por su soporte de BFCL v4 y compatibilidad con Hermes Agent, encaja en pipelines de orquestacion donde las herramientas son operaciones de negocio concretas y se requiere baja latencia.
+- Despliegue en edge / on-premise: 340M y un unico archivo de 1.010 MB permiten ejecutar inferencia local en portatiles o equipos con GPU consumer (RTX 3060, Apple M4) a 225-768 tok/s, util para entornos aislados o sin red.
+- Servidor local compatible con OpenAI: el subcomando `cortiq serve` expone un endpoint `/v1` compatible con clientes tipo Hermes, lo que permite conectar asistentes existentes a un backend sin dependencias Python.
+- Formacion de metodos sobre tablas propias en dominios verticales (panaderias, hoteles, colegios, teatros, huertos): se muestra un ejemplo por metodo y el modelo reutiliza ese metodo en nuevas tablas y en el otro idioma (ingles/ruso).
+- Deteccion de preguntas invalidas antes de ejecutar: el modelo declina preguntas fuera de su dominio (por ejemplo, con filtros o condiciones que la tabla no permite) para evitar respuestas erroneas.
+- Identidad y catalogacion multi-idioma: por sus respuestas consistentes sobre identidad en siete idiomas, se puede usar como componente de enrutado en asistentes multilingues.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
+Resultados publicados en la model card:
+
+| Tarea | Resultado |
 |---|---|
-| Preguntas nuevas sobre tablas (tras 1 ejemplo por metodo) | 204/234 correctas, 30 declinadas, 0 incorrectas |
-| Preguntas con condicion no aplicable | 86/86 declinadas |
-| BFCL v4 (function calling, 1.298 tareas) | 37,9% |
-| Preguntas sobre si mismo (7 idiomas, formulaciones no vistas) | 283/322 correctas; 0/1.400 comandos confundidos |
-| Hermes Agent tool calls (300 pasos held-out) | 267/300 exactas (version previa: 13/300) |
-| Quantity skill DTG-MA (80 preguntas fuera de dominio) | 63 correctas, 4 incorrectas, 13 declinadas |
-| Generacion (RTX 3060 / M4 GPU / M4 CPU) | 768 / 342 / 225 tok/s |
+| Preguntas nuevas sobre tablas tras un ejemplo por metodo | 204/234 correctas, 30 rechazadas, ninguna incorrecta |
+| Preguntas con condicion no aplicable | 86/86 rechazadas |
+| BFCL v4 (1.298 tareas) | 50,5% (version anterior: 37,9%) |
+| Identidad en 7 idiomas (322 preguntas) | 283 correctas; 0 de 1.400 comandos tomados por identidad |
+| Llamadas de herramienta Hermes Agent (300 pasos) | 267/300 exactos (version anterior: 13) |
+| Estado de dialogo, 512-131.072 tokens | 20,1 MB constantes |
+| Velocidad de generacion | 768 tok/s (RTX 3060), 342 tok/s (M4 GPU), 225 tok/s (M4 CPU) |
+| Skill de cantidades (80 preguntas sobre temas no vistos) | 63 correctas, 4 errores, 13 rechazos |
+
+No se han publicado en la informacion disponible resultados en benchmarks genericos como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1 GB para el archivo q8_2f (1.049 MB); con `CMF_EMBRYO_RESIDENT=1` los pesos se mantienen en GPU.
-- GPU recomendadas: RTX 3060 (768 tok/s), Apple M4 GPU (342 tok/s), Apple M4 CPU (225 tok/s). Cualquier GPU con backend Vulkan/wgpu o CUDA.
-- Cabe en cualquier GPU consumer moderna e incluso en CPU pura (`CMF_GPU=0`).
-- Despliegue: exclusivamente mediante `cortiq` (CLI en Rust, `cargo install cortiq-cli --version 0.9.60 --features gpu`), con servidor compatible con OpenAI (`cortiq serve`). No hay soporte para vLLM, llama.cpp, Ollama ni TGI porque el formato CMF es propietario.
-- Latencia y throughput: 768 tok/s en RTX 3060, 342 tok/s en M4 GPU, 225 tok/s en M4 CPU. Estado de dialogo constante de 20,1 MB hasta 131.072 tokens.
+- El archivo pesa 1.010 MB en cuantizacion q8_2f; por tanto cabe holgadamente en cualquier GPU consumer con ≥2 GB de VRAM efectiva (probablemente incluso en iGPU con GPU offload).
+- Ejecucion en CPU soportada (modo `CMF_GPU=0`) y en GPU via Vulkan (wgpu), Apple Metal (M4) y NVIDIA CUDA.
+- GPU recomendadas: RTX 3060 (referencia medida en la model card, 768 tok/s), Apple M4 (342 tok/s en GPU, 225 tok/s en CPU); cualquier GPU con ≥2 GB VRAM deberia servir.
+- Despliegue: motor `cortiq` (CLI y servidor compatible OpenAI). **No se indica soporte para vLLM, llama.cpp, Ollama ni TGI**; la model card advierte explicitamente que el archivo no se cargue con Transformers, solo con `cortiq`.
+- Latencia y throughput: 768 tok/s en RTX 3060, 342 tok/s en M4 GPU y 225 tok/s en M4 CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Runtime |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| Embryo-340M-cmf | 340M | 131.072 | Function calling + tablas | Apache 2.0 | cortiq (propietario) |
-| Qwen2.5-0.5B-Instruct | 500M | 32.768 | Chat general + tools | Apache 2.0 | Transformers, GGUF, vLLM |
-| SmolLM2-360M-Instruct | 360M | 8.192 | Chat general | Apache 2.0 | Transformers, GGUF |
-| Functionary-small | 7B | 32.768 | Function calling | MIT | vLLM, llama.cpp |
+| Embryo-340M-cmf | 340M | 512-131.072 (estado constante) | Apache 2.0 | CMF (q8_2f) | Enfocado a function calling y tablas; requiere motor cortiq |
+| Qwen2.5-0.5B-Instruct | ~500M | 32.768 | Apache 2.0 | safetensors, GGUF | Transformer generalista, amplio ecosistema |
+| SmolLM2-360M-Instruct | ~360M | ~8.192 | Apache 2.0 | safetensors, GGUF | Generalista, sin function calling nativo destacable |
+| Phi-3-mini (3.8B) | 3,8B | 4.096-128k | MIT | safetensors, GGUF | Escala superior; mayores requisitos de hardware |
 
-Embryo-340M destaca en contexto (131K frente a 8-32K) y en precision tabular gracias a la separacion modelo/motor, pero su ecosistema es cerrado (solo cortiq) y su BFCL v4 (37,9%) es inferior a modelos de 7B especializados. SmolLM2 y Qwen2.5 ofrecen mayor portabilidad de runtime pero menor rendimiento en tareas estructuradas.
+Los datos de Qwen2.5, SmolLM2 y Phi-3 se incluyen como referencia de categoria; no se dispone de comparativa publicada por el autor frente a ellos. El eje diferencial de Embryo-340M es la memoria constante, el soporte de function calling y la memoria de tablas persistida en archivo; a cambio, pierde portabilidad (formato CMF propietario).
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona con el motor cortiq; no es cargable con Transformers, llama.cpp ni vLLM. Esto limita su integracion en stacks existentes.
-- El archivo pesa 11,8 GB en el repo, aunque el peso q8_2f individual es de 1.049 MB; verificar el archivo descargado con el SHA-256 publicado.
-- El aprendizaje en contexto guarda nombres y metodos en texto plano dentro del archivo CMF: no publicar copias con nombres privados.
-- Declina sistematicamente preguntas con condiciones que la tabla no puede aplicar ("asientos rojos", "en las dos primeras escuelas"); no es una limitacion del modelo sino del diseno del motor.
-- Idiomas soportados oficialmente: en y ru; la identidad multilingue (7 idiomas) no implica capacidad conversacional en esos idiomas.
-- Riesgo de alucinacion en function calling: 37,9% en BFCL v4 deja margen amplio de error; validar siempre las llamadas antes de ejecutarlas en produccion.
-- La quantity skill DTG-MA es una mascara de 245 KB que se activa por pregunta; su comportamiento fuera de dominio (4 errores en 80) requiere monitorizacion.
-- Licencia Apache 2.0 permite uso comercial, pero el runtime cortiq tiene su propia licencia y dependencias en Rust que deben revisarse.
-- No hay datos publicados sobre sesgos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
+- **No compatible con Transformers ni con GGUF**: solo funciona con `cortiq`; cualquier pipeline que dependa de Hugging Face Transformers, vLLM, llama.cpp u Ollama no puede cargar este archivo directamente.
+- **Limitado a tareas de tablas y function calling**: rechaza explicitamente cualquier pregunta con condiciones ("plazas rojas", "en los dos primeros colegios"), y declina dominios no entrenados (13/80 rechazos en el test de cantidades).
+- **Idiomas principales restringidos a ingles y ruso**; el soporte de otros idiomas se limita a identidad, no a generacion libre.
+- **Capa de memoria modificable**: la model card advierte que los archivos CMF con memoria de tablas guardan nombres y metodos en texto plano; no se deben publicar copias con nombres privados.
+- **Anclaje al motor**: la aritmetica exacta la hace el motor, no el modelo; la calidad de las respuestas sobre tablas depende de que el modelo elija bien la operacion y la columna (en el test publicado, 30/234 se rechazaron sin error).
+- **Caveat de confianza**: los benchmarks son auto-reportados por el autor (mencion de "archivo antes: 37,9%" y "13/300"), sin comparativa publica independiente ni articulo en conferencia verificable localmente (el arXiv citado, 2612.17348, es de diciembre de 2026 y su contenido no esta disponible en la informacion proporcionada).
+- **Salida greedy por defecto**: la model card indica salida greedy y salida separada de bloques think; puede limitar la creatividad en generacion abierta.
+- **Cuantizacion unica publicada**: solo q8_2f bajo el formato CMF; no se anuncian versiones de menor precision para hardware extremadamente restringido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/infosave/Embryo-340M-cmf
+- Pagina de autor en Hugging Face: https://huggingface.co/infosave
 - Demo en navegador: https://infosave-embryo-340m.hf.space/?lang=en
-- Descarga directa del archivo q8_2f: https://huggingface.co/infosave/Embryo-340M-cmf/resolve/main/embryo-340m-alpha-tools-q8_2f.cmf
-- Documentacion de memoria tabular (FIELD.md): https://github.com/infosave2007/cmf/blob/master/docs/hf/embryo-340m/FIELD.md
-- Documentacion de instalacion y formato (ONE.md): https://github.com/infosave2007/cmf/blob/master/docs/hf/embryo-340m/ONE.md
-- Repositorio CMF: https://github.com/infosave2007/cmf
-- Releases de cortiq: https://github.com/infosave2007/cmf/releases
-- Crate cortiq-core: https://crates.io/crates/cortiq-core
-- Paper de referencia: arXiv:2612.17348
+- Descarga directa del archivo: https://huggingface.co/infosave/Embryo-340M-cmf/resolve/main/embryo-340m-alpha-tools-q8_2f.cmf
+- Documentacion de la memoria de tablas: https://github.com/infosave2007/cmf/blob/master/docs/hf/embryo-340m/FIELD.md
+- Configuracion, servidor y formato: https://github.com/infosave2007/cmf/blob/master/docs/hf/embryo-340m/ONE.md
+- Repositorio principal: https://github.com/infosave2007/cmf
+- Binarios precompilados (releases): https://github.com/infosave2007/cmf/releases
+- Crate de Rust cortiq-core: https://crates.io/crates/cortiq-core
+- Articulo arXiv: https://arxiv.org/abs/2612.17348

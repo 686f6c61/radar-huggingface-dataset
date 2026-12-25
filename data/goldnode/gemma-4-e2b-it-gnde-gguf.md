@@ -2,96 +2,130 @@
 
 ## Resumen
 
-`goldnode/gemma-4-E2B-it-gnde-GGUF` es una coleccion de cuantizaciones GGUF del modelo `google/gemma-4-E2B-it`, publicada por el usuario goldnode. No es un fine-tune: los pesos se derivan directamente del modelo original en precision completa, con el objetivo de reducir el tamano del archivo manteniendo la mayor fidelidad posible al modelo de referencia. El repositorio ofrece dos variantes, `Q3_K_M` (2,84 GB) y `Q4_K_M` (3,35 GB), pensadas para tarjetas graficas de 3 y 4 GB respectivamente, y tambien para ejecucion en CPU.
+`goldnode/gemma-4-E2B-it-gnde-GGUF` es un repositorio de cuantizaciones GGUF del modelo `google/gemma-4-E2B-it` (familia Gemma 4, variante instruida E2B), publicado por el usuario goldnode el 18 de diciembre de 2026 y actualizado el 23 de diciembre de 2026. Se dirige a entornos con GPU de gama baja (3-4 GB de VRAM) o a inferencia solo en CPU, ofreciendo ficheros mas pequenos que las cuantizaciones estándar equivalentes y, segun las mediciones del autor, con mayor fidelidad al modelo original.
 
-La propuesta diferencial es el metodo de cuantizacion "gnde", que selecciona los formatos por medicion especifica para cada modelo y tamano en lugar de aplicar reglas fijas. Segun la model card, esto produce archivos mas pequenos que la cuantizacion estandar del mismo nombre y con menor divergencia KL respecto al modelo original: el `Q3_K_M` gnde (2,84 GB) queda mas cerca del original que el `Q4_K_M` estandar (3,43 GB).
+A diferencia de una conversión estándar, estas cuantizaciones usan una matriz de importancia (`imatrix`) propia generada a partir de los primeros 600 KB de WikiText, y seleccionan los formatos de cada fichero por medición sobre 120 conversaciones del modelo, no mediante reglas fijas. El resultado son tres variantes publicadas: `Q3_K_M`, `Q4_K_S` y `Q4_K_M`.
 
-El modelo base pertenece a la familia Gemma 4 de Google, en su variante E2B instruct, con aproximadamente 4.647 millones de parametros segun los metadatos del Hub. La licencia declarada es Apache 2.0. El repositorio acumula 738 descargas y fue creado en diciembre de 2026.
+El repositorio tiene un tamaño total de 8,7 GB y el modelo base cuenta con 4.647.450.147 parámetros segun los metadatos del Hub. La licencia es Apache 2.0, lo que facilita el uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4 E2B; detalles de arquitectura no incluidos en la informacion proporcionada) |
-| Parametros totales | 4.647.450.147 (metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la model card menciona mediciones a 8k de contexto) |
-| Tipos de cuantizacion | Q3_K_M (2,84 GB), Q4_K_M (3,35 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | no disponible (modelo base: `google/gemma-4-E2B-it`; no se especifica el tipo de tronco en la información disponible) |
+| Parametros totales | 4.647.450.147 (segun metadatos del Hub para el modelo base) |
+| Parametros activos | no disponible (no se indica que sea MoE; la referencia a MoE en la model card aplica a `gemma-4-26B-A4B`) |
+| Longitud de contexto | no disponible para el modelo base; los ficheros se miden con contexto de 8k tokens en los ejemplos de la tabla del autor |
+| Tipos de cuantizacion | `Q3_K_M` (2,84 GB), `Q4_K_S` (2,45 GB), `Q4_K_M` (3,35 GB), con imatrix específica |
+| Idiomas soportados | no disponible en los metadatos del Hub; la model card menciona preguntas "general knowledge in Spanish" en su evaluación, pero no declara lista de idiomas |
+| Licencia | Apache 2.0 (con enlace a los términos de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license) |
 | Formato de pesos | GGUF |
+| Libreria | gguf |
+| Pipeline | text-generation |
+| Tamaño del repo | 8,7 GB |
+| Conversacional | si (tag `conversational`, versión instruct `-it`) |
+| Endpoints compatibles | si (tag `endpoints_compatible`) |
+| Descargas | 1.918 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base `google/gemma-4-E2B-it`: no se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones o mecanismo de atencion. Tampoco se documentan los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni innovaciones tecnicas del modelo original.
+La información disponible no describe la arquitectura interna del modelo base `google/gemma-4-E2B-it` (tipo de tronco, número de capas, dimensiones, mecanismo de atención ni datos de entrenamiento). Lo único documentado en el repositorio es que se trata de un modelo de la familia Gemma 4, que el modelo tiene 4.647.450.147 parámetros segun los metadatos del Hub y que el proceso de cuantización se ha realizado con una matriz de importancia derivada de los primeros 600 KB de WikiText.
 
-Lo que si documenta la model card es el proceso de cuantizacion. Los archivos se generan desde los pesos originales en precision completa mediante un metodo denominado "gnde", que elige los formatos de cuantizacion por medicion para cada modelo y tamano, en lugar de aplicar las reglas fijas estandar. La matriz de importancia (`gemma-4-E2B-it-gnde.imatrix.gguf`) se construyo a partir de los primeros 600 KB de WikiText-103 (Merity et al., CC BY-SA 4.0), lo que indica un flujo de cuantizacion con imatrix (importancia por columna). La evaluacion de fidelidad se realizo contra el modelo en precision completa sobre 120 conversaciones propias del modelo, con ventanas de 512 tokens.
+El trabajo técnico destacado de este repositorio es de cuantización: cada fichero GGUF se construye eligiendo los formatos internos mediante medición de divergencia KL contra el modelo en BF16, usando 120 conversaciones generadas por el propio modelo (no vistas durante la selección de formatos) con ventanas de 512 tokens. La model card proporciona las cifras de fidelidad: `Q4_K_S` gnde (0,0556 de KL media, 93,4% de siguiente token igual) frente a `Q4_K_S` estándar (0,095, 91,3%); `Q3_K_M` gnde (0,0187, 96,1%) frente a `Q3_K_M` estándar (0,347, 83,2%); y `Q4_K_M` gnde (0,0088, 97,5%) frente a `Q4_K_M` estándar (0,084, 91,8%).
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct (etiqueta `conversational` en el Hub).
-- Compatible con endpoints (etiqueta `endpoints_compatible`).
-- Ejecucion en CPU: segun la model card, el archivo de 2,84 GB genera 14 tokens por segundo en llama.cpp y 16 en tensrun sobre un Intel i7-10700K de 8 nucleos, con lectura de prompts a unos 450 tokens por segundo.
-- Ejecucion en GPU de gama baja: disenado para tarjetas de 3 y 4 GB con contexto de 8k.
-- Capacidades de razonamiento, codigo, matematicas, tool calling, agentes o vision: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional en modo instruct, con plantilla diálogo (tag `conversational`).
+- Razonamiento de tipo "thinking": la model card menciona un modo de pensamiento configurable ("with thinking off" en su evaluación), lo que implica que el modelo puede activar o desactivar razonamiento extendido.
+- Resolución de preguntas con respuesta verificable de aritmética y conocimiento general, evaluadas en 1.600 preguntas por el autor.
+- Manejo de instrucciones: la evaluación incluye una categoría específica de "following instructions".
+- Capacidad en español evaluada de forma parcial (categoría "general knowledge in Spanish" en el conjunto de 1.600 preguntas).
+- No se documenta soporte explícito de tool calling, agentes multi-paso, visión, audio ni otras modalidades en la información disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en equipos sin GPU: el modelo cabe en CPU y genera a 14-16 tokens por segundo en un procesador de 8 nucleos, lo que permite desplegar un chatbot local en portatiles o servidores sin acelerador.
-- Inferencia en tarjetas graficas de gama entrada (3-4 GB): el archivo `Q3_K_M` ocupa 2,0 GB de VRAM en contexto de 8k y el `Q4_K_M` 2,2 GB, dejando aproximadamente 1 GB libre para el escritorio en tarjetas de 4 GB.
-- Prototipado rapido con Ollama o llama.cpp: la model card proporciona comandos directos (`ollama run hf.co/goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_M` y `llama-server -hf ...`), lo que facilita integrar el modelo en flujos de desarrollo sin infraestructura dedicada.
-- Aplicaciones de escritorio con LM Studio: cualquier programa compatible con GGUF puede cargar los archivos, adecuado para herramientas locales de generacion de texto en entornos de usuario final.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio publica metricas de divergencia KL y coincidencia de siguiente token frente a cuantizaciones estandar, util para investigadores que estudian el impacto de la cuantizacion en la fidelidad del modelo.
-- Despliegue en entornos con restricciones de memoria: al ser un modelo de unos 4,6 mil millones de parametros cuantizado por debajo de 3,5 GB, encaja en contenedores o dispositivos con presupuesto de memoria reducido donde modelos mayores no caben.
+- Asistente conversacional local en equipos de escritorio sin GPU: con `Q4_K_S` (2,45 GB y ~19 tokens/s en un i7-10700K de 8 hilos) el modelo puede mantener conversaciones multi-turno en CPU sin depender de servicios en la nube.
+- Chat en tarjetas gráficas de gama de entrada (3-4 GB): el fichero `Q4_K_S` cabe en una GPU de 3 GB usando 1,6 GB de VRAM a 8k de contexto, y `Q4_K_M` en una GPU de 4 GB usando 2,2 GB de VRAM, lo que permite despliegues en portátiles y mini-PC con GPU dedicada.
+- Evaluación de cuantizaciones y ablaciones de fidelidad: el repositorio publica divergencia KL y tasa de coincidencia de siguiente token frente a BF16 en formato tabular reproducible, útil para investigaciones sobre métodos de cuantización con imatrix.
+- Clasificación o generación de respuestas cortas verificables (aritmética, preguntas factuales, seguimiento de instrucciones) en entornos de bajo presupuesto, donde la model card reporta un 75,8-76,1% de acierto en su conjunto de 1.600 preguntas.
+- Integración embebida mediante llama.cpp o Ollama (`ollama run hf.co/goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_M`), para prototipado rápido de aplicaciones de texto en local.
+- Generación de texto en español a escala moderada: la model card declara una evaluación parcial en español, aunque no hay datos de calidad específicos publicados.
+- Uso en pipelines que ya consumen GGUF con `endpoints_compatible`, permitiendo intercambiar cuantizaciones del mismo modelo sin cambiar el código de inferencia.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Si publica metricas de fidelidad de la cuantizacion frente al modelo en precision completa:
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Publica, en cambio, dos evaluaciones propias de la cuantización:
 
-| Archivo | Tamano | Divergencia KL media | Mismo siguiente token | Cuantizacion estandar | Tamano estandar | KL estandar | Mismo token estandar |
+Tasa de coincidencia de siguiente token y divergencia KL frente al modelo BF16, sobre 120 conversaciones propias con ventanas de 512 tokens:
+
+| Fichero | Tamaño | KL media | Mismo siguiente token | Fichero estándar equivalente | Tamaño estándar | KL estándar | Coincidencia estándar |
 |---|---|---|---|---|---|---|---|
-| gnde Q3_K_M | 2,84 GB | 0,0187 | 96,1% | Q3_K_M | 3,20 GB | 0,347 | 83,2% |
-| gnde Q4_K_M | 3,35 GB | 0,0088 | 97,5% | Q4_K_M | 3,43 GB | 0,084 | 91,8% |
+| gnde `Q4_K_S` | 2,45 GB | 0,0556 | 93,4% | `Q4_K_S` | 3,37 GB | 0,095 | 91,3% |
+| gnde `Q3_K_M` | 2,84 GB | 0,0187 | 96,1% | `Q3_K_M` | 3,20 GB | 0,347 | 83,2% |
+| gnde `Q4_K_M` | 3,35 GB | 0,0088 | 97,5% | `Q4_K_M` | 3,43 GB | 0,084 | 91,8% |
 
-Medido contra el modelo en precision completa sobre 120 conversaciones, con ventanas de 512 tokens.
+Precisión en 1.600 preguntas con respuesta verificable (400 de aritmética, 400 de conocimiento general, 400 de conocimiento general en español y 400 de seguimiento de instrucciones), con el modo think desactivado:
+
+| Fichero | Tamaño | Correctas |
+|---|---|---|
+| Original (BF16) | 9,31 GB | 75,8% |
+| gnde `Q4_K_S` | 2,45 GB | 76,1% |
+| gnde `Q3_K_M` | 2,84 GB | 76,0% |
+| gnde `Q4_K_M` | 3,35 GB | 76,1% |
+
+El autor advierte que diferencias menores de unos 2 puntos pueden deberse al azar y que las preguntas son cortas, por lo que no informan sobre conversaciones largas ni sobre calidad de redacción.
+
+Rendimiento medido por el autor (generación de respuesta en llama.cpp, contexto 8k):
+
+| Fichero | Tokens/s sin GPU (i7-10700K, 8 hilos) | Tokens/s con GPU (RTX 5060 Ti) | Memoria GPU a 8k de contexto |
+|---|---|---|---|
+| `Q3_K_M` | 16 | no disponible | no disponible |
+| `Q4_K_S` | 19 | 203 | 1,6 GB (2,5 GB en tensrun) |
+| `Q4_K_M` | 14 | 155 | 2,2 GB (2,5 GB en tensrun) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 2,0 GB para `Q3_K_M` y 2,2 GB para `Q4_K_M` en contexto de 8k (medido en llama.cpp y tensrun).
-- GPU recomendadas: tarjetas de 3 GB (`Q3_K_M`) o 4 GB (`Q4_K_M`). La model card incluye una tabla de recomendaciones por tamano de GPU de la familia completa Gemma 4 gnde.
-- CPU: funciona sin GPU; 14 tokens por segundo en llama.cpp y 16 en tensrun con un Intel i7-10700K de 8 nucleos y 8 hilos, con lectura de prompts a unos 450 tokens por segundo.
-- Opciones de despliegue: llama.cpp (`llama-server -hf goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_M`), Ollama (`ollama run hf.co/goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_M`), LM Studio, tensrun (`tensrun chat -m goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_M --download`) y cualquier programa compatible con GGUF.
-- Seleccion por defecto: los programas eligen el archivo `Q4_K_M` cuando no se especifica etiqueta; para el menor hay que pedir `:Q3_K_M`.
-- Latencia y throughput: solo se documentan las cifras de CPU indicadas arriba; no hay datos de throughput en GPU.
+- VRAM estimada a 8k de contexto: 1,6 GB (`Q4_K_S`) y 2,2 GB (`Q4_K_M`) en llama.cpp, segun mediciones del autor. No se dan datos del fichero `Q3_K_M`.
+- GPU mínima recomendada: 3 GB para `Q4_K_S`; 4 GB o más para `Q4_K_M`.
+- Compatible con GPU de consumo de 3-4 GB (el autor cita mediciones sobre RTX 5060 Ti y recomienda hasta 16 GB para la familia Gemma 4 gnde completa).
+- Inferencia en CPU: 14-19 tokens/s en un Intel i7-10700K con 8 hilos, sin GPU.
+- Con GPU, el autor reporta 155 tokens/s (`Q4_K_M`) y 203 tokens/s (`Q4_K_S`) en RTX 5060 Ti.
+- Opciones de despliegue: llama.cpp (`llama-server -hf goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_M`), Ollama (`ollama run hf.co/goldnode/gemma-4-E2B-it-gnde-GGUF:Q4_K_M`), LM Studio; el autor también publica su propio motor `tensrun` (https://github.com/goldnode/tensrun).
+- Selección automática de fichero: los programas toman `Q4_K_M` por defecto; para `Q4_K_S` es necesario solicitarlo explicitamente con la etiqueta `:Q4_K_S`.
+- El autor señala que en estos ficheros una parte importante (>1 GB) es una tabla de la que solo se lee una porción en cada token, por lo que el tamaño del fichero no predice la velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tamano del archivo | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| gemma-4-E2B-it-gnde Q3_K_M | 4,65B | 2,84 GB | 8k (medido) | Apache 2.0 | 96,1% mismo token que el original |
-| gemma-4-E2B-it-gnde Q4_K_M | 4,65B | 3,35 GB | 8k (medido) | Apache 2.0 | 97,5% mismo token que el original |
-| gemma-4-E2B-it Q3_K_M estandar | 4,65B | 3,20 GB | 8k (medido) | Apache 2.0 | 83,2% mismo token que el original |
-| gemma-4-E2B-it Q4_K_M estandar | 4,65B | 3,43 GB | 8k (medido) | Apache 2.0 | 91,8% mismo token que el original |
-
-La model card menciona tambien otros modelos de la misma familia gnde para GPU de mayor tamano (E4B, 12B y 26B-A4B), pero no se proporcionan datos comparativos con modelos de otros autores.
+| Modelo | Parametros | Contexto | Formato | Licencia | Fidelidad respecto al original | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Gemma 4 E2B it gnde `Q4_K_M` (esta ficha) | 4,65.000.000.000 aprox. (segun Hub) | no disponible; medido a 8k | GGUF | Apache 2.0 | 97,5% de siguiente token igual; 0,0088 KL | 1.918 descargas |
+| Gemma 4 E2B it gnde `Q4_K_S` | mismo base | no disponible; medido a 8k | GGUF | Apache 2.0 | 93,4% de siguiente token igual; 0,0556 KL | publicado, 2,45 GB |
+| Gemma 4 E2B it gnde `Q3_K_M` | mismo base | no disponible; medido a 8k | GGUF | Apache 2.0 | 96,1% de siguiente token igual; 0,0187 KL | publicado, 2,84 GB |
+| Cuantizaciones GGUF estándar del mismo modelo base (`Q4_K_M`, `Q4_K_S`, `Q3_K_M`) | mismo base | mismo | GGUF | Apache 2.0 | 91,8% (`Q4_K_M`), 91,3% (`Q4_K_S`), 83,2% (`Q3_K_M`) | no publicadas en este repo; el autor indica que hay otros publicadores |
+| Gemma 4 E4B it gnde (`Q4_K_M` / `IQ3_XXS`) | mayor que E2B (no disponible exacto) | no disponible | GGUF | Apache 2.0 | no disponible para E4B en esta fuente | repositorio hermano del mismo autor |
+| Gemma 4 12B it gnde (`Q3_K_M` / `Q4_K_M`) | mayor que E2B (no disponible exacto) | no disponible | GGUF | Apache 2.0 | no disponible para 12B en esta fuente | repositorio hermano del mismo autor |
+| Gemma 4 26B-A4B it gnde (MoE) | no disponible | no disponible | GGUF | Apache 2.0 | no disponible para 26B-A4B en esta fuente | repositorio hermano del mismo autor |
 
 ## Limitaciones y advertencias
 
-- La informacion sobre capacidades del modelo base (idiomas, razonamiento, tool calling, seguridad) no esta disponible en los datos proporcionados; hay que consultar la model card de `google/gemma-4-E2B-it`.
-- La model card advierte de que el comportamiento del modelo, incluidos los guardrails de seguridad originales, es el del modelo base; para otro comportamiento habria que usar fine-tunes de terceros.
-- Al tratarse de una cuantizacion, existe perdida de fidelidad respecto al modelo en precision completa: 96,1% de coincidencia de siguiente token en `Q3_K_M` y 97,5% en `Q4_K_M`, con divergencia KL de 0,0187 y 0,0088 respectivamente.
-- El metodo gnde solo publica los tamanos que se benefician de la medicion, y los modelos llegan al repositorio algun tiempo despues de su lanzamiento.
-- La matriz de importancia se construyo con WikiText-103 (CC BY-SA 4.0); conviene revisar las implicaciones de licencia si se redistribuye el archivo imatrix.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el enlace de licencia de la model card apunta a los terminos de Gemma 4 de Google; conviene verificar ambos documentos antes de un despliegue comercial.
+- No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) ni de calidad multilingüe publicados en la información disponible.
+- La evaluación de cuantización del autor se limita a 120 conversaciones y 1.600 preguntas cortas; el propio autor indica que no dice nada sobre conversaciones largas ni calidad de redacción.
+- La lista de idiomas soportados no está disponible en los metadatos del Hub; la única evidencia de cobertura en español es la categoría parcialmente evaluada en el conjunto del autor.
+- No se documenta soporte de tool calling, agentes, visión ni audio; no debe asumirse su disponibilidad.
+- Riesgo de alucinación inherente a modelos generativos; para preguntas factuales se recomienda validación externa. La precisión reportada es de ~76% en preguntas cortas verificables.
+- Los ficheros están optimizados para GPU de 3-4 GB; en GPU superiores, el modelo base E2B puede ser menos capaz que E4B, 12B o 26B-A4B, del mismo autor, sin que se haya comparado aquí su calidad relativa.
+- Licencia Apache 2.0 con enlace a los términos de Gemma 4 (https://ai.google.dev/gemma/docs/gemma_4_license). Antes de un uso comercial productivo conviene revisar el documento de licencia de Gemma 4 y no solo el campo `apache-2.0` del Hub.
+- El repositorio tiene 0 likes y 1.918 descargas en la fecha de la última actualización; es un artefacto reciente con poca validación de la comunidad.
+- El fichero `Q3_K_M` se publicó antes que `Q4_K_S` y el autor lo mantiene únicamente por compatibilidad.
+- El repositorio no incluye el modelo original en BF16; la verificación de fidelidad depende de los números publicados por el autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/goldnode/gemma-4-E2B-it-gnde-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Herramienta tensrun: https://github.com/goldnode/tensrun
-- Repositorio E4B gnde: https://huggingface.co/goldnode/gemma-4-E4B-it-gnde-GGUF
-- Repositorio 12B gnde: https://huggingface.co/goldnode/gemma-4-12B-it-gnde-GGUF
-- Repositorio 26B-A4B gnde: https://huggingface.co/goldnode/gemma-4-26B-A4B-it-gnde-GGUF
+- Motor tensrun (repositorio del autor): https://github.com/goldnode/tensrun
+- Repositorio hermano E4B: https://huggingface.co/goldnode/gemma-4-E4B-it-gnde-GGUF
+- Repositorio hermano 12B: https://huggingface.co/goldnode/gemma-4-12B-it-gnde-GGUF
+- Repositorio hermano 26B-A4B: https://huggingface.co/goldnode/gemma-4-26B-A4B-it-gnde-GGUF

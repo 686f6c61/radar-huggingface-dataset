@@ -2,109 +2,115 @@
 
 ## Resumen
 
-Zen 7 35B-A3B MLX 2-bit r1 es una reconstruccion de cuantizacion mixta del modelo Zen 7 35B-A3B en formato MLX, orientada a ejecucion en Apple Silicon. Lo publica la organizacion zenlm (con etiquetas que apuntan a hanzo-ai y zoo-labs) y se distribuye bajo licencia Apache 2.0. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con arquitectura identificada como `qwen4_moe`, disenado para generacion de texto conversacional en ingles y chino.
+Zen 7 35B-A3B MLX 2-bit r1 es una build cuantizada en formato MLX, pensada para Apple Silicon, del modelo MoE Zen 7 35B-A3B desarrollado por Zen LM, proyecto conjunto de Hanzo AI y Zoo Labs Foundation. El identificador indica una arquitectura MoE de 35.000 millones de parametros totales con 3.000 millones activos, pero la model card no desglosa el reparto real por tensor, por lo que esos datos deben tratarse como orientativos.
 
-La particularidad de esta variante no es un reentrenamiento, sino una reasignacion de bits entre tensores: parte del build de 2 bits y del build de 3 bits ya publicados y recompone un checkpoint hibrido de 21,72 GiB en el que los expertos enrutados de las capas 0-14 se quedan en 2 bits, los de las capas 15-39 suben a 3 bits, las tablas n-gram pasan a 3 bits y la atencion, embeddings, cabeza y capas compartidas se mantienen en 4 bits, con las capas de alineacion densas de 24-39 en 8 bits. El resultado es un checkpoint del mismo tamano que el build de 2 bits pero con una mejora sustancial en preguntas de ciencia medidas con thinking desactivado.
+La peculiaridad de esta revision es la asignacion mixta de precision: mantiene los expertos enrutados de las capas 0-14 a 2 bits, sube los expertos de las capas 15-39 a 3 bits y las tablas de n-gramas a 3 bits, con atencion, embeddings, cabeza y capas compartidas a 4 bits y capas densas de alineacion a 8 bits. Todo el peso se mezcla a partir de dos builds ya publicados, sin reentrenamiento ni nueva cuantizacion.
 
-Es relevante ahora porque demuestra una via practica de mejorar modelos cuantizados sin reentrenar: reasignar presupuesto de bits hacia las capas que mas contribuyen a la calidad, manteniendo el peso en disco practicamente identico (21,72 GiB frente a 21,76 GiB).
+Es relevante porque consigue el mismo tamano que la build de 2 bits (21,72 GiB frente a 21,76 GiB) con una mejora medida de 17,3 puntos en el panel A y 14,6 puntos en el panel B de MMLU-Pro de ciencias, con significancia estadistica frente a la build de 2 bits. Aun asi, el propio autor la marca como pre-release pendiente de certificacion independiente y recomienda la build de 3 bits r1 si hay 1,4 GiB libres.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (`qwen4_moe`), con capas de alineacion densas |
-| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
-| Parametros activos | A3B, aproximadamente 3B activos (segun el nombre del modelo; sin verificar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Mixta: 2 bits (expertos enrutados capas 0-14), 3 bits (expertos capas 15-39 y tablas n-gram), 4 bits (atencion, embedding, cabeza, capas compartidas), 8 bits (capas densas de alineacion 24-39) |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), tamano de repo 23,3 GB |
+| Arquitectura | MoE (tag `qwen4_moe`), transformer con capas densas de alineacion; layout mixto de cuantizacion MLX |
+| Parametros totales | 35B segun el identificador; recuento no verificado por el autor |
+| Parametros activos | 3B segun el identificador (A3B); recuento no verificado |
+| Longitud de contexto | No disponible (los paneles de evaluacion usaron topes de 192 y 256 tokens) |
+| Tipos de cuantizacion | Mixta: expertos enrutados 2 bits (capas 0-14) y 3 bits (capas 15-39); tablas n-gram 3 bits; atencion/embedding/head/shared 4 bits; capas densas de alineacion 8 bits |
+| Idiomas soportados | Ingles, chino, multilingue |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors en formato MLX (libreria `mlx`); tamano de repo 23,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture-of-Experts de tipo `qwen4_moe`, con expertos enrutados por capa y un conjunto de capas densas de alineacion en el tramo final (capas 24-39). El checkpoint distribuido no introduce entrenamiento nuevo: cada tensor se toma sin modificar de uno de dos builds previamente publicados, `zenlm/zen7-35b-a3b-mlx-2bit@40e3a165` y `zenlm/zen7-35b-a3b-mlx-3bit@5e0b1c6a`, segun se detalla en el fichero `recipe.json` del repositorio. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens, ni sobre si hubo fases de RLHF o DPO.
+El modelo base Zen 7 35B-A3B es un MoE con expertos enrutados y capas densas de alineacion en el tramo final (capas 24-39 a 8 bits). Esta build no entrena nada: cada tensor se copia sin cambios desde `zenlm/zen7-35b-a3b-mlx-2bit@40e3a165` o desde `zenlm/zen7-35b-a3b-mlx-3bit@5e0b1c6a`, segun el reparto indicado en `recipe.json`, y los digests de todos los ficheros estan en `files.sha256`.
 
-La innovacion tecnica es la asignacion heterogenea de bits. Las tablas n-gram se mantienen a 3 bits porque, segun la model card, no pierden nada respecto a 4 bits, lo que libera 2,4 GiB; ese presupuesto se reinvierte en un tercer bit para los expertos de las ultimas 25 capas. La seleccion de la asignacion se hizo sobre el panel A y se evaluo una sola vez sobre el panel B, que no comparte preguntas con el primero. El repositorio incluye `files.sha256` con el digest de cada fichero para verificar la integridad de la mezcla.
+La innovacion es de asignacion de precision: al mover las tablas n-gram de 4 a 3 bits se liberan 2,4 GiB que se gastan en un tercer bit para los expertos de las ultimas 25 capas (15-39). La eleccion del reparto se hizo sobre el panel A y se valido una sola vez sobre el panel B, sin preguntas compartidas. No se detallan datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino, con soporte multilingue declarado en las etiquetas.
-- Razonamiento de tipo multiple-choice en dominios cientificos (fisica, quimica y biologia), medido en los paneles de evaluacion del autor.
-- Modo de razonamiento con thinking, con etiquetas think; las mediciones publicadas se hicieron con thinking desactivado.
-- Arquitectura MoE con aproximadamente 3B de parametros activos sobre 35B totales, lo que reduce el coste computacional por token.
-- No se documentan capacidades de tool calling, function calling, uso de agentes, vision, audio ni generacion de codigo en la informacion disponible.
+- Generacion de texto conversacional y de tipo instruccion (pipeline `text-generation`).
+- Razonamiento en dominio cientifico: fisica, quimica y biologia medidas en MMLU-Pro con opcion multiple.
+- Capacidad multilingue declarada para ingles, chino y otros idiomas.
+- Modo con razonamiento visible: la model card menciona thinking on/off, aunque las metricas publicadas son con thinking off.
+- Compatibilidad con motores MLX y con `hanzo-engine` 1.7.118 (probado) para servido local.
+- No hay datos publicados sobre tool calling, function calling, uso de agentes, vision, audio ni codigo.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac con Apple Silicon: el checkpoint ocupa 21,72 GiB y se sirve con `hanzo-engine`, lo que permite ejecutar un modelo de 35B totales en un equipo de sobremesa con memoria unificada suficiente, sin GPU dedicada.
-- Razonamiento cientifico en el dispositivo: para preguntas de fisica, quimica y biologia en formato de opcion multiple, donde el modelo alcanza un 67,3% agregado en los 300 items de los paneles del autor, frente al 51,3% del build de 2 bits.
-- Prototipado y evaluacion de tecnicas de cuantizacion: el repositorio sirve como caso de estudio reproducible de asignacion heterogenea de bits, con `recipe.json` y `files.sha256` para auditar la mezcla.
-- Despliegue en entornos con memoria unificada limitada: al mantener el mismo tamano que el build de 2 bits (21,72 frente a 21,76 GiB) pero con mejor calidad, es la opcion preferible cuando no hay 1,4 GiB libres para el build de 3 bits r1.
-- Procesamiento de texto bilingue ingles-chino en local: util para traduccion, resumen o generacion en ambos idiomas sin enviar datos a servicios externos.
-- Experimentacion academica con modelos MoE cuantizados: permite comparar el efecto de la profundidad de cuantizacion por capa sobre la calidad, usando los cuatro builds publicados como linea base.
+- Ayudante cientifico en local sobre Mac: el modelo cabe en un unico equipo Apple Silicon de 24 GiB o mas y puede responder preguntas de ciencias con material de referencia corto (192-256 tokens en la evaluacion) sin salir del portatil.
+- Prototipado de asistentes conversacionales privados: al ejecutarse con un runtime MLX sobre Apple Silicon, los datos no salen de la maquina, lo que encaja en entornos con politica de confidencialidad estricta.
+- Resumen y clasificacion de documentos cortos: la ventana usada en las pruebas es reducida, por lo que el caso realista es dividir documentos en fragmentos y clasificarlos o resumirlos de forma iterativa.
+- Generacion de contenido en ingles y chino: el modelo declara soporte para ambos idiomas, adecuado para tareas de redaccion y traduccion asistida de baja complejidad.
+- Servidor de desarrollo con `hanzo-engine serve`: el flujo documentado (`hf download` + `hanzo-engine serve -m`) permite levantar una API local de inferencia para pruebas de integracion.
+- Evaluacion de estrategias de cuantizacion mixta: el repositorio incluye `recipe.json` y `files.sha256`, lo que lo convierte en referencia reproducible para investigar asignaciones de bits por tensor en MoE.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son sobre MMLU-Pro de ciencia, con prompt de opcion multiple, lectura de la letra de la respuesta escrita, thinking desactivado, temperatura 0 y el mismo binario de motor para todos los builds.
+MMLU-Pro, preguntas de ciencias con prompt de opcion multiple de leaderboard, letra leida de la respuesta escrita, thinking off, temperatura 0, mismo binario de motor y mismas preguntas para todas las builds.
 
-| Build | GiB | Panel A (150 preguntas, cap 192) | Panel B (150 nuevas, cap 256) |
+| Build | GiB | Panel A (150, tope 192) | Panel B (150 nuevas, tope 256) |
 |---|---:|---:|---:|
-| 2-bit | 21,76 | 48,0% | 54,7% |
-| 2-bit r1 (este build) | 21,72 | 65,3% | 69,3% |
-| 3-bit | 22,83 | 42,7% | 60,7% |
-| 3-bit r1 | 23,12 | 67,3% | 72,0% |
+| 2 bits | 21,76 | 48,0% | 54,7% |
+| 2 bits r1 (esta build) | 21,72 | 65,3% | 69,3% |
+| 3 bits | 22,83 | 42,7% | 60,7% |
+| 3 bits r1 | 23,12 | 67,3% | 72,0% |
 
-Contrastes estadisticos reportados por el autor:
+Comparaciones declaradas por el autor:
 
-| Comparacion | Panel | Resultado | Gana/Pierde | p (McNemar exacto) |
-|---|---|---|---|---|
-| 2-bit r1 vs 2-bit | A | 65,3% vs 48,0% | 36 / 10 | 0,00016 |
-| 2-bit r1 vs 2-bit | B | 69,3% vs 54,7% | 29 / 7 | 0,00031 |
-| 2-bit r1 vs 3-bit | B | 69,3% vs 60,7% | 27 / 14 | 0,06 |
-| 2-bit r1 vs 3-bit r1 | B | 69,3% vs 72,0% | 12 / 16 | 0,57 |
-| 2-bit r1 vs 2-bit | A+B (300) | 67,3% vs 51,3% | 65 / 17 | 9e-8 |
-| 2-bit r1 vs 3-bit | A+B (300) | 67,3% vs 51,7% | 69 / 22 | 8e-7 |
-| 2-bit r1 vs 3-bit r1 | A+B (300) | 67,3% vs 69,7% | 29 / 36 | 0,46 |
+| Comparacion | Resultado | Aciertos/fallos | McNemar exacto |
+|---|---|---|
+| Panel A vs 2 bits | 65,3% vs 48,0% | 36 ganadas, 10 perdidas | p = 0,00016 |
+| Panel B vs 2 bits | 69,3% vs 54,7% | 29 ganadas, 7 perdidas | p = 0,00031 |
+| Panel B vs 3 bits | 69,3% vs 60,7% | 27 ganadas, 14 perdidas | p = 0,06 |
+| Panel B vs 3 bits r1 | 69,3% vs 72,0% | 12 ganadas, 16 perdidas | p = 0,57 |
+| Paneles agrupados (300) vs 2 bits | 67,3% vs 51,3% | 65 ganadas, 17 perdidas | p = 9e-8 |
+| Paneles agrupados (300) vs 3 bits | 67,3% vs 51,7% | 69 ganadas, 22 perdidas | p = 8e-7 |
+| Paneles agrupados (300) vs 3 bits r1 | 67,3% vs 69,7% | 29 ganadas, 36 perdidas | p = 0,46 |
 
-No hay resultados publicados de MMLU completo, HumanEval, GSM8K ni otras tareas; la model card indica explicitamente que codigo, matematicas y tareas agenticas no se han medido.
+No hay resultados publicados de codigo, matematicas, tareas agenticas ni de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El checkpoint ocupa 21,72 GiB en disco; el repo completo pesa 23,3 GB. La inferencia requiere memoria unificada de al menos ese orden mas el overhead del runtime, por lo que en la practica hace falta un Mac con 32 GB de memoria unificada o superior.
-- Orientado a Apple Silicon mediante MLX; no se documenta soporte para GPU NVIDIA ni AMD.
-- Motor de referencia: `hanzo-engine` 1.7.118, con el que se hicieron las mediciones. La model card indica que otros runtimes MLX deberian cargarlo igual que el build de 2 bits (misma disposicion mixta), pero no se ha probado.
-- Las capas de expertos a 3 bits requieren un motor cuyos kernels Metal incluyan el reduce de expertos a 3 bits; los motores compilados sin el compilador de Metal necesitan el parche indicado en la lista de fuentes de kernels del motor.
-- Latencia y throughput: no disponibles.
-- No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI; el formato MLX no es directamente compatible con esos motores.
+- Almacenamiento: repositorio de 23,3 GB; la build ocupa 21,72 GiB de pesos en memoria.
+- VRAM/unificada: los pesos son de 21,72 GiB, por lo que se necesita memoria unificada de al menos 24 GiB para inferencia en Apple Silicon; con 32 GiB o mas queda margen para KV cache y overhead del runtime.
+- No esta pensado para GPU CUDA: el formato es MLX y el runtime probado es `hanzo-engine` 1.7.118.
+- Equipos objetivo: Mac con Apple Silicon de 24 GiB o mas (M2/M3/M4 Pro, Max y Ultra). En GPU consumer NVIDIA no hay soporte documentado en esta build.
+- Motores: `hanzo-engine` (probado); otros runtimes MLX se esperan compatibles por compartir layout mixto con la build de 2 bits, pero no se han probado.
+- Requisito de kernel: servir las capas de expertos a 3 bits requiere un motor cuyos kernels Metal incluyan la reduccion de expertos a 3 bits; los motores compilados sin el compilador de Metal necesitan aplicar el arreglo en la lista de kernels del motor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (panel A+B, 300 preguntas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | MMLU-Pro ciencias (panel B) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| zen7-35b-a3b-mlx-2bit-r1 (este) | 35B, ~3B activos | no disponible | 67,3% | Apache 2.0 | HF, MLX |
-| zen7-35b-a3b-mlx-2bit | 35B, ~3B activos | no disponible | 51,3% | Apache 2.0 | HF, MLX |
-| zen7-35b-a3b-mlx-3bit | 35B, ~3B activos | no disponible | 51,7% | Apache 2.0 | HF, MLX |
-| zen7-35b-a3b-mlx-3bit-r1 | 35B, ~3B activos | no disponible | 69,7% | Apache 2.0 | HF, MLX |
+| zen7-35b-a3b-mlx-2bit-r1 | 35B totales / 3B activos (no verificado) | No disponible | 69,3% | Apache-2.0 | MLX, Apple Silicon, 21,72 GiB |
+| zen7-35b-a3b-mlx-2bit | 35B totales / 3B activos (no verificado) | No disponible | 54,7% | Apache-2.0 | MLX, Apple Silicon, 21,76 GiB |
+| zen7-35b-a3b-mlx-3bit | 35B totales / 3B activos (no verificado) | No disponible | 60,7% | Apache-2.0 | MLX, Apple Silicon, 22,83 GiB |
+| zen7-35b-a3b-mlx-3bit-r1 | 35B totales / 3B activos (no verificado) | No disponible | 72,0% | Apache-2.0 | MLX, Apple Silicon, 23,12 GiB |
 
-La diferencia entre este build y el 3-bit r1 (67,3% frente a 69,7%) no es resoluble con la muestra de 300 preguntas (p = 0,46), y el 3-bit r1 ocupa 1,4 GiB mas. No se dispone de datos para comparar con modelos de otros autores.
+No hay datos comparativos con modelos de otros proveedores en la informacion disponible; solo se dispone de las cuatro builds del mismo modelo publicadas por el autor.
 
 ## Limitaciones y advertencias
 
-- La evaluacion se limita a dos paneles de 150 preguntas de fisica, quimica y biologia; codigo, matematicas y tareas agenticas no estan medidos.
-- Todos los resultados son con thinking desactivado; con thinking activado las puntuaciones y la brecha frente a otros builds pueden cambiar.
-- La asignacion de bits se eligio sobre el panel A y se valido en un unico panel B de 150 preguntas; el tamano de muestra no permite resolver diferencias por debajo de aproximadamente 2-3 puntos porcentuales.
-- El recuento de parametros del nombre (35B totales, A3B activos) no esta verificado en la informacion disponible.
-- No hay datos publicados de longitud de contexto, sesgos, tasas de alucinacion ni comportamiento fuera de ingles y chino.
-- El modelo esta pensado para MLX en Apple Silicon; desplegarlo en otro hardware no esta soportado por la documentacion.
-- Las capas de expertos a 3 bits exigen kernels Metal con soporte de reduce a 3 bits; motores sin el compilador de Metal requieren el parche mencionado.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y se creo y actualizo el mismo dia (19 de diciembre de 2026), por lo que no hay validacion independiente de la comunidad.
+- Evaluacion muy limitada: dos paneles de 150 preguntas de fisica, quimica y biologia. Codigo, matematicas y tareas agenticas no estan medidos.
+- Todas las metricas son con thinking off; con thinking on los resultados y la brecha frente a otras builds pueden variar.
+- La build esta en estado pre-release, pendiente de certificacion independiente `hanzo-gate` (12/12 y recibios `eval_receipts/*.json`) entre formatos emparejados.
+- El recuento de parametros (35B/3B) proviene del identificador y no esta verificado por el autor; no debe usarse para inferir VRAM a partir de el. Cualquier estimacion debe partir de los 21,72 GiB de pesos.
+- Al estar mezclada a partir de dos builds, la reproducibilidad depende de `recipe.json` y `files.sha256`; no hay entrenamiento ni cuantizacion nuevos que respalden el reparto mas alla de los datos publicados.
+- Riesgo de alucinacion habitual en modelos generativos: no hay evaluaciones de fidelidad, calibracion ni seguridad en la informacion disponible.
+- Sesgos por idioma: el soporte se declara para ingles y chino; el castellano no figura en la lista de idiomas soportados.
+- Contexto no documentado: los topes de 192 y 256 tokens usados en la evaluacion son muy reducidos y no garantizan buen comportamiento en ventanas largas.
+- Dependencia de kernel Metal: sin los kernels de expertos a 3 bits, el servido de las capas 15-39 puede fallar o no estar soportado.
+- Licencia Apache-2.0: uso comercial permitido, pero las atribuciones upstream deben conservarse segun `NOTICE`.
+- El autor recomienda la build `zenlm/zen7-35b-a3b-mlx-3bit-r1` cuando haya 1,4 GiB de memoria adicional disponible; esta build es una alternativa de compromiso, no la de maxima calidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-2bit-r1
-- Build de 2 bits de origen: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-2bit
-- Build de 3 bits de origen: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-3bit
-- Build recomendado con 1,4 GiB libres: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-3bit-r1
-- Ficheros de trazabilidad en el repo: `recipe.json` y `files.sha256`
+- Repositorio Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-2bit-r1
+- Build de referencia de 2 bits: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-2bit
+- Build de 3 bits: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-3bit
+- Build recomendada de 3 bits r1: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-3bit-r1
+- Proyecto Zen LM: https://zenlm.org
+- Hanzo AI: https://hanzo.ai
+- Zoo Labs Foundation: https://zoo.ngo

@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "plasmova/Superintelligence-1-GGUF",
+  "slug": "plasmova-superintelligence-1-gguf",
+  "author": "plasmova",
+  "url": "https://huggingface.co/plasmova/Superintelligence-1-GGUF",
+  "created_at": "2026-12-25T19:43:44.000Z",
+  "updated_at": "2026-12-25T19:43:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "en",
+    "base_model:plasmova/Superintelligence-1",
+    "base_model:quantized:plasmova/Superintelligence-1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 72903699,
+  "parameters_human": "72.9M",
+  "storage_bytes": 275799552,
+  "storage_human": "276 MB",
+  "context_length": 2048,
+  "base_model": "plasmova/Superintelligence-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

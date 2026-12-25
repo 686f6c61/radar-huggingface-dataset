@@ -2,103 +2,123 @@
 
 ## Resumen
 
-Nemotron-Labs Cascade-3 30B-A3B es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por NVIDIA Labs, con unos 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Su arquitectura es hibrida: combina 23 capas Mamba-2, 23 capas de expertos y 6 capas de atencion, lo que reduce de forma notable el coste de memoria en contextos largos frente a un transformer denso equivalente. Esta entrenado para codigo agentico, uso de herramientas (tool calling) y razonamiento.
+Nemotron-Labs Cascade-3 30B-A3B es un modelo de lenguaje de NVIDIA con arquitectura mixta (híbrida) que combina 23 capas Mamba-2, 6 capas de atención y 23 capas de mezcla de expertos (MoE), con 31.577 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Está orientado a programación agéntica y uso de herramientas (tool calling), con soporte de modo de razonamiento («thinking») activado por defecto.
 
-La ficha corresponde a una cuantizacion GGUF comunitaria de 18,8 GB publicada por el usuario Me-Daniel, no a una publicacion oficial de NVIDIA. El archivo esta pensado para llama.cpp y para ejecutarse en equipos con 24 GB de memoria grafica o en Macs de 24-32 GB unificados, manteniendo el contexto largo barato gracias a que solo las 6 capas de atencion conservan la ventana completa.
+La ficha corresponde a la cuantización comunitaria GGUF publicada por el usuario Me-Daniel, no a una versión oficial de NVIDIA. El repositorio ofrece cuatro archivos de pesos en formato GGUF con tamaños de 10,9 GB, 14,0 GB, 16,2 GB y 18,8 GB, cuantizados con una mezcla no uniforme de bits por capa (Mamba-2 a 8 o 5 bits, proyecciones de expertos a 4, 2 o 5 bits), pensada para ejecutarse en Macs con memoria unificada y en GPUs de consumo de 12 a 24 GB mediante llama.cpp.
 
-Su relevancia actual radica en que permite ejecutar en local un MoE de 30B con capacidades agenticas y de tool calling, con un coste de memoria que entra en GPUs de consumo, a cambio de una pequena perdida de fidelidad respecto al modelo BF16 original medida en divergencia KL.
+Su relevancia radica en que permite ejecutar localmente un modelo MoE híbrido de 30B con capacidades de agente y tool calling en hardware de consumo: el archivo de 16,2 GB cabe en un Mac de 24 GB con el límite de memoria por defecto y en una GPU de 24 GB, manteniendo una divergencia KL media de 0,0685 frente al modelo BF16 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 23 capas Mamba-2, 23 capas MoE y 6 capas de atencion |
-| Parametros totales | 31.577.940.288 (aproximadamente 30B) |
-| Parametros activos | Aproximadamente 3B por token (A3B) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de ejecucion usa 32.768 tokens |
-| Tipos de cuantizacion | IQ4_NL en expertos (4 bits), Q8_0 en proyecciones de entrada y salida de las 23 capas Mamba-2; archivo GGUF de 18,8 GB |
-| Idiomas soportados | No disponible |
-| Licencia | OpenMDW 1.1 (license_name: openmdw-1.1, license: other) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Híbrida: 23 capas Mamba-2, 6 capas de atención y 23 capas MoE (52 capas en total) |
+| Parametros totales | 31.577.940.288 (aprox. 31,6B) |
+| Parametros activos | Aprox. 3B por token (MoE 30B-A3B) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de ejecución proporcionado; el modelo base no especifica longitud máxima en la información disponible |
+| Tipos de cuantizacion | GGUF con cuantización mixta por capa (DMix): 10,9 GB (Q2_0 con proyecciones de expertos a 2 bits y algunas down a 4 bits), 14,0 GB (IQ4_XS con expertos a 2 bits), 16,2 GB (IQ4_XS con mezcla de 8 y 5 bits en Mamba-2 y 2 bits en expertos superiores), 18,8 GB (IQ4_NL con Mamba-2 a 8 bits y expertos a 4 bits) |
+| Idiomas soportados | No disponible (no declarados en la información proporcionada) |
+| Licencia | OpenMDW 1.1 (etiqueta `other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | GGUF (llama.cpp); el repositorio ocupa 108,9 GB en total |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NVIDIA Nemotron-Labs Cascade-3 30B-A3B, un MoE hibrido con 52 capas en total: 23 capas Mamba-2 (state space model), 23 capas de mezcla de expertos y 6 capas de atencion clasica. Los parametros activos rondan los 3B por token, lo que permite un throughput alto pese al tamano total de 30B. Gracias a la componente Mamba-2, el estado recurrente es fijo (48 MB segun la model card) y solo las 6 capas de atencion almacenan el contexto completo (aproximadamente 6 MB por cada 1.000 tokens), de modo que contextos de 16K-32K consumen muy poca memoria adicional.
+El modelo base emplea una arquitectura denominada Nemotron-H en los requisitos de llama.cpp: una combinación de capas selectivas de espacio de estados (Mamba-2) para el procesamiento de secuencias y capas de atención clásicas, intercaladas con capas MoE que activan una fracción reducida de parámetros por token (3B de 31,6B). La cuantización comunitaria redistribuye la precisión de forma asimétrica: las proyecciones de entrada y salida de las capas Mamba-2 se mantienen a 8 bits (o 5 bits en algunos archivos), mientras que las proyecciones de los expertos se comprimen hasta 2 o 4 bits. Esta asignación busca preservar la calidad en tool calling y código a costa de sacrificar precisión en matemáticas.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card indica que el modelo esta orientado a codigo agentico, tool use y razonamiento, y que el modo de pensamiento (etiquetas think) esta activado por defecto, pudiendose desactivar mediante `chat_template_kwargs` con `enable_thinking: false`.
-
-La cuantizacion comunitaria parte del archivo FiskQ Q4_NL de 0xref (expertos en IQ4_NL con compensacion de error) y re-cuantiza a Q8_0 las proyecciones de entrada y salida de las 23 capas Mamba-2 (46 tensores, aproximadamente el 3% de los pesos) directamente desde los pesos BF16 de NVIDIA. Segun la model card, esto reduce la KL media un 15% adicional por solo 0,26 GB extra.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni sobre si se aplicaron etapas de RLHF o DPO en la información proporcionada. La model card de la cuantización indica que el modelo base incluye un modo de razonamiento («thinking») activado por defecto, desactivable mediante el parámetro `chat_template_kwargs` con `enable_thinking: false`, y que los archivos GGUF incorporan la plantilla de chat necesaria para tool calling con `--jinja`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat integrada en el GGUF.
-- Razonamiento con modo de pensamiento activado por defecto (etiquetas think), desactivable por peticion.
-- Generacion de codigo y asistencia a la programacion en escenarios agenticos.
-- Tool calling y function calling, con soporte de esquemas (compatible con `--jinja` en llama.cpp y formato hermes-function-calling en las pruebas del autor).
-- Razonamiento multi-paso y flujos de agente.
-- Matematicas y resolucion de problemas de chat y calculo.
-- Manejo de contextos largos con bajo coste de memoria gracias a la arquitectura hibrida Mamba-2 + atencion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional con plantilla de chat integrada.
+- Razonamiento explícito mediante modo «thinking», activado por defecto y desactivable por petición.
+- Llamada a funciones y herramientas (tool calling), validada con 400 tareas de BFCL (simple, múltiple, paralelo y live-simple).
+- Programación agéntica y flujos de múltiples pasos orientados a uso de herramientas.
+- Matemáticas con razonamiento activado (medida en GSM8K en la propia model card de la cuantización).
+- Seguimiento de instrucciones evaluado con IFEval en modo estricto (thinking desactivado).
+- Contexto largo de al menos 32.768 tokens con atención activada (`-fa on`).
+- Capacidades multilingües: no disponible (idiomas no declarados).
 
 ## Casos de uso
 
-- Asistente de codigo en local para desarrolladores: ejecutable en una GPU de 24 GB con 32K de contexto, permite autocompletado, explicacion y refactorizacion de codigo sin depender de la nube.
-- Agente de automatizacion con tool calling: el modelo emite llamadas a funciones con esquemas JSON (hermes-function-calling), integrable en pipelines que invocan APIs, bases de datos o herramientas de shell.
-- Atencion al cliente automatizada: conversaciones multi-turno con contexto largo y coste de memoria reducido (6 MB por cada 1.000 tokens en las capas de atencion), adecuado para hilos extensos de soporte.
-- Analisis de documentos largos: la combinacion de Mamba-2 con estado fijo y atencion sobre las 6 capas permite procesar libros o informes de mas de 12.000 tokens con poca VRAM adicional.
-- Razonamiento asistido con modo think: tareas de matematicas, planificacion y depuracion donde interesa que el modelo razone antes de responder, desactivable cuando se prioriza latencia.
-- Prototipado en Mac con Apple Silicon: con 24-32 GB de memoria unificada se obtienen aproximadamente 1.350 tokens/s de lectura de prompt y 59 tokens/s de generacion en un M5 Pro.
-- Evaluacion de cuantizaciones y despliegue en llama.cpp: util como referencia para comparar fidelidad frente a BF16 en tareas de chat, codigo y tool calls.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con una ventana de 32K tokens y plantilla de chat integrada, ejecutable en un servidor llama.cpp con `--jinja` y modo de razonamiento desactivable para reducir latencia.
+- Agentes de programación en local: con tool calling validado en BFCL (69,8 % de acierto en el archivo de 16,2 GB), puede integrarse en editores y flujos agénticos que invocan herramientas de sistema de archivos, terminal o control de versiones.
+- Automatización de CI/CD con invocación de herramientas: el archivo de 10,9 GB no mostró pérdida frente al de 8 bits en 400 tareas de function calling, por lo que sirve para pipelines que ejecutan herramientas desde un contenedor con GPU de 12 GB.
+- Asistente de código en estación de trabajo con Mac de 24 GB: el archivo de 16,2 GB ocupa 15,1 GiB medidos a 32K de contexto, por debajo del límite por defecto de unos 16 GiB, lo que permite ejecutar el modelo junto al resto del entorno.
+- Razonamiento matemático con traza explícita: activando el modo «thinking» obtiene un 94,0 % en GSM8K con el archivo de 16,2 GB, adecuado para asistencia educativa o verificación de cálculos con límite de 8.192 tokens por respuesta.
+- Despliegue en servidores con GPU de 24 GB: el archivo de 18,8 GB requiere 17,5 GiB medidos y es el más cercano al modelo BF16, indicado para servicios de inferencia de texto con calidad prioritaria.
+- Clasificación y extracción de información con instrucciones estrictas: IFEval en modo estricto con el razonamiento desactivado permite tareas de formato controlado sin coste de tokens de pensamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye metricas de fidelidad de cuantizacion (divergencia KL media respecto al modelo BF16 sobre texto reservado):
+Los datos provienen de la model card de la cuantización comunitaria; no hay resultados de benchmarks generales del modelo base publicados en la información disponible.
 
-| Texto | Este archivo (18,8 GB) | IQ4_NL FiskQ (18,5 GB) | Q4_K_M Jpluethe (24,5 GB) | vs IQ4_NL | vs Q4_K_M |
+**Tool calling (BFCL, 400 tareas de un turno, greedy, thinking activado):**
+
+| Archivo | Tareas resueltas |
+|---|---|
+| 8 bits (Q8_0), 33,6 GB | 271 (67,8 %) |
+| 18,8 GB | 281 (70,2 %) |
+| 16,2 GB | 279 (69,8 %) |
+| 14,0 GB | 278 (69,5 %) |
+| 10,9 GB | 290 (72,5 %) |
+
+Ningún archivo empeora respecto al de 8 bits; las diferencias tienen intervalos de confianza del 95 % que incluyen el cero en todos los casos salvo el de 10,9 GB (+4,8 puntos, 0,0 a +9,5).
+
+**Fidelidad al modelo BF16 (KL media sobre 108 respuestas):**
+
+| Archivo | Chat y matemáticas | Código | Tool calls | Contexto largo (12K) | Total |
 |---|---|---|---|---|---|
-| Chat y matematicas, 36 respuestas | 0,0407 | 0,0468 | 0,0723 | -13% | -44% |
-| Codigo, 36 respuestas | 0,0389 | 0,0451 | 0,0581 | -14% | -33% |
-| Tool calls, 36 respuestas | 0,0109 | 0,0123 | 0,0227 | -11% | -52% |
-| Todas las 108 respuestas | 0,0341 | 0,0394 | 0,0564 | -13% | -39% |
-| Contexto largo (12.000 tokens), 6 respuestas | 0,0543 | 0,0603 | 0,1227 | -10% | -56% |
-| Mismo token top que BF16, 108 respuestas | 86,9% | 86,7% | 86,2% | - | - |
+| 16,2 GB | 0,0941 | 0,0688 | 0,0202 | 0,1136 | 0,0685 |
+| 14,0 GB | 0,1616 | 0,1190 | 0,0380 | 0,2005 | 0,1187 |
+| 10,9 GB | 0,2627 | 0,1975 | 0,0765 | 0,3696 | 0,1975 |
 
-En una comprobacion de tarea sobre 108 prompts (limite de 2.048 tokens, muestreo de NVIDIA), este archivo produjo respuesta o llamada a herramienta bien formada en 81 prompts frente a 82 del archivo FiskQ Q4_NL del que parte, con los mismos tipos de fallo: razonamiento demasiado largo que supera el limite y respuestas de texto cuando se esperaba una llamada a herramienta.
+Como referencia, la KL a BF16 del archivo de 8 bits es 0,005. El archivo de 16,2 GB reduce un 17 % la KL media frente a un archivo comparable de 16,0 GB en el mismo presupuesto de bytes de pesos en GPU (0,0685 frente a 0,0826).
+
+**Matemáticas e instrucciones (greedy, límite de 8.192 tokens por respuesta con thinking activado):**
+
+| Archivo | GSM8K con thinking | Notas |
+|---|---|---|
+| 16,2 GB | 94,0 % | 8 respuestas descartadas por límite de tokens |
+| 10,9 GB | 91,0 % | 8 respuestas descartadas |
+| 14,0 GB | 88,0 % | 12 respuestas descartadas |
+
+Los resultados de GSM8K sin thinking e IFEval estricto sin thinking aparecen truncados en la información proporcionada y no se presentan.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 17,4-17,5 GiB de memoria grafica con 16K-32K de contexto para el archivo de 18,8 GB; los embeddings de tokens ocupan otros 0,35 GiB de memoria normal.
-- GPU recomendadas: GPU de 24 GB (por ejemplo, RTX 4090 o similar) segun las mediciones de la model card; en NVIDIA los numeros se calculan a partir de los mismos buffers y hay que anadir memoria del driver y de la pantalla.
-- Macs: funciona en Mac de 24 GB y 32 GB de memoria unificada (17,4/17,5 GiB en contexto de 16K/32K). En algunos Macs hay que elevar el limite de memoria de la GPU con `sudo sysctl iogpu.wired_limit_mb=20480`.
-- Contexto largo: solo las 6 capas de atencion guardan el contexto completo (aproximadamente 6 MB por 1.000 tokens); el estado Mamba-2 es fijo en 48 MB.
-- Despliegue: llama.cpp con soporte de Nemotron-H (probado con el build `08c00f2be`), mediante `llama-server -hf Me-Daniel/Nemotron-Labs-Cascade-3-30B-A3B-GGUF -c 32768 -fa on --jinja`.
-- Latencia y throughput: en un Apple M5 Pro de 48 GB, aproximadamente 1.350 tokens/s de lectura de prompt y 59 tokens/s de generacion; con 16K tokens en contexto, aproximadamente 1.000 y 55 tokens/s.
+- VRAM/RAM a 32K de contexto: 10,4 GiB en Mac y 10,7 GiB en GPU NVIDIA para el archivo de 10,9 GB; 13,1 GiB calculados para el de 14,0 GB; 15,1 GiB medidos para el de 16,2 GB; 17,5 GiB medidos para el de 18,8 GB.
+- GPU recomendadas: 12 GB para el archivo pequeño; 16 GB para el de 14,0 GB; 24 GB para los de 16,2 GB y 18,8 GB.
+- Con `--n-cpu-moe 11`, el archivo de 10,9 GB baja a 9,1 GiB medidos en GPU, con 2,4 GB en memoria normal del sistema, a costa de mayor lentitud.
+- Consumer GPU: cabe en tarjetas de 12, 16 y 24 GB según el archivo; en Mac, 16 GB (justo), 24 GB y 32 GB según el archivo.
+- Despliegue: llama.cpp con soporte Nemotron-H (probado con el commit `08c00f2be`); el repositorio incluye la plantilla de chat y es compatible con `--jinja` para tool calling. No se mencionan vLLM, TGI ni Ollama.
+- Ajustes de ejemplo: `-c 32768 -np 1 -fa on --jinja --temp 1.0 --top-p 0.95 --top-k 0 --min-p 0`.
+- Latencia y throughput: no disponible (solo se indica que el modo con `--n-cpu-moe` es más lento).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento / fidelidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este archivo (Cascade-3 30B-A3B GGUF, Me-Daniel) | 30B totales, ~3B activos | 32K en el ejemplo de ejecucion | KL media 0,0341 frente a BF16; 18,8 GB | OpenMDW 1.1 | Hugging Face, llama.cpp |
-| IQ4_NL FiskQ de 0xref | 30B totales, ~3B activos | No disponible | KL media 0,0394; 18,5 GB | OpenMDW 1.1 | Hugging Face |
-| Q4_K_M de Jpluethe | 30B totales, ~3B activos | No disponible | KL media 0,0564; 24,5 GB | OpenMDW 1.1 | Hugging Face |
-| Nemotron-Labs Cascade-3 30B-A3B BF16 (NVIDIA) | 30B totales, ~3B activos | No disponible | Referencia BF16 | OpenMDW 1.1 | Hugging Face |
-
-No se dispone de comparativas con modelos de otras familias en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Observaciones |
+|---|---|---|---|---|
+| Nemotron-Labs Cascade-3 30B-A3B (GGUF comunitario, este) | 31,6B totales, aprox. 3B activos | 32K en el ejemplo de ejecución | OpenMDW 1.1 | Cuatro archivos de 10,9 a 18,8 GB para 12-24 GB de VRAM |
+| Nemotron-Labs Cascade-3 30B-A3B (base NVIDIA, BF16) | 31,6B totales, aprox. 3B activos | No disponible | OpenMDW 1.1 | Referencia de calidad; la cuantización de 16,2 GB tiene KL media 0,0685 frente a él |
+| Archivo GGUF Q2_0_L (LayerFit), 16,0 GB | Mismo modelo base | No disponible | No disponible | Misma huella en GPU; KL media 0,0826 frente a 0,0685 del archivo de 16,2 GB |
+| Otros modelos MoE híbridos de 30B | No disponible | No disponible | No disponible | No hay comparativas publicadas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La metrica KL mide cercania a las salidas del modelo BF16, no precision en tareas; la comprobacion de tarea es pequena (108 prompts) y no permite separar diferencias finas entre cuantizaciones.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de sesgo ni de toxicidad.
-- En las pruebas se observaron fallos concretos: razonamiento que supera el limite de 2.048 tokens y respuestas de texto cuando se esperaba una llamada a herramienta.
-- Idiomas soportados no disponibles; no hay garantia de calidad multilingue.
-- Licencia OpenMDW 1.1: es necesario revisar sus terminos antes de uso comercial.
-- Es una cuantizacion comunitaria, no una publicacion oficial de NVIDIA; requiere un build de llama.cpp con soporte de Nemotron-H (probado con `08c00f2be`).
-- En GPUs NVIDIA hay que anadir memoria del driver y de la pantalla a los 17,5 GiB medidos.
-- El modo de pensamiento esta activado por defecto y aumenta la longitud de las respuestas; debe desactivarse explicitamente si se busca baja latencia.
+- La cuantización pierde calidad en matemáticas: GSM8K con thinking baja de 94,0 % (16,2 GB) a 91,0 % (10,9 GB) y 88,0 % (14,0 GB).
+- En contexto largo la divergencia aumenta de forma notable: la KL del archivo de 10,9 GB pasa de 0,2627 en chat y matemáticas a 0,3696 en contexto de 12.000 tokens.
+- Con thinking activado, las respuestas que superan 8.192 tokens se truncan y cuentan como incorrectas; en la evaluación se descartaron entre 8 y 12 respuestas según el archivo.
+- El archivo de 16,2 GB no cabe en un Mac de 16 GB con los ajustes por defecto, y el de 10,9 GB va muy justo en ese equipo.
+- Los archivos de 18,8 GB requieren subir el límite de memoria en un Mac de 24 GB.
+- El repositorio es una cuantización comunitaria, no una versión oficial de NVIDIA; la exactitud de los resultados depende de compilaciones de llama.cpp con soporte Nemotron-H.
+- La licencia OpenMDW 1.1 es de tipo `other`; deben revisarse sus condiciones antes de un uso comercial en producción.
+- No se declaran idiomas soportados, por lo que el comportamiento multilingüe no está verificado.
+- No hay datos publicados en la información disponible sobre sesgos, tasa de alucinación o comportamiento fuera del ajuste de muestreo recomendado (temperatura 1,0, top-p 0,95, top-k 0, min-p 0).
+- Las métricas de tool calling se obtuvieron con una configuración concreta de servidores (un slot para el archivo de 8 bits, cuatro para los demás), por lo que no son estrictamente comparables.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Me-Daniel/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Cuantizador FiskQ: https://github.com/daboisadasd/fiskq
+- llama.cpp (proyecto de ejecución): https://github.com/ggml-org/llama.cpp

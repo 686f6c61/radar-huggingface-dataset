@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Qwen3-Reranker-8B-FP8 es una cuantización en FP8 E4M3 del modelo de reranking Qwen3-Reranker-8B, publicada por el usuario jakejb53 en Hugging Face. El modelo original pertenece a la familia Qwen3 Embedding de Alibaba, diseñada específicamente para tareas de recuperación de información: dado un par consulta-documento, el modelo asigna una puntuación de relevancia que permite reordenar los resultados de un sistema de búsqueda o RAG.
+Qwen3-Reranker-8B-FP8 es una cuantización en FP8 E4M3 del modelo de reranking Qwen3-Reranker-8B, publicada por el usuario jakejb53 en el Hub de Hugging Face. El modelo original pertenece a la familia Qwen3 Embedding de Alibaba (Qwen), disenada especificamente para tareas de embedding y ranking de texto sobre modelos densos de la serie Qwen3.
 
-La versión FP8 reduce el peso de los pesos de 7.567 millones de parámetros a aproximadamente 8,2 GB en disco, lo que facilita el despliegue en GPUs con soporte nativo de FP8 (como las series Hopper y Ada Lovelace). El modelo conserva la ventana de contexto de 32K tokens, el soporte para más de 100 idiomas y la capacidad de recibir instrucciones personalizadas del modelo base.
+Se trata de un modelo de 8.188.548.096 parametros (8B) con 36 capas y una ventana de contexto de 32K tokens, orientado a reranking de documentos en pipelines de recuperacion de informacion, busqueda semantica y sistemas RAG. Su valor anadido inmediato es que el backbone del transformer se comprime a FP8 reduciendo la huella de memoria, mientras que `lm_head` se mantiene en BF16 para preservar la precision de la puntuacion de relevancia.
 
-Es relevante porque los rerankers de 8B parámetros se han convertido en el cuello de botella de calidad en pipelines RAG de producción: mejoran significativamente la precisión del top-k recuperado frente a rerankers más pequeños, y esta cuantización permite servirlos con menor huella de memoria sin renunciar a la arquitectura completa.
+La relevancia actual del checkpoint radica en que permite servir un reranker de 8B con vLLM en modo sequence classification, evitando la generacion autoregresiva de texto y el calculo de logits sobre todo el vocabulario, lo que reduce la latencia y el consumo de VRAM en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3 (36 capas) |
-| Parametros totales | 7.567.311.872 (~8B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso Qwen3 (36 capas), adaptado a sequence classification para reranking |
+| Parametros totales | 8.188.548.096 (aproximadamente 8B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 32K tokens |
-| Tipos de cuantizacion | FP8 E4M3 (generada con llmcompressor); el modelo base admite cuantizaciones adicionales no documentadas aquí |
-| Idiomas soportados | 100+ idiomas, incluidos lenguajes de programación |
+| Tipos de cuantizacion | FP8 E4M3 en el backbone del transformer; `lm_head` en BF16 original |
+| Idiomas soportados | 100+ idiomas (incluidos lenguajes de programacion) segun la documentacion de la serie Qwen3 Embedding |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Formato de pesos | safetensors (formato `compressed-tensors`), transformado a GGUF y otros formatos derivados no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 36 capas derivado de los modelos fundacionales Qwen3, adaptado para tareas de reranking de texto mediante la formulación de puntuación de pares consulta-documento. El reranker produce puntuaciones de logit que, por defecto, son diferencias de logits sin normalizar; pueden convertirse a probabilidades 0-1 aplicando una función sigmoide.
+El modelo base Qwen3-Reranker-8B es un transformer denso de 36 capas derivado de los modelos fundacionales densos de la serie Qwen3. Para el reranking, el checkpoint original se adapta a la arquitectura `Qwen3ForSequenceClassification`, en la que la puntuacion de relevancia se extrae de los pesos de los tokens "yes" y "no" mediante `classifier_from_token: ["yes", "no"]` e `is_original_qwen3_reranker: true`. De este modo, el modelo no necesita generar texto ni evaluar el vocabulario completo para puntuar pares consulta-documento.
 
-La cuantización FP8 E4M3 se realizó sobre el modelo base Qwen/Qwen3-Reranker-8B utilizando la herramienta llmcompressor, con el formato compressed-tensors para su integración en vLLM y transformers. El modelo base hereda las capacidades multilingües, de comprensión de texto largo y de razonamiento de Qwen3, y soporta instrucciones personalizadas por tarea (instruction-aware), lo que según la documentación del modelo base aporta mejoras del 1% al 5% en la mayoría de tareas downstream. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en la información proporcionada.
+La cuantizacion FP8 ha sido realizada con `llmcompressor`, aplicando FP8 E4M3 unicamente a las capas del backbone y preservando el `lm_head` en BF16 para evitar perdida de precision en la cabeza de clasificacion. El coste de esta decision es un incremento de aproximadamente 590 MiB en el almacenamiento del checkpoint y un mayor pico de memoria durante la carga; en vLLM, tras extraer los pesos de clasificacion, el `lm_head` se descarta, por lo que el sobrecoste en VRAM en regimen estable es despreciable. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO especificas para la variante de reranking en la informacion proporcionada. El modelo original puntua No.1 en la categoria multilingue del leaderboard MTEB (puntuacion 70,58 a 5 de junio de 2025 segun la documentacion de la serie).
 
 ## Capacidades
 
-- Reranking de texto: puntuación de relevancia de pares consulta-documento para reordenar resultados de búsqueda.
-- Recuperación multilingüe y cross-lingual: soporte de más de 100 idiomas.
-- Recuperación de código: capacidades de code retrieval heredadas de Qwen3.
-- Instrucciones personalizadas: el modelo acepta instrucciones definidas por el usuario para adaptar el comportamiento a tareas, idiomas o escenarios concretos (instruction-aware).
-- Comprensión de texto largo: ventana de contexto de 32K tokens.
-- Integración con Sentence Transformers mediante la clase CrossEncoder.
-- Compatibilidad con vLLM y con el formato compressed-tensors para despliegue en producción.
-- Puntuaciones normalizables: salida de logits convertibles a probabilidad 0-1 con sigmoide.
+- Reranking de texto: puntua pares consulta-documento para ordenar resultados de busqueda o recuperacion.
+- Soporte de instrucciones personalizadas por tarea, idioma o escenario (instruct-aware), con mejoras de entre el 1 % y el 5 % segun la documentacion de la serie.
+- Capacidades multilingues sobre mas de 100 idiomas, incluyendo recuperacion entre idiomas y recuperacion de codigo.
+- Comprension de textos largos gracias a su ventana de contexto de 32K tokens.
+- Integracion con `sentence-transformers` y con vLLM en modo sequence classification.
+- No es un modelo de generacion de texto, tool calling ni razonamiento multi-paso; su funcion es la puntuacion de relevancia.
+- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: tras una recuperación inicial con un modelo de embeddings (por ejemplo, Qwen3-Embedding-8B), el reranker reordena los candidatos y mejora la precisión del contexto enviado al LLM generador. Su contexto de 32K permite puntuar fragmentos largos sin truncar.
-- Búsqueda empresarial multilingüe: en un buscador corporativo con documentos en varios idiomas, el modelo puntúa pares consulta-documento de forma cross-lingual, permitiendo que una consulta en castellano recupere documentos en inglés o alemán.
-- Recuperación de código en asistentes de desarrollo: el modelo puede reordenar fragmentos de código recuperados de un repositorio para responder preguntas técnicas, aprovechando sus capacidades de code retrieval.
-- Clasificación y filtrado de documentos: usando las puntuaciones de relevancia como señal, se pueden filtrar documentos irrelevantes antes de alimentar un pipeline de análisis o generación.
-- Bitext mining y alineación de corpus: el reranker puede puntuar pares de frases para tareas de alineación y minería de textos paralelos, un caso de uso documentado en la serie Qwen3 Embedding.
-- Atención al cliente con base de conocimiento: en un chatbot que consulta una base documental, el reranker selecciona los pasajes más relevantes para cada consulta del usuario, reduciendo respuestas alucinadas por contexto irrelevante.
-- Evaluación de calidad de recuperación en CI: integrar el reranker en pipelines de evaluación offline para medir y comparar la calidad de índices de búsqueda antes de desplegar cambios.
+- Pipeline RAG en produccion: reordenar los documentos recuperados por un retriever vectorial antes de pasarlos al modelo generador. El reranker puntua cada par consulta-documento y descarta los fragmentos menos relevantes, reduciendo las alucinaciones del generador.
+- Busqueda semantica en bases documentales: combinar un indice de embeddings Qwen3 con este reranker para una segunda fase de ordenacion con mayor precision, usando su ventana de 32K para documentos extensos sin troceado agresivo.
+- Recuperacion de codigo en entornos de desarrollo: el soporte multilingue incluye lenguajes de programacion, lo que permite reordenar fragmentos de codigo o documentacion tecnica ante consultas de desarrolladores.
+- Sistemas de busqueda interna empresarial: puntuar documentos de distintas areas y en distintos idiomas en un unico pipeline gracias al soporte de mas de 100 idiomas y a las instrucciones personalizadas por tarea.
+- Filtrado y duplicado semantico en convocatorias o licitaciones: ordenar grandes volumenes de propuestas o anuncios por relevancia respecto a una consulta estructurada, con coste reducido por inferencia en FP8.
+- Atencion al cliente con base de conocimiento: priorizar articulos de ayuda antes de que el agente generador construya la respuesta, manteniendo latencia baja gracias a la puntuacion directa sin generacion de texto.
+- Construccion de datasets de entrenamiento: usar el reranker para filtrar pares positivos y negativos de alta calidad en tareas de recuperacion o clasificacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para esta cuantización FP8 en la información disponible. La model card del modelo base indica que el modelo de embeddings de 8B de la serie Qwen3 Embedding alcanzó el puesto número 1 en el leaderboard MTEB multilingual (puntuación 70,58, a fecha de 5 de junio de 2025), pero no se proporcionan cifras concretas de benchmarks para el reranker de 8B ni para esta versión cuantizada.
+No se han publicado resultados de benchmarks en la informacion disponible. La documentacion de la serie Qwen3 Embedding menciona que el modelo de embedding de 8B alcanza el puesto No.1 en el leaderboard MTEB multilingue con una puntuacion de 70,58 a 5 de junio de 2025, pero no se han facilitado cifras especificas para la variante reranker en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-10 GB en FP8 (el repositorio ocupa 8,2 GB), más overhead de activaciones y KV cache; con contexto de 32K completo la memoria adicional puede ser considerable.
-- GPU recomendadas: H100, H200, L40S, A100 (con soporte de FP8 vía kernels compatibles), RTX 4090 y RTX 6000 Ada (soporte nativo FP8 en Ada Lovelace).
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y tarjetas Ada con 16 GB o más, siempre que se use vLLM u otro runtime con soporte FP8; en GPUs sin soporte FP8 el modelo puede convertirse a BF16 (requeriría ~16 GB).
-- Opciones de despliegue: vLLM (soporte nativo de compressed-tensors y FP8), transformers con Sentence Transformers (CrossEncoder), y servidores compatibles con la API de transformers. No se documenta soporte GGUF ni llama.cpp para esta versión.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: el checkpoint ocupa aproximadamente 9,4 GB en el repositorio; en regimen de inferencia con vLLM, tras descartar el `lm_head` completo, la huella puede situarse en torno a los 8-9 GB en FP8, mas overhead de activaciones y KV cache para contextos de hasta 32K tokens.
+- GPU recomendadas para produccion: H100, A100 80GB, L40S o L4 para despliegues de mayor escala; el modelo en FP8 requiere GPU con soporte de FP8 (Ada Lovelace o Hopper) para aprovechar el formato.
+- GPU de consumo: puede caber en tarjetas de 16-24 GB (RTX 4090, RTX 4080) en FP8 si el runtime soporta el formato; en GPU Ampere o anteriores sera necesario de-cuantizar o usar variantes BF16/GGUF, lo que incrementa el requisito de memoria a aproximadamente 16 GB en BF16.
+- Opciones de despliegue: vLLM con `--hf_overrides` y `--chat-template qwen3_reranker.jinja` (recomendado por el autor), transformers, sentence-transformers y llama.cpp/Ollama si existe conversion GGUF (no confirmada en la informacion disponible).
+- Latencia y throughput: no disponible. La puntuacion directa por sequence classification elimina la generacion autoregresiva y el calculo de logits sobre el vocabulario completo, lo que reduce la latencia frente a una implementacion generativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3-Reranker-8B-FP8 (este) | ~8B (FP8) | 32K | Apache 2.0 | Hugging Face (cuantización comunitaria) |
-| Qwen3-Reranker-8B (base) | ~8B | 32K | Apache 2.0 | Hugging Face (oficial Qwen) |
-| Qwen3-Reranker-4B | ~4B | 32K | Apache 2.0 | Hugging Face (oficial Qwen) |
-| Qwen3-Reranker-0.6B | ~0.6B | 32K | Apache 2.0 | Hugging Face (oficial Qwen) |
+| Modelo | Parametros | Contexto | FP8 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-Reranker-8B-FP8 (este) | 8B | 32K | Si | Apache 2.0 | Hugging Face (jakejb53) |
+| Qwen3-Reranker-8B (base) | 8B | 32K | No | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen3-Reranker-4B | 4B | 32K | No | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen3-Reranker-0.6B | 0.6B | 32K | No | Apache 2.0 | Hugging Face (Qwen) |
 
-La comparativa se limita a la propia familia Qwen3 Reranker, ya que no se dispone de datos de rendimiento de esta cuantización frente a alternativas externas. La versión FP8 ofrece la misma arquitectura y contexto que el modelo base de 8B con menor huella de memoria, a costa de una posible pérdida de precisión numérica no cuantificada en la información disponible.
+El modelo se posiciona como una alternativa cuantizada del reranker de 8B para despliegues con memoria limitada, manteniendo la misma arquitectura, contexto y licencia que la version original. Frente a las variantes de 4B y 0.6B de la misma familia, ofrece mayor capacidad de representacion a cambio de mayor consumo de memoria. No se dispone de informacion sobre benchmarks comparativos entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización FP8 puede introducir degradación en la precisión de las puntuaciones respecto al modelo base en BF16; no se han publicado evaluaciones que cuantifiquen esta pérdida.
-- Es una cuantización comunitaria (autor jakejb53, 0 descargas, 1 like en el momento de la consulta), no una publicación oficial de Qwen; conviene validar su comportamiento antes de usarla en producción.
-- Riesgo de alucinación: aunque el modelo es un reranker y no genera texto libre, las puntuaciones pueden ser poco fiables en dominios muy especializados o con documentos ambiguos.
-- El modelo está optimizado para instrucciones en inglés; la documentación del modelo base recomienda escribir las instrucciones personalizadas en inglés aunque los documentos estén en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen3-Reranker-8B por si hubiera condiciones adicionales.
-- El soporte de despliegue está orientado a vLLM y transformers; no hay artefactos GGUF ni soporte documentado para llama.cpp u Ollama.
-- La ventana de contexto de 32K es amplia, pero el coste computacional del reranking crece con la longitud de los pares consulta-documento.
+- Al tratarse de una cuantizacion FP8, puede haber degradacion de la precision respecto al modelo base en BF16; no existe evaluacion publicada del impacto en la informacion disponible.
+- Riesgo de sesgo: como modelo derivado de Qwen3, hereda los sesgos de los datos de entrenamiento del modelo fundacional, no documentados en la informacion proporcionada.
+- Riesgo de alucinacion: no es un modelo generativo, por lo que no alucina texto, pero puede ordenar de forma incorrecta documentos ambiguos o fuera de dominio.
+- La ventana de contexto de 32K limita el tamano de los pares consulta-documento evaluados conjuntamente.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion. El modelo base original es de Qwen y la cuantizacion es de un tercero, jakejb53; conviene verificar la procedencia y exactitud de la conversion.
+- El `lm_head` en BF16 anade aproximadamente 590 MiB de almacenamiento y aumenta el pico de memoria durante la carga; en vLLM se elimina tras la conversion, pero otros runtimes pueden no hacerlo.
+- Para el despliegue con vLLM son necesarios `--hf_overrides` y la plantilla `qwen3_reranker.jinja`; sin ellos, el modelo puede interpretarse incorrectamente como generativo.
+- El repo tiene un uso muy bajo (82 descargas, 1 like en el momento de la consulta), por lo que conviene validar el checkpoint en un entorno controlado antes de uso en produccion.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/jakejb53/Qwen3-Reranker-8B-FP8
+- Hugging Face: https://huggingface.co/jakejb53/Qwen3-Reranker-8B-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Reranker-8B
 - Blog de Qwen3 Embedding: https://qwenlm.github.io/blog/qwen3-embedding/
-- Repositorio GitHub Qwen3-Embedding: https://github.com/QwenLM/Qwen3-Embedding
-- Paper (arXiv:2506.05176): https://arxiv.org/abs/2506.05176
-- Qwen3-Reranker-4B: https://huggingface.co/Qwen/Qwen3-Reranker-4B
-- Qwen3-Reranker-0.6B: https://huggingface.co/Qwen/Qwen3-Reranker-0.6B
+- Repositorio GitHub de Qwen3-Embedding: https://github.com/QwenLM/Qwen3-Embedding
+- Plantilla `qwen3_reranker.jinja`: https://github.com/vllm-project/vllm/blob/main/examples/pooling/score/template/qwen3_reranker.jinja
+- Paper referenciado: arXiv:2506.05176 (https://arxiv.org/abs/2506.05176)

@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1315,
+  "downloads_30d": 1401,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",
@@ -75,7 +75,7 @@
       "task": "Tool-Calling",
       "dataset": "SakThai Bench v2 (500 rows, scorer multiset-selection-v2)",
       "metric": "Selection Accuracy",
-      "value": 91.2
+      "value": 91
     },
     {
       "task": "Tool-Calling",

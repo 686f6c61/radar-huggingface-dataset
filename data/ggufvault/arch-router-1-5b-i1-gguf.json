@@ -59,5 +59,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Google Maps",
+      "url": "https://www.google.com/maps/search/+,%20,%20",
+      "snippet": "Map data ©2026 Google Terms 10 km Directions"
+    },
+    {
+      "title": "Google Maps",
+      "url": "https://www.google.fr/maps/search/?hl=fr",
+      "snippet": "Google Maps Recherchez des commerces et des services de proximité, affichez des plans et calculez des itinéraires routiers dans …Read more"
+    }
+  ]
 }

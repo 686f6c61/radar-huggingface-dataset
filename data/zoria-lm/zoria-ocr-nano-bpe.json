@@ -5,7 +5,7 @@
   "author": "zoria-lm",
   "url": "https://huggingface.co/zoria-lm/Zoria-OCR-Nano-BPE",
   "created_at": "2026-12-24T23:30:23.000Z",
-  "updated_at": "2026-12-24T23:34:01.000Z",
+  "updated_at": "2026-12-25T14:30:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",

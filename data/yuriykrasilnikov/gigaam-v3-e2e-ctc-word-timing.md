@@ -2,81 +2,85 @@
 
 ## Resumen
 
-GigaAM-v3-E2E-CTC-Word-Timing es una réplica del snapshot original de la rama `e2e_ctc` del modelo `ai-sage/GigaAM-v3`, publicada por YuriyKrasilnikov para preservar el historial de esa rama concreta. Se trata de un modelo de reconocimiento automático del habla (ASR) en ruso basado en un encoder Conformer de 16 bloques con cabeza CTC de 257 clases (incluyendo blank) y tokenizador SentencePiece. El repositorio ocupa 0,4 GB y se distribuye con licencia MIT.
+GigaAM v3 E2E CTC Word Timing es un checkpoint de investigación derivado del modelo de reconocimiento automático del habla (ASR) GigaAM v3 del proyecto ai-sage, centrado en la obtención de marcas temporales por palabra (word timing) en ruso. Lo publica YuriyKrasilnikov en Hugging Face como una versión con pesos ajustados a partir de una instantánea concreta del código fuente original, con el objetivo de que desarrolladores e investigadores puedan comparar transcripciones en ruso y los intervalos por palabra producidos por un decodificador CTC.
 
-El modelo resuelve la transcripción de voz en ruso con normalización de texto y puntuación, y añade la posibilidad de inspeccionar los intervalos de tiempo que el decodificador CTC asigna a cada palabra. Es relevante porque el repositorio upstream `ai-sage/GigaAM-v3` ha cambiado su rama por defecto, de modo que este snapshot permite reproducir exactamente el comportamiento del modelo original verificando los hashes SHA-256 de los cuatro ficheros que lo componen.
+El modelo emplea una arquitectura Conformer con 16 bloques, 64 bandas mel de entrada y una cabeza CTC de 257 clases (incluyendo el blank en el índice 256), con 220.889.985 parámetros en FP32 y un tamaño de repositorio de 1,3 GB. Está pensado para grabaciones cortas de hasta 400.000 muestras decodificadas (25 segundos a 16 kHz); para audio más largo se ofrece una ruta de transcripción de formato largo que requiere dependencias externas de detección de actividad de voz y acceso al modelo de segmentación.
 
-La ruta de transcripción corta está limitada a 400.000 muestras decodificadas (25 segundos a 16 kHz); para grabaciones más largas existe `transcribe_longform`, que requiere dependencias externas de detección de actividad de voz y acceso al modelo de segmentación.
+Su relevancia actual es acotada pero técnica: el autor advierte explícitamente de que no se ha demostrado una mejora general en los límites audibles de palabra y de que la tasa de error de palabra (WER) aumentó en ambos conjuntos de evaluación respecto al original. Por tanto, debe tratarse como una referencia reproducible para experimentar con el alineado temporal, no como un sustituto validado del checkpoint upstream.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder de 16 bloques) con cabeza CTC |
-| Parametros totales | no disponible |
+| Arquitectura | Conformer (16 bloques, 257 clases en cabeza CTC, 64 bandas mel) |
+| Parametros totales | 220.889.985 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (límite de entrada: 400.000 muestras decodificadas, 25 s a 16 kHz) |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible; límite de entrada de 400.000 muestras decodificadas (25 s a 16 kHz) en la ruta corta |
+| Tipos de cuantizacion | FP32 en el checkpoint publicado; no se documentan otras cuantizaciones (no disponible) |
 | Idiomas soportados | ruso (ru) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (`pytorch_model.bin`), más `config.json`, `modeling_gigaam.py` y `tokenizer.model` |
+| Formato de pesos | safetensors (FP32), con archivos auxiliares config.json, modeling_gigaam.py y tokenizer.model |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un encoder Conformer de 16 bloques que procesa 64 bandas mel y una cabeza CTC de 257 clases (incluida la clase blank). La decodificación se realiza con un tokenizador SentencePiece. La configuración identifica el modelo como `v3_e2e_ctc`. El modelo cachea información posicional y puede usar precisión mixta en CUDA; el dispositivo debe seleccionarse antes del primer forward pass.
+El modelo es un Conformer de 16 bloques con entrada de 64 bandas mel y una cabeza CTC de 257 clases, donde el índice 256 corresponde al token blank. La inferencia se realiza con código propio del repositorio (`modeling_gigaam.py`) que requiere `trust_remote_code=True` y el extra `custom_code` de Transformers. Para obtener las marcas temporales se usa un decodificador greedy CTC externo (`CTCGreedyDecoding` del repositorio GigaAM en una revisión concreta) junto con utilidades `compute_frame_shift` y `frames_to_words`; el método `model.transcribe()` devuelve únicamente texto y no acepta el argumento `word_timestamps`.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El repositorio no incluye un pipeline de entrenamiento, solo los pesos, la configuración, el código del modelo y el tokenizador del snapshot original.
+Los pesos provienen de una instantánea histórica del repositorio original (`ai-sage/GigaAM-v3`, commit `cec030b4c4f35d928e4a9044a3bdb29ebd499fac`) y se ajustaron con dos pasos de actualización guiados por gradiente sobre ejemplos, además de un ajuste repetido de filas de salida CTC a trayectorias de tokens objetivo bajo una restricción de margen. Respecto al original, en la misma precisión, se modifican 1.767.669 valores en las proyecciones de clave (*key projections*) de atención de los bloques 14 a 16 (contados desde uno) y 13.842 valores en 18 filas de salida CTC, incluidas las bias. La arquitectura, el código del modelo, la configuración y el tokenizador no cambian. No se documenta el conjunto de entrenamiento completo, el número de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Transcripción de voz en ruso con normalización de texto y puntuación mediante `transcribe(path)`.
-- Obtención de marcas temporales por palabra (texto, inicio y fin en segundos desde el comienzo del fichero) mediante el decodificador `CTCGreedyDecoding` y las utilidades `compute_frame_shift` y `frames_to_words` del paquete `gigaam`.
-- Transcripción de grabaciones largas mediante `transcribe_longform(path)`, que devuelve segmentos que pueden contener varias palabras; requiere dependencias separadas de detección de actividad de voz y acceso al modelo de segmentación.
-- Procesamiento de audio mono a 16 kHz (el cargador mezcla canales con FFmpeg).
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento.
+- Reconocimiento automático del habla en ruso con transcripción de texto y normalización con puntuación en la ruta corta.
+- Obtención de intervalos por palabra (texto, inicio y fin en segundos desde el comienzo del archivo) mediante decodificador CTC greedy externo.
+- Procesamiento de audio mono a 16 kHz cuyos canales, si importan, deben separarse previamente en archivos distintos con FFmpeg.
+- Transcripción de formato largo con `transcribe_longform()` (segmentos de varias palabras), sujeta a dependencias separadas de detección de actividad de voz y al modelo de segmentación.
+- Verificación de integridad de la descarga mediante sumas SHA-256 para los cuatro archivos de inferencia.
+- Solo idioma ruso; no se documentan capacidades multilingües, de tool calling, de agentes ni de visión o audio como modalidad de entrada distinta del propio audio ASR.
 
 ## Casos de uso
 
-- Subtitulado de vídeo en ruso: el modelo genera transcripciones con puntuación y, con el decodificador adicional, intervalos por palabra que permiten sincronizar subtítulos con la pista de audio.
-- Indexación y búsqueda de archivos de audio: las marcas temporales por palabra permiten construir índices que localizan el instante exacto de una palabra en una grabación, útil para búsqueda por palabras clave en archivos de voz.
-- Anotación de corpus de voz para investigación: los intervalos CTC sirven como propuesta inicial para etiquetado temporal, que después se revisa manualmente comparando con marcas independientes de habla.
-- Edición de audio basada en transcripción: al disponer de inicio y fin de cada palabra, un editor puede cortar o eliminar segmentos concretos de una grabación a partir de su transcripción.
-- Verificación de integridad de modelos en producción: los hashes SHA-256 publicados de los cuatro ficheros permiten comprobar que el modelo cargado coincide con el snapshot original antes de desplegarlo.
-- Transcripción de notas de voz cortas: con el límite de 25 segundos por fichero, encaja en mensajes de voz de mensajería que se procesan uno a uno.
-- Análisis de llamadas o entrevistas en ruso: mediante `transcribe_longform` y segmentación VAD se pueden procesar grabaciones de mayor duración divididas en segmentos.
+- Alineado forzado de subtítulos en ruso: dado un archivo WAV corto (≤25 s), obtener intervalos por palabra para generar subtítulos con marcas temporales y comprobar visualmente los límites antes de exportar.
+- Verificación de revisiones en investigación: comparar mediante `transcribe()` y el decodificador CTC la coincidencia entre el texto devuelto y la suma de palabras con tiempos (el ejemplo del autor lanza `ValueError` si no coinciden).
+- Construcción de conjuntos de datos de word timing: procesar recortes de audio en lote con el mismo decodificador y añadir el desplazamiento del fragmento para recuperar tiempos absolutos en la grabación completa.
+- Auditoría de calidad de cortes: revisar si los límites temporales caen en silencio añadido y evaluar los intervalos contra anotaciones independientes de habla audible.
+- Prototipado de bases de datos de habla indexadas temporalmente: almacenar palabra, inicio y fin en segundos para localizar fragmentos en un archivo de audio ruso.
+- Generación de transcripciones con puntuación y normalización: usar la ruta corta para obtener una cadena de texto limpia antes de alimentar un pipeline de análisis de contenido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica, sin cifras concretas, que la tasa de error de palabra (WER) aumentó en ambos conjuntos de evaluación respecto al original y que no se ha establecido una mejora general en los límites audibles de palabra.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,4 GB, por lo que los pesos en precisión original caben holgadamente en GPUs de consumo.
-- GPU recomendadas: el ejemplo de la model card usa CUDA; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- GPU de consumo: por el tamaño del repositorio (0,4 GB) es previsible que quepa en cualquier GPU de consumo con suficiente VRAM para los pesos y las activaciones, aunque no se publican cifras exactas.
-- Opciones de despliegue: carga mediante `transformers.AutoModel.from_pretrained` con `trust_remote_code=True` y `local_files_only=True`; el decodificador de marcas temporales requiere el paquete `gigaam` (revisión con el decodificador de word timing, versión 0.2.0) y `torchaudio`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Entorno verificado en la model card: Linux con CUDA y FFmpeg, Python 3.14.4, PyTorch 2.15.0+cu132, torchaudio 2.11.1+cu132, Transformers 4.57.1, huggingface-hub 0.36.2, hydra-core 1.3.8, OmegaConf 2.3.1, SentencePiece 0.2.3, NumPy 2.5.5, SciPy 1.18.1 y `pyannote.core==6.1.0`.
+- VRAM estimada: no disponible de forma explícita; el checkpoint FP32 ocupa un repositorio de 1,3 GB (pesos de 220.889.985 parámetros), por lo que la inferencia requiere al menos el espacio de pesos más estados intermedios.
+- GPU recomendadas: no disponible; los ejemplos oficiales usan CUDA (entorno verificado con PyTorch 2.15.0+cu132 y torchaudio 2.11.1+cu132), sin modelo de GPU concreto.
+- Encaje en GPU de consumo: no disponible; el autor no indica GPUs de consumo concretas.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` y safetensors (ruta de ejemplo del autor), más el repositorio GigaAM en la revisión con decodificador de word timing para los intervalos. No se documentan despliegues en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de modelos comparables (parámetros, contexto, rendimiento o disponibilidad) para establecer una comparativa fiable.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| YuriyKrasilnikov/GigaAM-v3-E2E-CTC-Word-Timing | 220.889.985 | Entrada corta ≤25 s (400.000 muestras) | ruso | MIT | Hugging Face (55 descargas, 0 likes) |
+| GigaAM v3 E2E CTC original (`ai-sage/GigaAM-v3`) | no disponible | no disponible | ruso | no disponible | Hugging Face, rama por defecto distinta y snapshot concreto enlazado |
+| Otros modelos ASR en ruso de la misma categoría | no disponible | no disponible | ruso | no disponible | no disponible |
+
+El checkpoint derivado no modifica arquitectura, configuración ni tokenizador respecto al original; las diferencias relevantes son el ajuste de pesos en los bloques 14–16 y en 18 filas de la cabeza CTC, el empaquetado en safetensors y la documentación del flujo de word timing con verificación SHA-256.
 
 ## Limitaciones y advertencias
 
+- Es un checkpoint de investigación con pesos ajustados: el autor declara que no se ha establecido una mejora general en los límites audibles de palabra y que el WER aumentó en ambos conjuntos de evaluación.
+- Los límites de palabra pueden caer en silencio añadido, y la falta de palabras o de puntuación puede acortar un intervalo.
+- La ruta corta rechaza entradas de más de 400.000 muestras decodificadas (25 s a 16 kHz) lanzando `ValueError`; la ruta de formato largo requiere dependencias adicionales y acceso al modelo de segmentación.
 - Solo soporta ruso; no se documentan otros idiomas.
-- Las marcas temporales CTC no establecen con precisión cuándo empieza o termina realmente una palabra: una palabra puede comenzar en silencio o extenderse hasta una pausa por efecto de la puntuación. La model card recomienda comprobar el audio antes de hacer un corte.
-- Las palabras omitidas, las sustituciones y la pérdida de puntuación pueden hacer que un intervalo parezca más corto de lo que es.
-- El límite de 400.000 muestras decodificadas (25 segundos) provoca un `ValueError` en ficheros más largos en la ruta corta.
-- `transcribe_longform` queda fuera de la comprobación de ficheros cortos y requiere dependencias separadas de VAD y acceso al modelo de segmentación.
-- El decodificador de marcas temporales depende de una revisión concreta del paquete `gigaam` (0.2.0); otras versiones pueden exponer interfaces distintas.
-- Es necesario revisar el código Python descargado (`modeling_gigaam.py`) antes de permitir que Transformers lo ejecute con `trust_remote_code=True`, y verificar los hashes SHA-256 antes de cargar el modelo.
-- Para comparar puntuaciones entre revisiones hay que mantener fijos las muestras, las características, las longitudes válidas, la precisión y el backend de atención, y comparar también IDs de token, posiciones de frame e intervalos de palabra además del texto.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
-- Licencia MIT: permite uso comercial, pero conviene conservar el aviso de copyright y la licencia.
+- El modelo utiliza código personalizado (`trust_remote_code=True`) y la configuración sin cambios contiene identificadores de recursos upstream; el autor recomienda revisar el código descargado antes de permitir su ejecución y detenerse si alguna suma SHA-256 difiere.
+- La interfaz de word timing depende de una revisión concreta del repositorio GigaAM (declara versión 0.2.0); otras builds pueden exponer interfaces distintas.
+- Los ejemplos se validaron en un entorno Linux concreto (Python 3.14.4, PyTorch 2.15.0+cu132, Transformers 4.57.1, entre otros) y con `pyannote.core==6.1.0` para el espaço de nombres durante la importación; no se garantiza compatibilidad con otras versiones.
+- Licencia MIT, sin restricciones adicionales documentadas para uso comercial, aunque la calidad del checkpoint no está validada en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/YuriyKrasilnikov/GigaAM-v3-E2E-CTC-Word-Timing
-- Snapshot original de `ai-sage/GigaAM-v3` (rama `e2e_ctc`): https://huggingface.co/ai-sage/GigaAM-v3/tree/cec030b4c4f35d928e4a9044a3bdb29ebd499fac
-- Repositorio GigaAM con el decodificador de word timing: https://github.com/salute-developers/GigaAM/tree/7447938d791c4f3e643386ee22c33777004293a5
+- Organización y repositorio upstream en Hugging Face: https://huggingface.co/ai-sage/GigaAM-v3
+- Snapshot original de los pesos: https://huggingface.co/ai-sage/GigaAM-v3/tree/cec030b4c4f35d928e4a9044a3bdb29ebd499fac
+- Repositorio GigaAM con decodificador de word timing (revisión concreta): https://github.com/salute-developers/GigaAM/tree/7447938d791c4f3e643386ee22c33777004293a5

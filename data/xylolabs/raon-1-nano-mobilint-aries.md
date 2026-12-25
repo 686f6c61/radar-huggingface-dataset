@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Raon-1-nano-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo KRAFTON/Raon-1-nano, preparado por Xylolabs Inc. para su ejecución en aceleradores NPU Mobilint ARIES (MLA100). El modelo base es un transformer híbrido denso de 3,1B parámetros totales (1,5B efectivos, con una tabla de embeddings por capa de 1,5B parámetros), desarrollado por KRAFTON AI, orientado a instrucciones, conversación multi-turno y tool calling en coreano e inglés.
+Raon-1-nano-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo KRAFTON/Raon-1-nano, preparado por Xylolabs Inc. para ejecutarse sobre la NPU Mobilint ARIES (MLA100). Raon-1-nano es un modelo denso de KRAFTON AI con 1,5B de parametros efectivos (3,1B totales, incluyendo una tabla de embeddings por capa de 1,5B), disenado para seguir instrucciones, mantener contexto conversacional y llamar herramientas en coreano e ingles. Su relevancia ahora radica en que demuestra el despliegue de un LLM moderno sobre aceleradores NPU de bajo consumo con cuantizacion W8A16O16 y una perdida de calidad minima frente a FP32.
 
-La variante empaquetada emplea cuantización W8A16O16 con agrupamiento global de 8 (Global8) y ocupa 3,65 GB en disco, con 1,45 GiB de DRAM en la NPU. El paquete se compila con `aries-open-compiler` y se ejecuta mediante `aries-open-runtime` y `aries-open-driver`, herramientas de código abierto de Xylolabs. La relevancia de esta ficha radica en que muestra una ruta de despliegue en hardware NPU específico con métricas verificadas en silicio real (paridad bit a bit con el simulador funcional, 0-ULP) y una degradación de calidad cuantificada frente al modelo en FP32.
+La arquitectura es hibrida de atencion lineal y atencion completa: 18 capas de atencion lineal Raon Delta Attention (RDA) y 6 capas de atencion completa MLA (multi-head latent attention). Soporta de forma nativa hasta 262.144 tokens de contexto y se publica bajo licencia Apache 2.0. El paquete de Xylolabs compila el modelo con `aries-open-compiler` para el runtime `aries-open-runtime` y el driver `aries-open-driver` v1.15.0, lo que permite inferencia local en hardware NPU dedicado en lugar de GPU.
 
-El modelo base destaca por su arquitectura híbrida con atención lineal gated delta-rule (Raon Delta Attention) y atención completa, además de una ventana de contexto nativa de hasta 262.144 tokens. La licencia es Apache 2.0, lo que facilita su uso comercial, si bien el paquete `.mxqpack` solo es ejecutable en hardware Mobilint ARIES.
+El artefacto pesa 3,65 GB y utiliza 1,45 GiB de DRAM en la NPU, con un rendimiento medido de 24,41 tokens por segundo, TTFT de 963 ms para 128 tokens y un consumo de 21,75 W (0,891 J/token) sobre una MLA100.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido denso: 18 capas de atención lineal (RDA, gated delta-rule) y 6 capas de atención completa; Raon-mHC; embedding por capa de 256 dimensiones |
-| Parametros totales | 3,1B (según model card del modelo base; el README del paquete cita 3,3B) |
-| Parametros activos | No aplica (modelo denso); 1,5B efectivos según KRAFTON |
-| Longitud de contexto | Hasta 262.144 tokens (nativo) |
-| Tipos de cuantizacion | W8A16O16 (Global8) en el paquete `.mxqpack`; el modelo base ofrece GGUF, MLX y LiteRT-LM |
-| Idiomas soportados | Inglés, coreano; multilingüe |
+| Arquitectura | Transformer hibrida: 18 capas de atencion lineal RDA (gated delta-rule) + 6 capas de atencion completa MLA |
+| Parametros totales | 3,1B (incluye tabla de embeddings por capa de 1,5B) |
+| Parametros activos | 1,5B efectivos (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | W8A16O16 (Global8) en formato `.mxqpack`; el modelo base ofrece GGUF, MLX y LiteRT-LM |
+| Idiomas soportados | Ingles, coreano y multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.mxqpack` (bundle propietario para NPU Mobilint ARIES); el modelo base en safetensors, GGUF, MLX y LiteRT-LM |
+| Formato de pesos | `.mxqpack` (Mobilint ARIES); el modelo base en safetensors, GGUF, MLX y LiteRT-LM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Raon-1-nano emplea una arquitectura híbrida densa con 24 capas en total: 18 capas de atención lineal basadas en Raon Delta Attention (RDA), una variante de atención lineal con regla delta y puertas de borrado y escritura separadas, con estado recurrente de tamaño fijo, y 6 capas de atención completa. Incorpora Raon-mHC, una optimización de las manifold-constrained hyper-connections de DeepSeek que reduce el coste computacional y acelera el entrenamiento. Cada capa dispone de su propia tabla de embeddings pequeña de 256 dimensiones, lo que explica la diferencia entre los 3,1B parámetros totales y los 1,5B efectivos.
+Raon-1-nano emplea una arquitectura densa hibrida que combina 18 capas de Raon Delta Attention (RDA), una atencion lineal con regla delta con puertas separadas de borrado y escritura y estado recurrente de tamano fijo, con 6 capas de atencion completa MLA. Esta combinacion reduce el coste computacional de la atencion lineal en la mayoria de capas mientras preserva la recuperacion precisa de informacion a traves de las capas de atencion completa, lo que habilita ventanas de contexto de hasta 262.144 tokens.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El paquete cuantizado se ha compilado con `aries-open-compiler` (commit `bb081d17`) para `aries-open-runtime` (`4497e291`) y `aries-open-driver` (`1.15.0`), y la model card indica que los logits en silicio real coinciden bit a bit con el simulador funcional del host (0-ULP).
+La model card del modelo base no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron etapas de RLHF o DPO; estos datos figuran como no disponibles en la informacion proporcionada. El paquete de Xylolabs es una cuantizacion W8A16O16 (Global8) del modelo base, compilada con `aries-open-compiler` (`bb081d17`) y validada contra el simulador funcional de host con coincidencia bit a bit en los logits en silicio (0 ULP).
 
 ## Capacidades
 
-- Generación de texto en inglés y coreano con soporte multilingüe.
-- Seguimiento de instrucciones y conversación multi-turno con contexto largo (hasta 262.144 tokens).
-- Tool calling y function calling dentro de conversaciones, orientado a tareas de oficina y control móvil.
-- Razonamiento multi-paso y uso como agente en flujos de trabajo.
-- Capacidades sólidas en inglés junto a su fortaleza principal en coreano.
-- Despliegue on-device en el modelo base mediante GGUF, MLX y LiteRT-LM; en esta variante, ejecución en NPU Mobilint ARIES.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito (etiquetas think) en la información disponible.
+- Generacion de texto en ingles y coreano, con capacidades multilingues adicionales.
+- Seguimiento de instrucciones y continuidad conversacional multi-turno.
+- Llamada a herramientas (tool calling) dentro de conversaciones, orientada a tareas de oficina y control movil.
+- Razonamiento de multiples pasos y uso en flujos de agente.
+- Ventana de contexto larga de hasta 262.144 tokens.
+- Despliegue en dispositivo: el modelo base esta disponible en GGUF, MLX y LiteRT-LM, y este paquete en `.mxqpack` para NPU ARIES.
 
 ## Casos de uso
 
-- Asistente conversacional en coreano e inglés: el modelo gestiona diálogos multi-turno con hasta 262.144 tokens de contexto, adecuado para atención al cliente o asistentes personales en dispositivos locales.
-- Tool calling en tareas de oficina: el modelo puede invocar funciones para automatizar flujos como gestión de correo, calendario o documentos, gracias a su entrenamiento específico en llamadas a herramientas.
-- Control de dispositivos móviles: el soporte de tool calling y su despliegue on-device lo hacen apto para asistentes que ejecutan acciones en el dispositivo sin depender de la nube.
-- Inferencia en el borde con NPU Mobilint ARIES: el paquete `.mxqpack` permite ejecutar el modelo en hardware NPU con 1,45 GiB de DRAM y un consumo medido de 21,75 W, útil en entornos con restricciones energéticas.
-- Procesamiento de documentos largos en coreano: la ventana de 262.144 tokens permite resumir o responder preguntas sobre contratos, informes o transcripciones extensas.
-- Razonamiento multi-paso en agentes: el modelo puede encadenar llamadas a herramientas y mantener el estado de la conversación en tareas de automatización con varios pasos.
-- Evaluación de calidad de cuantización: el paquete incluye métricas de paridad (Wiki KL 0,0013, Chat KL 0,0044) que permiten validar la degradación frente a FP32 en pipelines de despliegue.
+- Atencion al cliente en coreano e ingles: conversaciones multi-turno con 262.144 tokens de contexto permiten mantener historial extenso sin truncar, adecuado para soporte con conocimiento de producto largo.
+- Asistentes de oficina con tool calling: el modelo puede invocar funciones para calendario, correo o gestion documental en entornos de productividad.
+- Control de dispositivos moviles por voz o texto: el soporte nativo de tool calling encaja con escenarios de automatizacion de acciones en el telefono.
+- Inferencia local en edge con NPU ARIES: el despliegue en MLA100 con 21,75 W permite ejecutar un LLM de 3,1B en dispositivos con presupuesto termico y electrico reducido.
+- Procesamiento de documentos largos: la ventana de 262.144 tokens permite resumir o consultar contratos, manuales o informes extensos sin fragmentar.
+- Aplicaciones multilingues coreano-ingles: traduccion asistida, atencion bilingue y generacion de contenido en ambos idiomas.
+- Prototipado con agentes de codigo: el flujo de inicio rapido con `aries-rt` y el comando `pack-llm` permite a agentes de programacion desplegar el modelo sobre hardware NPU en pocos pasos.
 
 ## Benchmarks y rendimiento
 
-La model card del paquete proporciona métricas de calidad y rendimiento medidas en silicio real (Mobilint ARIES MLA100, PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificación greedy) frente al modelo en FP32:
+Calidad frente a FP32 en WikiText-2 (256 tokens) y prompts de chat, segun la model card:
 
 | Metrica | Valor |
 |---|---|
-| Precision | W8A16O16 (Global8) |
-| Tamano del paquete | 3,65 GB |
-| DRAM en NPU | 1,45 GiB |
-| WikiText-2 (256 tokens) | KL 0,0013; 96,5% top-1; +0,10% PPL |
-| Chat prompts | KL 0,0044; 96,1% top-1 |
+| Wiki KL | 0,0013 |
+| Wiki top-1 | 96,5% |
+| Delta PPL | +0,10% |
+| Chat KL | 0,0044 |
+| Chat top-1 | 96,1% |
 | QA | 8/8 |
-| Throughput | 24,41 tok/s |
-| TTFT a 128 tokens | 963 ms |
-| Consumo | 21,75 W; 0,891 J/tok |
-| Paridad con simulador | 0-ULP (bit a bit) |
+| Parity en silicio | 0-ULP (bit a bit frente al simulador) |
+| Throughput (MLA100) | 24,41 tok/s |
+| TTFT@128 | 963 ms |
+| Consumo | 21,75 W |
+| Eficiencia | 0,891 J/token |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este paquete ni para el modelo base.
 
 ## Requisitos de hardware
 
-- El paquete `.mxqpack` requiere hardware NPU Mobilint ARIES (MLA100) con PCIe 4.0 x8 y firmware 1.2.8; no es ejecutable en GPU convencional.
-- DRAM en NPU: 1,45 GiB; tamaño en disco: 3,65 GB.
-- Entorno de referencia medido: Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS.
-- Runtime: `aries-rt` v0.1.5 o superior (versiones anteriores rechazan某些 texto en hindi, bengalí y vietnamita/coreano descompuesto).
-- El modelo base Raon-1-nano, al tener 1,5B parámetros efectivos, es apto para GPU de consumo mediante GGUF, MLX o LiteRT-LM, aunque no se proporcionan cifras de VRAM específicas.
-- Throughput medido en NPU: 24,41 tok/s; TTFT a 128 tokens: 963 ms; consumo: 21,75 W (0,891 J/tok).
-- Opciones de despliegue del modelo base: llama.cpp, Ollama, MLX y LiteRT-LM; para el paquete cuantizado, exclusivamente `aries-rt`.
+- NPU Mobilint ARIES (MLA100), interfaz PCIe 4.0 x8, firmware 1.2.8.
+- DRAM de NPU: 1,45 GiB; tamano del paquete en disco: 3,65 GB.
+- Host de referencia de las mediciones: Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS.
+- Software: `aries-rt` v0.1.5 o superior (versiones anteriores rechazan ciertos textos en hindi, bengali y vietnamita y coreano descompuestos), `aries-open-runtime` (`4497e291`) y `aries-open-driver` 1.15.0.
+- Despliegue: exclusivamente mediante el runtime `aries-rt` sobre NPU ARIES; no es compatible con vLLM, llama.cpp, Ollama ni TGI al estar orientado al formato `.mxqpack`.
+- Latencia y throughput medidos en MLA100 con decodificacion greedy: 24,41 tok/s y TTFT@128 de 963 ms.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Raon-1-nano-Mobilint-ARIES | 3,1B totales (1,5B efectivos) | 262.144 tokens | Apache 2.0 | Solo NPU Mobilint ARIES (`.mxqpack`) |
-| KRAFTON/Raon-1-nano (base) | 3,1B totales (1,5B efectivos) | 262.144 tokens | Apache 2.0 | GGUF, MLX, LiteRT-LM, safetensors |
-| Modelos densos de ~1,5B (categoría general) | ~1,5B | Variable | Variable | GPU, CPU, on-device |
+| Raon-1-nano-Mobilint-ARIES | 3,1B (1,5B efectivos) | 262.144 | Apache 2.0 | `.mxqpack` para NPU MLA100 |
+| KRAFTON/Raon-1-nano (base) | 3,1B (1,5B efectivos) | 262.144 | Apache 2.0 | safetensors, GGUF, MLX, LiteRT-LM |
 
-No se dispone de datos de benchmarks comparativos frente a modelos de la misma categoría en la información proporcionada. La comparativa más directa es con el modelo base Raon-1-nano, del que este paquete es una cuantización W8A16O16 con calidad medida (96,5% top-1 en WikiText-2, 96,1% en chat).
+No se dispone de datos de rendimiento de la model card frente a modelos comparables de tamano similar, por lo que la comparacion de calidad queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El paquete `.mxqpack` está ligado al hardware Mobilint ARIES (MLA100); no puede ejecutarse en GPU, CPU ni otros aceleradores.
-- Requiere `aries-rt` v0.1.5 o superior; versiones anteriores rechazan某些 texto en hindi, bengalí y vietnamita/coreano descompuesto.
-- La cuantización W8A16O16 introduce una degradación medida de +0,10% en perplejidad y pérdida de top-1 (96,5% en WikiText-2, 96,1% en chat) frente a FP32.
-- El modelo está entrenado principalmente en coreano e inglés; el rendimiento en otros idiomas no está documentado.
-- No se han publicado datos sobre sesgos, tasas de alucinación ni evaluaciones de seguridad en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el proyecto es una iniciativa comunitaria independiente no afiliada a Mobilint, Inc.; Mobilint y ARIES son marcas registradas de Mobilint, Inc.
-- El modelo base tiene 1,5B parámetros efectivos, por lo que su capacidad de razonamiento complejo y conocimiento factual es limitada en comparación con modelos de mayor tamaño.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
+- La cuantizacion W8A16O16 introduce una degradacion medida de +0,10% en perplejidad y 96,1% de top-1 en chat; aunque pequena, existe.
+- El modelo esta optimizado para coreano e ingles; las capacidades multilingues en otras lenguas no estan garantizadas.
+- Las versiones de `aries-rt` anteriores a v0.1.5 rechazan algunos textos en hindi, bengali y vietnamita y coreano descompuestos; es obligatorio actualizar el runtime.
+- El paquete solo funciona sobre NPU Mobilint ARIES (MLA100); no hay ruta de ejecucion en GPU generica desde este artefacto.
+- Licencia Apache 2.0 con proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Mobilint, Inc.; Mobilint y ARIES son marcas de Mobilint, Inc.
+- Riesgo de alucinacion propio de los LLM densos de este tamano, no cuantificado en la informacion.
+- Los datos de sesgo del modelo base no estan publicados en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Raon-1-nano-Mobilint-ARIES
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
-- Repositorio del compilador: https://github.com/XylolabsInc/aries-open-compiler
-- Runtime: https://github.com/XylolabsInc/aries-open-runtime
-- Driver: https://github.com/XylolabsInc/aries-open-driver
-- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio `aries-open-compiler`: https://github.com/XylolabsInc/aries-open-compiler
+- Repositorio `aries-open-runtime`: https://github.com/XylolabsInc/aries-open-runtime
+- Repositorio `aries-open-driver`: https://github.com/XylolabsInc/aries-open-driver
+- Repositorio `npu-benchmarks`: https://github.com/XylolabsInc/npu-benchmarks
 - Web de KRAFTON AI: https://krafton.ai/en/
-- Paper referenciado: arXiv:2605.28207
+- Discord de KRAFTON AI: https://discord.gg/sDG7mmZPnc
+- Referencia arXiv: arxiv:2605.28207

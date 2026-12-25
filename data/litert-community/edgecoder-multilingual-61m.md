@@ -2,102 +2,97 @@
 
 ## Resumen
 
-EdgeCoder-Multilingual-61M es un codificador de texto multilingue desarrollado por knowledgator y distribuido en formato LiteRT por la comunidad litert-community. El modelo original es un encoder de 61 millones de parametros entrenado para 46 idiomas, pensado como backbone para tareas de extraccion de caracteristicas, clasificacion, etiquetado de tokens, recuperacion y generacion de embeddings. Esta version concreta no es el modelo en si, sino su conversion a dos grafos LiteRT en float32 sin cuantizacion, optimizados para inferencia on-device en dispositivos moviles Android.
+EdgeCoder-Multilingual-61M es un codificador de texto multilingüe de 61 millones de parámetros desarrollado por knowledgator, distribuido en este repositorio por la comunidad litert-community como dos grafos LiteRT (`.tflite`) sin cuantizar en float32. El modelo cubre 46 idiomas y su propósito original es servir de backbone para tareas de extracción de características, clasificación, etiquetado de tokens, recuperación o generación de embeddings tras el correspondiente fine-tuning.
 
-La relevancia de esta ficha radica en que ejemplifica el flujo de despliegue de modelos pequenos en el borde: un encoder de 61M que cabe en un telefono y que se ejecuta en decenas de milisegundos por llamada. El modelo base admite hasta 8192 tokens de contexto, pero los grafos exportados fijan la entrada en 128 tokens, lo que condiciona su uso practico. La licencia Apache 2.0 facilita su adopcion comercial.
-
-El repositorio incluye dos grafos: uno reescrito que se ejecuta en CPU y GPU, y uno original que solo corre en CPU. Las mediciones publicadas por el autor muestran que en un Snapdragon Galaxy S26 el grafo reescrito tarda 14,8 ms por llamada en CPU con 4 hilos, frente a 18,5 ms en GPU, mientras que el grafo original tarda 43,4 ms en CPU. La velocidad sigue en optimizacion segun la model card.
+La relevancia de esta conversión radica en su orientación a dispositivos: los dos grafos fijan la entrada en 128 tokens y devuelven un vector de 384 dimensiones por token, con un tamaño de fichero de entre 255 y 264 MB, lo que permite ejecutarlos en teléfonos Android mediante el runtime LiteRT 2.2.0 en CPU y, en el caso del grafo reescrito, también en GPU. El modelo base del autor admite hasta 8192 tokens de contexto, pero esta versión recorta las entradas a 128 tokens, por lo que no está pensada para generación autoregresiva sino para codificación y tareas derivadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (backbone de texto), exportado como grafos LiteRT |
-| Parametros totales | 61M (modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens en el modelo base; 128 tokens fijos en los grafos LiteRT exportados |
-| Tipos de cuantizacion | float32 sin cuantizar en los dos grafos publicados |
-| Idiomas soportados | 46 idiomas, entre ellos en, ru, zh, es, de, fr, ja, it, pt, pl, nl, vi, id, ar, cs, tr, hu, sv, ro, uk, ko, el, no, da, fi, sk, bg, hi, hr, bs, lt, sl, he, bn, sr, lv, et, ms, ur, mk, la, be, mt, sw, ga, yi |
-| Licencia | Apache 2.0 |
-| Formato de pesos | TFLite (LiteRT): edgecoder_encode_128_gpu_fp32.tflite y edgecoder_encode_128_fp32.tflite |
+| Arquitectura | Codificador tipo transformer (backbone de extracción de características, sin cabeza de generación) |
+| Parametros totales | 61 millones (61M) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 128 tokens fijos en los grafos LiteRT; 8192 tokens en el modelo base del autor |
+| Tipos de cuantizacion | no disponible: los grafos publicados están en float32 sin cuantizar |
+| Idiomas soportados | 46 idiomas: en, ru, zh, es, de, fr, ja, it, pt, pl, nl, vi, id, ar, cs, tr, hu, sv, ro, uk, ko, el, no, da, fi, sk, bg, hi, hr, bs, lt, sl, he, bn, sr, lv, et, ms, ur, mk, la, be, mt, sw, ga, yi |
+| Licencia | Apache-2.0 |
+| Formato de pesos | LiteRT (`.tflite`): `edgecoder_encode_128_gpu_fp32.tflite` y `edgecoder_encode_128_fp32.tflite` |
+
+Firmas de los grafos (`encode_128`): entrada `input_ids` (int32, `[1, 128]`) y `attention_mask` (int32, `[1, 128]`); salida `last_hidden_state` (float32, `[1, 128, 384]`).
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un encoder transformer de 61 millones de parametros orientado a la extraccion de caracteristicas y a tareas de comprension de texto multilingue. La model card del autor lo describe como un backbone que requiere ajuste fino para clasificacion, etiquetado de tokens, recuperacion o generacion de embeddings; no es un modelo generativo ni un modelo de chat. Los detalles sobre el numero de tokens de entrenamiento, la composicion del dataset y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada.
+El modelo base es un codificador multilingüe de 61M parámetros publicado por knowledgator. La conversión a LiteRT que nos ocupa no modifica la naturaleza del modelo: ambos grafos producen vectores de características de 384 valores por cada uno de los 128 tokens de entrada, además de aceptar una máscara de atención. El grafo reescrito (`edgecoder_encode_128_gpu_fp32.tflite`) tiene 255.229.340 bytes y 1.163 operaciones, todas delegables a la GPU; el grafo original (`edgecoder_encode_128_fp32.tflite`) ocupa 264.419.180 bytes y no fue compilable para GPU en dispositivos como Galaxy S26, Pixel 11 Pro o Pixel 8a en LiteRT 2.2.0, cuyos registros citan `GATHER_ND` entre las operaciones no soportadas por el delegado GPU.
 
-La innovacion tecnica de este repositorio es la conversion a LiteRT. Se publican dos grafos con la firma `encode_128`: `edgecoder_encode_128_gpu_fp32.tflite` (grafo reescrito, 255.229.340 bytes, SHA-256 172d8b5e...) y `edgecoder_encode_128_fp32.tflite` (grafo original, 264.419.180 bytes, SHA-256 67059d70...). Ambos reciben `input_ids` y `attention_mask` de tipo int32 con forma [1, 128] y devuelven `last_hidden_state` float32 de forma [1, 128, 384], es decir, un vector de 384 dimensiones por token. El grafo reescrito delega las 1163 operaciones a la GPU en los dispositivos probados, mientras que el grafo original no compila para GPU en LiteRT 2.2.0 por la operacion `GATHER_ND`. La fidelidad numerica respecto al modelo de referencia en PyTorch cumple |LiteRT - referencia| <= 2e-4 + 1e-4 x |referencia| en los 217 tokens reales de ocho entradas de prueba.
+Los detalles de entrenamiento (número de tokens, composición del corpus, uso de RLHF/DPO y técnicas de optimización) no están disponibles en la información proporcionada. La model card del autor indica explícitamente que el modelo es un backbone que requiere fine-tuning para clasificación, etiquetado de tokens, recuperación o tareas de embeddings, y que el tokenizador debe cargarse desde el repositorio `knowledgator/EdgeCoder-Multilingual-61M` (revisión `d2b4066c768e16b763c0693f6ad474c520ce64e3`).
 
 ## Capacidades
 
-- Extraccion de caracteristicas de texto: genera un vector de 384 dimensiones por token, agregable por mean-pooling para obtener un embedding de frase.
-- Soporte multilingue para 46 idiomas, incluidos espanol, ingles, ruso, chino, japones, arabe, coreano, hindi y la mayoria de lenguas europeas.
-- Base para clasificacion de texto y etiquetado de tokens tras ajuste fino.
-- Base para recuperacion de informacion y ranking semantico tras ajuste fino.
-- Base para generacion de embeddings de frases y similitud semantica; el ejemplo de la model card muestra una similitud coseno de 0,955 entre dos frases.
-- Inferencia on-device en Android mediante LiteRT 2.2.0, con ejecucion en CPU y GPU.
-- No soporta generacion de texto, tool calling, razonamiento multi-paso ni agentes: es un encoder, no un modelo generativo.
-- No se documentan capacidades de vision, audio ni modo thinking.
+- Extracción de características multilingües por token: salida `last_hidden_state` de `[1, 128, 384]`, con pooling medio opcional (el `example.py` promedia los vectores de los tokens reales, produciendo por ejemplo una norma L2 de 4,80 y 4,90 en dos entradas de prueba con similitud coseno de 0,955).
+- Soporte de 46 idiomas, incluidos scripts latinos, cirílicos, CJK y árabe, con detección de texto en mezclas de scripts y código.
+- Base para clasificación de secuencias, etiquetado de tokens (NER, POS), recuperación de información y generación de embeddings tras fine-tuning.
+- Ejecución en dispositivo en CPU y GPU (grafo reescrito), con latencias medidas en móvil.
+- No es un modelo generativo: no soporta tool calling, razonamiento multi-paso ni modo de pensamiento.
+- No incluye capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Busqueda semantica on-device: el modelo puede generar embeddings de frases en el propio telefono para un indice local de notas o documentos, con 14,8 ms por llamada en CPU de Galaxy S26 y sin enviar datos a la nube, lo que resulta adecuado por privacidad y latencia.
-- Clasificacion de textos cortos en el borde: tras ajuste fino de la cabeza de clasificacion sobre los vectores de 384 dimensiones, sirve para filtrar spam, clasificar tickets o detectar idioma en aplicaciones moviles con presupuesto de memoria reducido.
-- Deduplicacion y agrupacion de contenidos multilingues: el encoder permite calcular similitud coseno entre titulares o mensajes en cualquiera de los 46 idiomas soportados para agrupar duplicados sin infraestructura de servidor.
-- Etiquetado de tokens para extraccion de entidades: con ajuste fino, los vectores por token de 384 dimensiones sirven para reconocimiento de entidades nombradas en textos cortos dentro de pipelines de procesamiento de formularios en movil.
-- Moderacion de contenido en apps Android: un clasificador ligero construido sobre este backbone puede evaluar mensajes de hasta 128 tokens en tiempo real en el dispositivo, evitando el coste y la latencia de una llamada a API.
-- Preprocesamiento de pipelines RAG en el borde: el encoder puede vectorizar consultas y fragmentos cortos localmente antes de enviar solo los resultados relevantes a un modelo mayor en servidor, reduciendo ancho de banda y exposicion de datos.
-- Deteccion de similitud entre pares de frases en aplicaciones de traduccion o aprendizaje de idiomas: la similitud coseno entre embeddings permite comparar la respuesta del usuario con la referencia sin conexion.
+- Búsqueda semántica embebida en móvil: el grafo produce un vector de 384 dimensiones por token que, tras pooling, puede usarse para ordenar documentos locales por similitud sin salir del dispositivo, aprovechando que la inferencia ocupa solo 255 MB.
+- Clasificación y enrutado de solicitudes de usuario en una app multilingüe: con un fine-tuning de la cabeza sobre las características de 384 dimensiones, el modelo permite decidir la intención o el idioma de un mensaje en menos de 20 ms por llamada.
+- Detección de nombres de entidades locales (direcciones, nombres propios) con etiquetado por token, aprovechando la salida `last_hidden_state` alineada con la entrada.
+- Extracción de características para recolectar datos de telemetría textual privados en el dispositivo, reduciendo el envío de texto en claro al servidor.
+- Componente de embedding en un sistema de moderación de contenido offline: la similitud coseno entre la entrada y vectores de referencia permite filtrar patrones de abuso.
+- Preprocesado de texto multilingüe en pipelines de traducción o recuperación en hardware de bajo consumo, donde no hay GPU disponible y se requiere un coste de memoria inferior a 300 MB.
+- Integración en apps Android como codificador para combinadores de detección de clave en pantalla (keyboard) con 46 idiomas, usando el delegado CPU con 4 hilos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, GLUE, etc.) en la informacion disponible. La model card solo reporta mediciones de velocidad y fidelidad numerica:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Medicion | Dispositivo / backend | Resultado |
-|---|---|---|
-| Latencia grafo reescrito, CPU 4 hilos | Snapdragon Galaxy S26 (SM-S942Q) | 14,8 ms por llamada (mediana de 20) |
-| Latencia grafo reescrito, GPU | Snapdragon Galaxy S26 | 18,5 ms por llamada (mediana de 20) |
-| Latencia grafo original, CPU 4 hilos | Snapdragon Galaxy S26 | 43,4 ms por llamada (mediana de 20) |
-| Latencia grafo reescrito, CPU 1 hilo | Snapdragon Galaxy S26 | 16,5 ms por llamada (mediana de 20) |
-| Fidelidad numerica | 8 entradas, 217 tokens reales | todas las features cumplen <= 2e-4 + 1e-4 x referencia |
-| Similitud coseno de ejemplo | Mac arm64, ai-edge-litert 2.2.0 | 0,954984 entre dos frases de ejemplo |
+Las métricas publicadas por la comunidad LiteRT son de precisión numérica y latencia, no de calidad de tarea:
+
+| Comprobacion | Resultado |
+|---|---|
+| Fidelidad del grafo reescrito frente al modelo del autor | 217 tokens reales de 8 entradas; todas cumplen `|LiteRT − referencia| ≤ 2e-4 + 1e-4 × |referencia|` |
+| Galaxy S26, CPU 4 hilos | 14,8 ms por llamada (grafo reescrito), mediana de 20 llamadas |
+| Galaxy S26, GPU | 18,5 ms por llamada (grafo reescrito) |
+| Galaxy S26, CPU 1 hilo | 16,5 ms por llamada (grafo reescrito) |
+| Galaxy S26, CPU 4 hilos, grafo original | 43,4 ms por llamada |
+| Mac arm64, ai-edge-litert 2.2.0 | coincide con la referencia en CPU y GPU (Metal) |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: los grafos pesan aproximadamente 255 MB y 264 MB en float32; en un telefono se cargan en memoria del dispositivo, no en VRAM de GPU de escritorio.
-- GPU recomendadas: no aplica en el sentido habitual; el objetivo son SoC moviles como Snapdragon de la serie Galaxy S26 o Tensor de Pixel 11 Pro y Pixel 8a. En escritorio se ha probado en CPU y GPU Metal de un Mac arm64.
-- Cabe en GPU de consumo: si, en cualquier GPU moderna, dado el tamano de 61M de parametros; en movil cabe holgadamente en la memoria de un telefono de gama alta.
-- Opciones de despliegue: LiteRT 2.2.0 con la API `CompiledModel` en Android, y `ai-edge-litert` 2.2.0 en Python; el script `example.py` del repositorio demuestra la ejecucion en escritorio. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder TFLite.
-- Latencia y throughput: 14,8-18,5 ms por llamada de 128 tokens en Galaxy S26 segun backend; el grafo original tarda 43,4 ms. No se reporta throughput agregado ni latencia en Pixel 8a para el grafo reescrito.
+- VRAM/ RAM para inferencia: los grafos en float32 pesan 255,2 MB y 264,4 MB, por lo que se necesita aproximadamente ese espacio en memoria más los tensores de activación; no hay versión cuantizada publicada.
+- GPU recomendadas: las mediciones son de móvil (Snapdragon Galaxy S26, Pixel 11 Pro, Pixel 8a) y Mac arm64; no hay datos en GPU de escritorio.
+- Cabe en GPU de consumo y en entornos integrados: 255 MB es adecuado para GPUs de 4 GB o más, pero el destino declarado es el dispositivo móvil.
+- Opciones de despliegue: LiteRT 2.2.0 mediante la API `CompiledModel` en Android y `ai-edge-litert==2.2.0` en Python; también se ha verificado con `transformers 5.26.0`, `numpy 2.5.5` y `huggingface_hub 2.6.0`.
+- Latencia medida: 14,8 ms en CPU de Galaxy S26 con 4 hilos, 18,5 ms en su GPU, 43,4 ms con el grafo original en CPU a 4 hilos. El throughput no está reportado, pero se infiere del orden de decenas de inferencias por segundo en el dispositivo considerado.
+- Compatibilidad: el grafo original no se pudo compilar para GPU en Galaxy S26, Pixel 11 Pro ni Pixel 8a (operación `GATHER_ND`).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad para comparar con alternativas. A continuacion se comparan caracteristicas estructurales con encoders multilingues pequenos de proposito general, sin afirmar rendimiento superior o inferior:
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EdgeCoder-Multilingual-61M (LiteRT) | 61M | 8192 en el base; 128 en los grafos | 46 | Apache 2.0 | TFLite |
-| Modelos tipo MiniLM multilingue | ~118M | variable, habitualmente 512 | decenas | variable | safetensors, ONNX |
-| Modelos tipo DistilBERT multilingue | ~135M | 512 | decenas | variable | safetensors, ONNX |
+| EdgeCoder-Multilingual-61M (LiteRT) | 61M | 128 tokens en los grafos; 8192 en el modelo base | Extractor de características multilingüe en dispositivo | Apache-2.0 | Hugging Face, repo `litert-community/EdgeCoder-Multilingual-61M` |
+| knowledgator/EdgeCoder-Multilingual-61M (modelo base) | 61M | 8192 tokens | Backbone de features | Apache-2.0 | Hugging Face, repo `knowledgator/EdgeCoder-Multilingual-61M` |
+| Otros codificadores multilingües ligeros | no disponible | no disponible | Extractor de características | no disponible | no disponible |
 
-La comparativa de rendimiento frente a estas alternativas no esta disponible en la informacion proporcionada.
+La comparación cuantitativa de calidad con otras alternativas no está disponible en la información proporcionada; la modelo card solo documenta la equivalencia numérica de los grafos LiteRT con el modelo base y sus métricas de latencia.
 
 ## Limitaciones y advertencias
 
-- El contexto efectivo de los grafos es de 128 tokens: los textos mas largos se truncan y los mas cortos se rellenan con padding, lo que descarta el contexto de 8192 tokens del modelo base.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso; usarlo como chatbot daria resultados incorrectos.
-- Requiere ajuste fino para tareas supervisadas: la model card lo describe explicitamente como backbone, no como clasificador listo para produccion.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de embeddings poco representativos en dominios alejados del entrenamiento; no se documenta la composicion del dataset.
-- El grafo original no compila para GPU en LiteRT 2.2.0 por la operacion `GATHER_ND`; solo el grafo reescrito aprovecha la GPU.
-- La velocidad esta en optimizacion segun la model card; las cifras publicadas corresponden a una unica fecha (2026-12-05) y a dispositivos concretos.
-- Sesgos conocidos: no se documentan en la informacion disponible; al cubrir 46 idiomas con 61M de parametros, es razonable esperar un rendimiento desigual entre lenguas, pero no hay datos que lo cuantifiquen.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar los avisos de atribucion y verificar la licencia del modelo base knowledgator/EdgeCoder-Multilingual-61M.
-- La tokenizacion debe hacerse con el tokenizer del repositorio del autor en la revision d2b4066c768e16b763c0693f6ad474c520ce64e3 para garantizar la coherencia con los grafos.
+- Recorte de contexto: los grafos aceptan estrictamente 128 tokens; los textos más largos se cortan y los más cortos se rellenan, por lo que se pierde información respecto a la ventana de 8192 tokens del modelo base.
+- No es un modelo generativo ni un agente: no produce texto libre, no ejecuta tool calling ni razonamiento encadenado.
+- Requiere fine-tuning: la model card del autor indica que el modelo es un backbone y necesita entrenamiento adicional para clasificación, etiquetado, recuperación o embeddings.
+- Riesgo de sesgos: no se han documentado análisis de sesgos en la información disponible; la cobertura de 46 idiomas no implica calidad uniforme entre ellos.
+- Estadísticas de fiabilidad: la verificación numérica cubre 217 tokens reales de 8 entradas; no hay evaluación de tareas de usuarios.
+- Restricciones de licencia: Apache-2.0 permite uso comercial sin restricciones adicionales conocidas, pero el aviso de la model card pide citar el modelo base del autor.
+- Infraestructura: el grafo original falla al compilar en GPU de varios dispositivos Android con LiteRT 2.2.0; la GPU del dispositivo puede ser más lenta que la CPU (18,5 ms frente a 14,8 ms en Galaxy S26).
+- Tokenizador obligatorio: la carga debe hacerse con el tokenizador del repositorio del autor y su revisión fijada (`d2b4066c768e16b763c0693f6ad474c520ce64e3`) para garantizar consistencia.
+- Precisión: los grafos están en float32 sin cuantizar, por lo que el tamaño de 255 MB es irreducible con los artefactos publicados.
 
 ## Enlaces
 
 - Repositorio LiteRT: https://huggingface.co/litert-community/EdgeCoder-Multilingual-61M
-- Modelo base: https://huggingface.co/knowledgator/EdgeCoder-Multilingual-61M
-- Revision del tokenizer: https://huggingface.co/knowledgator/EdgeCoder-Multilingual-61M/tree/d2b4066c768e16b763c0693f6ad474c520ce64e3
-- Documentacion de LiteRT: no disponible en la informacion proporcionada
-- Paper o blog del modelo: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Modelo base del autor: https://huggingface.co/knowledgator/EdgeCoder-Multilingual-61M

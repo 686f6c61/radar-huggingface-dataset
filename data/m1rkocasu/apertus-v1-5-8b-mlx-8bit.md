@@ -1,79 +1,95 @@
 # m1rkocasu/Apertus-v1.5-8B-MLX-8bit
 
 ## Resumen
-Apertus v1.5 8B MLX 8-bit es una conversión cuantizada a 8 bits en formato MLX del modelo multimodal completo Apertus 1.5 8B, desarrollado por la Swiss AI Initiative (EPFL, ETH Zúrich y CSCS). El modelo procesa texto, imagen y audio con un decodificador de 8.837 millones de parámetros (8,84B) y dos torres de modalidad (visión y audio) mantenidas en float32. La conversión, realizada de forma independiente por el usuario m1rkocasu, permite ejecutar el modelo localmente en Apple Silicon mediante mlx-vlm y oMLX.
 
-El modelo destaca por su enfoque abierto y multilingüe, con deliberación (modo de razonamiento) activada por defecto en esta build y soporte de tool calling nativo del host. La cuantización a 8 bits reduce el peso a 9,40 GiB (10,1 GB de repositorio), lo que lo hace viable en equipos con memoria unificada de gama alta. Su relevancia actual radica en ofrecer un modelo multimodal completo, con licencia Apache 2.0, ejecutable sin GPU dedicada en hardware Apple.
+Apertus-v1.5-8B-MLX-8bit es una conversion cuantizada a 8 bits en formato MLX del modelo multimodal Apertus 1.5 8B, desarrollado por la Swiss AI Initiative (EPFL, ETH Zurich y CSCS) y publicado en el repositorio comunitario de m1rkocasu. El modelo procesa texto, imagenes y audio, y esta pensado para ejecutarse localmente en Apple Silicon mediante las librerias mlx-vlm y oMLX.
 
-## Especificaciones técnicas
+El problema que resuelve es doble: por un lado, ofrece un modelo abierto, multilingue y multimodal con licencia Apache 2.0 para despliegue local; por otro, esta cuantizacion de 8 bits reduce el peso del repositorio a aproximadamente 9,40 GiB (10,1 GB en disco), lo que permite cargarlo en equipos Mac con memoria unificada. El modelo cuenta con 8.837.630.960 parametros segun la model card, con un decodificador cuantizado y torres de vision y audio mantenidas en float32.
 
-| Parámetro | Valor |
+Es relevante ahora porque la guia oficial de Apertus para MLX lo lista como conversion comunitaria valida, incorpora deliberacion (etiquetas think) activada por defecto y soporte de tool calling nativo del host, y permite usar el modelo a traves de una API compatible con OpenAI con streaming, incluyendo el razonamiento separado en el campo `reasoning_content`.
+
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (decodificador Apertus + torres de visión y audio); arquitectura registrada como `apertus1p5` |
-| Parámetros totales | 8.837.630.960 (8,84B), incluyendo decodificador y ambas torres de modalidad |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (valor configurado en oMLX; no se especifica si es el máximo del modelo base) |
-| Tipos de cuantización | 8-bit (decodificador cuantizado; torres de visión y audio en float32) |
-| Idiomas soportados | Multilingüe (etiqueta `multilingual`; lista concreta no disponible) |
+| Arquitectura | Transformer multimodal (decodificador de texto Apertus + torres de vision y audio), tipo `apertus1p5` |
+| Parametros totales | 8.837.630.960 (8,84 B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens (valor recomendado en la configuracion de oMLX; la model card no especifica un maximo oficial distinto) |
+| Tipos de cuantizacion | 8-bit en el decodificador; torres de vision y audio en float32 |
+| Idiomas soportados | no disponible (la model card se declara multilingue, sin listado de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), 9,40 GiB |
+| Formato de pesos | MLX (safetensors), libreria mlx |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura transformer multimodal con un decodificador de lenguaje Apertus y dos torres adicionales para visión y audio. La conversión MLX cuantiza el decodificador a 8 bits mientras mantiene las torres de visión y audio en float32, lo que preserva la precisión de las modalidades no textuales. La arquitectura `apertus1p5` reutiliza el decodificador de `mlx-lm` y requiere un paso de instalación (`install.py`) para registrarse en `mlx-vlm`, ya que esta librería descubre arquitecturas mediante importación de rutas fijas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El modelo base incluye un modo de deliberación (etiquetas think) que en esta build está activado por defecto, y se desactiva automáticamente cuando se pasan herramientas (tools), siguiendo la recomendación del autor original. Los valores de muestreo recomendados son temperature 0.8 y top_p 0.9.
+La arquitectura es un modelo multimodal compuesto por un decodificador de texto Apertus (reutilizado de la libreria mlx-lm) y dos torres adicionales, una de vision y otra de audio, que se mantienen en float32 para preservar la precision de los codificadores. El decodificador se cuantiza a 8 bits, lo que reduce el tamano total del repositorio a unos 9,40 GiB. El pipeline declarado en Hugging Face es `image-text-to-text`, y el modelo acepta tanto imagenes como clips de audio como entrada junto con texto.
+
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni de innovaciones tecnicas del modelo base. La model card si menciona que el modelo soporta deliberacion mediante etiquetas think y que esta activada por defecto en esta conversion, desactivandose automaticamente cuando se pasan herramientas (tools) en la peticion, en linea con la recomendacion del modelo original. Los valores de muestreo recomendados son temperatura 0,8 y top_p 0,9.
 
 ## Capacidades
-- Generación de texto y razonamiento con modo de deliberación (etiquetas think) activado por defecto.
-- Comprensión de imágenes (image-text-to-text) mediante torre de visión.
-- Comprensión de audio y transcripción mediante torre de audio.
-- Soporte de tool calling / function calling nativo del host.
-- Capacidades multilingües (etiqueta `multilingual`; idiomas específicos no disponibles).
-- Integración con API compatible con OpenAI, incluyendo streaming; la deliberación se entrega en `reasoning_content` separado de `content`.
-- Ejecución local en Apple Silicon mediante mlx-vlm y oMLX.
+
+- Generacion de texto conversacional con soporte de prompts multi-turno.
+- Comprension de imagenes (pipeline image-text-to-text): descripcion, respuesta a preguntas sobre la imagen.
+- Procesamiento de audio: transcripcion y respuesta a partir de clips de audio, segun los ejemplos de la model card.
+- Razonamiento deliberado mediante etiquetas think, activado por defecto y desactivable por peticion con `enable_thinking: false`.
+- Tool calling / function calling nativo del host, con desactivacion automatica de la deliberacion cuando se pasan herramientas.
+- Modo agente y razonamiento multi-paso, segun la model card.
+- Capacidades multilingues (declaradas, sin listado de idiomas).
+- API compatible con OpenAI con streaming; el razonamiento se entrega en `reasoning_content`, separado de `content`.
 
 ## Casos de uso
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 32.768 tokens, integrando imágenes o audio del usuario gracias a sus torres multimodales.
-- Transcripción y análisis de audio: mediante la torre de audio, se pueden transcribir clips y generar resúmenes o respuestas contextuales en local sin enviar datos a la nube.
-- Análisis de imágenes en local: el pipeline image-text-to-text permite describir, clasificar o extraer información de fotografías en equipos Apple Silicon, útil para privacidad de datos.
-- Asistentes con tool calling: el soporte nativo de function calling permite integrar el modelo en agentes que consultan APIs o ejecutan acciones, con la deliberación desactivada automáticamente al pasar herramientas.
-- Razonamiento multi-paso: el modo de deliberación activado por defecto lo hace adecuado para tareas que requieren cadenas de razonamiento antes de responder.
-- Desarrollo y prototipado en Apple Silicon: la cuantización 8-bit y el formato MLX permiten probar un modelo multimodal de 8,84B en Macs con memoria unificada, sin GPU dedicada.
-- Procesamiento de documentos mixtos: combinando texto e imagen, puede extraer información de capturas, diagramas o documentos escaneados en flujos locales.
+
+- Asistente local en Mac para analisis de imagenes: el modelo puede recibir una foto y responder preguntas sobre ella mediante mlx-vlm u oMLX, sin enviar datos a la nube, aprovechando que las torres de vision se mantienen en float32.
+- Transcripcion y analisis de audio en local: a partir de un clip `.wav` se puede obtener la transcripcion y una respuesta textual, util para actas de reuniones o notas de voz en dispositivos Apple.
+- Automatizacion de agentes con tool calling: al pasar herramientas, la deliberacion se desactiva automaticamente y el modelo invoca funciones del host, integrable en flujos de agentes con API OpenAI-compatible.
+- Razonamiento con traza separada: en tareas de analisis o depuracion se puede usar la deliberacion por defecto y consumir el razonamiento en `reasoning_content` sin mezclarlo con la respuesta final.
+- Despliegue de un chatbot multilingue local para desarrollo y prototipado: con licencia Apache 2.0 y contexto de hasta 32.768 tokens en oMLX, permite iterar sobre prompts conversacionales sin coste de API.
+- Evaluacion y experimentacion en investigacion sobre modelos multimodales abiertos: al ser una conversion comunitaria listada en la guia oficial de Apertus para MLX, sirve como punto de partida reproducible en Apple Silicon.
+- Inferencia en pipelines de CI o scripts de linea de comandos: `mlx_vlm.generate` permite invocar el modelo con imagen o audio y un prompt desde terminal.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/memoria estimada: el repositorio ocupa 10,1 GB (9,40 GiB en pesos); se requiere memoria unificada suficiente para pesos más caché KV y prefill. No se especifica un mínimo exacto.
-- GPU recomendadas: Apple Silicon (requisito del formato MLX); no aplica a GPU NVIDIA/AMD.
-- Cabe en consumer GPU: no en GPU dedicada convencional; está diseñado para memoria unificada de Apple Silicon.
-- Opciones de despliegue: mlx-vlm (CLI y API compatible con OpenAI), oMLX, y la variante text-only para LM Studio (que aún no carga la arquitectura multimodal `apertus1p5`).
-- Latencia y throughput: no disponibles.
-- Nota: en imágenes grandes, el prefill puede alcanzar el límite de memoria de oMLX, que limita o rechaza la operación; se recomienda aumentar `iogpu.wired_limit_mb` o reducir el contexto.
+
+- VRAM/memoria unificada estimada: el repositorio ocupa 10,1 GB en disco (9,40 GiB segun la model card); se necesita memoria unificada suficiente para cargar esos pesos mas el overhead de inferencia y el cache KV. La model card advierte de que una imagen grande puede empujar el uso de memoria hasta el limite de oMLX (`iogpu.wired_limit_mb`), que entonces limita o rechaza la peticion.
+- GPU recomendadas: Apple Silicon (Mac con memoria unificada); no se indican modelos concretos de GPU NVIDIA en la informacion disponible.
+- Cabe en GPU consumer: si, en equipos Apple Silicon con memoria unificada suficiente; no hay datos sobre GPUs consumer NVIDIA para este formato MLX.
+- Opciones de despliegue: mlx-vlm (0.8.5 probado) junto con mlx-lm (0.32.2 probado) y oMLX. LM Studio no carga aun la arquitectura multimodal `apertus1p5`; para solo texto existe una build alternativa de 8,54 GB.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Apertus v1.5 8B MLX 8-bit (este) | 8,84B | 32.768 (configurado) | Texto, imagen, audio | Apache 2.0 | Hugging Face (MLX) |
-| Apertus v1.5 8B (base) | 8,84B | No disponible | Texto, imagen, audio | Apache 2.0 | Hugging Face |
-| Apertus v1.5 8B text MLX 8-bit | 8,84B (sin torres) | No disponible | Texto | Apache 2.0 | Hugging Face (MLX) |
+| Modelo | Parametros | Contexto | Formato | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Apertus-v1.5-8B-MLX-8bit | 8,84 B | 32.768 (recomendado en oMLX) | MLX 8-bit (decodificador), float32 (torres) | Texto, imagen, audio | Apache 2.0 | Hugging Face (m1rkocasu) |
+| Apertus-v1.5-8B (base) | 8,84 B (mismo modelo base) | no disponible | safetensors | Texto, imagen, audio | Apache 2.0 | Hugging Face (swiss-ai) |
+| Apertus-v1.5-8B-text-MLX-8bit | mismo decodificador sin torres | no disponible | MLX 8-bit | Solo texto | Apache 2.0 | Hugging Face (m1rkocasu) |
+| Apertus v1.5 (otros tamanos de la familia) | no disponible | no disponible | no disponible | no disponible | Apache 2.0 (segun la build) | Hugging Face (m1rkocasu) |
 
-No se dispone de datos de rendimiento comparativo ni de otros modelos de referencia en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; como modelo generativo, existe riesgo inherente.
-- Limitaciones de contexto o idioma: el contexto configurado es de 32.768 tokens; la lista concreta de idiomas no está disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y avisos correspondientes.
-- Caveats para producción: la arquitectura `apertus1p5` no está integrada upstream en mlx-vlm; requiere ejecutar `install.py` y repetirlo tras actualizar mlx-vlm u oMLX. Es necesario instalar `mlx-lm` además de `mlx-vlm`. LM Studio no carga la versión multimodal; para ese caso debe usarse la build text-only. La deliberación está activada por defecto en esta build (a diferencia del upstream), lo que consume más tokens; puede desactivarse por petición. En imágenes grandes, el prefill puede provocar rechazo por límite de memoria.
+
+- La model card indica explicitamente que LM Studio no carga aun la arquitectura multimodal `apertus1p5`; para imagenes y audio hay que usar mlx-vlm (y oMLX para imagenes). La build solo-texto es la alternativa para LM Studio.
+- Es necesario ejecutar `install.py` para registrar `apertus1p5` en mlx-vlm, y repetirlo tras actualizar mlx-vlm u oMLX hasta que la arquitectura se integre en upstream.
+- Hay que instalar `mlx-lm` ademas de `mlx-vlm`; si falta, el modelo falla al cargar con `ModuleNotFoundError: No module named 'mlx_lm'`.
+- La deliberacion viene activada por defecto en esta build, a diferencia del original (`off`); si no se desea, hay que pasar `enable_thinking: false`.
+- Las imagenes grandes pueden provocar que oMLX limite o rechace la peticion por el guard de memoria (`iogpu.wired_limit_mb`).
+- No se dispone de datos sobre sesgos, riesgo de alucinacion ni listado de idiomas soportados en la informacion disponible.
+- Es una conversion comunitaria independiente, no oficial del equipo de swiss-ai; conviene verificar la fidelidad frente al modelo base.
+- El recuento de parametros figura como no verificado en Hugging Face ("alcance del recuento de parametros sin verificar").
 
 ## Enlaces
-- Hugging Face (este modelo): https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-MLX-8bit
+
+- Hugging Face: https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-MLX-8bit
 - Modelo base: https://huggingface.co/swiss-ai/Apertus-v1.5-8B
-- Informe técnico: https://arxiv.org/abs/2610.15542
+- Build solo texto: https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-text-MLX-8bit
+- arXiv: https://arxiv.org/abs/2610.15542
 - Swiss AI Initiative / Apertus: https://apertus-ai.org/
+- Guia oficial MLX de Apertus: https://apertus-ai.org/docs/guides/mlx/
 - mlx-vlm: https://github.com/Blaizzy/mlx-vlm
 - oMLX: https://github.com/jundot/omlx
-- Build text-only: https://huggingface.co/m1rkocasu/Apertus-v1.5-8B-text-MLX-8bit
+- Licencia: https://www.apache.org/licenses/LICENSE-2.0

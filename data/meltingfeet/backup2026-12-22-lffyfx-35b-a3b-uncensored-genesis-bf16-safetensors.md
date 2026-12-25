@@ -2,56 +2,52 @@
 
 ## Resumen
 
-El modelo identificado como `meltingfeet/Backup2026-12-22-Lffyfx-35B-A3B-Uncensored-Genesis-BF16-Safetensors` es un repositorio alojado en Hugging Face que actúa como copia de seguridad (backup) de un modelo derivado de la familia Qwen4, concretamente un fine-tune del checkpoint `HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16`. Por la nomenclatura del identificador (35B-A3B) y las etiquetas asociadas (`qwen4_moe`, `moe`, `mtp`), se trata de un modelo de arquitectura Mixture of Experts (MoE) con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token, lo que sugiere una inferencia eficiente en términos de cómputo activo.
+Backup2026-12-22-Lffyfx-35B-A3B-Uncensored-Genesis-BF16-Safetensors es una publicacion de respaldo (backup) en Hugging Face del modelo HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16, un modelo multimodal de tipo image-text-to-text derivado de la familia Qwen4 y ajustado para eliminar filtros de contenido ("uncensored"). Lo distribuye el usuario meltingfeet bajo una licencia personalizada apache-2.0-with-hauhaucs-attribution, con acceso restringido mediante aceptacion de condiciones en la plataforma.
 
-El modelo está orientado a tareas multimodales (pipeline `image-text-to-text`), con soporte declarado para visión, generación de código, agentes, razonamiento multi-paso y roleplay. La variante "Uncensored" indica que se ha aplicado un proceso de eliminación o reducción de rechazos (alignment removal), algo habitual en la comunidad de fine-tunes abiertos. El repositorio está restringido (gated) y no presenta descargas ni likes en el momento de la consulta, lo que sugiere que es un artefacto reciente o de uso privado.
+El modelo combina arquitectura Mixture-of-Experts (etiqueta qwen4_moe) con una nomenclatura de 35B-A3B, es decir, aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, aunque los metadatos del Hub declaran 56.823.261.843 parametros en los pesos completos, lo que apunta a un conjunto multimodal con torre de vision y proyecciones adicionales. Incorpora soporte declarado para vision, prediccion multi-token (mtp), agentes, generacion de codigo y conversacion orientada a rol (roleplay).
 
-La relevancia de esta ficha es limitada: la información pública disponible es escasa (solo metadatos del repositorio), por lo que muchos parámetros técnicos se marcarán como "no disponible". Se documenta lo que sí aparece explícitamente en las etiquetas y metadatos.
+Su relevancia radica en ser una variante sin censura de un modelo Qwen4 multimodal con ventana de contexto amplia y pensada para despliegue en vLLM, y en que su publicacion se asocia a un paper arXiv (2605.29843) listado en las etiquetas. No obstante, al tratarse de un backup con 0 descargas y 0 likes, la trazabilidad y el mantenimiento no estan garantizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, con Multi-Token Prediction (MTP) según etiquetas |
-| Parametros totales | ~35B (según nomenclatura 35B-A3B) |
-| Parametros activos | ~3B (según nomenclatura A3B) |
+| Arquitectura | Transformer Mixture-of-Experts multimodal (tag qwen4_moe) con vision y prediccion multi-token (mtp) |
+| Parametros totales | 56.823.261.843 segun metadatos del Hub; la nomenclatura del modelo indica ~35B |
+| Parametros activos | ~3B (según nomenclatura A3B; no disponible en metadatos detallados) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (nativo); no se detallan otras cuantizaciones en el repo |
-| Idiomas soportados | inglés (en), chino (zh), multilingüe |
-| Licencia | apache-2.0-with-hauhaucs-attribution (licencia personalizada con atribución a HauhauCS) |
-| Formato de pesos | safetensors (BF16) |
-| Librería | transformers |
-| Pipeline | image-text-to-text (multimodal) |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Modelo base | HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16 |
+| Tipos de cuantizacion | BF16 nativo (pesos safetensors en BF16); otras cuantizaciones no disponibles en este repo |
+| Idiomas soportados | Ingles (en), chino (zh), multilingue |
+| Licencia | apache-2.0-with-hauhaucs-attribution (tag license:other), acceso restringido (gated) |
+| Formato de pesos | safetensors (BF16), 113.7 GB en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en las etiquetas es `qwen4_moe`, lo que indica una variante MoE de la familia Qwen4. Con 35B parámetros totales y ~3B activos, el modelo sigue el patrón típico de los MoE modernos (similar a Qwen2.5-MoE o DeepSeek-MoE) donde solo una fracción de expertos se activa por token, reduciendo el coste computacional de inferencia frente a un modelo denso de 35B. La etiqueta `mtp` sugiere soporte de Multi-Token Prediction, técnica de decodificación especulativa que predice varios tokens por paso para acelerar la generación.
+La informacion disponible indica que se trata de un modelo Qwen4 con arquitectura MoE multimodal: procesa imagenes y texto (pipeline image-text-to-text) mediante una torre de vision y proyecciones hacia un nucleo de expertos dispersos. La etiqueta "mtp" sugiere la inclusion de modulos de prediccion multi-token, una tecnica habitual para acelerar la decodificacion especulativa en modelos generativos. La nomenclatura 35B-A3B define unos 35.000 millones de parametros totales con unos 3.000 millones activos por token, aunque los metadatos del Hub elevan la cuenta a 56.823.261.843, probablemente por la inclusion de la torre de vision y otros componentes.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o similares. El sufijo "Uncensored" y "Aggressive" en el modelo base indica que se ha realizado un fine-tune orientado a eliminar restricciones de seguridad, pero no se documenta el procedimiento. El repositorio es una copia de seguridad de un checkpoint ya existente, sin información adicional sobre el proceso de entrenamiento. El tamaño del repo aparece como 0.0 GB, lo que sugiere que los pesos no están realmente subidos o el repositorio está vacío/incompleto.
+El modelo es un finetune de HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16, una variante ajustada para reducir negativas y rechazos ("Agressive"). No se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se empleo RLHF o DPO; el ajuste "uncensored" suele realizarse mediante fine-tuning supervisado o preferencias sobre datasets que evitan respuestas de rechazo, pero la informacion concreta no esta publicada en la ficha disponible. La publicacion enlaza con el paper arXiv:2605.29843 en sus etiquetas.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (etiquetas `conversational`, `rp`, `roleplay`).
-- Razonamiento multi-paso y modo agente (`agentic`, `multi-step reasoning` implícito en la etiqueta `agentic`).
-- Generación de código (`coding`).
-- Capacidades multimodales de visión: el pipeline `image-text-to-text` y la etiqueta `vision` indican soporte de entrada de imágenes junto con texto.
-- Soporte multilingüe: inglés, chino y otros idiomas (`multilingual`).
-- Modo "uncensored": reducción de rechazos en respuestas, orientado a roleplay y contenido sin filtros.
-- Multi-Token Prediction (MTP) para decodificación acelerada.
-- Compatibilidad con endpoints y vLLM (`endpoints_compatible`, `vllm`).
-- No se documenta explícitamente soporte de tool calling / function calling, aunque la etiqueta `agentic` sugiere que podría estar presente. Se marca como no disponible.
+- Generacion de texto conversacional multi-turno con soporte declarado para roleplay y RP.
+- Procesamiento multimodal image-text-to-text: entrada de imagenes combinada con texto.
+- Generacion y asistencia de codigo.
+- Uso en flujos agenticos (tag "agentic") y razonamiento de multiples pasos.
+- Prediccion multi-token (mtp) para acelerar la generacion.
+- Soporte multilingue con enfasis en ingles y chino.
+- Variante "uncensored" disenada para reducir rechazos en prompts sensibles o de rol.
+- Compatible con endpoints de Hugging Face (tag endpoints_compatible) y con vLLM (tag vllm).
+- Capacidades especificas de tool calling y function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Roleplay y personajes conversacionales: el modelo está etiquetado explícitamente como `rp` y `roleplay`, y la variante "Uncensored" lo hace adecuado para mantener personajes sin rechazos, con contexto multilingüe (en/zh).
-- Generación de código asistida: la etiqueta `coding` y la arquitectura MoE con ~3B activos permiten integrarlo en asistentes de programación con coste de inferencia reducido frente a un denso de 35B.
-- Agentes autónomos multi-paso: la etiqueta `agentic` y MTP sugieren uso en pipelines de agentes donde se requiere razonamiento encadenado y generación rápida.
-- Análisis de imágenes con descripción textual: el pipeline `image-text-to-text` permite tareas de captioning, VQA o extracción de información de imágenes combinadas con texto.
-- Despliegue en producción con vLLM: la etiqueta `vllm` y `endpoints_compatible` indican que el modelo puede servirse mediante vLLM para endpoints compatibles con OpenAI, aprovechando la eficiencia MoE.
-- Fine-tuning posterior: al estar en BF16 y safetensors, es adecuado como base para nuevos fine-tunes (por ejemplo, dominios específicos en inglés o chino) sin necesidad de reconstruir pesos.
-- Investigación sobre alineación y modelos "uncensored": útil para estudiar el efecto de eliminar rechazos en modelos MoE multimodales.
+- Roleplay y narrativa interactiva: el ajuste "Agressive" y la naturaleza "uncensored" permiten mantener personajes y tramas sin rechazos por contenido sensible, lo que encaja con generacion de ficcion y juegos de rol conversacionales.
+- Asistencia de codigo en entornos experimentales: su soporte de codigo y arquitectura MoE con ~3B activos lo hacen viable para autocompletado y explicacion de codigo en pipelines locales de desarrollo.
+- Analisis de imagenes con descripcion textual: el pipeline image-text-to-text permite integrar el modelo en herramientas que extraen descripciones, resumenes o etiquetas de imagenes, combinando entrada visual con instrucciones en lenguaje natural.
+- Agentes conversacionales de multiples pasos: el tag "agentic" y la ventana de contexto (no disponible) apuntan a su uso en orquestadores de agentes que requieran descomposicion de tareas, siempre que se verifique el soporte real de tool calling.
+- Investigacion sobre alineacion y filtros de seguridad: al ser una variante "uncensored" de un modelo base, resulta util para estudiar el efecto del fine-tuning en la tasa de rechazos y en la utilidad percibida por usuarios, comparando contra el modelo base Qwen4.
+- Generacion de contenido creativo multilingue (ingles/chino): para equipos que necesiten redaccion creativa en ambos idiomas sin restricciones fuertes, manteniendo el soporte multilingue declarado.
+- Prototipado en vLLM para despliegue de modelos MoE multimodales: permite probar servicios de inferencia con tensor parallelism en BF16 antes de decidir cuantizacion a 8 o 4 bits.
 
 ## Benchmarks y rendimiento
 
@@ -59,38 +55,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: ~70 GB para los 35B parámetros totales (2 bytes por parámetro), más overhead de activaciones y KV cache. No cabe en GPUs consumer de 24 GB en BF16.
-- En cuantización de 8 bits: ~35 GB, requiere A100 40GB/80GB, H100 o similar.
-- En cuantización de 4 bits: ~18-20 GB, podría caber en RTX 4090 (24 GB) con margen ajustado, aunque no se documentan cuantizaciones GGUF/AWQ en el repo.
-- GPU recomendadas: A100 80GB, H100, o múltiples RTX 4090 en tensor parallel. Para uso con ~3B activos, el throughput es mejor que un denso de 35B, pero la memoria total sigue siendo el cuello de botella.
-- Opciones de despliegue: vLLM (etiqueta explícita), transformers, y potencialmente llama.cpp/Ollama si se generan cuantizaciones GGUF (no disponibles en el repo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en BF16: aproximadamente 113 GB de pesos, por lo que se necesita al menos un conjunto de GPUs con ~120 GB agregados (por ejemplo, 2x A100 80GB o 2x H100 80GB) para inferencia completa en BF16.
+- Para cuantizacion a 8 bits o 4 bits no hay pesos publicados en este repo, pero se estimaria aproximadamente 35-60 GB (8 bits) y 18-30 GB (4 bits) segun arquitectura MoE, lo que permitiria un solo A100 80GB o H100 en 8 bits y posiciones cercanas a una RTX 4090 24GB solo en 4 bits con descarga de expertos.
+- GPU recomendadas: A100 80GB (x2), H100 80GB (x2), H200/L40S para despliegues multiusuario; consumer GPU solo con cuantizacion agresiva y soporte MoE en vLLM o llama.cpp.
+- Opciones de despliegue: vLLM (etiqueta vllm), Hugging Face Inference Endpoints (etiqueta endpoints_compatible), transformers con cuantizacion y llama.cpp/ollama solo si existen conversion a GGUF (no disponibles aqui).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Descarga del repositorio: ~113.7 GB, conviene almacenamiento NVMe y buena interconexion (NVLink) para tensor parallelism.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| meltingfeet/Backup2026-12-22-...-35B-A3B-Uncensored-Genesis | ~35B totales / ~3B activos (MoE) | no disponible | apache-2.0-with-hauhaucs-attribution | Gated |
-| HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16 (modelo base) | ~35B / ~3B activos (MoE) | no disponible | no disponible | Público (según base_model) |
-| Qwen2.5-MoE (referencia de familia similar) | 14.3B totales / 2.7B activos | 32K-128K según variante | Apache 2.0 / Qwen license | Público |
-| DeepSeek-V2-Lite (referencia MoE) | 15.7B totales / 2.4B activos | 32K | DeepSeek license | Público |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Backup2026-12-22-Lffyfx-35B-A3B-Uncensored-Genesis-BF16 | 56.8B totales (metadatos Hub), ~3B activos | no disponible | Si (image-text-to-text) | apache-2.0-with-hauhaucs-attribution, gated | Hugging Face (gated) |
+| HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16 | ~35B totales segun nombre, MoE | no disponible | no disponible | no disponible | Hugging Face (modelo base declarado) |
+| Familia Qwen4 base | no disponible | no disponible | no disponible | segun modelo Qwen4 original | Hugging Face / repositorios Alibaba |
+| Variantes Qwen3/Qwen2.5 MoE de gran tamano (~30B-A3B) | ~30B totales, ~3B activos | 32k-128k segun variante (no verificado para este modelo) | no | Apache 2.0 en versiones base | Hugging Face |
 
-La comparativa es aproximada: no se dispone de datos de rendimiento del modelo evaluado, y las alternativas se incluyen como referencia de categoría (MoE de ~3B activos). El modelo evaluado es una copia de seguridad de un fine-tune "uncensored", por lo que su licencia personalizada con atribución es más restrictiva que Apache 2.0 puro.
+Nota: las filas comparativas sobre Qwen4 base y Qwen3 MoE se indican solo como referencia de categoria; no se dispone de datos verificados en la informacion proporcionada para esos modelos concretos.
 
 ## Limitaciones y advertencias
 
-- El repositorio está restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
-- El tamaño del repo aparece como 0.0 GB, lo que sugiere que los pesos pueden no estar disponibles o el repositorio está incompleto; verificar antes de usar.
-- La licencia `apache-2.0-with-hauhaucs-attribution` es personalizada y exige atribución a HauhauCS; revisar términos para uso comercial.
-- Al ser una variante "Uncensored", el modelo puede generar contenido sensible, ofensivo o no filtrado; no es adecuado para aplicaciones orientadas al público sin moderación adicional.
-- No se documentan benchmarks, contexto máximo, ni detalles de entrenamiento; el rendimiento real es desconocido.
-- El soporte de tool calling / function calling no está confirmado explícitamente.
-- El modelo es una copia de seguridad de otro checkpoint; puede no recibir mantenimiento ni actualizaciones.
-- Riesgo de alucinación inherente a modelos de lenguaje; sin datos de evaluación no se puede cuantificar.
-- Idiomas: inglés y chino principalmente; el soporte de español no está garantizado aunque la etiqueta `multilingual` esté presente.
+- Licencia personalizada "apache-2.0-with-hauhaucs-attribution": es necesario revisar los terminos de atribucion exigidos por HauhauCS antes de uso comercial o redistribucion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar su uso automatizado en pipelines de CI.
+- Publicacion de respaldo ("Backup") con 0 descargas y 0 likes: se desconoce si es un snapshot oficial del modelo base o una replica no mantenida; no hay garantias de integridad ni de actualizaciones.
+- Variante "uncensored"/"Agressive": puede producir contenido sensible, sesgado o inapropiado; el riesgo de alucinacion y de respuestas ofensivas es elevado en produccion sin capas de filtrado adicionales.
+- Sesgos conocidos: no disponibles en la informacion proporcionada, pero al derivar de un modelo entrenado en gran parte en ingles y chino, cabe esperar sesgos linguisticos y culturales.
+- Cobertura de idiomas: ingles y chino como principales; el soporte multilingue para espanol y otras lenguas no esta verificado.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas de contexto largo sin medicion empirica.
+- No hay resultados de benchmark publicados: la comparacion de rendimiento frente a modelos similares requiere evaluacion propia.
+- El tamano de 113.7 GB en safetensors BF16 exige infraestructura de GPU dedicada; no es apto para consumer hardware en formato nativo.
+- El repo no publica cuantizaciones alternativas (GGUF, AWQ, GPTQ), lo que limita su despliegue directo en llama.cpp u Ollama.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/meltingfeet/Backup2026-12-22-Lffyfx-35B-A3B-Uncensored-Genesis-BF16-Safetensors
-- Modelo base: https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/meltingfeet/Backup2026-12-22-Lffyfx-35B-A3B-Uncensored-Genesis-BF16-Safetensors
+- Modelo base declarado: https://huggingface.co/HauhauCS/Qwen4-35B-A3B-Uncensored-HauhauCS-Aggressive-BF16
+- Paper arXiv: https://arxiv.org/abs/2605.29843
+- Repositorio de referencia vLLM: https://github.com/vllm-project/vllm
+- Documentacion de transformers: https://huggingface.co/docs/transformers/index

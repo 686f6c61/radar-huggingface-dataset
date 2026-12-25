@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Krea-2-Qwen3-VL-4B-Text-Encoder-ComfyUI-GGUF",
   "created_at": "2026-12-18T20:26:42.000Z",
-  "updated_at": "2026-12-18T20:54:56.000Z",
+  "updated_at": "2026-12-24T18:57:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1257,
+  "downloads_30d": 2060,
   "trending_score": 0,
   "parameters": 4437815808,
   "parameters_human": "4.44B",
@@ -102,6 +102,36 @@
       "dataset": "ComfyUI 0.49.0 on M4 CPU. Five text prompts and eight reserved Kodak photos. Encoder only. Cosine against BF16. No diffusion sampling.",
       "metric": "INT8 mean cosine vs BF16, same eight reserved inputs",
       "value": 0.999876
+    },
+    {
+      "task": null,
+      "dataset": "Linux L40S, ComfyUI 0.50.0. Two Kodak photos, one prompt and seed. Manual and imported Q4 versus FP8 with identical Q3 diffusion.",
+      "metric": "Images identical to manual Q4 out of two",
+      "value": 2
+    },
+    {
+      "task": null,
+      "dataset": "Linux L40S, ComfyUI 0.50.0. Two Kodak photos, one prompt and seed. Manual and imported Q4 versus FP8 with identical Q3 diffusion.",
+      "metric": "Total bytes for four model files with Q4",
+      "value": 10724793622
+    },
+    {
+      "task": null,
+      "dataset": "Linux L40S, ComfyUI 0.50.0. Two Kodak photos, one prompt and seed. Manual and imported Q4 versus FP8 with identical Q3 diffusion.",
+      "metric": "Total bytes for four model files with FP8",
+      "value": 12214905366
+    },
+    {
+      "task": null,
+      "dataset": "Linux L40S, ComfyUI 0.50.0. Two Kodak photos, one prompt and seed. Manual and imported Q4 versus FP8 with identical Q3 diffusion.",
+      "metric": "Imported Q4 first image, one run in seconds",
+      "value": 29.488
+    },
+    {
+      "task": null,
+      "dataset": "Linux L40S, ComfyUI 0.50.0. Two Kodak photos, one prompt and seed. Manual and imported Q4 versus FP8 with identical Q3 diffusion.",
+      "metric": "FP8 first image, one run in seconds",
+      "value": 19.923
     }
   ],
   "sources": []

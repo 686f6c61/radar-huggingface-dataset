@@ -5,7 +5,7 @@
   "author": "tlwu",
   "url": "https://huggingface.co/tlwu/Qwen4-35B-A3B-ONNX",
   "created_at": "2026-12-04T10:31:22.000Z",
-  "updated_at": "2026-12-24T00:20:42.000Z",
+  "updated_at": "2026-12-25T06:37:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2722,
+  "downloads_30d": 2838,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

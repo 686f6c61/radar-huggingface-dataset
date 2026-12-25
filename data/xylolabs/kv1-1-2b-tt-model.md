@@ -2,90 +2,103 @@
 
 ## Resumen
 
-KV1-1.2B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de lenguaje klein-ml/KV1-1.2B (1.200 millones de parametros) sobre un chip Tenstorrent Blackhole P150, un acelerador de IA no-GPU. No es un modelo nuevo: es un export empaquetado con scripts, manifiesto y pesos en formato bfp8 (2,35 GB) pensado para el stack de Tenstorrent (ttnn 0.83.0, tensix-runner, tensix-kernels y tt-model-manager), con servidor HTTP compatible con la API de OpenAI.
+KV1-1.2B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo base klein-ml/KV1-1.2B sobre un chip Tenstorrent Blackhole P150 (una sola instancia) mediante el runtime tensix-runner, los kernels tensix-kernels y ttNN 0.83.0, exponiendo un servidor HTTP compatible con la API de OpenAI. No se trata de un modelo entrenado desde cero: los pesos provienen de Xylolabs/KV1-1.2B-Tenstorrent-Tensix (revision 34cdd8f41fd3), cuantizados en formato bfp8 con un total de 2,35 GB.
 
-El interes practico es la portabilidad: permite servir un modelo transformer de 1,2B en hardware alternativo a NVIDIA, con una ventana de contexto efectiva limitada a 4.224 tokens y un unico slot de inferencia (max_num_seqs = 1). La etiqueta "lfm2" en los tags sugiere que el modelo base pertenece a la familia LFM2 de Liquid AI, aunque la model card no detalla la arquitectura interna.
+El modelo resuelve un problema de infraestructura: llevar un LLM de 1.200 millones de parametros a aceleradores Tensix (Blackhole) con un flujo reproducible de descarga, arranque y verificacion mediante la herramienta tt-model del proyecto tt-model-manager de Tenstorrent. La arquitectura del modelo subyacente se etiqueta como lfm2 (familia LFM2), lo que sugiere un transformer compacto orientado a eficiencia en inferencia, aunque la model card no detalla capas, atencion ni datos de entrenamiento.
 
-El proyecto es comunitario e independiente de Tenstorrent Inc. La licencia del bundle es Apache-2.0, mientras que los pesos heredan la licencia lfm1.0 del modelo base.
+Su relevancia es acotada pero concreta: es un ejemplo operativo de exportacion cuantizada (bfp8) para hardware no-GPU, con soporte de tool calling verificado en el arranque (`tt-model check --tools`) y un limite declarado de 4.224 tokens de contexto efectivo en el servidor. La ventana de contexto reducida, el servicio mono-peticion (`max_num_seqs = 1`) y la desactivacion de la cache KV de 2 bits del modelo original lo sitúan en escenarios de inferencia puntual, no en produccion de alta concurrencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiqueta "lfm2" en los tags; detalle interno no disponible) |
-| Parametros totales | 1.200 millones (segun nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4.224 tokens (max_model_len del servidor) |
-| Tipos de cuantizacion | bfp8 (Block Floating Point 8 bits) |
+| Arquitectura | no disponible (etiquetada como lfm2 en los tags del repositorio) |
+| Parametros totales | 1,2B (segun el identificador del modelo) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4224 tokens (`max_model_len = 4224`) |
+| Tipos de cuantizacion | bfp8 (pesos de 2,35 GB); cache KV en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (pesos); Apache-2.0 (scripts y manifiesto del bundle) |
-| Formato de pesos | bfp8 (2,35 GB), cargados desde Xylolabs/KV1-1.2B-Tenstorrent-Tensix |
+| Licencia | lfm1.0 (licencia de los pesos, heredada de klein-ml/KV1-1.2B); scripts y manifiesto del bundle bajo Apache-2.0 |
+| Formato de pesos | bfp8 (carpeta `bfp8/`); exportacion para ttNN 0.83.0 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento del modelo base; se limita a indicar que es un export de klein-ml/KV1-1.2B para Tenstorrent Blackhole. Los tags incluyen "lfm2", lo que apunta a la familia LFM2, pero no se proporcionan detalles sobre numero de capas, atencion, datos de entrenamiento, tokens vistos ni si hubo RLHF o DPO.
+La model card no documenta la arquitectura interna del modelo: no hay datos sobre numero de capas, dimension del modelo, tipo de atencion ni sobre el corpus de entrenamiento, tokens procesados, composicion del dataset o si se aplico RLHF/DPO. Los unicos indicios son los tags `lfm2` (familia arquitectonica) y `base_model: klein-ml/KV1-1.2B` (fine-tuning o derivacion del checkpoint base), ademas del identificador KV1-1.2B, que apunta a un modelo de 1.200 millones de parametros.
 
-La innovacion tecnica relevante de este export es la cuantizacion bfp8 (block floating point de 8 bits) aplicada a los pesos para ejecutarlos en los nucleos Tensix del chip Blackhole P150, junto con el stack tensix-runner/tensix-kernels y la integracion con tt-model-manager. Un detalle importante: aunque KV1 tiene una cache KV entrenada de 2 bits, en este export esa caracteristica esta desactivada (kv1_enabled: false) y la cache almacena claves y valores en BF16.
+La innovacion tecnica relevante de esta publicacion es la exportacion: los pesos se cuantizan en bfp8 (formato de coma flotante de bloque de 8 bits usado por los Tensix) y se ejecutan sobre ttNN 0.83.0 mediante tensix-runner y tensix-kernels. La primera ejecucion compila los kernels de TT-NN (8 minutos en 4 nucleos de un Ryzen 9 9950X, segun la model card) y las siguientes arrancan en unos 33 segundos. El modelo original entrena una cache KV de 2 bits, pero en esta exportacion esta desactivada (`kv1_enabled: false`) y la cache almacena claves y valores en BF16, lo que incrementa el consumo de memoria frente a la configuracion nativa.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (pipeline text-generation).
-- Servidor HTTP compatible con OpenAI, lo que facilita integrarse con clientes y SDKs existentes.
-- Soporte de tool calling: la model card incluye un comando de verificacion `tt-model check --tools`.
-- Capacidades multilingues: no disponibles (no se especifican idiomas).
-- Modo de razonamiento extendido, vision o audio: no disponible.
+- Generacion de texto autoregresiva en un servidor HTTP compatible con la API de OpenAI.
+- Tool calling / function calling: la model card incluye una comprobacion especifica (`tt-model check --tools`).
+- Razonamiento encadenado y generacion de codigo o texto tecnico dentro de la ventana de 4.224 tokens, sin datos publicados sobre su calidad.
+- Capacidad multilingue: no disponible.
+- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
+- Vision, audio o multimodalidad: no disponible; el pipeline declarado es exclusivamente `text-generation`.
+- Ejecucion en un unico chip Blackhole P150 con peso de 2,35 GB en bfp8.
 
 ## Casos de uso
 
-- Prototipado en hardware Tenstorrent: desarrolladores que quieran evaluar el chip Blackhole P150 con un modelo de 1,2B sin depender de GPUs NVIDIA, usando `tt-model pull` y `tt-model serve`.
-- Pruebas de integracion con API OpenAI: el servidor expone un endpoint compatible, por lo que se puede conectar a clientes existentes (LangChain, SDK de OpenAI) para validar flujos de inferencia en hardware alternativo.
-- Asistentes de texto ligeros en entornos de un solo usuario: con max_num_seqs = 1, encaja en escenarios de demo, laboratorio o estacion de trabajo individual donde no se requiere concurrencia.
-- Evaluacion de cuantizacion bfp8: util para investigar el impacto de bfp8 frente a BF16 en tareas de generacion con modelos de ~1,2B.
-- Validacion de tool calling en pipelines agenticos simples: el comando `tt-model check --tools` permite comprobar el soporte de funciones antes de integrarlo en un agente.
-- Benchmarking de latencia en Blackhole: el paquete sirve como referencia reproducible para medir tiempos de arranque (8 minutos la primera vez compilando kernels, 33 segundos las siguientes) y throughput en un chip P150.
+- Inferencia local sobre aceleradores Tenstorrent: un equipo que ya dispone de una placa Blackhole P150 puede levantar un endpoint compatible con OpenAI en tres comandos (`tt-model pull`, `tt-model serve`, `tt-model check`) y evaluar modelos generativos sin depender de GPUs NVIDIA.
+- Prototipado de pipelines con tool calling: el servidor expone una interfaz de chat completions con función de llamadas a herramientas, util para pruebas de agentes de un solo paso en entornos aislados.
+- Validacion de cuantizacion bfp8: investigadores que estudian el impacto de bfp8 frente a BF16 en modelos de 1,2B pueden usar esta exportacion como referencia reproducible, con el flujo fijado por commits en `install.sh` y ttNN 0.83.0.
+- Generacion de texto corto en entornos de borde (edge) con hardware Tensix: resumenes, extraccion de campos o clasificacion de textos que quepan en 4.224 tokens, sin concurrencia.
+- Base para fine-tuning o adaptacion posterior: al estar publicado el checkpoint base (klein-ml/KV1-1.2B) y esta variante, es viable comparar salidas entre el modelo original y la exportacion cuantizada para tareas concretas.
+- Integracion en pruebas de regresion de software de inferencia: el endpoint OpenAI-like permite reutilizar clientes existentes (por ejemplo, los SDK de OpenAI) para comprobar compatibilidad de API en hardware alternativo.
+- Demostraciones y benchmarking de tt-model-manager: util para equipos que evaluan la madurez del stack de Tenstorrent, con el matiz de que el rendimiento debe consultarse en el repositorio hermano (Xylolabs/KV1-1.2B-Tenstorrent-Tensix).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a Xylolabs/KV1-1.2B-Tenstorrent-Tensix para mediciones de rendimiento y precision, pero no incluye cifras en este repositorio.
+La model card no incluye cifras de MMLU, HumanEval, GSM8K ni similares, y remite a Xylolabs/KV1-1.2B-Tenstorrent-Tensix para los informes de precision y benchmarks, que no se proporcionan en la informacion disponible.
+
+| Metrica | Valor |
+|---|---|
+| Accuracy / benchmarks de calidad | no disponible (publicados en el repositorio hermano) |
+| Tiempo de primera compilacion | 8 minutos en 4 nucleos de Ryzen 9 9950X |
+| Tiempo de arranque posterior | 33 segundos |
+| Petciones simultaneas | 1 (`max_num_seqs = 1`) |
+| Contexto maximo servido | 4224 tokens |
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: chip Tenstorrent Blackhole P150 (1 chip), Linux x86_64, TT-KMD >= 2.11.
-- VRAM: no aplica GPU; los pesos bfp8 ocupan 2,35 GB en el chip.
-- GPU recomendadas: no aplica (el export esta orientado a Tenstorrent, no a CUDA).
-- Cabe en GPU consumer: no es el objetivo de este paquete; para GPU habria que usar el modelo base klein-ml/KV1-1.2B en otro formato.
-- Despliegue: tt-model-manager (`tt-model pull`, `tt-model serve`, `tt-model check`), con ttnn 0.83.0, tensix-runner y tensix-kernels. El tag "vllm" aparece en el repositorio, pero la model card describe el servidor HTTP de tt-model.
-- Latencia y throughput: no disponibles en cifras; se menciona que el primer arranque tarda 8 minutos (compilacion de kernels TT-NN en 4 nucleos de Ryzen 9 9950X) y el segundo 33 segundos.
+- Acelerador obligatorio: un chip Tenstorrent Blackhole P150 (1 chip por instancia).
+- Sistema operativo y kernel: Linux x86_64, TT-KMD version 2.11 o superior.
+- Memoria de pesos: 2,35 GB en bfp8, cargados desde Xylolabs/KV1-1.2B-Tenstorrent-Tensix (revision 34cdd8f41fd3).
+- Cache KV: BF16, con la cache KV de 2 bits del modelo desactivada en esta exportacion.
+- No se indica compatibilidad con GPUs NVIDIA ni AMD; el backend es tensix-runner/tensix-kernels sobre ttNN 0.83.0.
+- Despliegue mediante tt-model-manager (`tt-model pull`, `serve`, `check`, `stop`) y servidor HTTP compatible con OpenAI.
+- No se proporcionan datos de latencia por token ni throughput (tokens/s) en la informacion disponible.
+- Provisionado de SFPI 7.96.0 en el entorno virtual del bundle si es necesario, segun `install.sh`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Hardware |
 |---|---|---|---|---|---|
-| Xylolabs/KV1-1.2B-tt-model | 1,2B | 4.224 | Blackhole P150 | lfm1.0 (pesos) / Apache-2.0 (bundle) | HF, 0 descargas |
-| klein-ml/KV1-1.2B (base) | 1,2B | no disponible | GPU estandar | lfm1.0 | HF |
-| Xylolabs/KV1-1.2B-Tenstorrent-Tensix | 1,2B | no disponible | Blackhole P150 | lfm1.0 | HF (pesos bfp8) |
+| Xylolabs/KV1-1.2B-tt-model | 1,2B | 4224 | no disponible | lfm1.0 (pesos) + Apache-2.0 (scripts) | Tenstorrent Blackhole P150 |
+| klein-ml/KV1-1.2B (modelo base) | 1,2B | no disponible | no disponible | lfm1.0 | no disponible |
+| Xylolabs/KV1-1.2B-Tenstorrent-Tensix | 1,2B | no disponible | informes publicados en el repositorio | lfm1.0 | Tenstorrent Blackhole |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+La comparacion con modelos de la misma familia de tamano (por ejemplo, otros modelos de 1B-2B de codigo abierto) no se incluye porque no hay datos de rendimiento del modelo en la informacion disponible que permitan hacer una comparacion justa.
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola peticion simultanea (max_num_seqs = 1): no apto para cargas concurrentes en produccion.
-- Contexto limitado a 4.224 tokens.
-- La cache KV entrenada de 2 bits del modelo KV1 esta desactivada en este export; se usa BF16, lo que aumenta el consumo de memoria frente al diseno original.
-- Primer arranque lento (8 minutos) por compilacion de kernels TT-NN.
-- Dependencia de hardware muy especifico (Blackhole P150, TT-KMD >= 2.11, ttnn 0.83.0) y de commits fijados en install.sh.
-- Licencia lfm1.0 para los pesos: hay que revisar sus terminos antes de uso comercial.
-- Proyecto comunitario no afiliado a Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Sin datos publicados de benchmarks ni de idiomas soportados en este repositorio.
-- Riesgo de alucinacion propio de un modelo de 1,2B; no se documentan mitigaciones.
+- Servicio mono-peticion: `max_num_seqs = 1`; no es apto para cargas concurrentes ni para produccion de alta demanda.
+- Contexto muy reducido: 4224 tokens, insuficiente para tareas con historiales largos o documentos extensos.
+- La cache KV de 2 bits entrenada por el modelo KV1 esta desactivada (`kv1_enabled: false`); la cache usa BF16, lo que aumenta el uso de memoria del dispositivo.
+- Primer arranque lento: 8 minutos de compilacion de kernels TT-NN en 4 nucleos de Ryzen 9 9950X, antes de poder servir peticiones.
+- Dependencia fuerte del stack: ttNN 0.83.0, commits fijados de tensix-runner y tensix-kernels, TT-KMD 2.11 o superior y mesa Blackhole P150; cualquier versionado distinto puede romper el despliegue.
+- Idiomas soportados y posibles sesgos: no disponibles en la documentacion; sin informacion sobre evaluaciones de sesgo ni de alucinacion.
+- Licencia de los pesos lfm1.0: deben revisarse sus condiciones antes de cualquier uso comercial; los scripts del bundle son Apache-2.0, pero no cubren los pesos.
+- Proyecto comunitario independiente: no esta afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- Repositorio recien creado (21 de diciembre de 2026) con 0 descargas y 0 likes en el momento de la consulta: sin evidencia comunitaria de uso en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/KV1-1.2B-tt-model
+- Repositorio del bundle en Hugging Face: https://huggingface.co/Xylolabs/KV1-1.2B-tt-model
+- Pesos y benchmarks: https://huggingface.co/Xylolabs/KV1-1.2B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/klein-ml/KV1-1.2B
-- Pesos bfp8: https://huggingface.co/Xylolabs/KV1-1.2B-Tenstorrent-Tensix
-- Licencia: https://huggingface.co/Xylolabs/KV1-1.2B-Tenstorrent-Tensix/blob/34cdd8f41fd3448fb95507fe8fe36d18bfccded4/LICENSE
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Kernels tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- tt-model-manager de Tenstorrent: https://github.com/tenstorrent/tt-model-manager
+- Licencia lfm1.0: https://huggingface.co/Xylolabs/KV1-1.2B-Tenstorrent-Tensix/blob/34cdd8f41fd3448fb95507fe8fe36d18bfccded4/LICENSE

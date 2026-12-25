@@ -2,105 +2,117 @@
 
 ## Resumen
 
-`Qwen3.8-Flash-Next-W4A16-AutoRound-MTP-INT4-MSE` es un checkpoint delta publicado por el usuario `nh567` que actúa como superposición sobre el modelo cuantizado `Intel/Qwen3.8-Flash-Next-W4A16-AutoRound`. No es un modelo completo: sustituye únicamente `model_extra_tensors.safetensors` (los tensores de los expertos enrutados del módulo de decodificación especulativa MTP-3) y tres ficheros JSON de metadatos, manteniendo intactas las 48 capas del modelo objetivo. El delta pesa 1,39 GiB frente a los 4,86 GiB del original, lo que libera 3,47 GiB de VRAM.
+Qwen3.8-Flash-Next-W4A16-AutoRound-MTP-INT4-MSE es un checkpoint delta publicado por el usuario nh567 que cuantifica exclusivamente los 512 expertos enrutados de la cabeza de decodificación especulativa MTP-3 (multi-token prediction) del modelo Intel/Qwen3.8-Flash-Next-W4A16-AutoRound. No es un modelo completo e independiente: es una superposición parcial (delta overlay) de 1,39 GiB que sustituye el fichero `model_extra_tensors.safetensors` del modelo base, reduciéndolo de 4,86 GiB a 1,39 GiB, y requiere descargar aparte el checkpoint base de Intel en la revisión `4c67bf686b7f7fd386bae6b07ab59e8ff1d5b897`.
 
-La aportación técnica es una cuantización GPTQ-Marlin simétrica W4A16 (`group_size=128`) de los 512 expertos enrutados MTP-3 (1.536 matrices, 2.516.582.400 parámetros) mediante una búsqueda de recorte MSE de 25 puntos sobre el rango completo `[-8, +7]` con `alpha` en `[0.64, 1.00]`. El resultado mejora la reconstrucción de pesos frente al recorte RTN sin recorte y mantiene la tasa de aceptación especulativa en 54,0 % (`tau=2.62`), prácticamente idéntica a la del MTP en BF16 (53,7 %, `tau=2.61`) pero con cero offload de expertos.
+El problema que resuelve es el coste de memoria de las cabezas MTP cuando se quiere servir el modelo en una única GPU de 80 GB (A100 o H800) con decodificación especulativa activa. Cuantizando esos 1.536 tensores (2,52B parámetros) a W4A16 con GPTQ-Marlin y búsqueda MSE de recorte, se elimina el offload de expertos (0 GiB) y se libera VRAM suficiente para 64K de contexto solo texto en 80 GB, o 128K multimodal en GPUs de 94-96 GB (H20, H100 NVL).
 
-Su relevancia práctica es de despliegue: permite servir el modelo base en una única GPU de 80 GB (A100/H800) con 64K de contexto solo texto y sin offload de expertos, o en una GPU de 94-96 GB (H20 96GB / H100 NVL 94GB) con 128K de contexto multimodal, acelerando la generación mediante decodificación especulativa MTP-3.
+La relevancia práctica está en el binomio rendimiento/memoria: frente al MTP-3 en BF16 con offload UVA (que arranca con 5 GiB de offload y una tasa de aceptación del 53,7%), esta versión cuantizada logra un 54,0% de aceptación sin offload y eleva el throughput de generación de código Python de 76,6 a 140,4 tok/s en una A100 80GB PCIe. Es, por tanto, una pieza de infraestructura de despliegue más que un modelo nuevo con capacidades propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con módulo de decodificación especulativa MTP-3 (multi-token prediction); checkpoint delta sobre modelo cuantizado W4A16 |
-| Parametros totales | No disponible para el modelo completo; el delta cuantiza 2.516.582.400 parámetros correspondientes a 512 expertos enrutados MTP-3 |
-| Parametros activos | No disponible |
-| Longitud de contexto | 64K solo texto en GPU de 80 GB; 128K multimodal en GPU de 94-96 GB |
-| Tipos de cuantizacion | W4A16 GPTQ-Marlin simétrico, `group_size=128`, INT4 con recorte MSE de 25 puntos; pesos objetivo en W4A16 AutoRound |
-| Idiomas soportados | No disponible |
-| Licencia | `qwen-community-1.0` (hereda la del modelo base Qwen3.8-Flash-Next) |
-| Formato de pesos | safetensors (delta de `model_extra_tensors.safetensors` más `config.json`, `quantization_config.json`, `model.safetensors.index.json`) |
+| Arquitectura | Delta overlay sobre un transformer Qwen3.8-Flash-Next (modelo base Intel); cuantiza solo los expertos enrutados de la cabeza MTP-3 |
+| Parametros totales | 2.516.582.400 parámetros cuantizados en el delta (512 expertos MTP-3, 1.536 matrices); el total del modelo base no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 64K solo texto en GPU de 80 GB; 128K multimodal en GPU de 94-96 GB (según la model card) |
+| Tipos de cuantizacion | W4A16 simétrico GPTQ-Marlin, `group_size=128`, con recorte MSE de 25 puntos sobre rango completo `[-8, +7]` (`alpha` en `[0.64, 1.00]`) |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-community-1.0 (`license: other`) |
+| Formato de pesos | safetensors (delta de 1,39 GiB); empaquetado para vLLM |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint no entrena ningún modelo nuevo: es un proceso de cuantización post-entrenamiento aplicado sobre el módulo MTP-3 del modelo base. La cuantización se realiza con AutoRound/GPTQ en modo W4A16 simétrico con `group_size=128`, y la innovación concreta es el recorte MSE: en lugar de usar el rango `absmax/7.0` del método RTN, se explora una rejilla de 25 puntos del rango `[-8, +7]` variando `alpha` entre 0,64 y 1,00 para minimizar el error cuadrático medio de reconstrucción de cada matriz. El script `tools/quantize_mtp_mse_w4a16.py` regenera el delta desde el modelo base en aproximadamente 15 segundos en una GPU.
+El delta no entrena nada: es una cuantización post-entrenamiento derivada del checkpoint `Intel/Qwen3.8-Flash-Next-W4A16-AutoRound`. Concretamente, aplica cuantización de solo pesos a 4 bits con activaciones en 16 bits (W4A16) sobre los 512 expertos enrutados que componen la cabeza de predicción multi-token `MTP-3`, es decir, 1.536 matrices y 2,52B parámetros que pasan de 4,69 GiB a 1,22 GiB. Los pesos del modelo objetivo y las 48 capas objetivo (repartidas en 16 shards numerados del upstream) quedan intactos; solo se reemplaza `model_extra_tensors.safetensors` y tres ficheros JSON de metadatos.
 
-El modelo base emplea cuantización AutoRound W4A16 en sus pesos objetivo y un módulo MTP de tres tokens especulativos (`num_speculative_tokens=3`, con `index_share_for_mtp_iteration=true`). El delta no modifica las 48 capas del modelo objetivo ni los 16 shards numerados originales; solo reemplaza los tensores de los expertos enrutados del draft MTP. El despliegue previsto usa `--language-model-only` en GPU de 80 GB y offload de embeddings N-gram a CPU (`engram-config`) más caché KV en host (`--kv-offloading-size 128`), requiriendo al menos 262 GiB de RAM activa (320-384 GiB recomendados).
+La innovación técnica está en el procedimiento de cuantización: en lugar del escalado clásico por valor absoluto máximo (`scale = amax(|w|) / 7.0`), se realiza una búsqueda de 25 puntos sobre el factor `alpha` en `[0.64, 1.00]` minimizando el error cuadrático medio de reconstrucción. El resultado publicado sobre los 512 expertos MTP es una NRMSE del 10,93% frente al 12,73% del RTN sin recorte (mejora del 14,1%), un SNR de 19,23 dB frente a 17,90 dB, similitud coseno de 0,9940 y MAE relativo del 11,16% frente al 13,50%. El proceso es reproducible en unos 15 segundos en una GPU con el script `tools/quantize_mtp_mse_w4a16.py` incluido en el repositorio.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con decodificación especulativa MTP-3 integrada en vLLM.
-- Razonamiento con modo thinking por defecto y parser de razonamiento `qwen3` en vLLM.
-- Generación de código: el benchmark de Python coding muestra 140,4 tok/s con el checkpoint MSE frente a 79,6 tok/s de la línea base sin MTP.
-- Tool calling y function calling nativos mediante `--enable-auto-tool-choice` y `--tool-call-parser qwen3_coder`.
-- Capacidad multimodal cuando se sirve sin `--language-model-only` en GPU de 94-96 GB (contexto de 128K).
-- Soporte multilingüe: no disponible en la información proporcionada.
-- No se documentan capacidades de audio ni visión específicas más allá de la referencia al contexto multimodal del modelo base.
+- Generación de texto autoregresiva, heredada íntegramente del modelo base Qwen3.8-Flash-Next.
+- Decodificación especulativa con MTP-3 (3 tokens especulativos por paso) mediante `--speculative-config '{"method":"mtp","num_speculative_tokens":3,...}'` en vLLM.
+- Modo de razonamiento y parser `qwen3` para separar el razonamiento de la respuesta (la model card menciona las etiquetas think).
+- Tool calling y function calling mediante `--enable-auto-tool-choice` y `--tool-call-parser qwen3_coder`.
+- Capacidades multimodales cuando se sirve sin `--language-model-only` en GPUs de 94-96 GB.
+- Generación de código, SQL y tareas de refactorización (usadas como banco de pruebas en el repositorio).
+- Offload de n-gramas y de la capa engram al host mediante `--engram-config`, con opciones de CPU offload, THP o descarga a disco NVMe.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia en una única A100 80GB: el delta elimina el offload de expertos (0 GiB) y permite 64K de contexto solo texto con `--max-num-seqs 16`, ofreciendo 116,1 tok/s de TPOT p50 a concurrencia 1 y 230,0 tok/s a concurrencia 16 en `sharegpt`.
-- Generación de código asistida en producción: con tool calling habilitado y parser `qwen3_coder`, el modelo puede integrarse en pipelines de edición y refactorización de código; el benchmark de tres tareas de Python coding alcanza 140,4 tok/s (rango 133,7-160,5).
-- Atención al cliente multi-turno: la ventana de 64K (o 128K multimodal en GPU de 94-96 GB) permite mantener conversaciones largas con historial extenso y caché de prefijos habilitada (`--enable-prefix-caching`).
-- Despliegue en H20 96GB o H100 NVL 94GB con contexto multimodal de 128K: libera aproximadamente 65K tokens adicionales de caché KV en BF16 respecto al MTP en BF16, útil para tareas que combinan imagen y texto largo.
-- Evaluación de cuantización y reproducibilidad: el delta incluye `SHA256SUMS`, `DERIVATION.txt` y el script de regeneración, lo que permite auditar la fidelidad de la cuantización (NRMSE 0,109306, SNR 19,227 dB) en entornos de investigación.
-- Servicio de alto rendimiento con concurrencia: a concurrencia 16 el checkpoint MSE mantiene 230,0 tok/s de TPOT p50 con 10,9 ms de latencia, adecuado para APIs de generación de texto con múltiples usuarios simultáneos.
+- Servicio de generación de código en una sola A100 80GB: el delta reduce la huella de las cabezas MTP de 4,86 GiB a 1,39 GiB, lo que permite activar la decodificación especulativa sin offload y sirve 64K de contexto solo texto; la model card reporta 140,4 tok/s en generación de código Python (rango 133,7-160,5) frente a 79,6 tok/s sin MTP.
+- Despliegue con agentes y tool calling: los parsers `qwen3` y `qwen3_coder` permiten integrar el modelo en un bucle de agente con llamadas a funciones y modo de razonamiento activado, con la ventaja de latencia por token (TPOT de 8,1 ms a concurrencia 1) que aporta el MTP cuantizado.
+- Atención al cliente multi-turno con contexto largo: la combinación de prefix caching, 128 GiB de KV en host y 64K-128K de ventana permite sostener conversaciones extensas sin reventar la VRAM de una GPU de 80-96 GB.
+- Servicio multimodal de 128K en GPU de 94-96 GB (H20 96GB o H100 NVL 94GB): al liberar 3,47 GiB de VRAM respecto al MTP en BF16, la model card indica que se ganan aproximadamente 65K tokens adicionales de KV en BF16, haciendo viable la ventana multimodal completa.
+- Batch de alta concurrencia: en `vllm bench serve` con concurrencia 16 sobre sharegpt, la configuración cuantizada alcanza 230,0 tok/s con TPOT de 10,9 ms, apta para servir peticiones simultáneas en producción.
+- Entornos con RAM de host limitada: los scripts del repositorio permiten convertir los n-gramas a FP8 (47,68 GiB) para hosts de 192 GiB o más, o a NVFP4 (26,82 GiB) para hosts de 128 GiB sin NVMe rápido, y también descargar la tabla a disco con `{"disk_offload":true}`, reduciendo el uso de RAM del contenedor a unos 41 GiB.
+- Evaluación comparativa de métodos de cuantización: el repositorio incluye `SHA256SUMS`, `DERIVATION.txt` y la carpeta `evidence/` con los benchmarks, útil como caso de estudio reproducible de recorte MSE frente a RTN en expertos MoE.
 
 ## Benchmarks y rendimiento
 
 Reconstrucción de pesos de los 512 expertos MTP (2.516.582.400 parámetros, W4A16, `group_size=128`):
 
-| Método de cuantización | NRMSE ↓ | SNR (dB) ↑ | Similitud coseno ↑ | MAE relativo ↓ |
+| Metodo de cuantizacion | NRMSE (%) | SNR (dB) | Similitud coseno | MAE relativo (%) |
 |---|---:|---:|---:|---:|
-| RTN sin recorte (`scale = amax(|w|) / 7.0`) | 0,127314 | 17,902 | 0,991997 | 13,50 % |
-| Recorte MSE de 25 puntos `[-8, +7]` (este checkpoint) | 0,109306 (-14,1 %) | 19,227 (+1,33 dB) | 0,994008 | 11,16 % (-17,4 %) |
+| RTN sin recorte (`scale = amax(|w|) / 7.0`) | 12,73 | 17,90 | 0,9920 | 13,50 |
+| Recorte MSE de 25 puntos `[-8, +7]` (este checkpoint) | 10,93 | 19,23 | 0,9940 | 11,16 |
 
-Rendimiento extremo a extremo en una NVIDIA A100 80GB PCIe con vLLM v0.35.0 (`--language-model-only`):
+Throughput y aceptación especulativa (A100 80GB PCIe, vLLM v0.35.0, `--language-model-only`, greedy, `max_tokens=600`):
 
-| Configuración | `model_extra_tensors` | Offload de expertos | Contexto | Aceptación MTP-3 (`tau`) | Python coding (rango de 3 tareas) | `sharegpt` c=1 (TPOT p50) | `sharegpt` c=16 (TPOT p50) |
+| Configuracion | `model_extra_tensors` | Offload de expertos | Contexto | Aceptacion MTP-3 (`τ`) | Codigo Python (tok/s) | sharegpt `c=1` (tok/s, TPOT) | sharegpt `c=16` (tok/s, TPOT) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Línea base sin MTP (solo texto) | — | 0 GiB | 128K | — (1,00) | 79,6 tok/s | 75,6 (12,2 ms) | 190,6 (54,4 ms) |
-| MTP-3 en BF16 (offload mínimo para arrancar) | 4,86 GiB | 5 GiB UVA | 128K | 53,7 % (2,61) | 76,6 tok/s | — | 116,7 |
-| MTP-3 INT4 RTN sin recorte (`absmax / 7.0`) | 1,39 GiB | 0 GiB | 64K | 47,2 % (2,41) | 131,2 (121,6-147,1) | 115,9 (8,1 ms) | 234,7 (11,6 ms) |
-| MTP-3 INT4 MSE de 25 puntos (este checkpoint) | 1,39 GiB | 0 GiB | 64K | 54,0 % (2,62) | 140,4 (133,7-160,5) | 116,1 (8,1 ms) | 230,0 (10,9 ms) |
+| Baseline sin MTP (solo texto) | — | 0 GiB | 128K | — (1,00) | 79,6 | 75,6 (12,2 ms) | 190,6 (54,4 ms) |
+| MTP-3 BF16 (offload minimo) | 4,86 GiB | 5 GiB UVA | 128K | 53,7% (2,61) | 76,6 | no disponible | 116,7 |
+| RTN INT4 MTP-3 sin recorte | 1,39 GiB | 0 GiB | 64K | 47,2% (2,41) | 131,2 (121,6-147,1) | 115,9 (8,1 ms) | 234,7 (11,6 ms) |
+| **MSE INT4 MTP-3 (este checkpoint)** | **1,39 GiB** | **0 GiB** | **64K** | **54,0% (2,62)** | **140,4 (133,7-160,5)** | **116,1 (8,1 ms)** | **230,0 (10,9 ms)** |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de calidad en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM del delta: 1,39 GiB para `model_extra_tensors.safetensors` (frente a 4,86 GiB en BF16), con un ahorro de 3,47 GiB de VRAM.
-- GPU de 80 GB (A100, H800): 64K de contexto solo texto con 0 GiB de offload de expertos; requiere `--language-model-only`.
-- GPU de 94-96 GB (H20 96GB, H100 NVL 94GB): 128K de contexto multimodal, liberando aproximadamente 65K tokens adicionales de caché KV en BF16.
-- Memoria host: al menos 262 GiB de RAM activa (320-384 GiB recomendados) con offload de embeddings N-gram a CPU (95,37 GiB) y caché KV en host de 128 GiB; se puede reducir `--kv-offloading-size` proporcionalmente.
-- No cabe en GPU de consumo: el modelo base completo no está dimensionado para tarjetas de 24-48 GB según los requisitos documentados.
-- Despliegue: vLLM v0.35.0 con backend de offload de KV nativo, caché de prefijos, parser de razonamiento `qwen3`, tool parser `qwen3_coder` y configuración especulativa MTP con 3 tokens.
-- Throughput medido en A100 80GB PCIe: 140,4 tok/s en tareas de código Python, 116,1 tok/s de TPOT p50 a concurrencia 1 y 230,0 tok/s a concurrencia 16 (10,9 ms de TPOT p50).
+- VRAM del delta: 1,39 GiB de `model_extra_tensors` frente a 4,86 GiB en BF16, con un ahorro declarado de 3,47 GiB; permite 0 GiB de offload de expertos.
+- GPU de 80 GB (A100 80GB, H800): arranque con 64K de contexto solo texto usando `--language-model-only` y `--gpu-memory-utilization 0.99`.
+- GPU de 94-96 GB (H20 96GB, H100 NVL 94GB): arranque con 128K de contexto multimodal sin la marca `--language-model-only`.
+- Uso en GPU consumer: no contemplado por la model card; el modelo base y el requisito de 64K-128K de contexto exceden la VRAM de tarjetas de 24-48 GB.
+- RAM de host: soporta `>= 262 GiB` con el offload de n-gramas en BF16 por defecto y 128 GiB de KV en host. Alternativas: conversión a FP8 (47,68 GiB) para hosts `>= 192 GiB`, a NVFP4 (26,82 GiB) para hosts de 128 GiB sin NVMe rápido, o descarga a disco con `{"disk_offload":true}` y `--safetensors-load-strategy lazy` (unos 41 GiB de RAM de contenedor).
+- Despliegue: vLLM v0.35.0 con backend de KV `native` y `--kv-offloading-size 128`; no hay soporte documentado de llama.cpp, Ollama ni TGI, dado que el delta se ensambla mediante `tools/assemble_overlay.py` sobre el checkpoint base.
+- Latencia y throughput reportados en A100 80GB PCIe: TPOT de 8,1 ms a concurrencia 1 y 10,9 ms a concurrencia 16; 116,1 y 230,0 tok/s respectivamente.
+- Nota de despliegue: la model card recomienda fijar afinidad NUMA con `numactl --cpunodebind=1 --membind=1` y verificar integridad con `sha256sum -c SHA256SUMS` antes de ensamblar la superposición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / cuantización | Tamaño de tensores extra | Offload de expertos | Contexto en A100 80GB | Aceptación MTP-3 | Licencia |
-|---|---|---|---:|---:|---:|---|
-| Este checkpoint (MTP-3 INT4 MSE) | Delta INT4 W4A16 sobre base AutoRound | 1,39 GiB | 0 GiB | 64K | 54,0 % (2,62) | qwen-community-1.0 |
-| MTP-3 INT4 RTN sin recorte | Delta INT4 W4A16 | 1,39 GiB | 0 GiB | 64K | 47,2 % (2,41) | qwen-community-1.0 |
-| MTP-3 en BF16 | Pesos BF16 | 4,86 GiB | 5 GiB UVA | 128K | 53,7 % (2,61) | qwen-community-1.0 |
-| `Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4` | Alternativa del mismo autor para 128K multimodal en 80 GB | No disponible | No disponible | 128K multimodal | No disponible | qwen-community-1.0 |
+| Modelo | Parametros cuantizados | Contexto | Rendimiento (A100 80GB PCIe) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MTP-3 BF16 (base Intel) | `model_extra_tensors` de 4,86 GiB | 128K | 76,6 tok/s en código; aceptación 53,7% | qwen-community-1.0 | Hugging Face (`Intel/Qwen3.8-Flash-Next-W4A16-AutoRound`) |
+| RTN INT4 MTP-3 sin recorte | 1,39 GiB | 64K | 131,2 tok/s en código; aceptación 47,2% | no disponible | no disponible |
+| MSE INT4 MTP-3 (este checkpoint) | 1,39 GiB | 64K / 128K multimodal en 94-96 GB | 140,4 tok/s en código; aceptación 54,0% | qwen-community-1.0 | Hugging Face, ModelScope, GitHub |
+| Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4 | no disponible | 128K multimodal en 80 GB | no disponible | no disponible | Hugging Face (`nh567/...`) |
+
+La comparativa con modelos de la misma categoría fuera del ecosistema Qwen3.8 no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint delta, no autónomo: requiere descargar `Intel/Qwen3.8-Flash-Next-W4A16-AutoRound` en la revisión `4c67bf686b7f7fd386bae6b07ab59e8ff1d5b897` y ensamblar una superposición (hardlink o copia) antes de servir.
-- La cuantización solo afecta a los expertos MTP-3; cualquier diferencia de calidad respecto al modelo base proviene exclusivamente de esos tensores.
-- La licencia `qwen-community-1.0` impone condiciones comunitarias que deben revisarse antes de uso comercial; el enlace de licencia apunta al repositorio `Qwen/Qwen3.8-Flash-Next`.
-- Los requisitos de memoria host son elevados (262 GiB mínimo, 320-384 GiB recomendados); un aprovisionamiento insuficiente provoca fallos de arranque.
-- El contexto de 64K en GPU de 80 GB exige `--language-model-only`, por lo que se pierde la capacidad multimodal en ese perfil.
-- Los resultados de benchmarks proceden de una única configuración (A100 80GB PCIe, vLLM v0.35.0) y de un conjunto reducido de prompts (3 tareas fijas de código y `sharegpt` a concurrencia 1 y 16); no hay evaluación de calidad general (MMLU, GSM8K, HumanEval) en la información disponible.
-- No se documentan sesgos, idiomas soportados ni tasas de alucinación; deben evaluarse empíricamente antes de producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria extensa.
+- El repositorio es un delta de 1,39 GiB, no un modelo autónomo: sin el checkpoint base `Intel/Qwen3.8-Flash-Next-W4A16-AutoRound` en la revisión exacta `4c67bf686b7f7fd386bae6b07ab59e8ff1d5b897` y sin ejecutar `assemble_overlay.py`, el modelo no arranca.
+- La cuantización solo afecta a los expertos MTP-3: cualquier degradación de calidad observada en la generación proviene del modelo base o de su cuantización W4A16 previa, no de este delta, cuyo efecto documentado se limita a la reconstrucción de esos pesos.
+- Sesgos conocidos: no disponibles; al heredar el modelo base, los sesgos de este se trasladan sin modificar.
+- Riesgo de alucinación: no cuantificado en la información disponible; la decodificación especulativa puede además introducir artefactos si la aceptación cae en dominios fuera de los evaluados (código y sharegpt).
+- Idiomas soportados: no disponibles en la información proporcionada, por lo que la cobertura multilingüe no está verificada.
+- Licencia: `qwen-community-1.0` con restricciones de uso comercial definidas en el texto de la licencia del modelo base; el autor del delta no concede derechos adicionales.
+- Ventana de contexto: 64K solo texto en 80 GB; solicitar 128K en esa configuración requiere la variante GDN8Calib-FP32-MTPW4.
+- El despliegue exige versiones concretas: vLLM v0.35.0, backend de KV `native` y el parser `qwen3_coder`; otras combinaciones no están verificadas.
+- El requisito de RAM de host es elevado (262 GiB por defecto, 192 GiB en FP8, 128 GiB en NVFP4), lo que limita el despliegue a servidores, no a estaciones de trabajo convencionales.
+- Los números de throughput provienen de una única configuración (A100 80GB PCIe, prompts fijos, greedy); no hay mediciones en H20, H100 NVL ni H800.
+- El modelo es de tipo `text-generation` en el pipeline, y el modo multimodal solo está verificado en GPUs de 94-96 GB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nh567/Qwen3.8-Flash-Next-W4A16-AutoRound-MTP-INT4-MSE
+- Hugging Face (checkpoint delta): https://huggingface.co/nh567/Qwen3.8-Flash-Next-W4A16-AutoRound-MTP-INT4-MSE
 - Modelo base: https://huggingface.co/Intel/Qwen3.8-Flash-Next-W4A16-AutoRound
 - Repositorio de código y scripts: https://github.com/walle2077/qwen38-flash-quant
 - Mirror en ModelScope: https://modelscope.cn/models/QoHpKY/Qwen3.8-Flash-Next-W4A16-AutoRound-MTP-INT4-MSE
-- Alternativa para 128K multimodal en 80 GB: https://huggingface.co/nh567/Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4
-- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
-- Evidencias de benchmark: `evidence/a100_80gb_benchmarks.md` en el repositorio del modelo
-- Checksums y procedencia: `SHA256SUMS` y `DERIVATION.txt` en el repositorio del modelo
+- Licencia Qwen Community 1.0: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Variante para 128K multimodal en 80 GB: https://huggingface.co/nh567/Qwen3.8-Flash-Next-W4A16-GDN8Calib-FP32-MTPW4
+- Detalles de benchmarks: `evidence/a100_80gb_benchmarks.md` (incluido en el repositorio)
+- Checksums: `SHA256SUMS` (incluido en el repositorio)
+- Procedencia de la derivación: `DERIVATION.txt` (incluido en el repositorio)
+- README en chino: `README_zh.md` (incluido en el repositorio)

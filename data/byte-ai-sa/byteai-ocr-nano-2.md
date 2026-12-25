@@ -2,113 +2,115 @@
 
 ## Resumen
 
-ByteAI-OCR-NANO es un modelo OCR compacto orientado a CPU, desarrollado por ByteAI como un fine-tuning de LlamaIndex OCRia-nano 1.5.0 y distribuido en formato ONNX. Su proposito principal es convertir documentos empresariales arabes y bilingues (arabe-ingles) —facturas, recibos, formularios y PDFs escaneados— en Markdown con tablas HTML y JSON estructurado y auditable, incluyendo cajas delimitadoras (bounding boxes) y trazas de revision.
+ByteAI-OCR-NANO es un modelo de OCR documental para arabe e ingles desarrollado por ByteAI, afinado a partir de LlamaIndex OCRia-nano 1.5.0 y empaquetado en ONNX Runtime con el motor LiteParse. Su objetivo es la extraccion fiable de contenido estructurado (Markdown semantico, tablas HTML y JSON con cajas de pixeles y regiones de layout) de PDF, PNG, JPG y TIFF, con especial enfasis en documentos arabes impresos, diacritizados y manuscritos cursivos.
 
-El modelo resuelve un problema concreto: la mayoria de los OCR arabes de alto rendimiento requieren APIs en la nube (GPT-4o, Gemini) o GPUs NVIDIA de 12-16 GB o superiores (Qwen2.5-VL-7B, AIN-7B). ByteAI-OCR-NANO funciona completamente en local sobre CPU x86-64 sin GPU, con un peso de 202 MiB en perfil Full o 79 MiB en perfil Compact (INT8/hibrido), y una latencia mediana de 429-498 ms por factura en caliente.
+La version v3.1 anade analisis de layout en CPU pura (PP-DocLayoutV4), recuperacion de estructura de tablas HTML (SLANet_plus), un especialista enrutado de escritura manuscrita arabe (handwriting.onnx), deteccion visual de negrita y subrayado, y un Model Soup de 110 tensores que fusiona los reconocedores de documentos generales y de documentos financieros/empresariales arabes, elevando ArabicDocBench de 52,1 a 59,7. Todo el pipeline funciona sin GPU, con 0 GB de VRAM.
 
-Es relevante ahora porque cubre el nicho de procesamiento documental arabe offline en entornos con recursos limitados (servidores sin GPU, edge computing, cumplimiento de privacidad de datos) con una calidad competitiva frente a modelos mucho mayores: alcanza un 86,86% de TEDS en tablas arabes de KITAB, por encima de GPT-4o (85,76%) y muy por encima de Qwen2.5-VL-7B (59,31%).
+Su relevancia actual radica en que la mayoria de los modelos de OCR arabe competitivos exigen APIs cerradas en la nube o GPU NVIDIA de 12 a 16 GB o mas, mientras este modelo resuelve el caso de uso en CPU x86-64 con latencias de cientos de milisegundos por factura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (fine-tuning de OCRia-nano 1.5.0, exportado a ONNX Runtime) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible (modelo ONNX derivado de OCRia-nano 1.5.0; pipeline de layout, tabla y reconocimiento) |
+| Parametros totales | No disponible (perfiles ONNX: Full de 202 MiB, Compact INT8 de 78 MiB, layout/tabla/handwriting de 164 MiB, base de 86 MiB) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Full (ONNX) y Compact (INT8/hibrido ONNX) |
-| Idiomas soportados | Arabe (digitos occidentales y arabigo-indu ٠–٩) e ingles |
-| Licencia | ocria-nano-1 (licencia personalizada, "other") |
+| Tipos de cuantizacion | INT8 (perfil Compact) y Full (precision no especificada en la model card) |
+| Idiomas soportados | Arabe (impreso, diacritizado y manuscrito cursivo; digitos occidentales y arabigo-indicos ٠–٩) e ingles |
+| Licencia | ocria-nano-1 (campo license: other) |
 | Formato de pesos | ONNX |
-| Tamano del repositorio | 0,3 GB |
-| Entrada | PDF, PNG, JPG, TIFF |
-| Salida | Markdown con tablas HTML (*.md) y JSON estructurado con cajas de pixeles y traza de auditoria (*.json) |
-| Hardware minimo | CPU Linux x86-64 (recomendado 6 vCPU / 8 GB RAM, 0 GB VRAM) |
-| Version | byteai-ocr-nano-v1 (arabic-documents-2) |
 
 ## Arquitectura y entrenamiento
 
-ByteAI-OCR-NANO es un fine-tuning de LlamaIndex OCRia-nano 1.5.0, un modelo OCR pequeno (86 MiB de pesos base) que ejecuta sobre ONNX Runtime y se integra con el pipeline LiteParse de LlamaIndex. El autor indica que el fine-tuning incluye un reconocedor RTL ajustado y seis especialistas arabes, aunque no se detalla la arquitectura interna del backbone ni el numero exacto de parametros.
+El modelo parte de LlamaIndex OCRia-nano 1.5.0 y se distribuye en dos perfiles ONNX: Full (202 MiB, recomendado) y Compact (78 MiB, INT8/hibrido). El pipeline v3.1 incorpora ademas modelos auxiliares ONNX de layout (PP-DocLayoutV4), recuperacion de estructura de tablas (SLANet_plus) y un especialista de escritura manuscrita enrutado (handwriting.onnx), lo que suma 164 MiB adicionales junto a los 86 MiB de base.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona evaluaciones sobre KITAB (tablas arabes), 2.010 facturas regionales no vistas (Arabia Saudi, Egipto, EAU), formularios y facturas Bayanat de Arabia Saudi, 3.617 numerales arabigo-indu escaneados reales, Misraj DocOCR y tablas financieras, y MDPBench, lo que sugiere un entrenamiento orientado a documentos empresariales arabes regionales. No se especifican innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+El entrenamiento del autor incluye un Model Soup en espacio de pesos de 110 tensores que combina reconocedores afinados en A100 para documentos generales y documentos financieros/empresariales arabes. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. El modelo base cuenta con referencia a arXiv 2502.14949.
 
 ## Capacidades
 
-- OCR de documentos en arabe e ingles: PDFs, facturas, recibos, formularios y documentos empresariales escaneados.
-- Conversion a Markdown con tablas HTML (etiquetas `dir="rtl"` y `dir="ltr"` segun corresponda).
-- Generacion de JSON estructurado y auditable con campos como numero de factura, fechas, vendedor, comprador, totales y line_items.
-- Extraccion de cajas delimitadoras (bounding boxes) en pixeles y traza de auditoria con flags de revision.
-- Manejo de digitos arabigo-indu (٠–٩) y occidentales.
-- Verificacion aritmetica basica: el JSON incluye comprobaciones como `amount_checks.subtotal_plus_tax: "matched"`.
-- Ejecucion completamente offline en CPU, sin GPU ni API en la nube.
-- No se menciona soporte de tool calling, function calling, agentes ni modo de razonamiento (thinking mode).
+- Extraccion de texto de PDF, PNG, JPG y TIFF con salida en Markdown semantico y tablas HTML.
+- Recuperacion de estructura de tablas HTML, incluyendo tablas RTL y LTR.
+- Analisis de layout documental completo en CPU pura (regiones, cajas de pixeles).
+- Salida JSON estructurada con cajas de pixeles, regiones de layout, estilos visuales y traza de auditoria.
+- Reconocimiento de escritura manuscrita arabe cursiva mediante especialista enrutado.
+- Reconocimiento de documentos diacritizados.
+- Manejo de digitos arabigo-indicos (٠–٩) y occidentales.
+- Deteccion visual de negrita y subrayado.
+- Soporte bilingue arabe-ingles.
+- Procesamiento 100% offline.
+- No se documenta soporte de tool calling, function calling ni razonamiento agente.
 
 ## Casos de uso
 
-- **Procesamiento de facturas arabes en produccion**: el modelo extrae numero de factura, partes, lineas de detalle y totales a JSON estructurado con verificacion aritmetica, lo que permite integrarlo en pipelines de contabilidad automatica sin GPU y con latencia subsegundo (429-498 ms por pagina).
-- **Digitalizacion de archivos historicos sin GPU**: al ejecutarse en CPU x86-64 con 8 GB de RAM, es adecuado para digitalizar lotes de PDFs escaneados en servidores sin acelerador grafico o en entornos edge.
-- **Cumplimiento de privacidad de datos**: al funcionar completamente offline, evita enviar documentos financieros sensibles a APIs en la nube, lo que encaja con requisitos regulatorios de sectores bancarios o gubernamentales en la region arabe.
-- **Extraccion de tablas financieras**: su rendimiento en KITAB (86,86% TEDS) lo hace util para convertir estados financieros y tablas de facturas en HTML estructurado que luego se procesa con herramientas de analisis.
-- **Automatizacion de cuentas por pagar**: el JSON con line_items, totales y flags de revision permite construir flujos de aprobacion con intervencion humana solo en los casos marcados para revision.
-- **Procesamiento de formularios y documentos bilingues**: al soportar arabe e ingles, sirve para documentos comerciales mixtos (facturas de exportacion, contratos bilingues) frecuentes en el Golfo.
-- **Integracion en pipelines LiteParse**: al estar disenado para LiteParse + ONNX Runtime, se puede desplegar como componente de un pipeline de parsing documental existente.
+- Procesamiento por lotes de facturas arabes: extraccion de tus datos fiscales, IBAN, fechas, lineas de detalle e impuestos a JSON con verificacion de totales (subtotal + impuesto), tal y como muestra el ejemplo de la model card, en unos 386–486 ms por factura en CPU.
+- Digitalizacion de documentacion financiera y contable: el Model Soup combina reconocedores financieros que obtienen resultados en maximo historico en tablas financieras y facturas historicas, adecuado para libros y estados de cuenta escaneados.
+- Extraccion de tablas KITAB y tablas de documentos arabes: el modelo alcanza 86,75% TEDS en tablas arabes KITAB sobre CPU, lo que permite reconstruir tablas HTML sin GPU.
+- Tramitacion de formularios administrativos saudies: el modelo ha sido evaluado en Bayanat Saudi forms, por lo que encaja en flujos de gestion documental y registro de formularios oficiales.
+- Digitalizacion de boletines oficiales (Gazette marroqui): evaluado sobre 1.212 lineas del Moroccan Official Gazette, util para extraccion de texto de publicaciones oficiales densas.
+- Lectura de manuscritos y documentos historicos: con el especialista handwriting.onnx y evaluacion en facturas regionales historicas, sirve para archivos historicos con escritura cursiva y diacriticos.
+- Despliegue en entornos sin GPU o infraestructura limitada: al requerir solo CPU Linux x86-64 (6 vCPU / 8 GB RAM recomendados), permite pipelines de OCR en servidores sin aceleradores o en edge.
 
 ## Benchmarks y rendimiento
 
-Evaluado integramente en CPU (sin GPU) segun la model card. La metrica principal es TEDS (↑) en tablas arabes de KITAB.
+Evaluado integramente en CPU (0 GPU). La model card reporta los siguientes datos agregados:
 
-| Modelo | Categoria | Tamano / pesos | Hardware | Solo CPU | Velocidad tipica | KITAB Arabic Tables (TEDS ↑) |
-|---|---|---|---:|---|---|---:|
-| ByteAI-OCR-NANO (Compact) | ONNX pequeno | 79 MiB (+86 MiB base) | CPU (0 GB VRAM) | Si (offline) | 429 ms/pagina | 86,86% |
-| ByteAI-OCR-NANO (Full) | ONNX pequeno | 202 MiB (+86 MiB base) | CPU (0 GB VRAM) | Si (offline) | 498 ms/pagina | 86,63% |
-| GPT-4o | VLM cloud frontier | Cerrado | API cloud | No (cloud) | Latencia API | 85,76% |
-| Gemini-2.0-Flash | VLM cloud frontier | Cerrado | API cloud | No (cloud) | Latencia API | 83,08% |
-| AIN-7B | VLM abierto grande | ~14 GB (7B) | GPU >=16 GB VRAM | No | GPU | 75,94% |
-| GPT-4o-mini | VLM cloud | Cerrado | API cloud | No (cloud) | Latencia API | 69,32% |
-| OCRia-nano 1.5.0 (stock) | ONNX pequeno | 86 MiB | CPU (0 GB VRAM) | Si (offline) | 246 ms/pagina | 68,33% |
-| Qwen2.5-VL-7B | VLM abierto grande | ~15 GB (7B) | GPU >=16 GB VRAM | No | GPU | 59,31% |
-| Qwen2-VL-7B | VLM abierto grande | ~15 GB (7B) | GPU >=16 GB VRAM | No | GPU | 57,83% |
-| Marker (Surya) | Pipeline OCR abierto | ~1,5 GB | GPU recomendada | Lento en CPU | No disponible | 50,15% |
-| Docling (EasyOCR) | Pipeline tradicional | ~200+ MB | CPU / GPU | Si | No disponible | 49,10% |
-| Img2Table (Tesseract) | OCR CPU tradicional | ~50 MB | CPU | Si | Rapido en CPU | 38,64% |
+| Conjunto de evaluacion | Resultado / observacion |
+|---|---|
+| ArabicDocBench (105 paginas reales + 17 duras) | Mejora de 52,1 a 59,7 en v3.1; 63,7 en paginas Hard |
+| KITAB tablas arabes (361 crops) | 86,75% TEDS (Full); 57,5 en ArabicDocBench (Compact INT8) |
+| Facturas, recibos y formularios saudies | Mejoras en Financial tables, Historical invoices y Bayanat |
+| MDPBench (64p) | Referido como nuevo mejor resultado |
+| CORU (4.492 lineas) | Referido como nuevo mejor resultado |
+| Moroccan Official Gazette (1.212 lineas) | Referido como nuevo mejor resultado |
+| Numerales arabigo-indicos escaneados (3.617, Jahfali) | Resultado reportado sin valor numerico en el texto proporcionado |
+| Misraj-DocOCR (400p) y tablas financieras (200p) | Evaluado; valores no disponibles en el extracto |
 
-Nota: los valores marcados con asterisco o daga en la model card corresponden a evaluaciones propias del autor y a resultados de terceros respectivamente; la informacion disponible no detalla la metodologia completa de cada medicion.
+Comparativa de tier recogida en la model card:
+
+| Modelo | Tier | Peso | Hardware | CPU pura | Velocidad tipica | KITAB TEDS |
+|---|---|---|---|---|---|---|
+| ByteAI-OCR-NANO v3.1 Full | Small ONNX | 202 MiB (+164 layout, +86 base) | CPU (0 GB VRAM) | Si, offline | ~486 ms/factura | 86,75% |
+| ByteAI-OCR-NANO v3.1 Compact INT8 | Small ONNX | 78 MiB | CPU (0 GB VRAM) | Si, offline | ~386 ms/factura | 57,5 (ArabicDocBench) |
+| GPT-4o | Cloud VLM | No disponible | Nube | No | No disponible | No disponible |
 
 ## Requisitos de hardware
 
-- **VRAM**: 0 GB. El modelo se ejecuta exclusivamente en CPU.
-- **CPU y RAM recomendados**: Linux x86-64, 6 vCPU y 8 GB de RAM segun la model card.
-- **GPU**: no requiere GPU. No se mencionan GPU recomendadas porque el modelo no las usa.
-- **Cabe en consumer**: si, en cualquier equipo con CPU x86-64 y 8 GB de RAM; el perfil Compact (79 MiB) reduce aun mas el consumo.
-- **Opciones de despliegue**: ONNX Runtime con el pipeline LiteParse de LlamaIndex. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican al formato ONNX de OCR).
-- **Latencia y throughput**: mediana de 429 ms por factura (Compact) y 498 ms (Full) en caliente sobre CPU; el stock OCRia-nano 1.5.0 tarda 246 ms por pagina.
+- VRAM: 0 GB (inferencia en CPU).
+- CPU recomendada: Linux x86-64 con 6 vCPU y 8 GB de RAM.
+- GPU: no necesaria; el modelo esta disenado para no usar GPU.
+- Opciones de despliegue: ONNX Runtime junto con LiteParse (run-llama/liteparse); no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: ~486 ms mediana por factura (perfil Full) y ~386 ms (Compact INT8) en caliente sobre CPU; ~2,0 s/pagina en paginas densas de ArabicDocBench con Compact INT8.
+- Almacenamiento: tamano de repo de 0,6 GB; perfiles ONNX sumados (~550 MiB) mas modelos base.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Rendimiento KITAB (TEDS) | Licencia | Disponibilidad |
+| Modelo | Tamano | Hardware | CPU pura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ByteAI-OCR-NANO | 79-202 MiB ONNX | No disponible | 86,86% (Compact) / 86,63% (Full) | ocria-nano-1 | Hugging Face (ONNX) |
-| OCRia-nano 1.5.0 (base) | 86 MiB | No disponible | 68,33% | ocria-nano-1 | Hugging Face |
-| Qwen2.5-VL-7B | ~15 GB (7B) | No disponible en la informacion | 59,31% | No disponible en la informacion | Abierto |
-| AIN-7B | ~14 GB (7B) | No disponible en la informacion | 75,94% | No disponible en la informacion | Abierto |
-| GPT-4o | Cerrado | No disponible en la informacion | 85,76% | Propietaria | API cloud |
+| ByteAI-OCR-NANO v3.1 | 202 MiB Full / 78 MiB Compact | CPU | Si | ocria-nano-1 | Hugging Face, ONNX |
+| Qwen2.5-VL-7B / 32B | Modelos de 7B y 32B | GPU 12–16+ GB | No | No disponible en la informacion | No disponible en la informacion |
+| AIN-7B | 7B | GPU 12–16+ GB | No | No disponible en la informacion | No disponible en la informacion |
+| Baseer-3B | 3B | GPU 12–16+ GB | No | No disponible en la informacion | No disponible en la informacion |
+| Jata-OCR-Mini | No disponible | GPU 12–16+ GB | No | No disponible en la informacion | No disponible en la informacion |
+| GPT-4o (API) | No disponible | Nube | No | Propietaria | API cerrada |
 
-La comparativa muestra que ByteAI-OCR-NANO supera en TEDS a modelos 7B abiertos y a GPT-4o en tablas arabes, con un coste de hardware drasticamente menor (CPU frente a GPU de 16 GB o API cloud). Frente a su modelo base OCRia-nano 1.5.0, el fine-tuning mejora el TEDS de 68,33% a 86,86% a costa de aumentar el peso de 86 MiB a 79-202 MiB y la latencia de 246 ms a 429-498 ms.
+La model card situa a ByteAI-OCR-NANO como unico modelo de tier pequeno con ejecucion offline en CPU entre los comparados, con 86,75% TEDS en tablas arabes KITAB frente a modelos de 3B a 32B que exigen GPU.
 
 ## Limitaciones y advertencias
 
-- **Licencia personalizada**: la licencia `ocria-nano-1` es una licencia "other" cuyo texto completo esta en el archivo LICENSE del repositorio; es imprescindible revisarla antes de cualquier uso comercial, ya que las condiciones no se detallan en la model card.
-- **Idiomas limitados**: solo arabe e ingles; no hay soporte declarado para otros idiomas.
-- **Dominio acotado**: el modelo esta especializado en documentos empresariales (facturas, recibos, formularios, tablas); su rendimiento en texto manuscrito, documentos historicos o layouts no empresariales no esta documentado.
-- **Riesgo de alucinacion en OCR**: como todo modelo OCR generativo, puede producir texto plausible pero incorrecto en documentos degradados; la model card mitiga esto parcialmente con flags de revision y comprobaciones aritmeticas, pero no elimina el riesgo.
-- **Dependencia de LiteParse y ONNX Runtime**: el despliegue esta ligado al pipeline LiteParse y a ONNX Runtime; no se ofrece integracion con otros frameworks de inferencia.
-- **Sin datos de parametros ni contexto**: no se publican el numero de parametros ni la longitud de contexto, lo que dificulta estimar limites teoricos.
-- **Evaluacion parcialmente propia**: varios resultados de la tabla comparativa proceden del propio autor del modelo; conviene validar en el dominio concreto de uso antes de adoptarlo en produccion.
-- **Solo Linux x86-64**: no se menciona soporte para ARM, macOS ni Windows.
+- Solo cubre dos idiomas: arabe e ingles; no se documenta soporte de otros idiomas.
+- El reconocimiento de manuscrito depende de un especialista enrutado (handwriting.onnx), por lo que la robustez en escritura mixta o de baja calidad no se detalla en la informacion disponible.
+- La licencia es ocria-nano-1 (campo license: other); las restricciones comerciales concretas deben consultarse en el archivo LICENSE del repositorio, no disponibles en el extracto proporcionado.
+- Los valores numericos exactos de varios benchmarks mencionados (MDPBench, CORU, Moroccan Gazette, Jahfali, Misraj) no aparecen en el texto de la model card proporcionado.
+- Se indica que los perfiles Compact tienen menor precision (57,5 en ArabicDocBench frente a 86,75 TEDS Full en KITAB), por lo que la eleccion Compact debe validarse por tarea.
+- No hay datos sobre sesgos, tasa de alucinacion ni comportamiento fuera de dominio arabe-ingles.
+- El modelo tiene 0 descargas y 3 likes en el momento de la recogida de datos, lo que refleja una validacion comunitaria limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/byte-ai-sa/byteai-ocr-nano
-- Modelo base (LlamaIndex OCRia-nano): https://huggingface.co/llamaindex/OCRia-nano
+- Modelo base: https://huggingface.co/llamaindex/OCRia-nano
 - LiteParse (repositorio): https://github.com/run-llama/liteparse
-- Paper referenciado en los tags (arXiv:2502.14949): https://arxiv.org/abs/2502.14949
+- Paper de referencia: arXiv:2502.14949
+- Licencia: LICENSE en el repositorio de Hugging Face
+- Bytes: modelo alojado por byte-ai-sa; no se indican otros blogs, demos o papers en la informacion disponible.

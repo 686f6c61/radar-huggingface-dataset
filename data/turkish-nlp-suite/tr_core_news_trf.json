@@ -1,0 +1,106 @@
+{
+  "schema": 2,
+  "id": "turkish-nlp-suite/tr_core_news_trf",
+  "slug": "turkish-nlp-suite-tr_core_news_trf",
+  "author": "turkish-nlp-suite",
+  "url": "https://huggingface.co/turkish-nlp-suite/tr_core_news_trf",
+  "created_at": "2022-10-31T21:01:09.000Z",
+  "updated_at": "2026-12-25T16:33:11.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "spacy",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "spacy",
+    "token-classification",
+    "tr",
+    "doi:10.57967/hf/0086",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 21,
+  "downloads_30d": 146,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2612983049,
+  "storage_human": "2.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "NER",
+      "dataset": null,
+      "metric": "NER Precision",
+      "value": 0.9135450185
+    },
+    {
+      "task": "NER",
+      "dataset": null,
+      "metric": "NER Recall",
+      "value": 0.9127138178
+    },
+    {
+      "task": "NER",
+      "dataset": null,
+      "metric": "NER F Score",
+      "value": 0.913129229
+    },
+    {
+      "task": "TAG",
+      "dataset": null,
+      "metric": "TAG (XPOS) Accuracy",
+      "value": 0.9174219957
+    },
+    {
+      "task": "POS",
+      "dataset": null,
+      "metric": "POS (UPOS) Accuracy",
+      "value": 0.9094402673
+    },
+    {
+      "task": "MORPH",
+      "dataset": null,
+      "metric": "Morph (UFeats) Accuracy",
+      "value": 0.9145220588
+    },
+    {
+      "task": "LEMMA",
+      "dataset": null,
+      "metric": "Lemma Accuracy",
+      "value": 0.8782380178
+    },
+    {
+      "task": "UNLABELED_DEPENDENCIES",
+      "dataset": null,
+      "metric": "Unlabeled Attachment Score (UAS)",
+      "value": 0.7988988989
+    },
+    {
+      "task": "LABELED_DEPENDENCIES",
+      "dataset": null,
+      "metric": "Labeled Attachment Score (LAS)",
+      "value": 0.7189673288
+    },
+    {
+      "task": "SENTS",
+      "dataset": null,
+      "metric": "Sentences F-Score",
+      "value": 0.8765432099
+    }
+  ],
+  "sources": []
+}

@@ -2,105 +2,123 @@
 
 ## Resumen
 
-Chopper integrado en Instella-MoE-16B-A3B es un modelo especializado en compresión de contexto para pipelines RAG, desarrollado por el usuario wiiiktor sobre el modelo base AMD Instella-MoE-16B-A3B-Base. No es un modelo generativo al uso: es un «chopper» (recortador) que lee una pregunta junto con los pasajes recuperados y marca cada token como conservar o descartar, devolviendo únicamente citas exactas («chops») que el modelo de respuesta consume después.
+Chopper para Instella es una adaptación de compresión de contexto construida sobre AMD Instella-MoE-16B-A3B-Base, un modelo de mezcla de expertos de 16.000 millones de parámetros totales y 3.000 millones activos. La desarrolla el usuario wiiiktor y su objetivo es reducir drásticamente el texto de entrada en pipelines de generación aumentada por recuperación (RAG): en lugar de que el modelo de respuesta lea todos los pasajes recuperados, una "rebanada" del propio Instella selecciona únicamente los fragmentos relevantes, que se arrastran como citas literales sin reescribir.
 
-La relevancia práctica está en que reduce el texto de entrada a alrededor del 4,9 % en escenarios de 20 pasajes, lo que combate el «context rot» (degradación de respuestas cuando el contexto crece) y mejora la precisión de las respuestas del modelo base del 50,8 % al 64,2 % en su conjunto de evaluación de 400 preguntas multi-salto. Además, reduce la latencia: 162 ms frente a 270 ms del modelo completo leyendo todo, medido en una L40S.
+Técnicamente, la rebanada conserva las 16 cabezas de atención y el experto compartido de todas las capas del modelo base (936 millones de pesos, sin expertos enrutados) y añade sobre ella un LoRA de rango 128 con 119 millones de parámetros y una cabeza lineal de decisión KEEP. El resultado no genera texto nuevo: marca cada token como conservar o descartar y devuelve los tramos "chops". En las pruebas del autor, estos chops ocupan el 4,9 % del texto de 20 pasajes y mejoran la precisión de las respuestas del modelo base del 50,8 % al 64,2 %.
 
-El artefacto publicado pesa 0,5 GB e incluye una LoRA (r128, 119M parámetros) y una cabeza lineal KEEP sobre una porción congelada del modelo base (936M pesos, todos los cabezales de atención y el experto compartido de cada capa, sin expertos enrutados). La licencia es ResearchRAIL, solo para uso académico o de investigación.
+Su relevancia ahora reside en que ataca la "context rot" (pérdida de calidad al alargar el contexto) usando el propio modelo que responde, sin un compresor externo, y además reduce el cómputo: 162 ms frente a 270 ms en un L40S con 20 pasajes. La licencia es AMD ResearchRAIL (solo investigación) y el repositorio es muy reciente y con escaso tráfico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Slice de transformer MoE (todos los cabezales de atención y experto compartido por capa, sin expertos enrutados) + LoRA r128 + cabeza lineal KEEP |
-| Parámetros totales | 936M en la slice + 119M en la LoRA (sobre un base MoE de 16B con 3B activos) |
-| Parámetros activos | 936M en la slice, equivalente al 41 % de lo que usa el modelo base por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en fp32 según la model card) |
-| Idiomas soportados | No disponibles (el conjunto de entrenamiento incluye preguntas en inglés) |
-| Licencia | ResearchRAIL (AMD, heredada de Instella-MoE); solo investigación |
-| Formato de pesos | safetensors (`chopper_instella.safetensors`) |
+| Arquitectura | Transformer MoE (base Instella-MoE-16B-A3B) con rebanada propia y LoRA r128 |
+| Parametros totales | No aplica al adaptador: el modelo base tiene 16.000 millones (16B); la rebanada del chopper suma 936 millones de pesos |
+| Parametros activos | 3.000 millones en el modelo base (A3B); la rebanada usa 936M (41% de lo que el base usa por token) |
+| Longitud de contexto | No disponible (no se indica en la información) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (el dataset de entrenamiento es en inglés según la model card) |
+| Licencia | AMD ResearchRAIL (solo investigación); heredada de Instella-MoE |
+| Formato de pesos | safetensors (chopper_instella.safetensors; LoRA en fp32, cabezas keep.weight/keep.bias, índices idx.<layer>.heads/neurons) |
+
+Además, el repo incluye un componente complementario, `answerer/answerer.safetensors`, con un LoRA r16 de 14,3 millones de parámetros sobre las proyecciones de atención y el experto compartido del Instella completo.
 
 ## Arquitectura y entrenamiento
 
-El chopper se construye a partir del propio modelo de respuesta: una slice del Instella-MoE-16B-A3B-Base que conserva todos los cabezales de atención (16) y el experto compartido de cada capa, descartando los expertos enrutados. Sobre esa slice congelada se entrenan una LoRA de rango 128 (119M parámetros) y una cabeza lineal KEEP. El modelo lee la pregunta y los pasajes dos veces: en la segunda lectura marca cada token como conservar o descartar, y los tramos conservados se devuelven como citas exactas sin reescritura. Existe además un modo de segunda ronda («round 2») para búsquedas iterativas, en el que el modelo recibe `Searching for: <pregunta de seguimiento>` y `Already found: <chops previos>` y conserva solo el dato que falta.
+La rebanada del chopper reutiliza las 16 cabezas de atención y el experto compartido de todas las capas de AMD Instella-MoE-16B-A3B-Base, sin ningún experto enrutado. Sobre esa base congelada se entrenan un LoRA de rango 128 (119M parámetros) y una cabeza lineal KEEP. El modelo lee la pregunta y los pasajes recuperados dos veces (segunda lectura) y clasifica cada token como keep o drop; los tramos conservados son los chops, citas exactas. Una segunda ronda permite buscar un hecho ausente con el formato `Searching for: <pregunta>` y `Already found: <chops>`, y conserva únicamente el hecho que falta.
 
-El entrenamiento usó 234.428 filas: 209.695 de primera ronda (102.654 del chopper universal más preguntas nuevas en inglés) y 24.733 de segunda ronda, con las preguntas de test y sus pasajes dorados eliminados. Se entrenó una época, 39.071 pasos de 6 filas, en una RTX 5090 durante unas 17 horas, con AdamW, lr 1,1e-4 para la LoRA y 1e-3 para la cabeza KEEP, 100 pasos de warm-up, decaimiento lineal en el último 25 % y pérdida BCE ponderada (0,15 en tokens conservados, 0,85 en descartados).
+El entrenamiento se hizo con 234.428 filas: 209.695 de primera ronda (incluidas 102.654 filas del chopper universal mmBERT-small más preguntas nuevas en inglés) y 24.733 de segunda ronda, eliminando las preguntas de test y sus pasajes gold. Fue una época, 39.071 pasos de 6 filas, en una RTX 5090 durante unas 17 horas, con AdamW, lr 1.1e-4 para el LoRA y 1e-3 para la cabeza KEEP, 100 pasos de warm-up, decaimiento lineal en el último 25 % y pérdida BCE ponderada (0,15 en tokens conservados, 0,85 en descartados).
+
+El añadido answerer (LoRA r16 sobre toda la atención y el experto compartido del Instella completo) decide entre `ANSWER` o `SEARCH: <pregunta>` a partir de notas con chops ya recolectados; se entrenó con 37.493 filas en una pasada (unas 3,5 horas en RTX PRO 6000) y alcanza el 99 % de ANSWER con notas completas y el 52 % de SEARCH con un hecho ausente (F1 por palabra 0,78 en la pregunta generada).
 
 ## Capacidades
 
-- Compresión extractiva de contexto: selecciona los tramos relevantes de los pasajes recuperados como citas exactas, sin reescritura.
-- Marcado token a token (keep/drop) mediante cabeza lineal KEEP sobre la doble lectura de pregunta y pasajes.
-- Segunda ronda de búsqueda: identifica únicamente el dato aún ausente dado el conjunto de chops ya encontrados, sin repetir los previos.
-- Integración en pipelines RAG: la salida (`[{"passage", "start", "end", "text"}, ...]`) se pasa directamente al modelo de respuesta.
-- Reducción de contexto: mantiene el 4,9 % del texto en 20 pasajes y el 17,9 % en 2-6 pasajes.
-- No es un modelo generativo: no produce respuestas, solo selecciona fragmentos.
-- Soporte multilingüe: no disponible (entrenamiento documentado en inglés).
+- Compresión de contexto para RAG: selecciona citas literales exactas (chops) de pasajes recuperados, sin reescritura.
+- Doble lectura de la pregunta y los pasajes para marcar tokens como conservar o descartar.
+- Segunda ronda de búsqueda: detecta hechos ausentes y formula una consulta de seguimiento, conservando solo lo nuevo.
+- Integración con el modelo base de respuesta (Instella-MoE-16B-A3B) para responder a partir de los chops.
+- Añadido answerer que decide autónomamente entre responder o seguir buscando (multi-step / agente sencillo).
+- Validación de ahorro de contexto: los chops suelen representar alrededor del 4,9 % del texto original en entornos de 20 pasajes.
+- No genera texto libre en la tarea de compresión; no hay indicios de vision, audio ni tool calling estándar en la información disponible.
 
 ## Casos de uso
 
-- RAG de preguntas multi-salto: el chopper reduce 20 pasajes al 4,9 % del texto y eleva la precisión de respuesta del 50,8 % al 64,2 % en el conjunto de evaluación del autor, lo que lo hace adecuado para sistemas de preguntas y respuestas sobre corpus documentales.
-- Búsqueda iterativa con múltiples rondas: el modo round 2 permite encadenar búsquedas donde cada ronda conserva solo el hecho que falta, útil en agentes de búsqueda con presupuesto de contexto limitado.
-- Reducción de costes de inferencia en producción: al recortar el contexto al 4,9 %, disminuye el número de tokens procesados por el modelo de respuesta, con impacto directo en coste por consulta.
-- Mejora de latencia en pipelines RAG: en L40S, el chopper más el modelo de respuesta leyendo los chops tarda 162 ms frente a 270 ms del modelo completo leyendo todo (20 pasajes).
-- Atención al cliente con base de conocimiento: el chopper extrae los fragmentos exactos de la documentación relevantes para la consulta, y el modelo de respuesta redacta la contestación sin arrastrar ruido documental.
-- Evaluación y auditoría de respuestas: al devolver citas exactas con posición (`start`, `end`) y pasaje, facilita la trazabilidad de la evidencia usada en cada respuesta.
-- Investigación sobre context rot: sirve como componente experimental para estudiar cómo la selección extractiva mitiga la degradación con contextos largos.
+- Chatbot de atención al cliente con base de conocimiento: insertar el chopper delante de Instella permite leer solo las frases relevantes de 20 pasajes, manteniendo la precisión de respuesta pese a la longitud del contexto.
+- Búsqueda documental legal o técnica (multi-hop): para preguntas de 1 a 4 saltos, los chops conservan las oraciones exactas que contienen los hechos, con F1 de 0,669 en el conjunto de 400 preguntas y 0,752 cuando solo se usan 2-6 pasajes.
+- Pipeline de QA en tubos de generación de informes: los chops reducen el texto a procesar (4,9 %) y aceleran la respuesta: 162 ms frente a 270 ms en L40S con 20 pasajes.
+- Agente de investigación con búsqueda iterativa: el añadido answerer emite `SEARCH: <pregunta>` cuando falta un hecho y la segunda ronda recupera solo lo que faltaba, mejorando el bucle de respuesta del 64,2 % al 68,0 % en las pruebas del autor.
+- Evaluación de sistemas RAG en investigación: útil para medir el efecto de la compresión sobre la exactitud de respuestas con unos requisitos de VRAM muy bajos (unos 3 GB para la rebanada).
+- Prototipado académico de "context rot": el autor muestra que el texto completo pierde exactitud al crecer (50,8 % con 20 pasajes, 45,2 % con 48) mientras los chops conservan la precisión (64,2 % y 64,8 % respectivamente).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en su conjunto de test de 400 preguntas multi-salto (1 a 4 saltos), 20 pasajes por pregunta, con pasajes dorados excluidos del entrenamiento. F1 medido a nivel de carácter frente a las frases doradas; chops con p > 0,5, huecos de 5 tokens o menos unidos y tramos de menos de 4 tokens descartados.
+Datos publicados por el autor en la model card (conjunto de test de 400 preguntas multi-hop, 20 pasajes por pregunta; F1 por caracteres):
 
-| Escenario | Chop F1 | Precisión / recall | Texto conservado |
+| Condición | Chop F1 | Precision / Recall | Texto conservado |
 |---|---|---|---|
 | 20 pasajes | 0,669 | 0,65 / 0,69 | 4,9 % |
 | 2-6 pasajes | 0,752 | 0,81 / 0,70 | 17,9 % |
-| Round 2 (buscar lo que falta) | 0,689 | 0,62 / 0,78 | 4,5 %; chops previos repetidos: 2,8 % |
-| Comparativa: chopper universal mmBERT-small, 20 pasajes | 0,53 | No disponible | No disponible |
-| Comparativa: slice del 20 % de MiniCPM3-4B (primer chopper integrado), 20 pasajes | 0,24 | No disponible | No disponible |
+| Ronda 2 (buscar lo que falta) | 0,689 | 0,62 / 0,78 | 4,5 % (chops previos conservados de nuevo: 2,8 %) |
+| Comparativa: chopper universal mmBERT-small, 20 pasajes | 0,53 | no disponible | no disponible |
+| Comparativa: MiniCPM3-4B 20 % slice, 20 pasajes | 0,24 | no disponible | no disponible |
 
-Precisión de las respuestas del mismo modelo base (few-shot, evaluadas con gpt-5.6-luna) sobre las mismas 400 preguntas:
+Exactitud de respuestas (modelo base few-shot, corregido por gpt-5.6-luna):
 
-| Contexto leído por el modelo de respuesta | Correctas |
+| Entrada al modelo que responde | Correctas |
 |---|---|
-| Los 20 pasajes completos | 50,8 % |
-| Los chops de los 20 pasajes | 64,2 % |
-| Los 48 pasajes (28 aleatorios extra) | 45,2 % |
-| Los chops de los 48 pasajes | 64,8 % |
-| Solo las frases doradas (cota superior) | 83,0 % |
+| Todos los 20 pasajes | 50,8 % |
+| Chops de los 20 pasajes | 64,2 % |
+| Todos los 48 pasajes (28 aleatorios extra) | 45,2 % |
+| Chops de los 48 pasajes | 64,8 % |
+| Solo las oraciones gold (cota superior) | 83,0 % |
+
+Bucle completo con y sin el añadido answerer:
+
+| Configuración | Instella few-shot | Con add-on |
+|---|---|---|
+| Una ronda de chops y respuesta | 64,2 % | 64,8 % |
+| Bucle answer o search, hasta 2 búsquedas | 64,5 % | 68,0 % (+3,2 ± 2,3) |
+| Notas perfectas (oraciones gold) | 74,0 % | 82,8 % |
+| Notas perfectas menos un hecho | 67,5 % | 72,5 % |
+
+Velocidad en L40S con 20 pasajes: el modelo completo leyendo todo tarda 270 ms; la rebanada leyendo dos veces más el modelo completo leyendo solo los chops tarda 162 ms. No constan resultados de MMLU, HumanEval, GSM8K ni benchmarks generales.
 
 ## Requisitos de hardware
 
-- Memoria: el modelo base Instella-MoE-16B-A3B-Base se ejecuta en CPU con aproximadamente 32 GB de RAM en bf16; la slice del chopper ocupa unos 3 GB de VRAM en GPU.
-- GPU recomendadas: el autor midió latencia en una L40S; el entrenamiento se realizó en una RTX 5090.
-- GPU de consumo: la slice (3 GB) cabe en cualquier GPU de consumo moderna; el modelo base completo (32 GB en bf16) requiere cuantización o descarga a CPU.
-- Despliegue: el código de referencia es `integrated/instella_chopper.py` del repositorio de GitHub; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 162 ms en L40S con 20 pasajes (slice leyendo dos veces más el modelo completo leyendo solo los chops), frente a 270 ms del modelo completo leyendo todo.
-- Throughput: no disponible.
+- VRAM estimada: la rebanada ocupa aproximadamente 3 GB en GPU; el modelo base completo requiere unos 32 GB de RAM en CPU (bf16) según la model card.
+- El ejemplo de uso carga el modelo base en CPU y la rebanada en GPU, por lo que bastan unos 3 GB de VRAM dedicada para la compresión.
+- GPU recomendadas: L40S (usada en las mediciones de latencia) y RTX 5090 (usada para el entrenamiento); para inferencia del modelo base completo se necesita hardware con ~32 GB o cuantización, no especificada.
+- Cabe en GPU de consumo en el caso de la rebanada (3 GB), aunque el modelo base sigue necesitando CPU con ~32 GB o una GPU grande.
+- Opciones de despliegue: no se indica soporte explícito de vLLM, llama.cpp, Ollama o TGI; la integración documentada es mediante la clase `InstellaChopper` del repositorio GitHub (`integrated/instella_chopper.py`).
+- Latencia estimada: 162 ms por consulta de compresión + respuesta en L40S con 20 pasajes (frente a 270 ms sin compresión).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento (20 pasajes) | Licencia |
+| Modelo | Parámetros | Contexto | Rendimiento (chop F1, 20 pasajes) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chopper integrado en Instella-MoE-16B-A3B | Slice MoE + LoRA + cabeza KEEP | 936M slice + 119M LoRA | No disponible | Chop F1 0,669; respuestas 64,2 % | ResearchRAIL (solo investigación) |
-| Chopper universal mmBERT-small (`wiiiktor/chopper_mmbert`) | Chopper universal | No disponible | No disponible | Chop F1 0,53 | MIT |
-| Slice del 20 % de MiniCPM3-4B (primer chopper integrado) | Slice integrado | No disponible | No disponible | Chop F1 0,24 | No disponible |
+| Chopper para Instella (este) | Rebanada de 936M sobre base de 16B | No disponible | 0,669 | AMD ResearchRAIL (solo investigación) | Hugging Face: wiiiktor/chopper_instella |
+| Chopper universal mmBERT-small | No disponible | No disponible | 0,53 | MIT | Hugging Face: wiiiktor/chopper_mmbert |
+| MiniCPM3-4B 20 % slice (primer chopper integrado) | Rebanada al 20 % de MiniCPM3-4B | No disponible | 0,24 | No disponible | No disponible |
+
+La ventaja del chopper de Instella es que reutiliza el mismo modelo que responde, lo que evita un compresor externo, pero está lastrado por la licencia solo de investigación; la alternativa del autor (`chopper_mmbert`, MIT) es la opción recomendada para uso comercial.
 
 ## Limitaciones y advertencias
 
-- Licencia ResearchRAIL: uso exclusivamente académico o de investigación; para uso comercial el autor remite al chopper universal `wiiiktor/chopper_mmbert` (MIT).
-- Las restricciones del Attachment A de la licencia AMD ResearchRAIL aplican a estos pesos derivados.
-- El modelo no genera respuestas: solo selecciona fragmentos; la calidad final depende del modelo de respuesta y del prompt few-shot empleado.
-- Los resultados de respuesta (64,2 %) se evaluaron con un juez automático (gpt-5.6-luna) y un protocolo few-shot concreto; no se documentan evaluaciones con otros modelos de respuesta ni con otros jueces.
-- El conjunto de entrenamiento documentado es en inglés; el rendimiento en otros idiomas no está evaluado.
-- El repo tiene 0 descargas y 0 likes y fue creado en diciembre de 2026; no hay evidencia de uso en producción ni de validación independiente.
-- La longitud de contexto soportada, los tipos de cuantización y el throughput no están documentados.
-- Riesgo de alucinación: no aplica directamente al chopper (no genera texto), pero la selección errónea de fragmentos puede omitir evidencia necesaria para la respuesta.
+- Licencia AMD ResearchRAIL: uso comercial restringido o prohibido; el propio autor recomienda usar el chopper universal mmBERT (MIT) para uso comercial.
+- No disponible lista de sesgos ni evaluación de seguridad.
+- Riesgo de omisión: los chops se quedan en el 4,9 % del texto, por lo que hechos relevantes pueden quedar fuera si el clasificador falla; la recall es de 0,69 (0,70 en 2-6 pasajes).
+- El añadido answerer aún busca con poca frecuencia: con un hecho ausente solo emite SEARCH el 52 % de las veces, aunque un reentrenamiento con ponderación 2,86x no mejoró las respuestas del bucle (67,2 % frente a 68,0 %).
+- El entrenamiento y la evaluación del autor son en inglés y sobre un conjunto de test propio de 400 preguntas; la generalización a otros dominios e idiomas no está validada.
+- La exactitud se corrigió con un modelo externo (gpt-5.6-luna), lo que introduce sesgo del juez.
+- El repositorio es muy reciente y con pocas descargas (17) y ningún like: robustez, mantenimiento y soporte por parte de la comunidad no están demostrados.
+- La implementación depende de las cabezas y el experto compartido del Instella base concreto; cambiar de checkpoint o de cuantización puede invalidar los índices y el LoRA.
+- No consta que el componente esté integrado en servidores de inferencia estándar (vLLM, TGI, Ollama) ni en pipelines de producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wiiiktor/chopper_instella
+- Código y detalles: https://github.com/wiiiktor/chopper_demo (`integrated/instella_chopper.py`)
 - Modelo base: https://huggingface.co/amd/Instella-MoE-16B-A3B-Base
-- Chopper universal (MIT): https://huggingface.co/wiiiktor/chopper_mmbert
-- Código y demo: https://github.com/wiiiktor/chopper_demo (`integrated/instella_chopper.py`)
-- Paper de Instella-MoE (AMD): arXiv 2609.00791
+- Chopper universal (uso comercial, MIT): https://huggingface.co/wiiiktor/chopper_mmbert
+- Licencia: archivo `LICENSE` en el repositorio de Hugging Face (AMD ResearchRAIL)
+- Paper, blog y demos: no disponibles en la información proporcionada.

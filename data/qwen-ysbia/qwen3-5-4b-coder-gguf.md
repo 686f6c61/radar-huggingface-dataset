@@ -2,84 +2,88 @@
 
 ## Resumen
 
-Qwen3.5-4B Coder GGUF es un ajuste fino ligero del modelo base Qwen/Qwen3.5-4B, publicado por el usuario qwen-ysbia en Hugging Face. Se trata de una adaptación orientada a la generación de código, entrenada mediante LoRA de 16 bits con la librería Unsloth sobre un subconjunto de 3.000 ejemplos del dataset Magicoder-OSS-Instruct-75K más 12 semillas de preguntas y respuestas sobre código en chino. El resultado se distribuye en formato GGUF cuantizado en Q4_K_M, con un tamaño de archivo de 2,622 GB, pensado para ejecutarse localmente en herramientas como Ollama o LM Studio.
+qwen3.5-4b-coder-gguf es un ajuste fino (LoRA) del modelo base Qwen/Qwen3.5-4B, especializado en generacion y asistencia de codigo, publicado por el usuario qwen-ysbia en formato GGUF cuantizado (Q4_K_M, 2,622 GB). El modelo resuelve el problema de disponer de un asistente de codigo ligero, ejecutable en local con Ollama o LM Studio sobre hardware de consumo, sin necesidad de GPU dedicada de gama alta.
 
-El modelo hereda la arquitectura y la ventana de contexto del Qwen3.5-4B original, aunque la model card no detalla explícitamente esos parámetros. Su relevancia radica en que demuestra un flujo de trabajo reproducible de ajuste fino de bajo coste (entrenado en una Tesla T4 gratuita de Google Colab en 80 minutos, con un pico de 11,03 GB de VRAM) y en que ofrece un asistente de código en chino e inglés ejecutable en hardware de consumo. No obstante, el propio autor lo describe como un experimento de aprendizaje y no como un modelo de nivel de producción.
+El ajuste se realizo con Unsloth mediante LoRA de 16 bits (r=16), entrenado sobre 3.096 muestras derivadas de ise-uiuc/Magicoder-OSS-Instruct-75K (3.000 muestras aleatorias) mas 12 semillas propias de preguntas y respuestas sobre codigo en chino repetidas 8 veces. El resultado es un modelo conversacional de 4.000 millones de parametros (tamano derivado del nombre y del modelo base, no verificado en el repositorio) con licencia Apache 2.0.
+
+Su relevancia actual es practica: se trata de un experimento de ajuste ligero (1 epoca, 387 pasos, 80 minutos en una Tesla T4 gratuita de Colab, con pico de 11,03 GB de VRAM) que demuestra la viabilidad de adaptar un modelo Qwen3.5 de 4B a tareas de codigo con recursos minimos. No es un modelo de produccion, sino una referencia reproducible para quienes quieran replicar el flujo Unsloth + GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-4B; detalles no disponibles) |
-| Parametros totales | No disponible (el nombre del modelo indica 4B, pero el recuento no está verificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el entrenamiento usó secuencias de 2048 tokens) |
-| Tipos de cuantizacion | GGUF Q4_K_M (2,622 GB); no se distribuyen otras cuantizaciones |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Arquitectura | Transformer, modelo base Qwen/Qwen3.5-4B (detalles internos de la arquitectura no disponibles) |
+| Parametros totales | No verificado (el nombre indica 4B; el recuento de parametros no esta verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible explicitamente; el entrenamiento uso seq 2048 |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada, 2,622 GB); no se ofrecen otros formatos |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `Qwen3.5-4B.Q4_K_M.gguf`) |
+| Formato de pesos | GGUF (archivo Qwen3.5-4B.Q4_K_M.gguf); solo texto, proyeccion multimodal no incluida |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B (vía unsloth/Qwen3.5-4B), un transformer de la familia Qwen3.5. El ajuste fino se realizó con LoRA de 16 bits (r=16) usando Unsloth, siguiendo la recomendación del propio proyecto de no emplear QLoRA de 4 bits en Qwen3.5. La configuración de entrenamiento fue: longitud de secuencia 2048, batch de 2 con acumulación de gradiente de 4, tasa de aprendizaje 2e-4 con decaimiento coseno, 1 época y 387 pasos. El entrenamiento se ejecutó en una Tesla T4 de Google Colab durante 80,0 minutos con un pico de 11,03 GB de VRAM.
+El modelo parte de Qwen/Qwen3.5-4B (Apache 2.0) y aplica un ajuste fino supervisado mediante LoRA de 16 bits con Unsloth, configuracion r=16, longitud de secuencia 2048, batch 2 con acumulacion de gradientes 4 y tasa de aprendizaje 2e-4 con decaimiento coseno durante 1 epoca (387 pasos). El autor indica explicitamente que Unsloth no recomienda QLoRA de 4 bits para Qwen3.5, de ahi el uso de 16 bits. El entrenamiento se ejecuto en una Tesla T4 gratuita de Google Colab y duro 80,0 minutos con un pico de VRAM de 11,03 GB.
 
-Los datos de entrenamiento consistieron en 3.000 ejemplos aleatorios de ise-uiuc/Magicoder-OSS-Instruct-75K (licencia MIT) más 12 semillas originales de preguntas y respuestas sobre código en chino, repetidas 8 veces, para un total de 3.096 ejemplos en formato ChatML con cálculo de pérdida únicamente sobre la respuesta. La pérdida pasó de 0,454703 en el paso 10 a 0,267270 en el paso 380. El autor reporta que las respuestas a 4 preguntas de revisión de código en chino fueron correctas. La exportación a GGUF incluye solo el componente de texto (la exportación de mmproj falló, lo que no afecta al uso textual).
+Los datos de entrenamiento combinan 3.000 muestras aleatorias del conjunto ise-uiuc/Magicoder-OSS-Instruct-75K (licencia MIT) con 12 semillas originales de preguntas y respuestas sobre code review en chino, repetidas 8 veces, sumando 3.096 muestras en formato ChatML. La perdida se calculo unicamente sobre las respuestas. La curva de perdida paso de 0,454703 en el paso 10 a 0,267270 en el paso 380 (ultimo registro). Segun el autor, las respuestas a 4 preguntas de code review en chino fueron correctas. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa. La exportacion a GGUF Q4_K_M se realizo correctamente, pero la exportacion del proyecto multimodal (mmproj) fallo, por lo que solo se publica la parte de texto.
 
 ## Capacidades
 
-- Generación de texto y asistencia en programación en chino e inglés, con respuestas en formato ChatML.
-- Revisión y análisis de código (el autor verificó 4 casos de revisión de código en chino con resultados correctos).
-- Generación de ejemplos de código completos y ejecutables, según el system prompt sugerido por el autor.
-- Conversación multiturno compatible con endpoints y herramientas tipo Ollama y LM Studio.
-- Capacidad de visión no disponible en este artefacto (la exportación de mmproj falló y el ajuste solo tocó la capa de lenguaje).
-- No hay información sobre soporte de tool calling, function calling, modo de razonamiento extendido ni agentes multi-paso.
+- Generacion de texto y asistencia de codigo conversacional en chino e ingles.
+- Generacion de codigo con ejemplos completos y ejecutables, segun el prompt de sistema recomendado por el autor.
+- Revision de codigo (code review) en chino, validada por el autor en 4 casos de prueba.
+- Conversacion multi-turno (pipeline text-generation, modelo conversacional con formato ChatML).
+- Compatibilidad con endpoints compatibles (tag endpoints_compatible) y ejecucion local en Ollama y LM Studio.
+- Capacidad multimodal: no disponible en el artefacto publicado; el autor indica que la capa de vision no se ajusto y que la exportacion mmproj fallo.
+- Tool calling, function calling y agentes multi-paso: no documentados en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de código local en chino: con el system prompt en chino que propone el autor, el modelo responde preguntas de programación y entrega ejemplos completos. Es adecuado porque el ajuste incluyó semillas en chino y el archivo Q4_K_M cabe en equipos con poca VRAM.
-- Revisión de código en entornos de desarrollo: el autor validó respuestas de revisión de código en chino; puede usarse como revisor preliminar en editores o pre-commit hooks para detectar errores evidentes antes de la revisión humana.
-- Prototipado con Ollama en estaciones de trabajo: la ejecución con `ollama run hf.co/qwen-ysbia/qwen3.5-4b-coder-gguf` permite disponer de un asistente de código sin conexión a servicios en la nube, útil en entornos con restricciones de red o de privacidad.
-- Generación de fragmentos de código en inglés para tareas de script y utilidades: al estar entrenado mayoritariamente con datos en inglés de Magicoder, es razonable usarlo para completar funciones cortas y ejemplos de API.
-- Evaluación y experimentación educativa: el flujo completo (LoRA con Unsloth, entrenamiento en T4, exportación a GGUF) sirve como caso práctico para aprender ajuste fino de modelos de código con recursos limitados.
-- Integración en LM Studio para pruebas de prompting: permite comparar el comportamiento del ajuste frente al modelo base Qwen3.5-4B en tareas de código y medir el efecto del LoRA en un entorno gráfico.
+- Asistencia de programacion local sin conexion: el modelo se ejecuta sobre un portatil con Ollama o LM Studio usando el GGUF Q4_K_M de 2,6 GB, lo que permite generar codigo y responder preguntas en entornos sin acceso a API externa.
+- Revision de codigo en chino: el autor valido que las respuestas a 4 preguntas de code review son correctas; se puede usar con el prompt de sistema en chino para solicitar comentarios sobre fragmentos de codigo.
+- Educacion y aprendizaje de programacion: al generar ejemplos completos y ejecutables, resulta util para explicar conceptos y producir snippets didacticos en ingles o chino.
+- Prototipado rapido de scripts en Python u otros lenguajes OSS: el ajuste con Magicoder-OSS-Instruct orienta al modelo hacia soluciones a partir de descripciones en lenguaje natural.
+- Reproduccion de experimentos de fine-tuning: el repositorio de GitHub incluye un cuaderno de Colab, por lo que sirve como plantilla para quemas de Unsloth LoRA de 16 bits sobre Qwen3.5-4B con un presupuesto de ~80 minutos de T4.
+- Integracion en pipelines de desarrollo con LM Studio u Ollama: el formato GGUF Q4_K_M reducido permite incorporar el modelo como asistente de autocompletado o explicacion de codigo en flujos de CI internos, siempre que no se requiera calidad de produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta la evolución de la pérdida de entrenamiento (0,454703 en el paso 10 a 0,267270 en el paso 380) y una verificación cualitativa de 4 preguntas de revisión de código en chino.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico indicador de calidad reportado es que 4 preguntas de code review en chino obtuvieron respuestas correctas, sin cifras comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa 2,622 GB; con overhead de contexto y KV cache, se estima un uso en torno a 3-4 GB para secuencias moderadas (estimación orientativa, no publicada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el autor entrenó en una Tesla T4 (16 GB) y el modelo cabe holgadamente en ella.
-- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más (por ejemplo, GTX 1650, RTX 3050, RTX 4060 y superiores).
-- Opciones de despliegue: Ollama (comando directo desde Hugging Face o mediante Modelfile local), LM Studio y cualquier runtime compatible con GGUF (llama.cpp).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio pesa 2,8 GB y el archivo Q4_K_M mide 2,622 GB; con la sobrecarga de contexto (hasta 2048 tokens en entrenamiento) la inferencia requiere aproximadamente entre 3 y 4 GB de memoria.
+- GPU recomendadas: una GPU de consumo con 6-8 GB de VRAM es suficiente; el entrenamiento se realizo con una Tesla T4 (11,03 GB de pico), por lo que cualquier A100, H100, RTX 4090 o similar ejecutara inferencia con holgura.
+- Cabe en GPU de consumo: si, incluidas tarjetas con 6-8 GB (GTX 1660 Ti, RTX 3060, RTX 4060 y superiores); tambien puede ejecutarse en CPU con llama.cpp u Ollama.
+- Opciones de despliegue: Ollama (ollama run hf.co/qwen-ysbia/qwen3.5-4b-coder-gguf, con descarga directa desde Hugging Face), LM Studio (busqueda del modelo o carga del GGUF local), llama.cpp y cualquier runtime compatible con GGUF. No se documenta soporte para vLLM ni TGI al publicarse solo en GGUF.
+- Latencia y throughput estimados: no disponibles; el autor no publica mediciones de inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen-ysbia/qwen3.5-4b-coder-gguf | No verificado (nombre indica 4B) | No disponible | Sin benchmarks publicados; pérdida 0,267 | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-4B (base) | No disponible | No disponible | No disponible en la información proporcionada | Apache 2.0 | Pesos originales en Hugging Face |
-| ise-uiuc/Magicoder-OSS-Instruct-75K | No aplica (dataset) | No aplica | No aplica | MIT | Dataset en Hugging Face |
+| qwen3.5-4b-coder-gguf | 4B (no verificado) | no disponible (seq 2048 en entrenamiento) | Sin benchmarks publicados; 4/4 en code review chino | Apache 2.0 | GGUF en Hugging Face; Ollama y LM Studio |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | No disponible | Apache 2.0 | Hugging Face |
+| Qwen 3.8-Max | No disponible | No disponible | No disponible (anunciado como referente en coding) | No disponible | Blog de Qwen |
+| Otros modelos de codigo GGUF de ~4B (por ejemplo, variantes de Qwen-Coder en GGUF) | ~4B | No disponible | No disponible | Segun variante | Hugging Face |
 
-La comparativa se limita al modelo base y al dataset de entrenamiento, ya que la información disponible no incluye datos de rendimiento de alternativas de la misma categoría. No se dispone de cifras para comparar parámetros, contexto ni benchmarks frente a otros modelos de código de tamaño similar.
+El modelo no dispone de datos publicados que permitan una comparativa cuantitativa frente a alternativas; la comparacion se limita a parametros, licencia y formato de distribucion.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que es un ajuste fino ligero (1 época, unos 3.000 ejemplos) destinado a experimentación y aprendizaje, no a producción.
-- Los datos de entrenamiento son mayoritariamente en inglés; el soporte de chino depende del system prompt y de 12 semillas, por lo que conviene indicar explícitamente «responde en chino».
-- Riesgo de alucinación en código y APIs: no se han publicado evaluaciones cuantitativas que lo mitiguen.
-- El contexto de entrenamiento fue de 2048 tokens; no hay información sobre el contexto máximo efectivo del modelo exportado.
-- La exportación de mmproj falló, por lo que no hay capacidades de visión en este artefacto.
-- Solo se distribuye la cuantización Q4_K_M; no hay versiones en otros formatos o precisiones.
-- La model card contiene un enlace de GitHub con marcadores de posición (`<用户名>/<仓库名>`), por lo que el código de reproducción no está disponible.
-- El repositorio tiene 136 descargas y 0 likes en el momento de la consulta, lo que refleja una adopción muy limitada.
-- Licencia Apache 2.0 permite uso comercial, pero el autor declara no tener afiliación ni respaldo de Alibaba Cloud / Qwen Team.
+- Ajuste ligero (1 epoca, ~3.000 muestras) declarado por el autor como experimento de aprendizaje, no apto para produccion.
+- Dominio del ingles en los datos; el chino depende del prompt de sistema y de 12 semillas, por lo que el autor recomienda indicar explicitamente "responde en chino".
+- Riesgo de alucinacion propio de un modelo de 4B con ajuste limitado: puede inventar APIs o fragmentos de codigo incorrectos.
+- Contexto efectivo reducido: el entrenamiento uso secuencias de 2048 tokens y no se documenta una ventana mayor.
+- Solo texto: la capa de vision no se ajusto y el mmproj fallo en la exportacion, por lo que no hay capacidades multimodales.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no esta afiliado ni avalado por Alibaba Cloud / Qwen Team, segun el propio autor.
+- El tamano de parametros (4B) procede del nombre y del modelo base, no de un recuento verificado; no hay datos de benchmarks que respalden afirmaciones de rendimiento.
+- El modelo es un ajuste comunitario de terceros: la calidad del GGUF Q4_K_M y la reproducibilidad dependen del repositorio de GitHub del autor.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/qwen-ysbia/qwen3.5-4b-coder-gguf
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K
-- Repositorio de código: no disponible (la model card contiene un enlace con marcadores de posición)
+- Repositorio de codigo y Colab: https://github.com/19911372331/-qwen3.5-4b-coder
+- Modelo base (referencia): Qwen/Qwen3.5-4B en Hugging Face
+- Conjunto de datos: ise-uiuc/Magicoder-OSS-Instruct-75K en Hugging Face
+- Blog de Qwen sobre Qwen 3.8-Max: https://qwen.ai/blog?id=qwen3.8

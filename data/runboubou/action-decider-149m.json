@@ -5,7 +5,7 @@
   "author": "runboubou",
   "url": "https://huggingface.co/runboubou/action-decider-149m",
   "created_at": "2026-12-16T10:05:44.000Z",
-  "updated_at": "2026-12-16T10:12:18.000Z",
+  "updated_at": "2026-12-25T06:24:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -24,12 +24,12 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 56,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 149015041,
   "parameters_human": "149.0M",
-  "storage_bytes": 596074556,
-  "storage_human": "596 MB",
+  "storage_bytes": 1192149112,
+  "storage_human": "1.2 GB",
   "context_length": null,
   "base_model": "tasksource/tasksource-decider-nano",
   "formats": [
@@ -44,5 +44,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Mélatonine naturelle 1 mg - Spray, gélules & comprimés - Sunday …",
+      "url": "https://www.sunday.fr/melatonine/",
+      "snippet": "Mélatonine naturelle 1 mg Disponible en spray, gélules ou comprimés Végétale, vegan, sans OGM Action rapide ou prolongée pour …Read more"
+    }
+  ]
 }

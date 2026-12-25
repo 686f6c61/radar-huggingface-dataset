@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 56,
-  "downloads_30d": 1006,
+  "downloads_30d": 1171,
   "trending_score": 51,
   "parameters": 79274520576,
   "parameters_human": "79.27B",
@@ -56,29 +56,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "EcoGPT",
+      "title": "EcoGPT: Eco AI chat that plants trees",
       "url": "https://ecogpt.com/",
       "snippet": "EcoGPT is a free Eco AI chat that helps you write, learn, plan and create, on open source models, and plants trees as you chat."
     },
     {
       "title": "EcoGPT",
       "url": "https://ecogpt.com/fr",
-      "snippet": "EcoGPT est un chat Eco AI gratuit pour écrire, apprendre, planifier et créer, sur des modèles open source, qui plante des arbres …"
+      "snippet": "EcoGPT est un chat Eco AI gratuit pour écrire, apprendre, planifier et créer, sur des modèles open source, qui plante des arbres …Read more"
     },
     {
       "title": "ecogpt.co — Your AI Wrapped",
       "url": "https://www.ecogpt.co/",
-      "snippet": "Upload your ChatGPT or Claude export and see what your AI use cost the planet: prompts, electricity, water, carbon and the …"
+      "snippet": "Upload your ChatGPT or Claude export and see what your AI use cost the planet: prompts, electricity, water, carbon and the …Read more"
+    },
+    {
+      "title": "About · ecogpt.co",
+      "url": "https://www.ecogpt.co/about",
+      "snippet": "ecogpt.co shows people what their AI use costs the planet, and ranks the companies behind it. Made by EcoGPT, a public benefit …Read more"
     },
     {
       "title": "ChatGPT",
       "url": "https://chatgpt.com/g/g-674bac0e16e48191a362554505928abe-ecogpt",
       "snippet": "Continue with Google Continue with Apple Continue with phone OR"
-    },
-    {
-      "title": "EcoGPT promises greener AI. Here’s what we found - WRAL",
-      "url": "https://www.wral.com/news/local/eco-gpt-promises-greener-ai-heres-what-we-found-october-2026/",
-      "snippet": "Oct 26, 2026 · An AI app promises to plant trees as you chat. Is it actually greener? We checked EcoGPT’s claims — and found the …"
     }
   ]
 }

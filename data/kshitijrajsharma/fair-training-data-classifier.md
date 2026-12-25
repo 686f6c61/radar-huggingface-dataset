@@ -2,83 +2,86 @@
 
 ## Resumen
 
-fAIr training data classifier es un clasificador de imagenes desarrollado por Kshitij Raj Sharma en el contexto del proyecto fAIr de Humanitarian OpenStreetMap Team (HOT). Su funcion es detectar automaticamente "chips" de entrenamiento (recortes de 256 x 256 px a zoom 19 de imagenes aereas) cuyas etiquetas de OpenStreetMap presentan problemas: `incomplete` (incompletas), `misaligned` (desalineadas) o `stale` (obsoletas). El modelo recibe cuatro canales (RGB mas la mascara de etiquetas) y devuelve cuatro probabilidades de clase, permitiendo filtrar datos de entrenamiento defectuosos antes de usarlos en modelos de segmentacion de edificios.
+fAIr training data classifier es un modelo de clasificacion de imagenes desarrollado por kshitijrajsharma en el marco del ecosistema fAIr de Humanitarian OpenStreetMap Team (HOT). Su proposito es detectar automaticamente chips de entrenamiento (recortes de imagen aerea con etiquetas de OpenStreetMap georreferenciadas) cuyas etiquetas presentan problemas de calidad, clasificandolas en cuatro categorias: `fine`, `incomplete`, `misaligned` y `stale`.
 
-La relevancia practica reside en la calidad del dato: en proyectos humanitarios de mapeo con voluntarios, una fraccion significativa de las etiquetas OSM contiene errores que degradan el rendimiento de los modelos entrenados con ellas. Este clasificador actua como control de calidad previo al entrenamiento. El repositorio ocupa 0,7 GB e incluye cinco checkpoints (semillas 0 a 4) mas un fichero de calibracion de Platt.
+El modelo recibe como entrada un chip remuestreado a 0,15 m por pixel en ventanas de 512 px con cuatro canales (RGB mas la mascara de etiquetas rasterizada) y devuelve cuatro probabilidades de clase. Un valor bajo de `p_fine` indica que las etiquetas probablemente tienen algun problema, lo que permite priorizar la revision humana antes de entrenar modelos de segmentacion o deteccion.
+
+Es relevante porque automatiza el control de calidad de datos de entrenamiento en proyectos humanitarios de mapeo, donde la revision manual de etiquetas OSM es costosa. La arquitectura es un ResNet18 de la libreria timm con un stem de cuatro canales, entrenado en 12 epocas sobre chips de edificios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (timm `resnet18.a1_in1k`) con stem de 4 canales, entrada reescalada 2x |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; entrada 256 x 256 px, 4 canales) |
+| Arquitectura | ResNet18 (timm `resnet18.a1_in1k`) con stem de 4 canales |
+| Parametros totales | no disponible (backbone ResNet18 estandar con stem modificado) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; ventana de entrada de 512 px) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
-| Licencia | AGPL-3.0-or-later |
-| Formato de pesos | checkpoints de PyTorch Lightning (`seed0.ckpt` a `seed4.ckpt`) |
+| Idiomas soportados | no disponible (modelo de clasificacion de imagenes, sin componente textual) |
+| Licencia | AGPL-3.0-or-later (backbone ImageNet Apache-2.0) |
+| Formato de pesos | checkpoints de PyTorch Lightning (`seed0.ckpt` a `seed4.ckpt`), config.yaml y calibration.json |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un backbone ResNet-18 con pesos preentrenados en ImageNet (`resnet18.a1_in1k` de timm), modificado con un stem de cuatro canales para aceptar RGB mas la mascara de etiquetas OSM, y con la entrada reescalada 2x. La salida es una clasificacion en cuatro clases: `fine`, `incomplete`, `misaligned` y `stale`.
+El modelo parte del backbone `resnet18.a1_in1k` de timm con pesos preentrenados en ImageNet, modificado con un stem de cuatro canales para aceptar RGB mas la mascara de etiquetas rasterizada. Se entrenan cinco semillas (seed0 a seed4) y la prediccion final promedia las salidas de los cinco checkpoints. La entrada se produce a 0,15 m por pixel en ventanas de 512 px.
 
-El entrenamiento usa el split `train` del dataset homonimo. Cada uno de los 254 chips verificados como correctos genera 12 muestras por epoca, presentadas aleatoriamente como `fine` (etiquetas conservadas) o como problema sintetico (etiquetas eliminadas, desplazadas, escaladas, rotadas o pegadas sobre terreno vacio). Los 263 chips revisados aparecen 8 veces por epoca. Se garantiza que cada chip de entrenamiento queda a mas de 3 tiles de cualquier chip de validacion o test. La configuracion es de 12 epocas, batch 64, AdamW (lr 0,001, weight decay 0,0001), schedule coseno, precision mixta bf16 y aumentos de datos (flips, giros de 90 grados y cambios de brillo).
-
-La calibracion se realiza mediante un ajuste logistico de `p_fine` frente a la clase revisada (Platt scaling) que produce `p_problem`, y el umbral `p_fine_threshold` (0,0044) se elige para maximizar F1, ambos ajustados sobre 328 chips de validacion. La inferencia promedia los cinco checkpoints de semilla.
+El entrenamiento usa el split `train` del dataset `kshitijrajsharma/fAIr-training-data-classifier`: cada uno de 254 chips verificados como `fine` genera 12 muestras por epoca, dibujadas aleatoriamente como `fine` (etiquetas desplazadas como maximo 0,45 m por eje) o como problema sintetico (etiquetas eliminadas, desplazadas, escaladas, rotadas o pegadas sobre terreno vacio); 263 chips revisados aparecen 8 veces por epoca. Cada chip de entrenamiento esta a mas de 150 m de cualquier chip de validacion o test. La configuracion es de 12 epocas, batch 64, AdamW (lr 0,001, weight decay 0,0001), schedule coseno, precision mixta bf16, con aumentos de datos consistentes en volteos, giros de 90 grados y cambios de brillo. La calibracion aplica Platt scaling (ajuste logistico del logit de `p_fine` frente a problema o `fine`) sobre 328 chips de validacion escogidos aleatoriamente, con umbral `p_fine_threshold` fijado en 0,0016 para maximizar F1.
 
 ## Capacidades
 
-- Clasificacion de imagenes aereas en cuatro clases: `fine`, `incomplete`, `misaligned`, `stale`.
-- Entrada multimodal de cuatro canales: imagen RGB mas mascara de etiquetas OSM.
-- Deteccion de problemas de calidad de etiquetas en chips de 256 x 256 px a zoom 19.
-- Salida probabilistica calibrada (`p_problem`) y umbral configurable para decidir si un chip se marca.
-- Promediado de cinco semillas para reducir varianza en la prediccion.
-- No soporta tool calling, agentes, generacion de texto ni capacidades multilingues.
+- Clasificacion de imagenes aereas de 512 px con cuatro canales (RGB mas mascara de etiquetas) en cuatro clases: `fine`, `incomplete`, `misaligned` y `stale`.
+- Deteccion de etiquetas OSM incompletas, desalineadas o desactualizadas en chips de entrenamiento de edificios.
+- Salida de probabilidades calibradas: `p_fine` como indicador de calidad y `p_problem` como probabilidad calibrada de problema, ademas de clases individuales.
+- Procesamiento por ventana con agregacion de varias ventanas en chips de mas de 512 px (el score final es el de la peor ventana, lo que aumenta la tasa de marcado).
+- Integracion con el pipeline del proyecto fAIr-ds-builder para generar CSV de predicciones y banderas sobre conjuntos de datos.
+- No soporta tool calling, agentes, texto ni multimodalidad generativa: es un clasificador de vision puro.
 
 ## Casos de uso
 
-- Control de calidad previo al entrenamiento de segmentadores de edificios: el modelo marca los chips con etiquetas defectuosas antes de incluirlos en el dataset de entrenamiento, evitando que errores de mapeo se propaguen al modelo final.
-- Priorizacion de tareas de mapeo voluntario: los chips con `p_fine` bajo se envian a revisores humanos, concentrando el esfuerzo de validacion en los casos mas sospechosos (precision 0,91 en el umbral sobre test2 + test3).
-- Deteccion de etiquetas desalineadas: es la clase mejor detectada (27 de 29 chips misaligned marcados en test), por lo que sirve para corregir desplazamientos sistematicos de poligonos OSM.
-- Integracion en pipelines de fAIr: mediante `tdc-predict` se procesa la salida de `fAIr-ds-builder` y se genera un CSV de predicciones con las probabilidades por chip.
-- Auditoria de datasets existentes: permite estimar la tasa de problemas de un conjunto de chips ya recopilado y decidir si merece la pena limpiarlo o reetiquetarlo.
-- Filtrado selectivo por clase: usando `p_problem` o un umbral mas alto se pueden recuperar chips `incomplete`, a costa de marcar mas chips correctos como sospechosos.
+- Control de calidad previo al entrenamiento de modelos de segmentacion de edificios: el modelo marca chips con `p_fine` igual o inferior a 0,0016 para revision humana antes de incorporarlos al dataset de entrenamiento.
+- Priorizacion de revision en proyectos de mapeo humanitario: dado que en el conjunto de test se detecta el 61 % de los chips problematicos con precision 0,93, permite revisar primero los chips marcados y reducir el trabajo manual.
+- Deteccion de desalineacion de etiquetas OSM: en el umbral por defecto se marcan 27 de 29 chips `misaligned` en el conjunto combinado de test, por lo que es la clase con mejor cobertura y resulta util para corregir georreferenciacion.
+- Auditoria de conjuntos de datos de OSM en produccion: el script `tdc-predict` genera `preds.csv` con probabilidades y banderas a partir de un build de fAIr-ds-builder, lo que permite auditar lotes completos de chips.
+- Filtrado de chips `stale` en actualizaciones de mapeo: aunque la cobertura es baja (0 de 4 en test), el modelo puede emplearse como alarma previa complementada con revision humana.
+- Integracion en pipelines de datos geoespaciales: al operar sobre imagenes a 0,15 m por pixel con mascara de etiquetas OSM, encaja en flujos automatizados que verifican calidad de etiquetas antes de entrenamientos periodicos de modelos de segmentacion.
+- Investigacion sobre calidad de etiquetas OSM: la calibracion de Platt y el umbral F1 documentados permiten reproducir el experimento y comparar metricas con otros clasificadores.
 
 ## Benchmarks y rendimiento
 
 | Conjunto | Chips | Problemas | AUROC | Average precision | F1 en umbral |
 |---|---|---|---|---|---|
-| test2 + test3 | 161 | 46 | 0,918 (0,781 a 0,981) | 0,881 (0,571 a 0,977) | 0,744 (0,293 a 0,901) |
-| test2 | 116 | 33 | 0,934 (0,770 a 0,997) | 0,900 (0,462 a 0,996) | 0,793 (0,148 a 0,966) |
-| test3 | 45 | 13 | 0,877 (0,518 a 0,984) | 0,805 (0,293 a 0,965) | 0,600 (0,000 a 0,800) |
+| test2 + test3 | 161 | 46 | 0,927 (0,820 a 0,978) | 0,888 (0,574 a 0,972) | 0,737 (0,278 a 0,887) |
+| test2 | 116 | 33 | 0,949 (0,819 a 0,993) | 0,915 (0,456 a 0,991) | 0,807 (0,200 a 0,943) |
+| test3 | 45 | 13 | 0,863 (0,492 a 0,982) | 0,816 (0,303 a 0,968) | 0,526 (0,000 a 0,720) |
 
-Los intervalos son intervalos bootstrap del 95 % sobre tiles de zoom 15 (16 x 16 chips cada uno). Una linea base de clase mayoritaria obtiene average precision 0,286 y F1 0 en test2 + test3. En el umbral, sobre test2 + test3 se marcan 29 de 46 chips con problemas y 3 de 115 chips correctos (precision 0,91, recall 0,63). Por clase: 27 de 29 misaligned, 1 de 4 stale y 1 de 13 incomplete.
+Los intervalos son de bootstrap al 95 % sobre celdas de malla de 1.200 m. Con una linea base de mayoria en test2 + test3 se obtiene average precision 0,286 y F1 0. En el umbral por defecto, sobre test2 + test3 se marcan 28 de 46 chips problematicos y 2 de 115 chips `fine` (precision 0,93, recall 0,61); por clase, 27 de 29 `misaligned`, 0 de 4 `stale` y 1 de 13 `incomplete`.
 
 ## Requisitos de hardware
 
-- Un ResNet-18 con entrada de 256 x 256 px y cuatro canales es un modelo pequeno; la inferencia cabe con holgura en cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) y probablemente en CPU para lotes moderados.
-- VRAM estimada: no disponible en la informacion proporcionada; por el tamano del backbone (repo de 0,7 GB con cinco checkpoints) se espera un consumo de inferencia de pocos GB, aunque no se confirma.
-- Opciones de despliegue: el flujo documentado es `tdc-predict` (script del repositorio) sobre checkpoints de Lightning; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- VRAM estimada para inferencia: no disponible de forma explicita; un ResNet18 con entrada de 512 x 512 x 4 canales es ligero, del orden de cientos de MB en fp32, aunque el repo ocupa 1,3 GB por almacenar cinco checkpoints y los datos asociados.
+- GPU recomendadas: no especificadas por el autor; puede ejecutarse en GPU consumer por el tamano del backbone.
+- Cabe en GPU consumer: si, cualquier GPU con al menos unos pocos GB de VRAM es suficiente para un clasificador ResNet18; las cifras concretas no estan publicadas.
+- Opciones de despliegue: scripts propios del repositorio (`tdc-predict` sobre checkpoints de PyTorch Lightning); no se documentan exportaciones a ONNX, TensorRT, vLLM ni llama.cpp.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado modelos comparables en la informacion disponible. Como referencia contextual, el modelo se situa en la categoria de clasificadores de calidad de datos geoespaciales con backbone ResNet-18; no hay datos de alternativas directas en la documentacion facilitada.
+| Modelo | Tipo | Entrada | Parametros | Contexto | Licencia | Rendimiento |
+|---|---|---|---|---|---|---|
+| fAIr training data classifier | ResNet18 4 canales | 512 px RGB + mascara | no disponible | ventana 512 px | AGPL-3.0-or-later | AUROC 0,927 en test2 + test3 |
+| Clasificadores genericos de calidad de imagen (no especificado) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos publicados de modelos comparables especificos para deteccion de problemas en chips de etiquetas OSM; el autor no ofrece comparativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas `incomplete` se detectan mal en el umbral: solo 1 de 13 chips incomplete se marca. Para encontrarlas hay que usar `p_problem` o subir el umbral, a costa de marcar mas chips correctos.
-- El resultado para `stale` es incierto: los conjuntos de test solo contienen 4 chips stale.
-- Los intervalos de confianza son amplios: 161 chips en test, 46 con problemas, repartidos en 45 tiles de zoom 15.
-- Dominio restringido: solo edificios, solo zoom 19 y solo imagenes de OpenAerialMap.
-- Licencia AGPL-3.0-or-later: impone obligaciones de copyleft si se distribuye el modelo o se ofrece como servicio en red; revisar implicaciones para uso comercial.
-- Los datos de entrenamiento combinan etiquetas OSM (ODbL 1.0) e imagenes de OpenAerialMap bajo CC-BY, CC-BY-NC o CC-BY-SA 4.0 segun el proyecto, lo que puede limitar usos comerciales de los derivados.
-- Riesgo de falsos positivos en chips correctos (3 de 115 en el umbral) y de falsos negativos en chips con problemas (17 de 46 no marcados).
-
-## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/kshitijrajsharma/fAIr-training-data-classifier
-- Dataset de entrenamiento: https://huggingface.co/datasets/kshitijrajsharma/fAIr-training-data-classifier
-- Codigo: https://github.com/kshitijrajsharma/training-data-classifier
-- fAIr-ds-builder: https://github.com/hotosm/fAIr-ds-builder
+- Las etiquetas `incomplete` se detectan muy deficientemente en el umbral por defecto (1 de 13 en test2 + test3); subir el umbral mejora la deteccion pero marca mas chips `fine`.
+- Solo hay 4 chips `stale` en los conjuntos de test, por lo que el resultado para esa clase es incierto.
+- Los intervalos de confianza son amplios: los 161 chips de test caen en 41 celdas de malla, lo que refleja correlacion entre chips cercanos.
+- Todos los chips de test caben en una ventana; el umbral y `p_problem` no estan probados en chips de mas de una ventana, que se puntuan como su peor ventana y por tanto se marcan con mas frecuencia.
+- Entrenado y evaluado solo en edificios con imagenes de OpenAerialMap de zoom 19 (0,23 a 0,30 m por pixel) entre 34 S y 38 N; otras imagenes no han sido probadas.
+- Licencia AGPL-3.0-or-later: impone obligaciones de copyleft para distribucion y uso en red; los chips de entrenamiento incluyen etiquetas OSM bajo ODbL 1.0 e imagenes de OpenAerialMap con licencias CC-BY, CC-BY-NC o CC-BY-SA 4.0 segun proyecto, lo que requiere revisar compatibilidad en uso comercial.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y falsos negativos en la clasificacion; en produccion conviene combinar el umbral con revision humana.
+- No hay">
+</no>
+</think>

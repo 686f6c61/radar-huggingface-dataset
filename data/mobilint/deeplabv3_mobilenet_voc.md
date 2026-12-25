@@ -2,94 +2,90 @@
 
 ## Resumen
 
-`mobilint/deeplabv3_mobilenet_voc` es un paquete de despliegue para segmentación semántica de imágenes basado en la arquitectura DeepLabV3 con backbone MobileNetV3, adaptado por Mobilint para su plataforma de aceleración Aries-RB. No se publica como un modelo de pesos estándar en safetensors o PyTorch, sino como un artefacto compilado en formato propietario MXQv7 (34.492.463 bytes) acompañado de un ONNX de referencia, orientado a la inferencia en hardware de Mobilint.
+`deeplabv3_mobilenet_voc` es un modelo de segmentacion semantica publicado por Mobilint en Hugging Face, orientado a su propio ecosistema de compilacion e inferencia (formato MXQv7, libreria `mobilint`). Se trata de una adaptacion del clasico DeepLabV3 con backbone MobileNet, entrenada habitualmente sobre PASCAL VOC, y distribuida en este repositorio como artefacto compilado y verificado para los modos de nucleo `single`, `multi`, `global4` y `global8`.
 
-El modelo resuelve la tarea de segmentación semántica sobre el conjunto PASCAL VOC 2012 (21 clases, incluyendo fondo). Según la model card, en la release check 1.5.1 (run `20261205T101837Z-4e97f65e`, toolchain `2ce0bc8a4676`) obtiene un mIoU de 0,70084 sobre 1449 muestras del split de validación, con una retención del 100,018 % respecto al modelo de referencia. Soporta los modos de ejecución `single`, `multi`, `global4` y `global8` del compilador de Mobilint.
+Su relevancia practica es doble. Por un lado, ofrece una linea base de segmentacion semantica compacta: el binario MXQ ocupa 34.492.463 bytes (unos 34,5 MB) y alcanza un mIoU de 0,70084 sobre el conjunto de validacion completo de PASCAL VOC 2012 (1449 muestras, protocolo `voc2012-crop513-miou@1`). Por otro, incluye metadata de reproducibilidad muy detallada: release `1.5.1`, run `20261205T101837Z-4e97f65e`, hash de toolchain `2ce0bc8a4676` y SHA-256 del artefacto `f9004d749bc8793e7b900a08f0b4815540cecd9c18cf2d4af72d3b84123b2375`.
 
-Su relevancia es acotada: se trata de un artefacto de despliegue específico para el NPU Aries-RB de Mobilint, con licencia MIT, y no de un modelo de propósito general. Resulta útil para desarrolladores que integren segmentación semántica ligera en dicho hardware o que necesiten una referencia de rendimiento del toolchain de Mobilint sobre un backbone MobileNet.
+El modelo se etiqueta con los tags `onnx`, `image-segmentation`, `semantic-segmentation` y `aries-rb`, lo que situa su origen en el flujo de conversion de checkpoints PyTorch a formatos propietarios de Mobilint. La licencia declarada es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepLabV3 con backbone MobileNet (variante VOC, 21 clases) |
+| Arquitectura | DeepLabV3 con backbone MobileNet (codificador-decificador con convoluciones atrous) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (formato MXQv7 propietario; no se detallan esquemas de cuantización) |
-| Idiomas soportados | no disponible (modelo de visión, sin componente lingüístico) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de vision, no textual) |
+| Tipos de cuantizacion | no disponible (artefacto compilado MXQv7; modos de nucleo `single`, `multi`, `global4`, `global8`) |
+| Idiomas soportados | no disponible (no aplica; modelo de segmentacion de imagen) |
 | Licencia | MIT |
-| Formato de pesos | MXQv7 (artefacto compilado para Aries-RB) y ONNX |
-| Tamano del artefacto | 34.492.463 bytes (SHA-256 `f9004d749bc8793e7b900a08f0b4815540cecd9c18cf2d4af72d3b84123b2375`) |
+| Formato de pesos | MXQv7 (artefacto de 34.492.463 bytes) |
+| Entrada / tarea | Segmentacion semantica de imagen, protocolo de evaluacion `pascal-voc2012/voc2012-crop513-miou@1` |
 | Modos de ejecucion soportados | `single`, `multi`, `global4`, `global8` |
-| Esquema de inferencia | `all` |
 | Dataset de evaluacion | PASCAL VOC 2012, split val, 1449 muestras |
-| Protocolo de evaluacion | `pascal-voc2012/voc2012-crop513-miou@1` |
+| SHA-256 del artefacto | `f9004d749bc8793e7b900a08f0b4815540cecd9c18cf2d4af72d3b84123b2375` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura DeepLabV3, un encoder-decoder para segmentación semántica que emplea convoluciones dilatadas (atrous) y un módulo ASPP (Atrous Spatial Pyramid Pooling) para capturar contexto multi-escala. El backbone es MobileNet, según indica el nombre del repositorio y la referencia al proyecto `VainF/DeepLabV3Plus-Pytorch`. La model card no detalla la versión exacta de MobileNet (v2 o v3), ni el número de capas, ni el esquema de entrenamiento original.
+El modelo sigue el esquema DeepLabV3 aplicado a segmentacion semantica: un backbone CNN tipo MobileNet extrae caracteristicas a varias escalas y un modulo de agrupamiento de contexto (ASPP en DeepLabV3) combina representaciones con distintos ratios de dilatacion para capturar contexto multiescala. El objetivo es producir un mapa denso de clases por pixel, en este caso las clases semanticas de PASCAL VOC.
 
-No se proporciona información sobre el dataset de entrenamiento, el número de épocas, la función de pérdida, ni si hubo aumentos de datos o ajuste fino. El único dato de entrenamiento o evaluación disponible es el resultado de la release check de Mobilint: mIoU de 0,70084 sobre PASCAL VOC 2012 val con 1449 muestras, medido con el protocolo `voc2012-crop513-miou@1` y una retención del 100,018 % respecto al modelo de referencia. El artefacto se compila con el toolchain de Mobilint (hash `2ce0bc8a4676`) y se almacena en formato MXQv7.
+La model card identifica el origen del codigo como `https://github.com/VainF/DeepLabV3Plus-Pytorch` y el artefacto publicado como resultado de una "release check" de la herramienta interna de Mobilint. No se documentan en la informacion disponible el numero de tokens, la composicion del dataset de entrenamiento, ni si hubo fases de refinamiento posteriores: esos datos no constan. La verificacion publicada solo cubre el resultado de inferencia compilada: release `1.5.1`, modo de esquema `all`, evaluación sobre `pascal_voc2012/val/all-1449`, con retention_percent de 100,01998 sobre mIoU, es decir, el artefacto compilado iguala o supera ligeramente la referencia evaluada.
 
 ## Capacidades
 
-- Segmentación semántica de imágenes con 21 clases (fondo más 20 clases de PASCAL VOC: aeroplano, bicicleta, ave, barco, botella, autobús, coche, gato, silla, vaca, mesa, perro, caballo, motocicleta, persona, planta en maceta, oveja, sofá, tren y televisor).
-- Inferencia optimizada para el NPU Aries-RB de Mobilint en cuatro modos: `single`, `multi`, `global4` y `global8`.
-- Exportación a ONNX para integración en pipelines de inferencia estándar.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión generativa, tool calling, agentes ni multilingüismo, al ser un modelo puramente discriminativo de visión.
+- Segmentacion semantica densa de imagenes: asigna una clase VOC a cada pixel de la imagen de entrada.
+- Ejecucion en formato compilado MXQv7 sobre el runtime de Mobilint, con cuatro modos de nucleo disponibles (`single`, `multi`, `global4`, `global8`).
+- Inferencia sobre el protocolo de evaluacion `voc2012-crop513-miou@1`, pensado para entradas recortadas a 513 pixeles.
+- Integracion con la libreria `mobilint` para carga del modelo y ejecucion.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues: es un modelo puramente visual.
 
 ## Casos de uso
 
-- Segmentación de escenas en sistemas de visión embebida: el modelo clasifica cada píxel en una de las 21 clases de VOC, lo que permite separar personas, vehículos y objetos en imágenes de cámara en dispositivos con NPU Aries-RB.
-- Preprocesado para pipelines de detección y seguimiento: la máscara semántica generada puede alimentar etapas posteriores de detección de objetos o seguimiento multi-objeto, reduciendo el ruido de fondo en aplicaciones de videovigilancia.
-- Análisis de imágenes en robótica móvil: con un backbone MobileNet ligero y un artefacto de 34 MB, es adecuado para robots con recursos computacionales limitados que necesiten identificar superficies transitables, obstáculos o personas.
-- Automatización de inspección visual en industria: la segmentación por clases permite delimitar regiones de interés en imágenes de línea de producción, por ejemplo para separar piezas, operarios y fondo antes de aplicar reglas de calidad.
-- Evaluación y benchmarking del toolchain de Mobilint: el repositorio incluye el JSON de release check con mIoU, retención y hashes, lo que lo convierte en una referencia reproducible para validar compiladores y versiones del SDK de Aries-RB.
-- Prototipado de aplicaciones de realidad aumentada o edición de imágenes: la máscara semántica permite sustituir fondos o resaltar categorías concretas (personas, vehículos) en aplicaciones de escritorio o móvil con inferencia ONNX.
-- Investigación en segmentación semántica ligera: sirve como baseline reproducible sobre PASCAL VOC 2012 val (mIoU 0,70084) para comparar variantes de backbone o esquemas de cuantización en hardware de Mobilint.
+- Linea base de segmentacion semantica en proyectos de vision por computador: util como referencia medible (mIoU 0,70084 en VOC 2012) antes de pasar a modelos mayores o a datasets propios.
+- Preprocesado de imagenes para pipelines de analisis: separar fondo de objeto o generar mascaras por clase antes de etapas de deteccion, clasificacion o conteo.
+- Prototipado ligero en dispositivos con hardware Mobilint: el artefacto MXQ de 34,5 MB y los modos de nucleo configurables permiten ajustar el perfil de ejecucion al presupuesto disponible.
+- Evaluacion comparativa de toolchain: la metadata de release, run y hash de toolchain permite reproducir la verificacion y comparar versiones del compilador.
+- Automatizacion de anotacion asistida: usar las mascaras generadas como borrador para acelerar el etiquetado humano en tareas de segmentacion.
+- Validacion de cuantizacion y despliegue: comprobar el impacto de los distintos modos de nucleo sobre la calidad de segmentacion en datos reales.
+- Docencia e investigacion: ejemplo compacto y reproducible de DeepLabV3 con backbone MobileNet frente a variantes mas pesadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Dataset | Muestras | Protocolo |
-|---|---|---|---|---|
-| mIoU | 0,70084 | PASCAL VOC 2012 (val) | 1449 | `pascal-voc2012/voc2012-crop513-miou@1` |
-| Retencion mIoU | 100,01855261092321 % | PASCAL VOC 2012 (val) | 1449 | respecto al modelo de referencia |
-| Release check | 1.5.1 | — | — | run `20261205T101837Z-4e97f65e`, toolchain `2ce0bc8a4676` |
+| Metrica | Valor | Conjunto | Protocolo |
+|---|---|---|---|
+| mIoU | 0,70084 | PASCAL VOC 2012 val, 1449 muestras | `pascal-voc2012/voc2012-crop513-miou@1` |
+| Retencion de mIoU | 100,01998 % | Respecto a la referencia evaluada | Release check 1.5.1, run `20261205T101837Z-4e97f65e` |
 
-No se han publicado resultados de benchmarks adicionales (latencia, throughput, consumo energético) en la información disponible.
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El artefacto MXQv7 ocupa 34,49 MB en disco; el consumo en memoria del NPU Aries-RB no se detalla.
-- GPU recomendadas: no aplica para el modo MXQv7, que requiere hardware Aries-RB de Mobilint. Para la variante ONNX se puede ejecutar en GPU convencional, pero no se especifican requisitos mínimos.
-- Cabe en GPU consumer: no disponible para el artefacto MXQv7; para ONNX, un backbone MobileNet de segmentación semántica suele caber en GPUs consumer, pero no hay datos confirmados en la documentación.
-- Opciones de despliegue: runtime de Mobilint para Aries-RB (modos `single`, `multi`, `global4`, `global8`) y ONNX Runtime para la variante exportada.
-- Latencia y throughput estimados: no disponibles.
+- El artefacto MXQv7 ocupa 34.492.463 bytes (aproximadamente 34,5 MB), lo que sugiere un modelo muy ligero en memoria de pesos.
+- No se especifican en la informacion disponible los requisitos de VRAM, GPU recomendadas ni si cabe en GPU de consumo; no disponible.
+- El modelo esta empaquetado para el runtime de Mobilint (`library_name: mobilint`, tag `aries-rb`), lo que condiciona el despliegue a ese ecosistema. No consta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- No se proporcionan datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parametros | Contexto / entrada | mIoU VOC 2012 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| mobilint/deeplabv3_mobilenet_voc | DeepLabV3 + MobileNet | no disponible | no disponible (crop 513 en evaluacion) | 0,70084 | MIT | Hugging Face + GitHub Mobilint |
-| VainF/DeepLabV3Plus-Pytorch (referencia) | DeepLabV3+ con backbone seleccionable | no disponible | no disponible | no disponible en esta ficha | MIT (segun repo de origen) | GitHub |
-| DeepLabV3 con ResNet-101 (referencia clasica) | DeepLabV3 + ResNet-101 | no disponible | no disponible | no disponible en esta ficha | no disponible | Implementaciones publicas |
+No se han publicado datos comparativos con otros modelos en la informacion disponible. Como referencia contextual, el modelo se basa en DeepLabV3 con backbone MobileNet, una familia ampliamente utilizada en segmentacion semantica ligera, pero no se ofrecen metricas de terceros en este repositorio para establecer una comparativa rigurosa.
 
-La comparativa se limita a señalar la procedencia (el proyecto `VainF/DeepLabV3Plus-Pytorch`) y el backbone MobileNet. No se dispone de cifras de los modelos alternativos en la información proporcionada, por lo que no se incluyen valores concretos.
+| Modelo | Parametros | Contexto | mIoU VOC 2012 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| deeplabv3_mobilenet_voc (este) | no disponible | no aplica | 0,70084 | MIT | Hugging Face, formato MXQv7 |
+| Alternativas de la misma familia | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El artefacto principal está en formato MXQv7, propietario de Mobilint, y solo es ejecutable en hardware Aries-RB; no es un checkpoint estándar de PyTorch ni safetensors.
-- El modelo está entrenado y evaluado sobre PASCAL VOC 2012 (21 clases); no cubre categorías fuera de ese conjunto y su rendimiento fuera de dominio no está documentado.
-- No se detalla el esquema de cuantización ni la precisión numérica del artefacto MXQv7, lo que dificulta prever la degradación en dominios distintos al de evaluación.
-- No se publican datos de sesgo, robustez ante condiciones de iluminación adversas, oclusión o imágenes de baja resolución.
-- La licencia MIT permite uso comercial, pero el uso del formato MXQv7 puede estar sujeto a los términos del SDK de Mobilint, que no se detallan en la model card.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0.0 GB, lo que sugiere que los pesos pueden no estar subidos directamente a Hugging Face y residir en el repositorio de GitHub de Mobilint.
-- No se proporcionan métricas de latencia, throughput ni consumo energético, imprescindibles para dimensionar despliegues en producción.
-- La fecha de creación del repositorio (2026-12-16) y los identificadores de release check son posteriores a la fecha habitual de consulta; conviene verificar la vigencia de los artefactos antes de integrarlos.
+- El artefacto esta compilado en MXQv7 y depende del runtime de Mobilint; no es un checkpoint PyTorch ni un ONNX directamente ejecutable con frameworks genericos, pese al tag `onnx`.
+- La evaluacion publicada se limita a PASCAL VOC 2012 val (20 clases + fondo); el rendimiento en dominios, clases o resoluciones distintas no esta documentado.
+- No hay informacion sobre sesgos, robustez frente a condiciones de iluminacion, oclusion o imagenes fuera de dominio.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe el riesgo habitual de segmentaciones incorrectas en clases poco representadas.
+- La licencia MIT se declara en la model card; conviene verificar la licencia de los pesos originales y del dataset VOC 2012 (uso no comercial en determinadas condiciones) antes de un despliegue comercial.
+- El repositorio tiene 0,0 GB de tamano reportado y solo 15 descargas y 0 likes; es un artefacto reciente (creado el 2026-12-16) sin comunidad establecida ni soporte documentado.
+- La metadata del release check fija run y hash de toolchain concretos; reproducir los resultados exige disponer de esa version exacta (`2ce0bc8a4676`, release 1.5.1).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mobilint/deeplabv3_mobilenet_voc
-- Repositorio de artefactos de Mobilint: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/semantic_segmentation/deeplabv3_mobilenet_voc
-- Proyecto de origen (DeepLabV3+ PyTorch): https://github.com/VainF/DeepLabV3Plus-Pytorch
+- Codigo fuente de referencia: https://github.com/VainF/DeepLabV3Plus-Pytorch
+- Carpeta del modelo en el archivo de Mobilint: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/semantic_segmentation/deeplabv3_mobilenet_voc

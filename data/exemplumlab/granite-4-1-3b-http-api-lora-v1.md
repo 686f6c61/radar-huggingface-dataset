@@ -2,89 +2,93 @@
 
 ## Resumen
 
-`ExemplumLab/granite-4.1-3b-http-api-lora-v1` es un adaptador LoRA de tipo SFT (supervised fine-tuning) publicado por ExemplumLab sobre el modelo base `ibm-granite/granite-4.1-3b` de IBM. El adaptador está especializado en una tarea concreta: la generación y manejo de llamadas a una API HTTP, segun se deduce del slug `http-api` y del pack de evaluacion incluido. No es un modelo completo, sino un conjunto de pesos PEFT que debe cargarse sobre el modelo base fijado.
+`ExemplumLab/granite-4.1-3b-http-api-lora-v1` es un adaptador LoRA de ajuste supervisado (SFT) para la tarea concreta de construir y gestionar peticiones HTTP sobre el modelo base `ibm-granite/granite-4.1-3b`. Lo publica el usuario de Hugging Face ExemplumLab el 22 de diciembre de 2026, con licencia Apache-2.0, mediante PEFT y pesos en safetensors. El adaptador no es un modelo generalista: cubre un dominio acotado, la generacion de peticiones HTTP, la eleccion de autenticacion, el manejo de paginacion y redirecciones y la seleccion de acciones de recuperacion ante respuestas 4xx/5xx (por ejemplo, `fix_and_retry` tras un error de validacion 422).
 
-El release es deliberadamente acotado: incluye únicamente los ficheros del adaptador (`adapter_model.safetensors`, `adapter_config.json`, tokenizer y plantilla de chat), evidencias de evaluacion y checksums de integridad. No se distribuyen pesos fusionados, GGUF ni bundles MLX. El modelo base tiene 3.000 millones de parametros y el adaptador se ha medido en bf16 con vLLM 0.10.2 a 4096 tokens de contexto sobre una RTX 4500 Ada, con una huella de 8,17 GiB no-KV y una recomendación de 10 GB de VRAM para dejar margen a la caché KV.
+El problema que resuelve es acotar el comportamiento del modelo base en un flujo tecnico de API, de modo que el prompt incluya el endpoint, el esquema y las reglas de recuperacion y el adaptador emita la accion esperada. Segun la model card, la evaluacion en el paquete de desarrollo `http-api` version `2027-01` pasa de 21/30 con el modelo base a 30/30 con el adaptador, con una latencia mediana (p50) que baja de 1068 ms a 781 ms. Es relevante ahora porque demuestra un patron de publicacion muy reproducible: adaptador pequeno (repositorio de 0,1 GB), receta y hashes de datos declarados, evidencias de evaluacion incluidas y perfil de servicio verificado con vLLM.
 
-La relevancia de esta ficha es limitada: se trata de un adaptador de nicho con cero descargas y cero likes en el momento de la consulta, sin resultados de benchmarks generales publicados y sin enlaces externos verificables. Su interes radica en documentar el patron de despliegue de adaptadores LoRA task-scoped sobre modelos Granite pequenos y en la trazabilidad de su evaluacion determinista.
+La arquitectura del adaptador es LoRA sobre un transformer de 3B parametros (base Granite 4.1), con un perfil de servicio bf16, 4096 tokens de contexto y una memoria medida de 8,17 GiB (10 GB recomendados). El repo no contiene pesos fusionados, GGUF ni MLX.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Granite 4.1 3B); adaptador LoRA PEFT |
-| Parametros totales | 3,0 B (modelo base); tamano del adaptador no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (medido en la evaluacion del adaptador) |
-| Tipos de cuantizacion | bf16 (unico formato reportado) |
+| Arquitectura | LoRA (PEFT) sobre transformer `ibm-granite/granite-4.1-3b` |
+| Parametros totales | 3B (modelo base; no se detalla el numero de parametros entrenables del adaptador) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4096 tokens (perfil de servicio bf16-vllm) |
+| Tipos de cuantizacion | bf16 (no se incluyen GGUF ni MLX) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); sin GGUF ni MLX en este release |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (`adapter/adapter_model.safetensors`) con PEFT; incluye `chat_template.jinja`, `tokenizer.json` y `tokenizer_config.json` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante `sft_lora` (supervised fine-tuning con LoRA) sobre `ibm-granite/granite-4.1-3b`, un transformer decoder-only de 3.000 millones de parametros. No se especifica en la informacion disponible el rango de LoRA, el alpha, los modulos objetivo, el numero de tokens de entrenamiento ni la composicion del dataset. Tampoco se indica si hubo etapas de RLHF o DPO; el metodo declarado es exclusivamente SFT con LoRA.
+El adaptador es un LoRA SFT de alcance de tarea denominado `granite-4.1-3b-http-api-lora`, variante de `granite-4.1-3b`. Se entrega como archivos de adaptador PEFT (no fusionados), con la configuracion en `adapter/adapter_config.json` y los pesos en safetensors. La arquitectura subyacente es la del transformer Granite 4.1 de 3B, y el adaptador se aplica sobre el modelo base fijado a la revision `c0650403e44e78ec0262dab1c90914c65b196c4e`.
 
-La innovacion tecnica destacable no esta en la arquitectura, sino en el formato de release: el autor incluye un `manifest.json` con metadatos y checksums SHA-256, un fichero `SHA256SUMS` para verificar la integridad de todos los artefactos, y un directorio `eval/` con evidencias de evaluacion (`dev-http-api-2027-01.json`, `summary.json`, `training-metrics.json`). La evaluacion reportada es un pack determinista de 30 casos sobre la tarea `http-api` (version `2027-01`), con 30/30 aprobados en estado `verified`. El autor advierte explicitamente que estas puntuaciones son mediciones deterministas de un dev-pack y no constituyen afirmaciones de capacidad general.
+El entrenamiento sigue la receta `http-api-sft-lora-v2` (`tuning/optimization/http-api-sft-lora-v2/recipe.yaml`) con el paquete de datos `http-api-basics`: 450 ejemplos de entrenamiento y 150 de validacion, 60 pasos y tasa de aprendizaje 0,0001. La model card declara los SHA-256 de los conjuntos de entrenamiento y validacion. No se informa de RLHF, DPO ni de composicion detallada del dataset. Como innovacion practica destacable, la release incluye evidencias de evaluacion, un `manifest.json` con registro de revisión, base y checksums, y un archivo `SHA256SUMS` para verificar la integridad antes de cargar el adaptador. El perfil de servicio verificado usa vLLM 0.10.2 con parser de herramientas `hermes`.
 
 ## Capacidades
 
-- Generacion de texto y seguimiento de instrucciones heredados del modelo base Granite 4.1 3B.
-- Especializacion en tareas de API HTTP: generacion y manejo de llamadas a endpoints HTTP, segun el slug y el pack de evaluacion `http-api`.
-- Carga mediante PEFT sobre el modelo base fijado (`ibm-granite/granite-4.1-3b`), con tokenizer y plantilla de chat propios incluidos en el adaptador.
-- Capacidades de tool calling, agentes, razonamiento multi-paso, matematicas, codigo o vision: no disponibles en la informacion proporcionada para este adaptador.
+- Construccion de peticiones HTTP a partir de un endpoint y un esquema proporcionados en el prompt.
+- Seleccion del esquema de autenticacion adecuado.
+- Gestion de paginacion y de redirecciones.
+- Seleccion de acciones de recuperacion ante respuestas 4xx/5xx, por ejemplo `fix_and_retry` tras un error de validacion 422.
+- Generacion de texto orientada a tarea mediante el formato de chat y el tokenizador incluidos en `adapter/`.
+- Interoperabilidad con el parser de herramientas `hermes` en el perfil de servicio con vLLM.
 - Capacidades multilingues: no disponibles.
-- Modo thinking: no disponible.
+- Razonamiento multi-paso general, vision, audio o modo de razonamiento: no disponibles.
 
 ## Casos de uso
 
-- Integracion en pipelines de automatizacion de API HTTP: el adaptador puede cargarse sobre el modelo base para generar y estructurar llamadas a endpoints REST a partir de instrucciones en lenguaje natural, aprovechando la especializacion `http-api` medida en el dev-pack de 30 casos.
-- Prototipado rapido de clientes HTTP asistidos por LLM: al ser un adaptador LoRA de 0,1 GB de repo, se puede superponer a una instancia existente del modelo base en vLLM sin duplicar los pesos completos, lo que facilita experimentar con la tarea HTTP en entornos de desarrollo.
-- Evaluacion reproducible de adaptadores task-scoped: el release incluye `manifest.json`, `SHA256SUMS` y un pack de evaluacion determinista, lo que lo convierte en un caso de estudio util para equipos que quieran auditar la trazabilidad de un adaptador antes de desplegarlo.
-- Despliegue en GPU de gama media: con una huella medida de 8,17 GiB no-KV en bf16 a 4096 tokens sobre RTX 4500 Ada y una recomendacion de 10 GB de VRAM, el adaptador cabe en GPU profesionales de 16 GB o superiores para tareas de inferencia acotadas.
-- Servicio interno de bajo trafico: para un endpoint interno que traduzca peticiones de usuario en llamadas HTTP, el coste de servir un modelo de 3B con un adaptador LoRA es inferior al de un modelo mayor, y la especializacion reduce la necesidad de prompting extenso.
-- Base para fine-tuning incremental: el adaptador puede servir como punto de partida para nuevos ajustes sobre la misma tarea HTTP sin partir de cero, siempre que se respete la licencia Apache 2.0 y el modelo base identificado.
+- Cliente HTTP automatizado para integracion con APIs REST: el adaptador recibe el endpoint, el esquema y las reglas de recuperacion en el prompt y devuelve la peticion con cabeceras de autenticacion, metodo y cuerpo correctos. Es adecuado porque el entrenamiento se ha acotado precisamente a esa tarea.
+- Bucle de recuperacion ante errores 4xx/5xx en pipelines de integracion: el modelo decide entre `fix_and_retry` y otras acciones segun el codigo de respuesta (por ejemplo, 422), lo que reduce la logica de reintento escrita a mano.
+- Orquestacion de paginacion y redirecciones en tareas de ingestion de datos: con 4096 tokens de contexto, el modelo puede seguir las instrucciones de paginacion y redireccion del esquema dado.
+- Asistente interno de documentacion de API: generando ejemplos de peticiones coherentes con un esquema fornecido, util para equipos que mantienen clientes SDK.
+- Evaluacion de agentes de tool calling con parser `hermes`: el perfil verificado con vLLM 0.10.2 permite desplegar el adaptador como herramienta en un agente y medir latencia y tasa de acierto sobre tus propios esquemas.
+- Pruebas de regresion de prompts en CI: la latencia mediana de 781 ms frente a 1068 ms del modelo base en el paquete de desarrollo permite ejecutar suites de validacion de generacion de peticiones con un presupuesto de tiempo acotado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica evaluacion reportada es la del pack especifico de la tarea:
+Resultados declarados en la model card sobre el paquete de desarrollo publico `http-api` version `2027-01`. Segun el autor, miden esta tarea concreta y no la calidad general del modelo. La evidencia sellada (sealed) es solo de recuento y no se incluye en la release.
 
-| Pack | Version | Aprobados | Total | Estado |
-|---|---|---:|---:|---|
-| `http-api` | `2027-01` | 30 | 30 | verified |
+| Paquete | Version | Base | Adaptador | p50 base | p50 adaptador | Plataforma |
+|---|---|---|---|---|---|---|
+| `http-api` | `2027-01` | 21/30 | 30/30 | 1068 ms | 781 ms | verified |
 
-El autor indica que estas puntuaciones son mediciones deterministas de un dev-pack y no deben interpretarse como capacidad general del modelo.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8,17 GiB no-KV medidos en bf16 a 4096 tokens de contexto con vLLM 0.10.2 (pesos 6,44 GiB, activacion pico 0,93 GiB, no-torch 0,02 GiB, CUDA graph 0,78 GiB); el autor recomienda 10 GB para dejar margen a la cache KV.
-- GPU recomendadas: RTX 4500 Ada es la plataforma medida; por huella de memoria, cabria en cualquier GPU con 10 GB o mas de VRAM en bf16.
-- Cabe en GPU consumer: si, en tarjetas con al menos 10-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) siempre que se respete el margen de cache KV.
-- Opciones de despliegue: vLLM 0.10.2 es la unica verificada en la informacion disponible; carga del adaptador mediante PEFT y Transformers (`PeftModel.from_pretrained`). No se distribuyen GGUF ni MLX en este release, por lo que llama.cpp, Ollama y MLX no son aplicables sin fusionar y convertir previamente los pesos.
-- Latencia y throughput: no disponibles.
+- VRAM medida para el perfil `bf16-vllm`: 8,17 GiB; el autor recomienda 10 GB.
+- Entorno de servicio verificado: vLLM 0.10.2 con cuantizacion bf16 y contexto de 4096 tokens.
+- Cabe en GPU de consumo con al menos 10 GB de memoria en bf16 (por ejemplo, tarjetas de la clase RTX 3080/4070 o superiores en memoria); no se especifican modelos concretos de GPU en la informacion disponible.
+- Opciones de despliegue: PEFT con Transformers (carga del adaptador sobre el modelo base) y vLLM 0.10.2 con parser `hermes`. No se incluyen pesos fusionados, GGUF ni MLX, por lo que el despliegue con llama.cpp u Ollama requeriria fusionar el adaptador y convertir los pesos por cuenta del usuario.
+- Latencia observada en el paquete `http-api`: p50 de 781 ms con el adaptador frente a 1068 ms con el modelo base. No se informa del throughput.
+- Verificar la integridad con `sha256sum -c SHA256SUMS` en la raiz de la release antes de cargar el adaptador.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del adaptador frente a alternativas, y el modelo base Granite 4.1 3B no cuenta con metricas publicadas en la informacion proporcionada. La comparativa se limita a caracteristicas estructurales:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento en tarea HTTP API |
 |---|---|---|---|---|---|
-| `ExemplumLab/granite-4.1-3b-http-api-lora-v1` | 3,0 B (base) + LoRA | 4096 (medido) | Apache 2.0 | safetensors (adaptador PEFT) | Task-scoped `http-api`, 30/30 en dev-pack |
-| `ibm-granite/granite-4.1-3b` | 3,0 B | no disponible | Apache 2.0 | safetensors | Modelo base sin especializacion |
-| Otros adaptadores LoRA sobre Granite 3B | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas comparables en la informacion disponible |
+| `ExemplumLab/granite-4.1-3b-http-api-lora-v1` | 3B (adaptador LoRA) | 4096 tokens | Apache-2.0 | Hugging Face, solo adaptador PEFT | 30/30 en `http-api` `2027-01` (p50 781 ms) |
+| `ibm-granite/granite-4.1-3b` (base) | 3B | 4096 tokens en el perfil de servicio | Apache-2.0 | Hugging Face | 21/30 en el mismo paquete (p50 1068 ms) |
+| Otros adaptadores LoRA de tarea sobre Granite 4.1 3B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion sobre adaptadores comparables de la misma categoria en la busqueda realizada.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autonomo: requiere cargar `ibm-granite/granite-4.1-3b` y respetar su licencia Apache 2.0.
-- La evaluacion de 30/30 corresponde a un dev-pack determinista de la tarea `http-api`; no debe extrapolarse a capacidad general ni a otras tareas.
-- No se distribuyen pesos fusionados, GGUF ni MLX, lo que limita el despliegue a entornos con PEFT y, segun la evidencia disponible, vLLM.
-- No hay informacion sobre sesgos, idiomas soportados, riesgo de alucinacion ni comportamiento fuera de la tarea HTTP.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- La fecha de creacion y actualizacion (2026-12-22) y la version del pack de evaluacion (`2027-01`) son posteriores a la fecha habitual de consulta; conviene verificar la vigencia de los artefactos con `sha256sum -c SHA256SUMS` antes de usarlos.
-- Los resultados de busqueda web proporcionados no contienen informacion relevante sobre el modelo (se refieren a anuncios inmobiliarios de un barrio de Écully), por lo que no se han podido contrastar datos externos.
+- Adaptador de alcance de tarea: no es un modelo de chat general y su comportamiento fuera de la generacion de peticiones HTTP, eleccion de autenticacion, paginacion, redirecciones y recuperacion de errores no esta evaluado.
+- La evaluacion se limita a un paquete de desarrollo publico (`http-api` `2027-01`); la evidencia sellada no se publica y solo se informa del recuento. Las puntuaciones no respaldan afirmaciones de capacidad general.
+- Requiere el prompt con el endpoint, el esquema y las reglas de recuperacion; sin esa informacion el resultado puede degradarse.
+- Solo se incluyen archivos de adaptador PEFT: no hay pesos fusionados, GGUF ni MLX, lo que limita el despliegue directo en runtimes basados en GGUF.
+- No se informan sesgos conocidos, idiomas soportados ni riesgos de alucinacion de forma especifica; como cualquier modelo de 3B, debe validarse en produccion con los esquemas y el runtime propios.
+- La licencia Apache-2.0 del adaptador no sustituye a la del modelo base, cuyas condiciones deben revisarse por separado.
+- Es necesario verificar los checksums (`SHA256SUMS` y `manifest.json`) antes de cargar el adaptador, e impreciso: mantener fijada la revision del modelo base (`c0650403e44e78ec0262dab1c90914c65b196c4e`) para reproducir la evaluacion.
+- Repositorio de reciente creacion (22 de diciembre de 2026) con 0 descargas y 0 likes; no hay evidencia de uso en produccion por terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ExemplumLab/granite-4.1-3b-http-api-lora-v1
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-3b
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la informacion disponible.
+- No se han encontrado otros enlaces relevantes (paper, blog, repositorio o demo) en la busqueda web disponible; los resultados devueltos tratan sobre aplicaciones de escaneo de documentos y no guardan relacion con el modelo.

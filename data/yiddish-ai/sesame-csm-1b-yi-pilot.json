@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Yiddish-AI/sesame-csm-1b-yi-pilot",
+  "slug": "yiddish-ai-sesame-csm-1b-yi-pilot",
+  "author": "Yiddish-AI",
+  "url": "https://huggingface.co/Yiddish-AI/sesame-csm-1b-yi-pilot",
+  "created_at": "2026-12-25T16:19:16.000Z",
+  "updated_at": "2026-12-25T16:19:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "yi"
+  ],
+  "tags": [
+    "safetensors",
+    "csm",
+    "tts",
+    "dialogue-tts",
+    "yiddish",
+    "hasidic-yiddish",
+    "sesame-csm",
+    "audio",
+    "yi",
+    "base_model:sesame/csm-1b",
+    "base_model:finetune:sesame/csm-1b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1648942945,
+  "parameters_human": "1.65B",
+  "storage_bytes": 3507470545,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": "sesame/csm-1b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

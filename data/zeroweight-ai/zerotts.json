@@ -5,7 +5,7 @@
   "author": "zeroweight-ai",
   "url": "https://huggingface.co/zeroweight-ai/ZeroTTS",
   "created_at": "2026-08-15T15:55:55.000Z",
-  "updated_at": "2026-10-31T04:15:01.000Z",
+  "updated_at": "2026-12-24T17:49:31.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 58,
-  "downloads_30d": 5144,
+  "downloads_30d": 5463,
   "trending_score": 11,
   "parameters": null,
   "parameters_human": null,

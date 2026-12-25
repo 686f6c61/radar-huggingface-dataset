@@ -5,7 +5,7 @@
   "author": "shafire",
   "url": "https://huggingface.co/shafire/SpectraMind-v2",
   "created_at": "2026-12-15T18:49:39.000Z",
-  "updated_at": "2026-12-15T22:35:47.000Z",
+  "updated_at": "2026-12-24T13:42:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 1502,
+  "downloads_30d": 18693,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

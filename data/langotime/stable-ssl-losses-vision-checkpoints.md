@@ -2,77 +2,82 @@
 
 ## Resumen
 
-`stable-ssl-losses-vision-checkpoints` es un repositorio de checkpoints de visión por computador publicados por el usuario `langotime`, orientado a reproducir experimentos de aprendizaje autosupervisado (SSL) sobre ImageNette. Contiene codificadores `ViT-S/8` de tipo encoder-only con entrada de 128×128 píxeles y un proyector MLP de tres capas `BatchNorm1d` con dimensiones `[2048, 2048, 256]`, entrenados durante 400 épocas con lote de 256 y 4 vistas por muestra.
+`stable-ssl-losses-vision-checkpoints` es una colección de checkpoints de visión auto-supervisada publicada por el usuario `langotime` en Hugging Face. Contiene encoders ViT-S/8 junto con un proyector MLP de tres capas con BatchNorm1d (`[2048, 2048, 256]`), entrenados durante 400 épocas con imágenes de 128×128, batch de 256 y 4 vistas por muestra (`V = 4`). Los pesos están en formato `safetensors` y se han "sanitizado" eliminando estados del optimizador y metadatos internos de entrenamiento.
 
-El conjunto cubre 10 configuraciones SSL distintas con 2 semillas cada una (42 y 43), lo que suma 20 checkpoints en formato `safetensors`. Los estados del optimizador y los metadatos internos de entrenamiento han sido eliminados, de modo que el repositorio sirve como material de replicación para sondas lineales congeladas, evaluación k-NN con blanqueamiento de dos vistas (`C_w`) y análisis forenses de picos de normalización en parches.
+El repositorio reúne dos conjuntos de checkpoints: 20 entrenados sobre ImageNette (dataset equilibrado de 10 clases) y 14 entrenados sobre Galaxy10 DECaLS (dataset de imágenes astronómicas con distribución de cola larga y desequilibrada). Está etiquetado con `self-supervised-learning`, `vision-transformer` y `jepa`, lo que sitúa el trabajo en la línea de métodos auto-supervisados tipo JEPA (Joint Embedding Predictive Architecture) aplicados a representaciones visuales.
 
-Su relevancia es acotada pero útil: no es un modelo de propósito general, sino un artefacto de investigación reproducible que permite verificar resultados de un estudio sobre funciones de pérdida SSL estables sin repetir el coste de 400 épocas de entrenamiento. El tamaño del repositorio aparece como 0.0 GB, sin descargas ni likes registrados en el momento de la consulta.
+Es relevante para investigadores que estudien la estabilidad de funciones de pérdida auto-supervisadas en regímenes de datos equilibrados frente a desequilibrados, y para quienes necesiten encoders ViT-S/8 preentrenados a 128×128 con licencia MIT. El repositorio ocupa 22,0 GB y no tiene descargas ni likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer pequeño con parche de 8 (`ViT-S/8`), encoder-only, más proyector MLP de 3 capas `BatchNorm1d` `[2048, 2048, 256]` |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; entrada de imagen 128×128) |
-| Tipos de cuantización | no disponible (pesos en `safetensors`, presumiblemente fp32/fp16) |
-| Idiomas soportados | no aplica (modelo de visión; idiomas no disponibles) |
+| Arquitectura | Vision Transformer ViT-S/8 con proyector MLP de 3 capas BatchNorm1d `[2048, 2048, 256]`; familia auto-supervisada tipo JEPA |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada de 128×128 píxeles, `V = 4` vistas por muestra) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un `ViT-S/8` encoder-only con resolución de entrada 128×128, acompañado de una cabeza proyectora MLP de tres capas con `BatchNorm1d` y dimensiones `[2048, 2048, 256]`. El entrenamiento se realizó durante 400 épocas sobre ImageNette con tamaño de lote 256 y 4 vistas (crops) por muestra, abarcando 10 configuraciones SSL diferentes y 2 semillas por configuración (42 y 43).
+Los checkpoints combinan un encoder ViT-S/8 con un proyector MLP de tres capas (`[2048, 2048, 256]`) normalizado con `BatchNorm1d`. El etiquetado `jepa` indica un esquema de aprendizaje auto-supervisado basado en predicción en el espacio de representaciones, con `V = 4` vistas o crops por muestra. El entrenamiento se realizó durante 400 épocas con resolución de entrada 128×128 y batch de 256.
 
-Los checkpoints han sido saneados: se han eliminado los estados del optimizador y los metadatos internos de entrenamiento, conservando únicamente los pesos del modelo. La model card no detalla la composición exacta del dataset más allá de ImageNette, ni menciona uso de RLHF, DPO u otras técnicas de alineación, que no aplican a un modelo de representación visual autosupervisado. La innovación principal del repositorio es la reproducibilidad: permite ejecutar sondas lineales congeladas, evaluación k-NN con blanqueamiento de dos vistas (`C_w`) y análisis forenses de picos de normalización en parches (`norm=False`, pre-LayerNorm) en minutos, sin repetir el entrenamiento completo. La model card reporta mejoras de `+5.30 pp` en `Log-Det SNR` y `+6.64 pp` en `CC-PR` asociadas a la evaluación k-NN con blanqueamiento.
+Hay dos regímenes de datos: ImageNette, con 20 checkpoints entrenados sobre un conjunto equilibrado de 10 clases, y Galaxy10 DECaLS, con 14 checkpoints sobre un conjunto desequilibrado de cola larga. Los estados del optimizador y los metadatos internos de entrenamiento se han eliminado de los archivos, de modo que solo se distribuyen los pesos del encoder y del proyector. No se detalla en la información disponible el número total de tokens o imágenes vistas, la composición exacta de los datasets, ni si se aplicó RLHF/DPO (no aplicable en un modelo de visión auto-supervisado) u otras técnicas de ajuste.
 
 ## Capacidades
 
-- Extracción de representaciones visuales mediante un encoder `ViT-S/8` sobre imágenes de 128×128.
-- Evaluación de representaciones con sondas lineales congeladas (frozen linear probes).
-- Evaluación k-NN con blanqueamiento de dos vistas (`C_w`).
-- Análisis forense de picos de normalización en parches en modo pre-LayerNorm (`norm=False`).
-- Reproducción de 10 configuraciones SSL × 2 semillas para comparación de funciones de pérdida.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni soporte multilingüe: es un modelo de visión encoder-only.
+- Extracción de representaciones visuales con un encoder ViT-S/8 a resolución 128×128.
+- Proyección de embeddings a un espacio de 256 dimensiones mediante el MLP de tres capas.
+- Aprendizaje auto-supervisado sin etiquetas, adecuado para preentrenamiento y evaluación de métodos de representación.
+- Evaluación comparativa entre dataset equilibrado (ImageNette) y dataset de cola larga (Galaxy10 DECaLS).
+- Uso como backbone congelado para tareas descendentes de clasificación o recuperación.
+- No dispone de capacidades de generación de texto, tool calling, agentes, multilingüismo, visión generativa ni audio.
 
 ## Casos de uso
 
-- Reproducción de experimentos SSL: cargar los checkpoints saneados y ejecutar las sondas lineales congeladas descritas en `benchmarks/README.md` (Tier-2 Replay) para verificar los resultados publicados sin reentrenar 400 épocas.
-- Comparación de funciones de pérdida SSL: evaluar las 10 configuraciones con las 2 semillas para medir varianza entre semillas y estabilidad de cada pérdida sobre ImageNette.
-- Evaluación k-NN con blanqueamiento: aplicar la evaluación `C_w` de dos vistas para medir la calidad de las representaciones y reproducir las ganancias reportadas (`+5.30 pp` en `Log-Det SNR`, `+6.64 pp` en `CC-PR`).
-- Forense de normalización en parches: usar los checkpoints para inspeccionar picos de normalización en modo pre-LayerNorm (`norm=False`) y estudiar su impacto en la estabilidad del entrenamiento.
-- Baseline para investigación en visión autosupervisada: servir como punto de partida congelado para comparar nuevos métodos SSL sobre ImageNette con un protocolo ya definido.
-- Docencia y validación metodológica: ilustrar en un entorno controlado cómo se comparan configuraciones SSL con múltiples semillas y métricas de evaluación estandarizadas.
+- Investigación en funciones de pérdida auto-supervisadas: los 34 checkpoints permiten comparar la estabilidad del entrenamiento entre un dataset equilibrado (ImageNette) y uno desequilibrado (Galaxy10 DECaLS) a lo largo de 400 épocas.
+- Clasificación de imágenes astronómicas: el encoder entrenado sobre Galaxy10 DECaLS puede servir como backbone congelado para clasificar galaxias en 10 categorías, aprovechando su exposición a una distribución de cola larga.
+- Preentrenamiento de bajo coste en resolución reducida: al operar a 128×128, el ViT-S/8 permite experimentos rápidos en GPU de consumo antes de escalar a resoluciones mayores.
+- Extracción de características para recuperación visual: el proyector de 256 dimensiones facilita construir índices vectoriales para búsqueda por similitud en colecciones de imágenes pequeñas.
+- Estudio de sesgos en aprendizaje auto-supervisado: la comparación entre checkpoints equilibrados y desequilibrados permite analizar cómo la distribución de datos afecta a las representaciones aprendidas.
+- Reproducción y validación de métodos tipo JEPA: los pesos sanitizados permiten reentrenar cabezas lineales o de atención sobre representaciones ya entrenadas sin depender de los estados del optimizador original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente cita mejoras relativas asociadas a la evaluación k-NN con blanqueamiento de dos vistas (`+5.30 pp` en `Log-Det SNR` y `+6.64 pp` en `CC-PR`), sin tablas de precisión absoluta ni comparación con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; al tratarse de un `ViT-S/8` con entrada 128×128, el coste es bajo y cabe holgadamente en GPU de consumo, aunque el repositorio no publica cifras.
-- GPU recomendadas: no disponible; por el tamaño del encoder, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) debería ser suficiente para inferencia y sondas lineales.
-- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño reducido del `ViT-S/8` y la resolución de entrada; sin cifras oficiales de VRAM.
-- Opciones de despliegue: carga directa de `safetensors` con PyTorch o la librería de referencia del repositorio `langotime/stable-ssl-losses`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un encoder de visión).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño del repo es de 22,0 GB repartido entre 34 checkpoints, por lo que cada checkpoint individual pesa aproximadamente entre 600 MB y 650 MB.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño de checkpoint, un ViT-S/8 a 128×128 cabe holgadamente en GPU de consumo como RTX 4090, RTX 3090 o superiores.
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM por checkpoint individual.
+- Opciones de despliegue: `safetensors` es compatible con PyTorch, Hugging Face Transformers y frameworks de visión; no se indica compatibilidad con vLLM, llama.cpp u Ollama (no aplicables a un encoder ViT).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de visión autosupervisada ni datos de rendimiento que permitan establecer una comparativa rigurosa.
+| Modelo | Arquitectura | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `langotime/stable-ssl-losses-vision-checkpoints` | ViT-S/8 + MLP proyector (JEPA) | no disponible | no aplica (128×128) | MIT | Hugging Face |
+| DINOv2 ViT-S/14 | ViT-S/14 auto-supervisado | ~21 M | no aplica | Apache 2.0 / MIT según variante | Hugging Face |
+| I-JEPA ViT-S/16 | ViT-S/16 JEPA | ~22 M | no aplica | MIT / CC BY-NC según variante | Meta / Hugging Face |
+
+Los datos de los modelos comparables proceden de conocimiento general y no de la información proporcionada en esta consulta; se incluyen como referencia orientativa. No hay benchmarks publicados que permitan comparar rendimiento numérico.
 
 ## Limitaciones y advertencias
 
-- Modelo de visión encoder-only: no genera texto ni soporta tareas de lenguaje, tool calling o agentes.
-- Entrenado exclusivamente sobre ImageNette (subconjunto de ImageNet de 10 clases), por lo que su generalización a otros dominios no está documentada.
-- Resolución de entrada fija de 128×128 y parche de 8; no se documenta soporte para otras resoluciones.
-- Checkpoints saneados: sin estados del optimizador ni metadatos de entrenamiento, no son reanudables para continuar el entrenamiento.
-- Sin métricas absolutas publicadas en la información disponible; las únicas cifras son mejoras relativas de evaluación.
-- Licencia MIT: permite uso comercial y modificación, pero el modelo es un artefacto de investigación sin garantías de idoneidad para producción.
-- Sesgos: no documentados; al entrenarse sobre ImageNette, hereda los sesgos de ese subconjunto.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero las representaciones pueden no ser fiables fuera de la distribución de entrenamiento.
+- No se han publicado métricas de evaluación ni benchmarks, por lo que no se puede verificar la calidad de las representaciones.
+- El entrenamiento se limita a 128×128 píxeles, lo que puede degradar el rendimiento en tareas que requieran detalle fino.
+- Los checkpoints están sanitizados: no incluyen estados del optimizador ni metadatos, lo que impide reanudar el entrenamiento original.
+- El repositorio no documenta la composición exacta de los datasets ni el número de imágenes utilizadas.
+- La licencia MIT permite uso comercial, pero conviene verificar la licencia de los datasets de origen (ImageNette y Galaxy10 DECaLS) antes de desplegar en producción.
+- El modelo es un encoder de visión sin capacidades lingüísticas ni de generación; no debe emplearse fuera de tareas visuales.
+- No hay información sobre sesgos conocidos ni sobre el comportamiento en dominios distintos a los datos de entrenamiento.
+- El repositorio tiene 0 descargas y 0 likes y fue creado el 22 de diciembre de 2026, por lo que carece de validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/langotime/stable-ssl-losses-vision-checkpoints
-- Repositorio de referencia: https://github.com/langotime/stable-ssl-losses

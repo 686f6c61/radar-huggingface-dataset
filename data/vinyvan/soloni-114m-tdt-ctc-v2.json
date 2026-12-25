@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "VinyVan/soloni-114m-tdt-ctc-v2",
+  "slug": "vinyvan-soloni-114m-tdt-ctc-v2",
+  "author": "VinyVan",
+  "url": "https://huggingface.co/VinyVan/soloni-114m-tdt-ctc-v2",
+  "created_at": "2026-12-25T13:01:24.000Z",
+  "updated_at": "2026-12-25T13:01:24.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "nemo",
+  "languages": [
+    "bm"
+  ],
+  "tags": [
+    "nemo",
+    "automatic-speech-recognition",
+    "speech",
+    "audio",
+    "Transducer",
+    "TDT",
+    "FastConformer",
+    "Conformer",
+    "pytorch",
+    "Bambara",
+    "NeMo",
+    "bm",
+    "dataset:RobotsMali/afvoices",
+    "base_model:RobotsMali/soloni-114m-tdt-ctc-v0",
+    "base_model:finetune:RobotsMali/soloni-114m-tdt-ctc-v0",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 455536640,
+  "storage_human": "456 MB",
+  "context_length": null,
+  "base_model": "RobotsMali/soloni-114m-tdt-ctc-v0",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "African Next Voices",
+      "metric": "Test WER",
+      "value": 28.58849959370967
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "African Next Voices",
+      "metric": "Test CER",
+      "value": 12.94712377896277
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Nyana Eval",
+      "metric": "Test WER",
+      "value": 36.07
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Nyana Eval",
+      "metric": "Test CER",
+      "value": 20.24
+    }
+  ],
+  "sources": []
+}

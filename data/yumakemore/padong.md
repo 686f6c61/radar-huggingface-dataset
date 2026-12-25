@@ -2,91 +2,100 @@
 
 ## Resumen
 
-Padong es una arquitectura neuronal de secuencias en tiempo continuo, sin resolucion de ecuaciones diferenciales, orientada a series temporales irregulares y sistemas dinamicos oscilatorios. La desarrollan Byunggu Yu y Justin Kim, y se distribuye como modelo y paquete Python (`padong`) bajo licencia MIT.
+Padong es una arquitectura neuronal de secuencia en tiempo continuo, sin resolución de ecuaciones diferenciales (solver-free), disenada para series temporales irregulares y sistemas oscilatorios. La desarrollan Byunggu Yu y Justin Kim, y se distribuye como paquete de Python (`pip install padong`) con licencia MIT. Resuelve el problema de modelar trayectorias asincronas, donde los intervalos de muestreo Δt entre observaciones son arbitrarios y no uniformes, algo que las arquitecturas basadas en posiciones discretas no capturan de forma nativa.
 
-El modelo combina interferencia de ondas amortiguadas no locales (`PadongInterference`) sobre intervalos fisicos arbitrarios Δτᵢⱼ = τᵢ − τⱼ con integracion asociativa consecutiva de ondas (`DAWINLinear`) en profundidad paralela O(log L). Su aportacion teorica principal es demostrar que la atencion con RoPE emerge como el limite sin friccion y con rejilla uniforme de la interferencia de ondas amortiguadas, ademas de garantizar causalidad estricta en tiempo continuo y estados acotados.
+El nucleo combina dos mecanismos: `PadongInterference`, que modela interferencia de ondas amortiguadas no local a traves de huecos temporales arbitrarios Δτᵢⱼ = τᵢ − τⱼ, y `DAWINLinear`, una integracion asociativa de ondas consecutiva con profundidad paralela O(log L) (o un escaneo asociativo O(L) en la variante `Padong-Linear`). El modelo completo es una arquitectura de secuencia con estado de ondas y amortiguadores, sin parametros totales publicados en la model card.
 
-Es relevante porque ataca el problema de las trayectorias asincronas (sensores con marcas de tiempo irregulares, movimiento peatonal, osciladores amortiguados) sin recurrir a ODE solvers, con mejor error que comparadores ODE y un coste computacional menor.
+Su relevancia inmediata radica en que demuestra equivalencia exacta con RoPE en el limite sin friccion (Teorema 1), impone causalidad estricta con reinicio de episodios (Teorema 2) y garantiza acotacion de los estados de onda con intervalos minimos positivos (Teorema 3). En los benchmarks publicados por los autores, obtiene el menor error en prediccion de movimiento peatonal real (`ETH/UCY+JAAD`, 0.1710 ADE, con 10/10 victorias frente a 7 comparadores externos, p < 0.001) y en extrapolacion de osciladores amortiguados (`0.4028 NRMSE`), ejecutandose 2,98 veces mas rapido que `ContiFormer` con un 66,6 % menos de VRAM pico a L = 4096.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Arquitectura neuronal de secuencias en tiempo continuo; interferencia de ondas amortiguadas no locales (`PadongInterference`) + integracion asociativa de ondas (`DAWINLinear`); equivalente a RoPE en el limite sin friccion |
-| Parametros totales | no disponible (configurable via `in_features`, `out_features`, `d_model`, `num_layers`, `num_heads`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; evaluado hasta L = 4.096 en benchmarks de eficiencia |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo numerico para series temporales, no linguístico) |
+| Arquitectura | Red neuronal de secuencia en tiempo continuo basada en interferencia de ondas amortiguadas (`PadongInterference`) e integracion asociativa (`DAWINLinear`); solver-free, sin ODE ni SSM clasico |
+| Parametros totales | No disponible (la model card no publica cifras) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible como limite fijo; se reportan experimentos hasta L = 4096 con coste O(log L) en profundidad paralela y opcion O(L) de escaneo asociativo |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo numerico de series temporales); no disponible como lista de idiomas |
 | Licencia | MIT |
-| Formato de pesos | no disponible (se distribuye como libreria PyTorch instalable con `pip install padong`) |
+| Formato de pesos | No se especifican pesos preentrenados; se distribuye como metodologia y libreria PyTorch (`padong` en PyPI) |
 
 ## Arquitectura y entrenamiento
 
-Padong es una arquitectura de secuencias en tiempo continuo que no requiere resolver una ODE: la etapa 1 aplica interferencia de ondas amortiguadas no locales sobre los intervalos fisicos transcurridos Δτᵢⱼ = τᵢ − τⱼ, y la etapa 2 realiza integracion asociativa consecutiva de ondas mediante `DAWINLinear`, alcanzando profundidad paralela O(log L). Existe una variante `Padong-Linear` con escaneo asociativo O(L) (`linear_scan=True`). Los teoremas 2 y 3 garantizan causalidad estricta con reinicio de episodio (mᵢ ∈ {0, 1}) y acotacion de los estados de onda cuando los intervalos de muestreo positivos tienen un minimo Δt_min > 0.
+Padong es una arquitectura hibrida de secuencia en tiempo continuo cuyos bloques clave son dos. Por un lado, `PadongInterference` aplica interferencia de ondas amortiguadas no local entre cualquier par de observaciones separadas por un hueco temporal arbitrario Δτᵢⱼ, permitiendo que la atencion dependa del tiempo fisico transcurrido y no de indices discretos. Por otro, `DAWINLinear` realiza una integracion asociativa de ondas consecutiva con profundidad paralela O(log L), y la variante `Padong-Linear` habilita un escaneo asociativo de campo de ondas O(L) mediante el parametro `linear_scan=True`. La model card reporta ademas una penalizacion de curvatura espacio-temporal en forma cerrada (`laplacian_penalty()`) que actua como regularizacion fisica durante el entrenamiento.
 
-El teorema 1 establece que los logits de atencion con RoPE estandar emergen identicamente como el limite sin friccion y con rejilla uniforme (γₕ → 0⁺, τᵢ = i) de la etapa 1. El entrenamiento se evalua con 10 semillas en 12 tareas; la informacion disponible no detalla el numero de tokens ni la composicion del dataset, ni si se empleo RLHF o DPO (no aplica a un modelo numerico de este tipo). Incluye una penalizacion de curvatura espacio-temporal en forma cerrada (`model.laplacian_penalty()`) para regularizar la trayectoria.
+Los resultados teoricos documentados son tres: la equivalencia exacta de los logits de atencion RoPE en el limite sin friccion y sobre rejilla uniforme (Teorema 1), la imposicion de causalidad estricta con aislamiento por reinicio de episodios (mᵢ ∈ {0, 1}) (Teorema 2) y la acotacion de los estados de onda bajo un intervalo minimo positivo Δt_min (Teorema 3). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO; los benchmarks se reportan con 10 semillas y 12 tareas, lo que sugiere un protocolo experimental de evaluacion reproducida mas que un modelo fundacional preentrenado.
 
 ## Capacidades
 
-- Prediccion y extrapolacion de trayectorias en tiempo continuo con intervalos de observacion irregulares (variable `dt` por paso).
-- Modelado de sistemas dinamicos y osciladores amortiguados, incluida extrapolacion fuera de rango.
-- Interferencia no local sobre huecos temporales arbitrarios, con causalidad estricta.
-- Integracion asociativa en profundidad O(log L) y variante lineal O(L).
-- Penalizacion de curvatura espacio-temporal en forma cerrada para regularizacion.
-- Soporte de backpropagation completo a traves de los estados de onda y amortiguamiento.
-- No dispone de generacion de texto, codigo, vision, tool calling, agentes ni capacidades multilingues.
+- Modelado de series temporales irregulares: acepta secuencias con intervalos fisicos arbitrarios `dt` junto a las observaciones `x`, con forma `[B, L, D]`.
+- Prediccion de trayectorias de movimiento peatonal en entornos reales (`ETH/UCY+JAAD`).
+- Extrapolacion de sistemas oscilatorios amortiguados fuera del rango de entrenamiento.
+- Causalidad estricta en tiempo continuo y aislamiento por episodio (reset de estado de onda entre trayectorias).
+- Regularizacion fisica diferenciable mediante penalizacion Laplaciana de curvatura espacio-temporal en forma cerrada.
+- Modos de ejecucion alternativos: atencion en tiempo continuo con coste O(log L) en profundidad y escaneo asociativo lineal O(L).
+- Integracion con PyTorch (`PadongModel`, forward con `x` y `dt`, retropropagacion a traves de estados de onda y amortiguadores).
+- No dispone de generacion de texto, vision, audio, tool calling, capacidad agente ni soporte multilingue: es un modelo numerico para secuencias.
 
 ## Casos de uso
 
-- Prediccion de movimiento peatonal: el modelo consume secuencias de posiciones con marcas de tiempo irregulares (`x`, `dt`) y predice trayectorias futuras; en el benchmark ETH/UCY+JAAD Motion obtiene 0.1710 ADE, el mejor resultado frente a 7 comparadores.
-- Extrapolacion de osciladores amortiguados: para senales fisicas con amortiguamiento (muelles, circuitos, estructuras), el modelo extrapola fuera del rango observado con 0.4028 NRMSE, util en monitorizacion predictiva.
-- Series temporales de sensores asincronos: datos de IoT o telemetria con frecuencias de muestreo variables se procesan directamente con `dt` positivo por paso, sin remuestreo a rejilla uniforme.
-- Modelado de sistemas dinamicos con regularizacion fisica: la `laplacian_penalty()` impone suavidad espacio-temporal, adecuada para simulacion reducida o identificacion de sistemas.
-- Procesamiento de secuencias largas: con profundidad O(log L) y la variante lineal O(L), es viable para ventanas de hasta 4.096 pasos con menor VRAM que enfoques ODE (66,6 % menos de VRAM pico frente a ContiFormer).
-- Investigacion en arquitecturas de atencion continua: sirve como banco de pruebas para estudiar la relacion entre RoPE y la interferencia de ondas amortiguadas (teorema 1).
-- Forecasting financiero o de demanda con marcas temporales irregulares: la causalidad estricta y el reinicio de episodio permiten partir series en episodios sin fuga de informacion.
+- Prediccion de trayectorias peatonales en ciudades inteligentes: el modelo procesa series irregulares de posiciones con `dt` variable y predice el desplazamiento futuro con bajo ADE (0.1710 en el benchmark reportado), util para sistemas de alerta y planificacion de cruces.
+- Modelado de sensores IoT asincronos: lecturas con marcas de tiempo no uniformes entran directamente como `dt`, evitando remuestreo artificial que distorsiona la dinamica.
+- Extrapolacion de series de osciladores en ingenieria y fisica aplicada: sistemas mecanicos o electricos amortiguados donde la prediccion a horizontes lejanos requiere respetar la estructura fisica (0.4028 NRMSE en el benchmark de comparacion).
+- Trazabilidad y seguimiento de objetos con radar o LiDAR: la arquitectura maneja huecos temporales arbitrarios entre detecciones, tipicos de escaneos no uniformes.
+- Monitorizacion industrial de maquinaria: modelado de señales vibracionales o termicas con muestreo irregular para deteccion de anomalias mediante prediccion a corto plazo.
+- Regularizacion informada por fisica en ensayos de simulacion: `laplacian_penalty()` incorpora curvatura espacio-temporal al objetivo de entrenamiento en modelos hibridos datos-simulacion.
+- Investigacion en arquitecturas de secuencia: el modelo actua como banco de pruebas para comparar atencion en tiempo continuo frente a ODE-based como `ContiFormer`, con ventajas reportadas de velocidad y memoria.
 
 ## Benchmarks y rendimiento
 
-| Tarea / metrica | Padong | Comparadores |
-|---|---|---|
-| ETH/UCY+JAAD Motion (ADE) | 0.1710 | Mejor en 10/10 semillas frente a 7 comparadores externos (p < 0.001) |
-| Extrapolacion de oscilador amortiguado (NRMSE) | 0.4028 | no disponible |
-| Eficiencia a L = 4.096 | 2,98× mas rapido que ContiFormer | 66,6 % menos VRAM pico que ContiFormer |
+Los datos disponibles provienen de la model card y los benchmarks con 10 semillas publicados por los autores en GitHub.
 
-No se han publicado resultados detallados por tarea del resto de las 12 tareas en la informacion disponible.
+| Tarea / benchmark | Resultado Padong | Referencia | Notas |
+|---|---|---|---|
+| `ETH/UCY+JAAD` Motion forecasting | 0.1710 ADE | 7 comparadores externos | 10/10 victorias en semillas, p < 0.001 |
+| Extrapolacion de oscilador amortiguado fuera de rango | 0.4028 NRMSE | No disponible | Tarea de extrapolacion |
+| Eficiencia de ejecucion a L = 4096 | 2,98 veces mas rapido que `ContiFormer` | `ContiFormer` (basado en ODE) | Medida de velocidad |
+| Memoria pico a L = 4096 | 66,6 % menor que `ContiFormer` | `ContiFormer` | VRAM pico |
+
+No se han publicado en la informacion proporcionada resultados de benchmarks estandar de lenguaje como MMLU, HumanEval o GSM8K; el modelo no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma absoluta; el modelo es configurable (`d_model`, `num_layers`, `num_heads`), por lo que el consumo depende de la configuracion.
-- GPU recomendadas: no disponible; el quickstart usa CUDA si esta disponible y CPU en caso contrario.
-- Cabe en GPU consumer: si, con configuraciones pequenas como la del ejemplo (`d_model=64`, `num_layers=2`, `num_heads=4`), aunque no se especifica un minimo de VRAM.
-- Despliegue: paquete Python `padong` sobre PyTorch (`pip install padong`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: a L = 4.096 es 2,98× mas rapido que ContiFormer; no se dan cifras absolutas de latencia ni tokens/s.
+- VRAM estimada para inferencia: no disponible en la model card; depende de las dimensiones (`in_features`, `d_model`, `num_layers`, `num_heads`) y de la longitud L, con ahorro reportado del 66,6 % de VRAM pico frente a `ContiFormer` a L = 4096.
+- GPU recomendadas: no disponibles de forma especifica; el modelo usa PyTorch con ejecucion en CPU o CUDA (`cuda if torch.cuda.is_available()`) y el ejemplo de `Quickstart` emplea dimensiones pequenas (D = 16, d_model = 64, 2 capas), compatibles con GPUs de consumo.
+- Cabida en GPU de consumo: si, para las configuraciones pequenas del ejemplo y longitudes moderadas; no hay estimacion oficial para configuraciones grandes.
+- Opciones de despliegue: libreria PyTorch `padong` instalable via PyPI (`pip install padong`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles como cifras absolutas; solo la comparativa relativa (2,98 veces mas rapido que `ContiFormer` a L = 4096).
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Enfoque | Parametros | Contexto / coste | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Padong | Tiempo continuo sin solver (ondas amortiguadas + integracion asociativa) | Evaluado hasta L = 4.096 | 0.1710 ADE en ETH/UCY+JAAD; 0.4028 NRMSE en osciladores | MIT | PyPI + GitHub + Zenodo |
-| ContiFormer | Tiempo continuo basado en ODE | no disponible | 2,98× mas lento y 66,6 % mas VRAM pico que Padong a L = 4.096 | no disponible | no disponible |
-| Otros 6 comparadores externos del benchmark | no disponible | no disponible | Peores que Padong en 10/10 semillas (p < 0.001) | no disponible | no disponible |
+| Padong | Tiempo continuo con interferencia de ondas amortiguadas, solver-free | No disponible | O(log L) profundidad paralela; modo O(L); experimentos a L = 4096 | MIT | PyPI, GitHub, arXiv |
+| ContiFormer | Tiempo continuo basado en ODE | No disponible | Comparador de los autores; 2,98 veces mas lento que Padong a L = 4096 | No disponible | No disponible en la informacion |
+| Mamba / SSM clasicos | Espacios de estado selectivos en tiempo discreto | No disponible | O(L) en secuencia | Apache 2.0 (en variantes publicas) | Disponible en hubs publicos |
+| RoPE-Transformer estandar | Atencion con posiciones rotatorias en rejilla discreta | No disponible | Caso limite equivalente segun Theorem 1 de Padong | Variable | Ampliamente disponible |
+
+La comparativa se limita a lo documentado; la model card cita 7 comparadores externos en `ETH/UCY+JAAD` y a `ContiFormer` como referencia de eficiencia, pero no enumera sus nombres ni sus resultados en el texto disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo numerico de series temporales: no es un modelo de lenguaje ni soporta texto, codigo o vision.
-- Requiere intervalos de muestreo positivos con un minimo Δt_min > 0 para garantizar la acotacion de estados (teorema 3); el primer paso usa `dt[:, 0] = 0.0`.
-- Los resultados se reportan con 10 semillas en 12 tareas, pero la informacion disponible no detalla todas las metricas por tarea.
-- No se especifican sesgos, riesgo de alucinacion ni limitaciones de contexto mas alla de L = 4.096 evaluado.
-- Licencia MIT: permite uso comercial, pero no se detallan restricciones adicionales.
-- El modelo tiene 0 descargas y 2 likes en Hugging Face en el momento de la consulta; es un proyecto de investigacion reciente (2026) sin validacion amplia en produccion.
-- No se proporcionan pesos preentrenados en formatos estandar (safetensors, GGUF); el uso se realiza a traves de la libreria `padong`.
+- No es un modelo de lenguaje ni multimodal: no genera texto, codigo ni imagenes; no aplica el concepto de sesgos de datos textuales.
+- La model card no publica numero de parametros, tamanos de checkpoint ni datos de entrenamiento (tokens, composicion, RLHF/DPO), lo que limita la reproducibilidad de comparaciones frente a modelos fundacionales.
+- El ahorro de VRAM (66,6 %) y velocidad (2,98 veces) son cifras autoinformadas por los autores en sus propios benchmarks; no hay evaluacion independiente en la informacion disponible.
+- Las garantias de causalidad y acotacion dependen de supuestos formales (Δt_min > 0, reinicio de episodios con mᵢ ∈ {0, 1}); con datos que violen esos supuestos, las garantias no se aplican.
+- Licencia MIT: uso comercial permitido, sin restricciones conocidas, pero requiere atribucion y conservacion del aviso de copyright.
+- Riesgo de sobreajuste a las tareas evaluadas (12 tareas, 10 semillas) y a dominios fisicos concretos (movimiento peatonal y osciladores amortiguados); la generalizacion fuera de esos dominios no esta verificada.
+- La longitud de contexto no tiene limite publicado; el coste y la calidad a secuencias muy largas no estan caracterizados en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yumakemore/Padong
-- Preprint (Zenodo): https://doi.org/10.5281/zenodo.25516008
+- Modelo en Hugging Face: https://huggingface.co/yumakemore/Padong
+- Preprint arXiv: https://arxiv.org/abs/2612.38462
+- Preprint Zenodo (DOI de concepto): https://doi.org/10.5281/zenodo.25516008
 - Codigo fuente y benchmarks (GitHub): https://github.com/yumakemore/Padong
-- Archivo de software (Zenodo): https://doi.org/10.5281/zenodo.24968225
+- Archivo de software Zenodo (DOI de concepto): https://doi.org/10.5281/zenodo.24968225
 - Paquete PyPI: https://pypi.org/project/padong/
+- DOI arXiv: https://doi.org/10.48550/arXiv.2612.38462

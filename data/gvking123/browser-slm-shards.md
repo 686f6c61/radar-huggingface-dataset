@@ -2,45 +2,51 @@
 
 ## Resumen
 
-`gvking123/browser-slm-shards` es un repositorio de pesos cuantizados en un formato propietario denominado `.slmshard`, pensado para ejecutar modelos de lenguaje pequenos (SLM) directamente en el navegador mediante WebGPU y WebAssembly. El autor, gvking123, publica tres ficheros derivados de Qwen/Qwen3-0.6B: una version base cuantizada a 4 bits (`qwen3-0.6b.q4b32.slmshard`) y dos versiones de un modelo afinado para una tarea sintetica de guia de interfaz de usuario (`guide-0.6b.q8row.slmshard` y `guide-0.6b.q4b32.slmshard`), en 8 y 4 bits respectivamente.
+`gvking123/browser-slm-shards` es un repositorio de pesos en un formato propietario (`.slmshard`) pensado para ejecutar modelos de pequeno tamano directamente en el navegador mediante WebGPU y WebAssembly. Lo publica el usuario `gvking123` y deriva de `Qwen/Qwen3-0.6B`, el modelo de 0,6 mil millones de parametros de la familia Qwen3, bajo licencia Apache-2.0.
 
-El interes del repositorio es de caracter experimental: demuestra un flujo de despliegue de inferencia local en cliente sin servidor, con un modelo de 0,6 mil millones de parametros y licencia Apache-2.0 heredada del modelo base. No es un modelo nuevo entrenado desde cero, sino un empaquetado y una adaptacion ligera de Qwen3-0.6B orientada a un motor de inferencia web. El repositorio ocupa 1,9 GB y no registra descargas ni likes en el momento de la consulta.
+El repositorio agrupa varias variantes: los pesos originales de Qwen3-0.6B cuantizados a 4 bits, dos versiones ajustadas (fine-tuning) para una tarea sintetica de guiado de interfaz de usuario (guia UI) en 8 y 4 bits, y una variante `guide-app` que conserva solo las primeras 20 de 28 capas del modelo y se ha ajustado para senalar el siguiente control de una aplicacion. Incluye tambien un formato de carga en streaming (`guide-app-t.q4b32.slrc` y `.rows`) que permite empezar a ejecutar capas mientras el archivo se descarga.
+
+Su relevancia radica en que explora una via poco comun: inferencia local en el navegador con modelos sub-1000 millones de parametros y un formato propio optimizado para carga progresiva de palabras y capas. Los datos de uso son minimos (0 descargas y 0 likes en el momento de la consulta) y el autor lo declara explicitamente como archivos de investigacion cuyo formato puede cambiar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3-0.6B); detalles internos no disponibles |
-| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits (`q4b32`), 8 bits (`q8row`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only derivada de Qwen3-0.6B (no disponible detalle adicional de la arquitectura interna) |
+| Parametros totales | 0,6 mil millones (heredados de Qwen3-0.6B); variante `guide-app` truncada a 20 de 28 capas |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la model card (heredada del modelo base, no especificada aqui) |
+| Tipos de cuantizacion | 4 bits por bloque de 32 (`q4b32`) y 8 bits por fila (`q8row`), en formato `.slmshard` propietario |
+| Idiomas soportados | No disponibles (no declarados en la model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.slmshard` (formato propietario para motor web WebGPU + WebAssembly) |
+| Formato de pesos | `.slmshard` (formato propietario); `.slrc` y `.rows` para carga en streaming |
 
 ## Arquitectura y entrenamiento
 
-Los pesos derivan de Qwen/Qwen3-0.6B, un transformer denso de 0,6 mil millones de parametros. La model card no documenta la arquitectura interna, el numero de tokens de entrenamiento ni la composicion del dataset del modelo base; esa informacion debe consultarse en la ficha original de Qwen/Qwen3-0.6B.
+Los pesos base corresponden a Qwen3-0.6B, un transformer decoder-only de 0,6 mil millones de parametros. El repositorio no documenta cambios en la arquitectura del modelo base para las variantes `qwen3-0.6b.q4b32.slmshard` ni `guide-0.6b`: la model card indica que los pesos de 4 bits son "unchanged otherwise", es decir, solo cuantizados. La variante `guide-app` si modifica la profundidad, conservando las primeras 20 de 28 capas del modelo original.
 
-Sobre el modelo base se ha realizado un ajuste fino (finetune) para una tarea sintetica de guia de interfaz de usuario, del que no se especifican hiperparametros, volumen de datos ni metodo de optimizacion. La innovacion tecnica del repositorio no esta en el entrenamiento sino en el formato de empaquetado: los pesos se distribuyen en ficheros `.slmshard` consumibles por un motor de inferencia en navegador que combina WebGPU para los calculos matriciales y WebAssembly para la logica de control. El autor advierte que se trata de ficheros de investigacion y que el formato puede cambiar.
+El ajuste fino se realizo sobre tareas sinteticas de guia: `guide-0.6b` se entreno para una tarea de guiado de interfaz de usuario sintetica, y `guide-app` para indicar el siguiente control dentro de una aplicacion. Los datos de practica de `guide-app` fueron generados por IBM Granite 4.2 3B (Apache-2.0) y adaptados de dos conjuntos creados por personas: CLINC150 (Larson et al. 2019, CC BY 3.0) y BANKING77 (Casanueva et al. 2020, CC BY 4.0). No se detallan el numero de tokens de entrenamiento, la composicion completa de los datos ni si se aplicaron tecnicas de RLHF o DPO.
+
+El formato `.slmshard` y sus variantes `.slrc`/`.rows` constituyen la innovacion principal: la version `-t` codifica los pesos sin perdida con la tabla de palabras al final, de modo que las capas pueden ejecutarse mientras el archivo se descarga, y `.rows` aporta las filas de la tabla de palabras necesarias en primer lugar. Esto reduce el tiempo hasta el primer token en entornos web con descarga progresiva.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva heredada de Qwen3-0.6B.
-- Razonamiento basico y respuesta a instrucciones, limitado por el tamano de 0,6B.
-- Guia de interfaz de usuario en las variantes `guide-0.6b`: el modelo fue afinado para una tarea sintetica de asistencia sobre UI.
-- Ejecucion en cliente: inferencia local en navegador con WebGPU y WebAssembly, sin backend remoto.
-- Soporte de tool calling, agentes, vision, audio o modo de razonamiento extendido: no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva basada en Qwen3-0.6B, en su variante cuantizada a 4 bits.
+- Ajuste especifico para guiado de interfaz de usuario (`guide-0.6b`) en tareas sinteticas de sintesis de texto orientado a UI.
+- Prediccion del siguiente control de aplicacion (`guide-app`), orientada a navegacion asistida o automatizacion de interfaz.
+- Ejecucion en navegador mediante WebGPU y WebAssembly, sin servidor de inferencia dedicado.
+- Carga progresiva de pesos (streaming) con `.slrc` y `.rows` para arranque mas rapido.
+- Capacidad de tool calling, agentes, vision, audio o modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de guia de interfaz en navegador: las variantes `guide-0.6b` permiten ofrecer ayuda contextual sobre elementos de UI directamente en la pagina del usuario, sin enviar datos a un servidor, gracias a la ejecucion con WebGPU.
-- Demos interactivas de IA en web: un blog o documentacion tecnica puede incrustar un SLM que responda preguntas sobre el contenido sin coste de infraestructura de backend.
-- Prototipado de motores de inferencia web: el formato `.slmshard` sirve para validar pipelines de cuantizacion (4 y 8 bits) y de carga de pesos en WebGPU.
-- Clasificacion y etiquetado ligero en cliente: tareas de extraccion o categorizacion de texto corto en formularios web, donde 0,6B es suficiente y la privacidad local es un requisito.
-- Autocompletado de campos y sugerencias en aplicaciones web: el modelo puede generar texto breve en respuesta a la entrada del usuario con latencia local y sin dependencia de red.
-- Investigacion sobre cuantizacion en formatos propietarios: comparar `q4b32` frente a `q8row` en calidad de salida y consumo de memoria en un entorno WebGPU.
+- Asistente de guia paso a paso en aplicaciones web: `guide-app` puede senalar el siguiente control relevante en funcion del contexto de la pantalla, lo que permite construir tutoriales interactivos o asistentes de onboarding sin enviar datos a un servidor.
+- Automatizacion de tests de interfaz asistida por modelo: el modelo sugiere el siguiente elemento a pulsar, util para agentes de prueba que generan secuencias de interaccion en entornos donde no se dispone de acceso completo al DOM.
+- Chatbot de atencion al cliente en navegador: Qwen3-0.6B cuantizado a 4 bits se puede cargar en cliente y gestionar conversaciones sencillas de dominio acotado sin coste de servidor, aprovechando los conjuntos de practica tomados de CLINC150 y BANKING77.
+- Clasificacion y enrutado de intenciones en front-end: `guide-0.6b` ajustado sobre tareas sinteticas puede clasificar peticiones de usuario en categorias de UI (por ejemplo, comandos de navegacion) antes de decidir si se requiere una llamada al backend.
+- Prototipado de investigacion sobre cuantizacion y formatos de streaming: el repositorio sirve como banco de pruebas para evaluar `q4b32` frente a `q8row` y para medir el ahorro de latencia inicial que aporta el formato `.slrc` con carga por capas.
+- Asistente offline en aplicaciones web progresivas: al ejecutarse en WebGPU/WASM, el modelo puede funcionar sin conexion una vez descargados los pesos, adecuado para herramientas de productividad con requisitos de privacidad.
+- Evaluacion de guiado de interfaz con datos reales: `guide-app` permite investigar el ajuste de modelos de 0,6B en tareas de senalizacion de controles usando datos derivados de CLINC150 y BANKING77.
 
 ## Benchmarks y rendimiento
 
@@ -48,32 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por el tamano del modelo (0,6B) y la cuantizacion a 4 bits, el peso en memoria es del orden de unos pocos cientos de MB, y a 8 bits aproximadamente el doble.
-- GPU recomendadas: no disponibles; el motor objetivo es WebGPU, por lo que depende de la GPU del navegador del usuario (integrada o dedicada compatible con WebGPU).
-- Cabe en GPU de consumo: si, al tratarse de un modelo de 0,6B cuantizado a 4 u 8 bits; no se especifican modelos concretos de tarjeta.
-- Opciones de despliegue: motor de inferencia en navegador con WebGPU + WebAssembly (formato `.slmshard`). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 3,9 GB en total, pero cada archivo individual es menor. Para la variante de 4 bits de Qwen3-0.6B (`qwen3-0.6b.q4b32.slmshard`), el peso cuantizado de 0,6B a 4 bits se situa aproximadamente en 300-400 MB, mas la memoria de estado y el overhead del runtime WebGPU; no se publican cifras exactas en la model card.
+- GPU recomendadas: no especificadas. Al ejecutarse en WebGPU, depende de las GPU compatibles con el navegador (integrated o discretas con WebGPU habilitado). No hay recomendaciones explicitas de A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: previsiblemente si, al ser un modelo de 0,6B con cuantizacion de 4 bits, pero no hay datos de hardware confirmados por el autor.
+- Opciones de despliegue: runtime propio del autor basado en WebGPU + WebAssembly; no disponible soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue |
-|---|---|---|---|---|
-| gvking123/browser-slm-shards | 0,6B | no disponible | Apache-2.0 | `.slmshard` (WebGPU + WASM) |
-| Qwen/Qwen3-0.6B | 0,6B | no disponible | Apache-2.0 | safetensors, GGUF y otros |
-| Otros SLM de ~0,5B | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa directa mas relevante es con el propio modelo base Qwen/Qwen3-0.6B, del que este repositorio hereda arquitectura, tamano y licencia, diferenciandose solo en el formato de pesos y en el ajuste fino para guia de UI.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| `gvking123/browser-slm-shards` | 0,6B (variante `guide-app` con 20/28 capas) | No disponible | Apache-2.0 | `.slmshard`, `.slrc`, `.rows` | Hugging Face, 0 descargas |
+| `Qwen/Qwen3-0.6B` (base) | 0,6B | No disponible en esta ficha | Apache-2.0 | safetensors y cuantizaciones estandar | Ampliamente disponible en Hugging Face |
+| IBM Granite 4.2 3B | 3B | No disponible en esta ficha | Apache-2.0 | No disponible | Disponible; se uso para generar los datos de practica |
+| Otros SLM para navegador (formato propio) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que son ficheros de investigacion y que el formato `.slmshard` puede cambiar, por lo que no es apto para produccion sin fijar version.
-- No se documentan sesgos, idiomas soportados ni evaluaciones de calidad; el modelo base Qwen3-0.6B tiene capacidad limitada por su tamano y puede alucinar en tareas abiertas.
-- El ajuste fino para guia de UI se realizo sobre datos sinteticos, lo que puede introducir sesgos y comportamientos poco realistas fuera de ese dominio.
-- El despliegue depende de WebGPU, con soporte desigual entre navegadores y dispositivos; no hay informacion sobre rendimiento en hardware concreto.
-- La licencia Apache-2.0 permite uso comercial, pero el formato propietario y la falta de documentacion del motor asociado limitan su integracion en pipelines estandar.
-- No hay informacion sobre longitud de contexto, lo que impide planificar casos de uso con conversaciones largas.
+- El rendimiento del modelo cuantizado a 4 bits no se ha medido ni documentado; la degradacion frente a los pesos originales de Qwen3-0.6B es desconocida.
+- No hay informacion sobre sesgos del ajuste fino en las tareas sinteticas de guia; los datos de practica derivan de conjuntos de intenciones de dominio acotado (CLINC150, BANKING77) y sinteticos de Granite 4.2 3B.
+- Riesgo de alucinacion inherente a un modelo de 0,6B; ademas, la tarea de senalar controles de interfaz puede fallar en aplicaciones complejas o no vistas durante el ajuste.
+- La variante `guide-app` usa solo 20 de 28 capas, por lo que su capacidad de representacion queda reducida respecto al modelo base.
+- La model card declara explicitamente que son "research files" y que el formato puede cambiar, lo que desaconseja su uso directo en produccion sin versionado.
+- Licencia Apache-2.0 permite uso comercial, pero los datos de practica requieren el cumplimiento de CC BY 3.0 (CLINC150) y CC BY 4.0 (BANKING77), con atribucion correspondiente.
+- No se declaran idiomas soportados, polemicas de seguridad ni evaluaciones de sesgo.
+- La ejecucion en WebGPU depende del navegador y del soporte de la GPU; no hay garantias de latencia para usuarios finales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gvking123/browser-slm-shards
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
+- Repositorio en Hugging Face: https://huggingface.co/gvking123/browser-slm-shards
+- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- CLINC150 (Larson et al. 2019): https://github.com/clinc/oos-eval
+- BANKING77 (Casanueva et al. 2020): https://github.com/PolyAI-LDN/task-specific-datasets
+- Paper de CLINC150 (Larson et al. 2019): no disponible en la informacion proporcionada
+- Paper de BANKING77 (Casanueva et al. 2020): no disponible en la informacion proporcionada

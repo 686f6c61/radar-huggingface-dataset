@@ -2,84 +2,88 @@
 
 ## Resumen
 
-DJT es un modelo publicado en Hugging Face bajo el identificador `untakenRoad/DJT` por el usuario untakenRoad. El repositorio ocupa 5,2 GB y se distribuye con licencia MIT, lo que permite uso comercial y modificacion sin restricciones significativas. La model card asociada es practicamente vacia: unicamente declara la licencia MIT, sin descripcion, arquitectura, datos de entrenamiento ni instrucciones de uso.
+DJT (Denoise-decode Joint Transformer) es un modelo de generacion de imagenes desarrollado por el usuario untakenRoad, presentado en el articulo "Unifying Latent Denoiser with Decoder Makes Robust Image Generation" (arXiv:2612.36551). Su propuesta principal es unificar en una sola columna vertebral Transformer el proceso de denoising latente y la reconstruccion de imagenes, en lugar de emplear un decodificador separado como en los difusores latentes clasicos. El modelo se publica con dos variantes, DJT-S (12 bloques compartidos) y DJT-XL (28 bloques compartidos, 870M de parametros), ambas con un codificador DINOv2-B congelado.
 
-Por el tamano del repositorio (5,2 GB) es razonable inferir que se trata de un modelo de pesos abiertos de escala media, probablemente en el rango de 7.000 a 8.000 millones de parametros en precision de 16 bits o de un modelo mayor cuantizado, pero esta inferencia no puede confirmarse con la informacion disponible. No hay pipeline declarado, no se indican idiomas soportados y no consta ninguna descarga ni valoracion de la comunidad en el momento de la consulta.
-
-Su relevancia actual es limitada: al carecer de documentacion tecnica, benchmarks y ejemplos de uso, no es posible evaluar su calidad ni recomendarlo para produccion. Esta ficha documenta lo poco que se puede verificar y senala explicitamente los datos ausentes.
+La relevancia actual del modelo reside en su enfoque de entrenamiento conjunto: un router de Bernoulli asigna cada ejemplo a la tarea de denoising o de reconstruccion durante el entrenamiento, y en inferencia el modelo alterna entre ambos modos para generar la imagen final. En ImageNet a 256x256, DJT-XL reporta un gFID de 1,29 sin guiado y 0,97 con guiado sobre 50.000 muestras balanceadas por clase. El repositorio ocupa 5,2 GB e incluye checkpoints en formato PyTorch (`.pt`), con licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer compartido con cabezales especificos de denoising y decodificacion (dos bloques cada uno) y codificador DINOv2-B congelado |
+| Parametros totales | 870M (DJT-XL); DJT-S no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de generacion de imagenes) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 5,2 GB; no se especifica el formato de los ficheros) |
+| Formato de pesos | PyTorch (`.pt`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o un modelo de espacio de estados. Tampoco se indica el numero de capas, dimensiones de atencion, mecanismo de atencion ni vocabulario.
+DJT emplea una columna vertebral Transformer compartida entre dos tareas: denoising latente y reconstruccion de imagen. Cada tarea dispone de un cabezal ligero de dos bloques. El codificador de entrada es un DINOv2-B congelado con registros, lo que aporta representaciones visuales preentrenadas sin actualizar sus pesos. Las variantes se diferencian en el numero de bloques compartidos: 12 en DJT-S y 28 en DJT-XL.
 
-No hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO, SFT) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda como no disponible.
+Durante el entrenamiento, un router de Bernoulli asigna cada ejemplo a denoising o a reconstruccion, de modo que la misma columna vertebral aprende ambas tareas de forma conjunta. En generacion, el modelo itera primero en modo denoising sobre un latente y despues conmuta a modo reconstruccion para decodificar el latente final en imagen. El articulo reporta resultados sobre 50.000 muestras balanceadas por clase a 256x256 en ImageNet. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; tampoco se mencionan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad especifica del modelo.
-- No consta soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni razonamiento multi-paso.
-- No consta soporte multilingue ni idiomas declarados.
-- No consta ninguna capacidad especial (modo de pensamiento, vision, audio).
+- Generacion incondicional de imagenes (etiqueta de pipeline `unconditional-image-generation`).
+- Generacion condicional por clase: el repositorio menciona ejemplos de muestreo para generacion condicional por clase.
+- Reconstruccion de imagenes: los checkpoints sirven tanto para generacion como para reconstruccion.
+- Denoising iterativo de latentes con conmutacion a modo reconstruccion para la decodificacion final.
+- Autoguidado (autoguidance): el checkpoint DJT-S de la epoca 14 se usa como modelo guia para DJT-XL.
+- No se documentan capacidades de texto, codigo, vision por comprension, tool calling, agentes, multilingue, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-Dado que no hay documentacion sobre capacidades, contexto ni rendimiento, no es posible proponer casos de uso concretos y realistas con base en la informacion disponible. Cualquier escenario de aplicacion seria especulativo. Los unicos usos verificables derivan de la licencia MIT:
-
-- Experimentacion e investigacion: el modelo puede descargarse y modificarse libremente para pruebas exploratorias, siempre que el usuario asuma el riesgo de que su comportamiento no esta documentado.
-- Fine-tuning experimental: la licencia MIT permite adaptar los pesos a tareas propias, aunque sin conocer la arquitectura ni el formato de pesos no se puede garantizar la compatibilidad con frameworks estandar.
-- Integracion en prototipos internos: al no haber restricciones de licencia, puede usarse en entornos de desarrollo cerrados, pero no se recomienda en produccion sin una evaluacion previa.
-- Audiencia de seguridad y sesgos: el repositorio puede servir como objeto de estudio para analizar modelos sin documentacion, aunque no se dispone de datos sobre su origen.
-- Benchmarking comparativo: puede incluirse en evaluaciones propias si el usuario consigue cargar los pesos y determinar el formato.
-- Uso educativo: como ejemplo de repositorio con documentacion insuficiente y buenas practicas de publicacion de modelos.
+- Generacion de imagenes sinteticas para investigacion en vision: DJT permite producir imagenes a 256x256 con FID competitivo (1,29 sin guiado, 0,97 con guiado en ImageNet) para aumentar datasets de entrenamiento o estudiar el comportamiento de modelos generativos.
+- Generacion condicional por clase: util para crear muestras balanceadas de clases concretas de ImageNet, por ejemplo para analisis de sesgos o evaluacion de clasificadores en clases poco representadas.
+- Reconstruccion de imagenes: los checkpoints incluyen modo reconstruccion, lo que permite experimentar con tareas de compresion o denoising de imagenes latentes dentro de flujos de investigacion.
+- Estudio de arquitecturas unificadas denoiser-decoder: el modelo sirve como referencia reproducible (con codigo en GitHub) para comparar frente a difusores latentes con decodificador separado.
+- Experimentos de autoguidado: el checkpoint DJT-S de la epoca 14 esta pensado como guia para DJT-XL, lo que facilita reproducir la generacion guiada reportada en el articulo.
+- Prototipado academico de generacion en ImageNet: con 870M de parametros y pesos publicados en el repositorio, es adecuado para laboratorios que quieran validar metodologias de entrenamiento conjunto sin partir de cero.
+- Base para derivados condicionales: al disponer de licencia MIT y codigo abierto, investigadores pueden adaptar la columna vertebral compartida a otras tareas de generacion o reconstruccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados reportados en el articulo sobre 50.000 muestras balanceadas por clase a 256x256 en ImageNet:
+
+| Modelo | Epocas | Parametros | gFID sin guiado | gFID con guiado |
+|---|---:|---:|---:|---:|
+| DJT-XL | 800 | 870M | 1,29 | 0,97 |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de comparativas con otros modelos generativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (5,2 GB) sugiere que la inferencia en precision de 16 bits podria requerir del orden de 10 a 16 GB de VRAM, pero es una estimacion no confirmada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el repositorio ocupa 5,2 GB e incluye tres checkpoints (DJT-S ep-100, DJT-XL ep-800 y DJT-S ep-14); el tamano de cada checkpoint individual no se detalla.
 - GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no confirmado; por el tamano del repositorio, es plausible que quepa en GPUs de 16 GB o superiores, pero no hay datos verificables.
-- Opciones de despliegue: no disponible. No se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otros servidores.
+- Encaje en GPU de consumo: no disponible; el dato de 870M de parametros en DJT-XL sugiere que podria caber en GPUs de consumo con memoria suficiente, pero no se confirma en la informacion disponible.
+- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI. El uso se realiza mediante los scripts del repositorio de GitHub (instalacion, preparacion de datos, entrenamiento, evaluacion y muestreo) y la descarga de checkpoints con la CLI de Hugging Face.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay informacion suficiente sobre arquitectura, parametros ni rendimiento para identificar modelos comparables de la misma categoria.
+No se dispone de datos comparativos con modelos alternativos en la informacion proporcionada.
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| untakenRoad/DJT | no disponible | no disponible | MIT | Minima (solo licencia) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DJT-XL | 870M | No disponible | gFID 1,29 (sin guiado) / 0,97 (con guiado) en ImageNet 256x256 | MIT | Checkpoints en Hugging Face y codigo en GitHub |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Documentacion practicamente inexistente: la model card solo declara la licencia MIT, sin descripcion, arquitectura ni instrucciones.
-- Riesgo de alucinacion: desconocido, al no haber evaluaciones publicadas.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles; no se declara ningun idioma.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificacion y redistribucion, siempre que se incluya el aviso de copyright y la licencia. No hay restricciones adicionales conocidas.
-- Caveat para produccion: sin benchmarks, sin documentacion de arquitectura y sin ejemplos de uso, no se recomienda su despliegue en produccion sin una evaluacion exhaustiva previa.
-- Origen y procedencia de los datos de entrenamiento desconocidos, lo que impide verificar el cumplimiento de normativas de datos.
-- Repositorio sin descargas ni valoraciones en el momento de la consulta, lo que impide contrastar su comportamiento con la comunidad.
+- No se documentan sesgos conocidos del modelo en la informacion disponible.
+- Riesgo de alucinacion: no aplica en el sentido textual, pero al ser un generador de imagenes puede producir contenidos visuales no fieles o artefactos propios de modelos generativos; no se ofrecen datos especificos.
+- Limites de resolucion: los resultados publicados son a 256x256; no se indica soporte para resoluciones mayores.
+- Idiomas: no disponible; al ser un modelo de generacion de imagenes no procesa texto.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; no obstante, el codigo de terceros (por ejemplo, DINOv2-B) puede tener sus propias condiciones que conviene revisar.
+- Uso en produccion: no hay informacion sobre latencia, estabilidad ni soporte de frameworks de despliegue estandar, por lo que no se recomienda su integracion directa en produccion sin validacion propia.
+- El repo registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una publicacion muy reciente y poco validada por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/untakenRoad/DJT
-- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/untakenRoad/DJT
+- Articulo (arXiv:2612.36551): https://huggingface.co/papers/2612.36551
+- Pagina del proyecto: https://djt-gen.github.io/
+- Codigo en GitHub: https://github.com/untakenRoad/DJT

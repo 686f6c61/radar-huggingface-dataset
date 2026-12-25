@@ -2,81 +2,87 @@
 
 ## Resumen
 
-DropID Whisper Models es un repositorio de pesos cuantizados en formato GGML del modelo de reconocimiento automatico del habla (ASR) Whisper large-v3 de OpenAI, empaquetados para su uso offline en el proyecto DropID, orientado al reconocimiento de letras de canciones en dispositivos locales. Lo publica el usuario morhimi bajo licencia MIT, derivado directamente de openai/whisper-large-v3 mediante la cadena de herramientas whisper.cpp en su version 1.9.6.
+DropID Whisper Models es un repositorio de pesos cuantizados en formato GGML para `whisper.cpp`, derivados del modelo de reconocimiento automático del habla openai/whisper-large-v3. Lo mantiene el usuario morhimi y su propósito declarado es el reconocimiento de letras de canciones en local y sin conexión dentro de la aplicación DropID.
 
-El repositorio contiene un unico archivo, `ggml-large-v3-q4_k.bin`, con cuantizacion Q4_K (ftype = 12) y un tamano aproximado de 848 MB, lo que reduce drasticamente el peso del modelo original de Whisper large-v3 (unos 1,55 GB en precision completa) para facilitar su ejecucion en hardware modesto o sin conexion. El repo completo ocupa 0,9 GB.
+El repositorio empaqueta dos variantes: una versión large-v3 cuantizada en Q4_K de aproximadamente 848 MB y una versión medium cuantizada también en Q4_K de unos 424 MB. Ambas se obtuvieron aplicando `whisper-quantize` (v1.9.6) del toolchain de whisper.cpp sobre los ficheros GGML oficiales de ggml-org, lo que permite ejecutar ASR en CPU con un consumo de memoria reducido frente a los pesos originales.
 
-Su relevancia radica en que permite desplegar un modelo ASR de gran calidad (large-v3) en entornos con recursos limitados mediante whisper.cpp, sin necesidad de GPU dedicada ni de conexion a internet, algo util para aplicaciones de reconocimiento de audio en tiempo real o procesamiento por lotes en local.
+Es relevante ahora porque demuestra la cadena de conversión estándar de Whisper a GGML cuantizado para despliegue en dispositivos de bajos recursos, aunque el repositorio no aporta entrenamiento adicional, evaluación ni datos propios de rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3) |
-| Parametros totales | 1550 millones aproximadamente (Whisper large-v3) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (Whisper procesa ventanas de 30 segundos de audio; no es un contexto de texto) |
-| Tipos de cuantizacion | Q4_K (ftype = 12) |
-| Idiomas soportados | No disponibles en la ficha; Whisper large-v3 soporta multitud de idiomas, pero el repo no los enumera |
+| Arquitectura | Transformer codificador-decodificador (Whisper), convertido a GGML para whisper.cpp |
+| Parametros totales | No disponible en el repositorio; el modelo base whisper-large-v3 tiene del orden de 1550 M y whisper-medium del orden de 769 M (datos del modelo base, no confirmados en esta ficha) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible; Whisper procesa ventanas de audio de 30 segundos |
+| Tipos de cuantizacion | Q4_K (`ftype = 12`) en ambas variantes |
+| Idiomas soportados | No disponibles en el repositorio; el modelo base Whisper large-v3 es multilingue |
 | Licencia | MIT |
-| Formato de pesos | GGML (binario para whisper.cpp) |
+| Formato de pesos | GGML binario (`ggml-large-v3-q4_k.bin`, `ggml-medium-q4_k.bin`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper large-v3 de OpenAI, una arquitectura transformer encoder-decoder disenada para reconocimiento automatico del habla, traduccion y deteccion de idioma. El encoder procesa espectrogramas de audio de 30 segundos y el decoder genera texto autoregresivamente. Whisper large-v3 fue entrenado con cientos de miles de horas de audio etiquetado de multiples idiomas y tareas.
+El repositorio no incluye entrenamiento propio ni ajuste fino: los pesos proceden de `openai/whisper-large-v3` y de `ggerganov/whisper.cpp` (`ggml-large-v3.bin` y `ggml-medium.bin`), que se convirtieron y cuantizaron con `whisper-quantize` v1.9.6 aplicando el tipo `ftype = 12` (Q4_K). Por tanto, la arquitectura subyacente es la de Whisper: un transformer de tipo secuencia-a-secuencia diseñado para transcripción y traducción de audio.
 
-En este repositorio no se ha realizado un fine-tuning adicional ni se documenta entrenamiento propio: se trata de una conversion y cuantizacion del archivo `ggml-large-v3.bin` de whisper.cpp mediante la herramienta `whisper-quantize` (v1.9.6). La cuantizacion Q4_K reduce los pesos a 4 bits por parametro con escalas por bloque, manteniendo un equilibrio entre tamano (unos 848 MB) y calidad de transcripcion. No se documentan innovaciones tecnicas adicionales ni datos sobre RLHF/DPO.
+No se proporcionan datos sobre el conjunto de entrenamiento, volumen de tokens de audio, composición del corpus ni técnicas de refuerzo o preferencias, ya que corresponden al modelo original de OpenAI y no se documentan en esta model card. La única transformación documentada es la cuantización a 4 bits con bloque K-quant, orientada a reducir el tamaño a ~848 MB (large-v3) y ~424 MB (medium) manteniendo la compatibilidad con whisper.cpp.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) offline sobre audio en multiples idiomas (heredadas de Whisper large-v3, aunque no listadas en la ficha).
-- Transcripcion de audio en ventanas de hasta 30 segundos por pasada.
-- Deteccion de idioma y traduccion de audio a texto (capacidades propias de Whisper large-v3).
-- Ejecucion en CPU y en dispositivos sin GPU mediante whisper.cpp.
-- Uso orientado al reconocimiento de letras de canciones en el proyecto DropID.
-- No se documenta soporte de tool calling, agentes, vision ni audio en tiempo real mas alla de lo propio de Whisper.
+- Reconocimiento automático del habla (ASR) en modo offline mediante whisper.cpp.
+- Inferencia en local sin dependencia de servicios en la nube.
+- Ejecución sobre cópula en CPU gracias a la cuantización Q4_K.
+- Transcripción de audio orientada al caso de uso de reconocimiento de letras de canciones de la aplicación DropID.
+- Número de idiomas y capacidades multilingües exactas: no disponibles en el repositorio; dependen del modelo base Whisper large-v3.
+- Soporte de traducción, marcas de tiempo y otras funciones de Whisper: no documentado de forma explícita en este repositorio.
+- Tool calling, uso de agentes, modo de razonamiento, visión y audio-LLM: no aplica (es un modelo ASR clásico).
 
 ## Casos de uso
 
-- Reconocimiento de letras de canciones en local: el modelo puede transcribir fragmentos de audio musical para la aplicacion DropID sin conexion, gracias a su formato GGML optimizado para CPU.
-- Transcripcion de reuniones o notas de voz en dispositivos sin GPU: al ocupar unos 848 MB en Q4_K, puede ejecutarse en portatiles modestos con whisper.cpp.
-- Procesamiento por lotes de archivos de audio en servidores sin GPU dedicada: la cuantizacion Q4_K reduce el consumo de memoria y permite paralelizar en CPU.
-- Aplicaciones de privacidad: al ejecutarse completamente offline, es adecuado para transcribir audio sensible sin enviar datos a la nube.
-- Prototipado rapido de pipelines ASR: el archivo binario se integra directamente con la CLI y la libreria de whisper.cpp.
-- Subtitulado automatico de video en entornos de bajos recursos: el modelo large-v3 ofrece calidad superior a modelos small/medium manteniendo un tamano manejable tras la cuantizacion.
+- Reconocimiento de letras en local dentro de DropID: el modelo transcribe fragmentos de audio de canciones en el dispositivo sin conexión, usando los ficheros GGML Q4_K empaquetados.
+- Transcripción en aplicaciones de escritorio offline: integración vía whisper.cpp en herramientas que deban funcionar sin red y con una huella de memoria reducida (~848 MB para large-v3 y ~424 MB para medium).
+- Aplicaciones móviles o embebidas con restricciones de tamaño: la variante medium Q4_K de ~424 MB encaja mejor en dispositivos con memoria limitada, mientras que large-v3 se reserva para equipos con más margen.
+- Servicios backend de bajo coste en CPU: procesar audio en máquinas sin GPU utilizando whisper.cpp y los binarios cuantizados, reduciendo el coste frente a mantener pesos fp16.
+- Prototipos de transcripción multilingüe: gracias a heredar el modelo base Whisper large-v3, sirve para pruebas de reconocimiento de voz en varios idiomas sin necesidad de reentrenar.
+- Pipelines de privacidad: al ejecutarse en local, evita enviar audio sensible a APIs externas, útil en casos de dictado o transcripción de reuniones con requisitos de confidencialidad.
+- Benchmarking de cuantización: comparar la calidad de transcripción entre Q4_K y los pesos fp16 originales de Whisper en tareas propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye mediciones de WER, precision ni comparaciones cuantitativas frente a Whisper large-v3 original u otras cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 1 GB de memoria para el archivo Q4_K (848 MB) mas el overhead de whisper.cpp; en CPU se recomienda al menos 2-4 GB de RAM libre.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Si se usa GPU, cualquier GPU con al menos 2 GB de VRAM es suficiente para el modelo cuantizado.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (GTX 1050 en adelante) e incluso en CPU.
-- Opciones de despliegue: whisper.cpp (formato nativo GGML), con bindings en Python, Node, etc. No es compatible directamente con vLLM, TGI ni Ollama en su formato actual.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: ~848 MB de pesos para `ggml-large-v3-q4_k.bin` y ~424 MB para `ggml-medium-q4_k.bin`, más el overhead de whisper.cpp (buffers de audio, estado del decoder, KV cache); el pico real depende del backend y del número de hilos.
+- GPU recomendadas: no especificadas por el autor; al ser GGML es ejecutable en CPU, y en GPU puede usarse con los backends de whisper.cpp (CUDA, Metal, Vulkan) según compilación.
+- Cabe en GPU de consumo: sí, por tamaño de pesos cabría en GPUs con al menos ~2 GB de VRAM efectiva para large-v3 Q4_K y ~1 GB para medium, aunque las cifras exactas de pico no están documentadas.
+- Opciones de despliegue: whisper.cpp (formato nativo del repositorio), con builds para CPU, CUDA, Metal y Vulkan. No se documenta compatibilidad con vLLM, TGI ni Ollama en este repositorio.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Tamano | Licencia | Notas |
+| Modelo | Parametros | Contexto/entrada | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| DropID Whisper large-v3 Q4_K | ~1550 M | GGML Q4_K | ~848 MB | MIT | Cuantizado para whisper.cpp, offline |
-| openai/whisper-large-v3 | ~1550 M | safetensors | ~1,55 GB (fp16) | MIT | Modelo original en precision completa |
-| whisper.cpp ggml-large-v3.bin | ~1550 M | GGML fp16 | ~1,55 GB | MIT | Version sin cuantizar para whisper.cpp |
-| Whisper large-v3-turbo | ~809 M | safetensors/GGML | ~800 MB (fp16) | MIT | Variante mas rapida y ligera de OpenAI |
+| morhimi/dropid-whisper-models (este repo) | No especificado (deriva de large-v3 y medium) | Ventanas de audio de 30 s (Whisper) | MIT | GGML Q4_K | Dos variantes: ~848 MB y ~424 MB |
+| openai/whisper-large-v3 | Del orden de 1550 M (dato externo, no en esta ficha) | Ventanas de audio de 30 s | MIT | Safetensors / PyTorch | Modelo base original, pesos sin cuantizar |
+| openai/whisper-medium | Del orden de 769 M (dato externo, no en esta ficha) | Ventanas de audio de 30 s | MIT | Safetensors / PyTorch | Modelo base original del que deriva la variante medium |
+| ggerganov/whisper.cpp | No aplica (conversor y runtime) | No aplica | MIT | GGML | Origen de los ficheros convertidos antes de cuantizar |
+
+Los datos de parámetros de los modelos base no aparecen en el repositorio y deben verificarse en sus respectivas model cards. No se dispone de comparaciones de rendimiento (WER) entre estas variantes en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q4_K puede introducir una ligera degradacion en la precision de transcripcion frente al modelo en fp16, especialmente en audio con ruido o acentos marcados.
-- El repositorio no documenta los idiomas soportados ni evaluaciones de calidad; conviene validar el rendimiento en el caso de uso concreto (letras de canciones) antes de produccion.
-- Whisper procesa ventanas de 30 segundos, por lo que audios largos requieren segmentacion y pueden sufrir errores en las fronteras.
-- Riesgo de alucinacion en pasajes de silencio o musica instrumental, comportamiento conocido de Whisper.
-- La licencia MIT permite uso comercial, pero se recomienda conservar la atribucion a OpenAI y a whisper.cpp.
-- El modelo esta orientado a un caso de uso especifico (DropID); no hay garantias de mantenimiento ni soporte del autor.
+- El repositorio no documenta evaluación de calidad de la cuantización Q4_K frente a los pesos originales; la degradación en WER es desconocida.
+- No se indica la lista de idiomas soportados ni si se mantienen todas las capacidades de Whisper large-v3 tras la cuantización.
+- Es un modelo ASR clásico: no tiene tool calling, modo de razonamiento, visión ni capacidades de agente.
+- La arquitectura Whisper impone ventanas de procesamiento de audio de 30 segundos, lo que condiciona la transcripción de audios largos.
+- Licencia MIT heredada del modelo base y del toolchain; conviene revisar los términos de uso de Whisper de OpenAI por si aplican consideraciones adicionales.
+- Repositorio con 0 descargas y 0 likes en la fecha consultada; sin evidencia de uso en producción ni mantenimiento continuado.
+- La model card no detalla el pipeline de conversión paso a paso (comandos exactos, opciones de `whisper-quantize` distintas de `ftype = 12`), lo que dificulta reproducir la cuantización.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/morhimi/dropid-whisper-models
+- Modelo en Hugging Face: https://huggingface.co/morhimi/dropid-whisper-models
 - Modelo base: https://huggingface.co/openai/whisper-large-v3
-- Herramienta de conversion y cuantizacion: https://github.com/ggml-org/whisper.cpp
+- Toolchain whisper.cpp: https://github.com/ggml-org/whisper.cpp
+- Repositorio de ficheros GGML de referencia: `ggerganov/whisper.cpp` (mencionado en la model card)

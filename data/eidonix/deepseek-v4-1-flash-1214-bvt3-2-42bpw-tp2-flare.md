@@ -2,105 +2,125 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantizacion de produccion del modelo MoE `deepseek-ai/DeepSeek-V4.1-Flash-1214` (543,58B parametros) realizada por el usuario `eidonix` mediante su metodo propietario BVT v3.1 (Korobov-Weyl Circular Viterbi Trellis, formato `1x e2m1` con 2,42 bpw efectivos y cero QAD). El objetivo es comprimir el modelo base hasta un tamano que quepa en un nodo de dos GPU NVIDIA RTX PRO 6000 Blackwell (`sm_120a`, `gb202`) con paralelismo tensorial TP=2 y decodificacion de contexto distribuida DCP=2, manteniendo una huella residente de 86,14 GiB por rango.
+DeepSeek-V4.1-Flash-1214 BVT3 2.42bpw TP2 FLARE es una compilación cuantizada del modelo MoE DeepSeek-V4.1-Flash-1214, publicada por el usuario eidonix bajo licencia MIT. Se trata de un export específico para hardware Blackwell (sm_120a y sm_121a) que comprime los expertos enrutados del modelo base con el esquema BVT v3.1 a una tasa efectiva de 2,42 bits por peso, sin cuantización aproximada adicional (zero QAD).
 
-La relevancia de esta ficha es acotada: no es un modelo nuevo ni un checkpoint oficial de DeepSeek, sino un artefacto de inferencia altamente especializado, firmado con Ed25519 y empaquetado para el runtime `flare 0.7.7+`. Las metricas de calidad y rendimiento que publica el autor (KLD de 0,032324 nats, 93,164 % Top-1, 226,6-264,4 tok/s en decodificacion con C=1) son mediciones propias sobre su propia suite de evaluacion (EidoCat v2.2.0, Gate B) y no estan verificadas de forma independiente.
+El paquete está pensado para servir el modelo en configuraciones de dos GPU: dos RTX PRO 6000 Blackwell (plataforma gb202) o dos DGX Spark GB10 en clúster RoCE (plataforma gb10), con tensor parallelism de grado 2 y concurrencia máxima de 32 peticiones. La huella residente es de 86,14 GiB por rango y la caché KV puramente en VRAM alcanza unos 19 millones de tokens, lo que permite atender contextos muy largos (se reportan pruebas de aguja superadas hasta 401 192 tokens).
 
-El repositorio ocupa 390,1 GB, tiene licencia MIT heredada del modelo base y registra 17 descargas y 0 likes en el momento de la consulta. La arquitectura subyacente es Mixture-of-Experts (MoE), pero los parametros activos, la longitud de contexto nativa y los idiomas soportados no estan documentados en la informacion disponible.
+Su relevancia radica en que demuestra que un MoE de 543,58B parámetros totales puede ejecutarse íntegramente en VRAM en dos GPU de gama profesional con alrededor de 2,42 bpw, manteniendo métricas de calidad y benchmarks próximos o superiores a una referencia de 2,52 bpw. No obstante, se trata de un artefacto muy especializado: requiere el runtime FLARE 0.7.7 o superior y kernels propietarios, por lo que no es un checkpoint portable a vLLM, llama.cpp u Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), segun etiqueta `moe` y descripcion del autor |
+| Arquitectura | MoE (transformer con mezcla de expertos enrutados); cuantizacion BVT v3.1 con megakernel fusionado DS41-BVT-V3-MEGA |
 | Parametros totales | 543,58B (modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible de forma nativa; el autor reporta pruebas de prefill hasta 128K tokens y una cache KV de 19.121.920 tokens permanentes en 16,0 GiB con DCP=2 |
-| Tipos de cuantizacion | BVT v3.1: `1x e2m1` con tasas mixtas `all7 {2.00..4.00 bpw}`, 2,4200 bpw efectivos, cero QAD; cabecera de vocabulario en fp8, cabecera de draft en nvfp4, MLA en bf16 |
+| Longitud de contexto | 19 427 584 tokens de cache KV en VRAM (modo No-MTP); 18 997 504 con MTP-7; pruebas de aguja superadas hasta 401 192 tokens |
+| Tipos de cuantizacion | BVT v3.1 Zero-SMEM 1× e2m1, 2,4200 bpw efectivos, mezcla all7 de 2,00 a 4,00 bpw; cabecera markov en fp8 y draft head en nvfp4 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (firmado Ed25519), consumido por el runtime `flare 0.7.7+` |
+| Formato de pesos | Formato propietario FLARE (repo de 579,1 GB); no se declara safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 543,58B parametros denominado `DeepSeek-V4.1-Flash-1214`. Este repositorio no entrena nada: aplica una compresion post-entrenamiento sobre los pesos del MoE enrutado. El esquema BVT v3.1 usa un trellis circular de Viterbi Korobov-Weyl con cuantizacion `1x e2m1` y tasas mixtas entre 2,00 y 4,00 bpw por capa, calibracion Hessiana `H_mid(A_hat)` y plegado de ganancia por experto (`beta_e`). Los pesos W2 se pre-fusionan con una rotacion H512 (`W2_rot = H512 @ W2`).
+El modelo base es un transformer con mezcla de expertos (MoE) de 543,58B parámetros. La versión publicada no ha sido reentrenada: es una cuantizacion del checkpoint deepseek-ai/DeepSeek-V4.1-Flash-1214. La compresión afecta a los expertos enrutados mediante BVT v3.1, un esquema Zero-SMEM de cuantizacion 1× e2m1 con trellis de Viterbi circular Korobov-Weyl, calibración Hessiana H_mid(A_hat) y plegado de ganancias beta_e por experto. El resultado son 2,4200 bpw efectivos con tasas mixtas all7 entre 2,00 y 4,00 bpw y sin cuantizacion aproximada (zero QAD).
 
-El autor describe un megakernel nativo de tres etapas (`DS41-BVT-V3-MEGA`) con `routes_f32` y sin shim `h512_inplace`, orientado a `sm_120a` (Blackwell gb202). La exportacion fija `page_tokens=256`, `prefill-chunk-size 8192`, prefill empaquetado, muestreo paralelo de vocabulario, `mla-compute-mode bf16` y decodificacion especulativa con `--mtp-draft-tokens 7` y verificacion adaptativa. No se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base paso por RLHF o DPO.
+La ejecución se apoya en 40 capas de megakernel fusionado DS41-BVT-V3-MEGA con rutas en fp32, pre-fusión W2_rot = H512 · W2, decodificacion especulativa multi-token (MTP-7 con verificacion adaptativa), Deep Context Parallelism de grado 2 y page_tokens de 256. La release del 22 de diciembre de 2026 incorpora un arreglo de barrera PDL en bvt_v3_kernels.cu que reduce la discrepancia prefill-decode del 88,5 % en MTP-7 y del 37,2 % sin MTP. No se informa del número de tokens de entrenamiento ni de la composición del dataset, ni de si hubo RLHF o DPO; en cualquier caso, corresponden al modelo base y no son modificados por esta cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, evaluados por el autor con suites de matematicas, legal, codigo, prosa y chat.
-- Codigo y matematicas: el autor reporta 5/5 en Math y 3/3 en Python en su suite Gate B.
-- Tool calling / function calling: 2/2 en generacion exacta de JSON en la suite Gate B; KLD especifico de la actividad `tools` de 0,0303 nats.
-- Razonamiento multi-paso y agentes: soportado por el runtime via decodificacion especulativa MTP con hasta 7 tokens de draft y verificacion adaptativa; aceptacion de draft del 75,4 % con C=16.
-- Capacidades multilingues: no disponibles; no hay lista de idiomas en la model card.
-- Modo de razonamiento extendido (`thinking`): no documentado en la informacion disponible.
-- Vision y audio: no disponibles.
-- Contexto largo: el autor reporta 32K Needle en 1,095 s y prefill de 128K con TTFT de 4,25 s.
-- Cache KV puramente en VRAM: 19.121.920 tokens permanentes en 16,0 GiB con DCP=2 y 0,0 GiB en host.
+- Generacion de texto y razonamiento en un rango amplio de dominios, con resultados altos en GPQA Diamond, MMLU-Pro y AA-Omniscience.
+- Razonamiento matematico: puntuacion del 98,40 % en MATH-500 y 100 % en AIME 24+25.
+- Generacion de codigo: la prueba de comportamientos incluye 3/3 tareas de Python y 5/5 de matematicas; la decodificacion en modo coding alcanza 271,4 tok/s con concurrencia 1.
+- Tool calling / function calling: la suite Gate B incluye 2/2 de tool calls con JSON exacto, por lo que el modelo es apto para integraciones con herramientas estructuradas.
+- Seguimiento de instrucciones: 73,00 % estricto y 77,67 % laxo en IFBench.
+- Contexto largo: pruebas de aguja a 32K, 128K y 401K martcheadas, con 8/8 en lavd y estonia.
+- Decodificacion especulativa integrada (MTP-7) y modo sin MTP, seleccionables por flags del runtime.
+- Capacidad multimodal, de audio y de vision: no disponible en la informacion.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Servicio de inferencia de alto rendimiento en un nodo de dos RTX PRO 6000 Blackwell: el checkpoint esta dimensionado para 86,14 GiB por rango con TP=2 y DCP=2, de modo que se puede desplegar en un unico nodo sin extender pesos a memoria host (`0` external extents).
-- Atencion al cliente multi-turno con contexto largo: la cache KV de 19,1M tokens en 16,0 GiB permite mantener sesiones muy largas sin eviction agresiva, y el prefill de 128K con 4,25 s de TTFT encaja en cargas conversacionales con historial extenso.
-- Generacion de codigo en produccion: el autor mide 311,20 tok/s en decodificacion C=1 en modo coding y 63,2 % de aceptacion de draft con `mtp_len = 3,59`, lo que lo hace apto para asistentes de codigo interactivos en un nodo dedicado.
-- Pipelines de agentes con tool calling: la suite Gate B valida 2/2 en JSON exacto de herramientas y el KLD de la actividad `tools` es de 0,0303 nats, suficiente para orquestacion de funciones en entornos controlados.
-- Procesamiento por lotes con concurrencia moderada: con C=4, C=8 y C=16 el autor reporta 628,5 / 929,0 / 1.332,0 tok/s de comunicacion (666,1 / 1.029,4 / 1.556,4 tok/s sumados), adecuado para servir varios usuarios simultaneos en el mismo nodo.
-- Evaluacion comparativa de tecnicas de cuantizacion: el artefacto sirve como referencia reproducible para medir KLD frente al modelo base con la suite EidoCat v2.2.0, con desglose por actividad (math 0,0097, code 0,0387, chat 0,0549).
-- Documentos legales o estructurados de gran extension: las actividades `legal` (0,0219 nats) y `structured` (0,0255 nats) tienen el menor KLD despues de matematicas, lo que sugiere un comportamiento mas fiel al modelo base en esos dominios.
+- Atencion al cliente automatizada: con 19 millones de tokens de cache KV en VRAM (0,0 GiB de spill a host) el modelo puede mantener sesiones multi-turno extremadamente largas o agregar varios documentos de cliente en un único contexto; la concurrencia de 32 permite servir a decenas de conversaciones simultáneas por par de GPU.
+- Generacion de codigo en producción asistida por herramientas: la puntuacion 100 % en Gate B de JSON de tool calls y 3/3 en Python lo hacen apto para agentes que invocan APIs y devuelven respuestas estructuradas; la decodificacion de 271,4 tok/s en concurrencia 1 encaja en asistentes en IDE.
+- Analisis de documentos muy extensos: los PASS a 401 192 tokens permiten cargar contratos, expedientes o informes completos en una sola pasada con TTFT reportado de 19,25 s a 401K en hardware Max-Q.
+- Agentes multi-paso con planificacion: MTP-7 con verificacion adaptativa y 84,00 % en AA-LCR v1.1 (~95K de contexto) sustentan tareas de razonamiento encadenado y recuperacion de informacion en contextos largos.
+- Evaluacion matematica y científica: 98,40 % en MATH-500 y 100 % en AIME 24+25 permiten usar el modelo como solucionador en pipelines de verificacion o generacion de problemas en entornos de investigacion.
+- Despliegue on-premise con alto secreto: al ejecutarse totalmente en VRAM en dos GPU RTX PRO 6000 o dos DGX Spark GB10, encaja en organizaciones que no pueden enviar datos a APIs externas; la licencia MIT simplifica la distribucion interna.
+- Procesamiento de registros o logs extensos: la ventana de facto de ~19M tokens y la concurrencia 32 permiten ingerir lotes de logs o trazas completas por petición sin fragmentar.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son mediciones del propio autor con `flare 0.7.7 --verify-weights` sobre 2x RTX PRO 6000; no hay verificacion independiente.
+Resultados medidos en `2× RTX PRO 6000 Blackwell Max-Q` con FLARE 0.7.7 y `--verify-weights`:
 
-| Metrica | Resultado | Notas |
+| Suite | DS41 BVT v3.1 (2,42 bpw, 0 QAD) | DS41 PRQ-TP2 (2,52 bpw) | Delta |
+|---|---:|---:|---:|
+| GPQA Diamond (198) | 88,89 % ± 2,23 % (176/198) | 86,87 % | +2,02 pp |
+| MMLU-Pro (500) | 85,80 % ± 1,56 % (429/500) | 85,00 % | +0,80 pp |
+| MATH-500 (500) | 98,40 % ± 0,56 % (492/500) | 98,20 % | +0,20 pp |
+| AIME 24+25 (60) | 100,0 % (60/60) | 100,0 % | 0,00 pp |
+| IFBench (300) | 73,00 % estricto / 77,67 % laxo | 62,33 % / 68,00 % | +10,67 pp |
+| AA-LCR v1.1 (100, ~95K ctx) | 84,00 % ± 3,80 % (84/100) | 81,00 % | +3,00 pp |
+| AA-Omniscience (600) | +2,50 ± 3,58 | +0,67 | +1,83 |
+
+Métricas de calidad y verificacion:
+
+| Métrica | Resultado | Notas |
 |---|---|---|
-| EidoCat v2.2.0 `ctrl32` KLD (0 rondas spec) | 0,032324 nats | p95 = 0,15035; -9,4 % frente a BVT v2.7 (0,03566) |
-| Top-1 global | 93,164 % | suite EidoCat v2.2.0 |
-| KLD por actividad | math 0,0097; legal 0,0219; structured 0,0255; grounding 0,0279; tools 0,0303; code 0,0387; prose 0,0498; chat 0,0549 | Top-1: grounding 98,4 %, legal 96,9 %, tools/prose 95,3 % |
-| Gate B Behavioral Suite | 100 % PASS | 5/5 Math, 3/3 Python, 32K Needle en 1,095 s, 2/2 Tools JSON |
-| Cache KV pura en VRAM (DCP=2) | 19.121.920 tokens | 16,0 GiB, 74.695 paginas de 256 tokens |
-| Cold prefill 8K / 32K / 128K | 32.005,5 / 29.433,1 / 30.823,3 tok/s | TTFT 4,25 s a 128K |
-| Decode C=1 estandar / coding | 226,6-264,4 / 311,20 tok/s | 9,12-10,73 ms/step; 63,2 % aceptacion de draft |
-| Decode C=4 / C=8 / C=16 | 628,5 / 929,0 / 1.332,0 tok/s comm (666,1 / 1.029,4 / 1.556,4 sum) | 16,72 / 19,40 / 23,61 ms/step; 75,4 % aceptacion a C=16 |
+| EidoCat v2.2.0 ctrl32 KLD | 0,0323-0,0346 nats, 92,8-93,2 % Top-1 | p95 = 0,15035 |
+| EidoCat v2.2.0 full256 (4 096 pos) | 0,03888 nats, 90,75 % Top-1 | zero QAD |
+| LIL OOD15 (960 pos) | 0,05197-0,05225 nats, 90,42-91,35 % Top-1 | — |
+| Gate 5A prefill-vs-decode | 0,00993 (MTP-7) / 0,01211 (No-MTP) | -88,5 % / -37,2 % frente a pre-PDL |
+| Long-context needles | 32K (1,50 s), 128K (5,94 s), 401K (19,25 s) PASS | 8/8 lavd y 8/8 estonia |
+| Gate B Behavioral | 100 % PASS (10/10) | 5/5 matemática, 3/3 Python, 2/2 tool calls |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Throughput medido en `2× RTX PRO 6000 Max-Q` a 300 W:
+
+| Escenario | C=1 | C=4 | C=8 | C=16 | C=32 |
+|---|---:|---:|---:|---:|---:|
+| decode_bench MTP-7 (tok/s) | 217,7 | 434,4 | 553,6 | 672,3 | no reportado |
+| Real-Chat MTP-7 comm (tok/s) | 250,7-266,5 | 569,6 | 771,2 | 1 069,0 | 1 399,9 |
+| Real-Chat MTP-7 sum (tok/s) | — | — | — | 1 160,5 | 1 595,5 |
+
+Prefill en frío (cached=0): 17 029 tok/s a 2K, 23 906 a 8K, 24 724 a 32K, 24 142 a 128K (TTFT 5,43 s a 128K). La release con el arreglo PDL mejora la concurrencia 32 en +21,4 %. En modo servidor de 600 W (RTX PRO 6000 Server) no se detallan cifras completas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: huella residente de 86,14 GiB por rango con TP=2 y DCP=2; 363,31 GiB de payload total entre TP2 y Engram, con 0 extents externos.
-- GPU objetivo: 2x NVIDIA RTX PRO 6000 Blackwell (`sm_120a`, arquitectura `gb202`). El checkpoint esta compilado y verificado para ese par de tarjetas.
-- Compatibilidad con otras GPU: no documentada. El megakernel `DS41-BVT-V3-MEGA` y las rutas de codigo `sm_120a` no garantizan funcionamiento en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no disponible; el requisito de 86,14 GiB por rango excede la VRAM de cualquier GPU consumer actual.
-- Despliegue: runtime propietario `flare 0.7.7+` con `flare run ... --gpus 0,1 --mtp-draft-tokens 7 --mtp-adaptive-verification --verify-weights`. No se mencionan vLLM, llama.cpp, Ollama ni TGI como opciones compatibles.
-- Latencia y throughput: 9,12-10,73 ms/step en C=1; 16,72 / 19,40 / 23,61 ms/step en C=4 / C=8 / C=16; prefill de 128K con TTFT de 4,25 s.
+- VRAM por rango: 86,14 GiB; carga total de payloads 363,31 GiB entre TP2 y Engram (0 extents externos). Se recomienda minimo 96 GiB por GPU para margen.
+- Hardware objetivo: `2× NVIDIA RTX PRO 6000 Blackwell` (sm_120a, gb202) o `2× NVIDIA DGX Spark GB10` como clúster RoCE (sm_121a), ambos con TP=2.
+- Cache KV: 15,9-16,3 GiB de VRAM por la coleccion de paginas (DCP=2, 74 209 páginas de 256 tokens), sin spill a host.
+- Compatibilidad con GPU consumer: no se declara. Las sm_120a y sm_121a corresponden a Blackwell profesional y GB10; el cuantizador requiere sm120/sm121 y kernels específicos.
+- Despliegue: runtime FLARE 0.7.7/0.7.8 con `flare run --verify-weights`; no se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Concurrencia y draft: `--max-concurrency 32 --mtp-draft-tokens 7 --mtp-adaptive-verification --speculative-token-capacity 64 --speculative-graph-budget 48`.
+- Consumo declarado: 300 W TDP (Max-Q) y 600 W TDP (Server Edition). En Max-Q la temperatura máxima reportada en real-chat es 61 °C.
+- Latencia y throughput: hasta 1 595,5 tok/s sumarizados en C=32 (Max-Q, MTP-7), TTFT de 5,43 s a 128K en prefill frío.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE | 543,58B (MoE) | no disponible (prefill probado a 128K) | KLD 0,0323 nats; 93,16 % Top-1 (medicion del autor) | MIT | 17 descargas, 0 likes; requiere `flare 0.7.7+` |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | 543,58B (MoE) | no disponible | no disponible en la informacion | MIT | modelo base oficial referenciado |
-| Otras cuantizaciones BVT del mismo base (p. ej. BVT v2.7) | no disponible | no disponible | KLD 0,03566 nats segun el autor | no disponible | no disponible |
+| eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE | 543,58B | ~19M tokens KV en VRAM | MIT | HF, repo 579,1 GB | Cuantizado a 2,42 bpw, requiere FLARE 0.7.7+ |
+| DeepSeek-V4.1-Flash-1214 (deepseek-ai) | 543,58B | no disponible | no disponible | HF (modelo base) | Sin cuantizar; pesos propietarios, no confirmado safetensors |
+| DS41 PRQ-TP2 (2,52 bpw) | 543,58B | no disponible | no disponible | citado en la model card | Misma arquitectura, ligeramente menos comprimido |
+| DS41 NativeTP4 | 543,58B | no disponible | no disponible | citado en la model card | Referencia comparativa de kernel |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas de otros autores o de otros formatos de cuantizacion (GGUF, AWQ, GPTQ).
+No hay en la informacion proporcionada alternativas de otros proveedores con las que comparar de forma directa (mismo tamano y misma tarea).
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de cuantizacion, no un modelo nuevo: la calidad final depende del modelo base y de la fidelidad de la compresion, con un KLD medido de 0,032324 nats y un p95 de 0,15035, lo que implica colas de degradacion en algunas muestras.
-- El KLD mas alto se concentra en chat (0,0549) y prosa (0,0498), por lo que la generacion conversacional abierta es el dominio mas afectado por la compresion.
-- Las metricas son autoevaluadas por el autor con su propia suite (EidoCat v2.2.0, Gate B) y no han sido replicadas de forma independiente.
-- Dependencia de un runtime propietario: `flare 0.7.7+` con flags especificos y un megakernel para `sm_120a`. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, lo que limita la portabilidad y aumenta el riesgo de vendor lock-in.
-- Restriccion de hardware: requiere 2x RTX PRO 6000 Blackwell. No es desplegable en A100, H100 ni GPU de consumo.
-- Licencia MIT heredada del modelo base, pero el software `flare` que lo ejecuta tiene su propia licencia no especificada en la informacion disponible; conviene revisarla antes de uso comercial.
-- Idiomas soportados no documentados: no se puede asumir cobertura multilingue.
-- Riesgo de alucinacion no cuantificado: no hay datos de evaluacion de factualidad ni de tasas de alucinacion.
-- El repositorio ocupa 390,1 GB y tiene un historial minimo (17 descargas, 0 likes), lo que reduce la probabilidad de que la comunidad haya detectado problemas de integridad o de reproducibilidad.
-- La firma Ed25519 y el `publisher.json` son mecanismos de integridad del propio autor; no sustituyen una auditoria independiente.
+- Dependencia total del runtime FLARE: los pesos en formato propietario no pueden ejecutarse en llama.cpp, vLLM ni Ollama; el uso en producción exige aceptar las condiciones del runtime.
+- Licencia MIT sobre el artefacto cuantizado, pero la licencia y condiciones reales del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 no están disponibles en la informacion; conviene verificar antes de un uso comercial.
+- Restricción de hardware: solo está validado en sm_120a (gb202) y sm_121a (gb10) con TP=2 y DCP=2; en otras GPU el funcionamiento no está garantizado.
+- Requirement de memoria muy alto (86,14 GiB por rango, 363,31 GiB total en el repo); imposible en GPU consumer de gama alta actual salvo con un gran número de tarjetas, que no se documenta.
+- Sesgos conocidos: no se reportan análisis de sesgo; al ser un derivado cuantizado de un modelo base, hereda los sesgos del original, que no se detallan.
+- Riesgo de alucinación: no hay tasas específicas publicadas. Las metricas KLD y de aguja evalúan fidelidad frente a la referencia, no veracidad factual.
+- Idiomas soportados no documentados; no se confirma cobertura multilingüe aparte de los datos de evaluación en inglés.
+- Efectos de la cuantizacion: la perdida frente al modelo base se mide con EidoCat (KLD 0,032-0,039 nats) y AA-Omniscience (+2,50 ± 3,58), pero estas cifras provienen de métricas propietarias y deben considerarse orientativas.
+- Cifras de rendimiento publicadas por el autor, no auditadas de forma independiente; las configuraciones de 600 W no tienen datos completos.
+- Repo con 0 likes y 79 descargas en el momento de la consulta: ecosistema pequeño, poco soporte comunitario.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE
+- Modelo en Hugging Face: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Perfil del autor: https://huggingface.co/eidonix
-- Paper, blog, repositorio de codigo y demos: no disponibles en la informacion proporcionada.
+- Documentacion y demos del runtime FLARE, papers o blogs: no disponibles en la informacion proporcionada.

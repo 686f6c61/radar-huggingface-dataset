@@ -5,7 +5,7 @@
   "author": "sch-ml28472",
   "url": "https://huggingface.co/sch-ml28472/silver-SecBERT",
   "created_at": "2026-12-24T23:17:53.000Z",
-  "updated_at": "2026-12-24T23:26:39.000Z",
+  "updated_at": "2026-12-24T23:52:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": 84095522,
   "parameters_human": "84.1M",

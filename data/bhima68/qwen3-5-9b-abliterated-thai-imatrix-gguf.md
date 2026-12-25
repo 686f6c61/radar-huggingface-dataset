@@ -1,89 +1,79 @@
 # Bhima68/Qwen3.5-9B-Abliterated-Thai-Imatrix-GGUF
 
 ## Resumen
+Qwen3.5-9B-Abliterated-Thai-Imatrix-GGUF es una cuantización en formato GGUF del modelo base HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive, derivado a su vez de Qwen3.5 de 9B. Lo publica el usuario Bhima68 el 22 de diciembre de 2026 y está orientado a escritura creativa y roleplay en tailandés e inglés, con la particularidad de haber sido cuantizado usando una matriz de importancia (imatrix) generada a partir de un corpus de texto en tailandés de 421 fragmentos con contexto 512.
 
-Bhima68/Qwen3.5-9B-Abliterated-Thai-Imatrix-GGUF es una serie de cuantizaciones en formato GGUF del modelo HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive, publicado por el usuario Bhima68 en Hugging Face. El objetivo declarado es preservar la calidad de escritura creativa en tailandes tras la cuantizacion, para lo cual se ha generado una matriz de importancia (imatrix) a partir de un corpus de texto tailandes de 421 fragmentos con contexto de 512 tokens.
+El propósito del proyecto es doble: por un lado eliminar las restricciones de contenido alineadas (etiquetado como "uncensored" y "abliterated"), y por otro conservar la calidad de rama tailandesa durante la cuantización a 4-6 bits por peso, donde normalmente se degrade la fidelidad lingüística en idiomas distintos del inglés. El autor indica que Qwen3.5-9B tiene un estilo de escritura especialmente adecuado para narrativa en tailandés y que el modelo resultante puede ejecutarse en equipos domésticos con 16 GB de RAM.
 
-El modelo base pertenece a la familia Qwen3.5, con 9.000 millones de parametros, y ha sido modificado ("abliterado" y "uncensored") para eliminar restricciones de contenido. La ficha se centra en la distribucion de archivos cuantizados en cinco variantes que van de IQ4_XS (4,63 BPW, ~5,19 GB) a Q6_K (6,57 BPW, ~7,35 GB), pensadas para ejecutarse en equipos domesticos con 16 GB de RAM o mas.
-
-La relevancia de esta publicacion es acotada: se trata de un derivado de terceros, sin datos de benchmarks, sin pipeline declarado y con cero descargas en el momento de la consulta. Su interes principal radica en la tecnica de cuantizacion con imatrix especifica para tailandes y en la recomendacion empirica del autor de usar IQ4_NL por encima de Q6_K para escritura creativa.
+Con 8.953.803.264 parámetros y un repositorio de 30,1 GB que contiene cinco cuantizaciones (IQ4_XS, IQ4_NL, Q4_K_M, Q5_K_M y Q6_K), es una opción relevante para quien necesite un modelo local sin restricciones de contenido y con buen comportamiento en tailandés, licenciado bajo Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5); detalles de atencion no disponibles |
-| Parametros totales | 9B (segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | No especificada por el autor; en las pruebas se recomienda 4096-8192 tokens |
-| Tipos de cuantizacion | IQ4_XS (4,63 BPW), IQ4_NL (4,83 BPW), Q4_K_M (5,02 BPW), Q5_K_M (5,77 BPW), Q6_K (6,57 BPW) |
-| Idiomas soportados | Tailandes (declarado en la model card); resto no disponible |
-| Licencia | Apache 2.0 (segun el frontmatter de la model card) |
-| Formato de pesos | GGUF (con imatrix generada sobre corpus tailandes) |
+| Arquitectura | Transformer, basada en Qwen3.5 9B (detalles como número de capas, cabezas o atención no disponibles) |
+| Parametros totales | 8.953.803.264 (~8,95 B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | Contexto de entrenamiento del imatrix: 512; contexto de inferencia recomendado por el autor: 4096-8192 (límite máximo nativo no disponible) |
+| Tipos de cuantizacion | GGUF: IQ4_XS (~5,19 GB, 4,63 BPW), IQ4_NL (~5,41 GB, 4,83 BPW), Q4_K_M (~5,62 GB, 5,02 BPW), Q5_K_M (~6,46 GB, 5,77 BPW), Q6_K (~7,35 GB, 6,57 BPW) |
+| Idiomas soportados | Inglés (en) y tailandés (th) según las etiquetas de la model card y del Hub |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base está en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es la de Qwen3.5 en su variante de 9B parámetros, un transformer denso (no se indica que sea MoE) con 8.953.803.264 parámetros. El autor no documenta detalles arquitectónicos como número de capas, dimensiones de embeddings, tipo de atención ni función de activación, por lo que esta información figura como no disponible.
 
-La model card no describe la arquitectura interna del modelo base: no hay informacion sobre tipo de atencion, capas, dimension de embeddings, ni sobre el proceso de entrenamiento (tokens, composicion del dataset, RLHF o DPO). Lo unico indicado es que el modelo deriva de HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive, que a su vez procede de la familia Qwen3.5 de 9B.
-
-La innovacion tecnica documentada es la cuantizacion con imatrix. El autor genero una matriz de importancia a partir de un corpus de texto tailandes de 421 fragmentos con contexto de 512 tokens, y la aplico al proceso de cuantizacion para que la perdida de precision afecte menos a los pesos relevantes para la generacion en tailandes. Segun el autor, las cuantizaciones de la familia IQ (Importance-aware Quantization) aprovechan mejor esta imatrix, hasta el punto de que IQ4_NL produce, en sus pruebas, mejor escritura creativa que Q6_K. No se aportan metricas objetivas que respalden esta afirmacion.
+El proceso de creación es una cadena de modificaciones: primero se toma HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive, una variante "abliterated" con la alineación de seguridad reducida; después se cuantiza en GGUF utilizando una imatrix calculada sobre 421 fragmentos de un corpus de texto en tailandés con ventana de 512 tokens. La imatrix se usa para guiar la asignación de bits en las cuantizaciones de la familia IQ ("Importance-aware Quantization"), de modo que los pesos más relevantes para la generación en tailandés reciben mayor precisión. El autor afirma que, en pruebas empíricas, la variante IQ4_NL produce mejores resultados creativos que la Q6_K, atribuyéndolo a esta interacción entre la imatrix tailandesa y la familia IQ. No se documentan los datos de entrenamiento originales de Qwen3.5 ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto en tailandes, orientada a escritura creativa (novela, relatos, escenas de apertura).
-- Generacion de texto en otros idiomas: no confirmada en la model card; el modelo base Qwen3.5 es multilingue, pero esta ficha solo declara tailandes.
-- Modelo "uncensored" y "abliterated": el autor indica que se han eliminado restricciones de contenido, lo que implica menor rechazo a peticiones sensibles.
-- Soporte de modo de razonamiento: la model card menciona desactivar "Thinking/Reasoning" en LM Studio y usa `--reasoning-budget 0` en llama.cpp, lo que indica que el modelo base incorpora etiquetas think; no se detalla su funcionamiento.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generación de texto en inglés y tailandés, con énfasis en escritura creativa y narrativa (cuentos, escenas de apertura, novelas).
+- Roleplay y diálogo conversacional, con alineación de seguridad reducida ("uncensored"/"abliterated"), lo que permite temáticas que otros modelos rechazan.
+- Generación literaria en tailandés con fidelidad superior a la esperable en cuantizaciones estándar, gracias a la imatrix específica de idioma.
+- Naturaleza conversacional (etiqueta "conversational").
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Modo de razonamiento desactivable: el autor recomienda desactivar thinking/reasoning y usar `--reasoning-budget 0` en llama.cpp para escritura creativa.
+- No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
-
-- Escritura creativa en tailandes en equipos domesticos: con IQ4_NL (~5,41 GB) el modelo cabe en un equipo con 16 GB de RAM y CPU, permitiendo generar escenas, dialogos y borradores de novela en tailandes sin GPU dedicada. Es el caso de uso principal declarado por el autor.
-- Prototipado de narrativa interactiva: la ventana de contexto recomendada de 4096-8192 tokens permite mantener el hilo de una historia con personajes y estilo consistentes en sesiones de generacion por turnos.
-- Generacion de contenido sin filtros editoriales: al tratarse de una variante uncensored, puede emplearse en proyectos de ficcion con tematicas adultas o sensibles donde los modelos alineados rechazan peticiones.
-- Evaluacion de tecnicas de cuantizacion: la serie de cinco archivos con distintos BPW permite comparar empiricamente el efecto de la imatrix tailandesa frente a cuantizaciones estandar en una misma tarea.
-- Despliegue en entornos con recursos limitados: las variantes IQ4_XS (~5,19 GB) y IQ4_NL (~5,41 GB) son adecuadas para portatiles o servidores sin GPU, usando llama.cpp o LM Studio con offload a CPU.
-- Base para fine-tuning o adaptacion posterior en tailandes: al estar en GGUF no es directamente entrenable, pero puede servir como referencia de calidad para comparar adaptaciones LoRA aplicadas sobre el modelo base en formato safetensors.
-- Integracion en pipelines de generacion de texto por lotes en CPU: llama.cpp con `-ngl 0 -t 8` permite procesar peticiones en paralelo con hilos de CPU, util para tareas de generacion masiva sin requisitos de baja latencia.
+- Escritura creativa en tailandés: generación de aperturas de novelas, capítulos y relatos en tailandés con calidad de cuantización optimizada para ese idioma, lo que lo hace adecuado para autores que trabajan en ese idioma en equipos de 16 GB de RAM.
+- Roleplay y ficción interactiva: conversaciones de personaje mantenidas sin rechazos, con contexto de 4096-8192 tokens recomendado para sesiones largas.
+- Generación de guiones y diálogos en inglés: el modelo base Qwen3.5 9B tiene buena capacidad de redacción, y la variante sin censura permite tramas adultas o violentas sin bloqueos.
+- Edición y reescritura de textos literarios: peticiones de reescritura de estilo o continuación de pasajes en ambos idiomas, con control de tono.
+- Aplicaciones locales de chatbot sin conexión: despliegue con llama.cpp o LM Studio en CPU (`-ngl 0`) para entornos privados donde no se quiere depender de API externas.
+- Prototipado de asistentes multilingües en tailandés/inglés: evaluación de calidad de traducción informal y generación de contenido bilingüe en investigación.
+- Generación de contenido para juegos de rol de mesa: descripciones de escenarios y personajes en inglés o tailandés con ajustes rápidos de prompt.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta una valoracion cualitativa segun la cual IQ4_NL escribe mejor que Q6_K en sus pruebas, sin datos numericos ni metodologia reproducible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta valoraciones cualitativas: en sus pruebas, IQ4_NL rinde mejor que Q6_K para escritura creativa, y recomienda IQ4_NL como mejor opción creativa. No hay cifras de MMLU, HumanEval, GSM8K ni comparativas numéricas.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia: entre ~5,19 GB (IQ4_XS) y ~7,35 GB (Q6_K) solo para los pesos; hay que sumar el espacio de la cache KV, que depende del contexto. Con contexto de 4096-8192 tokens y 9B de parametros, la cache KV anade del orden de cientos de MB a 1-2 GB segun configuracion.
-- GPU recomendadas: no se especifican en la model card. Por tamano, cualquier GPU con 8 GB o mas de VRAM puede alojar las variantes IQ4 con contexto moderado; con 12-16 GB se pueden usar Q5_K_M y Q6_K con contexto amplio.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070) para las cuantizaciones IQ4; las variantes mayores requieren 12 GB o mas.
-- Opciones de despliegue: llama.cpp (comando de ejemplo incluido en la model card con `llama-cli`), LM Studio (`lms import`). No se mencionan vLLM, Ollama ni TGI, aunque el formato GGUF es compatible con Ollama.
-- Latencia y throughput: no disponibles. El autor solo indica que sus pruebas se hicieron en una maquina solo-CPU con 16 GB de RAM, con `-ngl 0 -t 8 -c 4096`, sin cifras de tokens por segundo.
+- VRAM/RAM estimada: los ficheros GGUF van de 5,19 GB (IQ4_XS) a 7,35 GB (Q6_K); con llama.cpp en CPU, el autor ha probado IQ4_NL en una máquina solo CPU con 16 GB de RAM.
+- En GPUs de consumo: un modelo de 9B en Q4_K_M (~5,6 GB) cabe en una RTX 3060 12 GB, RTX 4070/4070 Super, RTX 4090 o similar; la cuantización Q6_K (~7,35 GB) sigue cabiendo en GPUs de 8-12 GB con algo de margen.
+- GPUs de servidor: A100, H100, L40S o L4 sobran para este tamaño; no es el objetivo del autor, que apunta a equipos domésticos.
+- Despliegue: llama.cpp (el autor indica `llama-cli -m ... --reasoning-budget 0 -ngl 0 -t 8 -c 4096`), LM Studio (`lms import`, GPU Offload 0 para CPU, contexto 4096-8192) y otras herramientas que consuman GGUF. vLLM y TGI no se mencionan en la información disponible.
+- Latencia y throughput: no disponibles; el autor solo documenta una prueba funcional en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bhima68/Qwen3.5-9B-Abliterated-Thai-Imatrix-GGUF | 9B | No especificado (uso recomendado 4096-8192) | Sin benchmarks; IQ4_NL valorado como mejor que Q6_K por el autor | Apache 2.0 | GGUF, 5 variantes |
-| HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive | 9B | No disponible | No disponible | No disponible | Modelo base del que deriva esta ficha |
-| Qwen3.5-9B (original) | 9B | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Bhima68/Qwen3.5-9B-Abliterated-Thai-Imatrix-GGUF | ~8,95 B | Recomendado 4096-8192 | en, th | Apache 2.0 | GGUF (5 cuantizaciones) | Sin censura, imatrix tailandesa, 2024 descargas, 1 like |
+| HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive | ~8,95 B | No disponible | en, th (según el derivado) | Apache 2.0 (según la ficha del derivado) | Tensores originales (formato del base) | Modelo base del anterior, sin cuantizar |
+| Qwen3.5-9B (oficial) | ~9 B | No disponible | Multilingüe (según datos del fabricante) | Apache 2.0 | safetensors | Modelo original con alineación estándar |
 
-No se dispone de datos suficientes para comparar con alternativas de terceros (por ejemplo, otras cuantizaciones de Qwen3.5 o modelos tailandeses como Typhoon). La comparativa se limita al linaje directo del modelo.
+No se dispone de datos de rendimiento para incluir comparativas numéricas con alternativas. Las etiquetas y la model card solo permiten afirmar que este modelo es una cuantización derivada del segundo y que el autor lo considera adecuado para escritura creativa en tailandés.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de benchmarks: no hay MMLU, HumanEval, GSM8K ni evaluaciones en tailandes que permitan verificar las afirmaciones de calidad del autor.
-- La recomendacion de IQ4_NL sobre Q6_K se basa en pruebas subjetivas del autor, sin metodologia ni metricas publicadas.
-- Modelo uncensored y abliterated: puede generar contenido sensible, ofensivo o inapropiado sin rechazo; requiere moderacion propia en produccion.
-- La imatrix se genero con solo 421 fragmentos y contexto de 512 tokens, un corpus pequeno; su efecto en contextos largos o dominios especializados no esta verificado.
-- El idioma declarado es unicamente tailandes; el rendimiento en castellano u otros idiomas no esta documentado y puede degradarse respecto al modelo base.
-- La licencia Apache 2.0 figura en el frontmatter, pero el modelo base es un derivado uncensored de terceros; conviene verificar la licencia del modelo original Qwen3.5 y de HauhauCS antes de uso comercial.
-- El campo de licencia de la ficha de Hugging Face aparece como "no disponible", lo que contradice el frontmatter de la model card.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
-- Riesgo de alucinacion: no cuantificado; como en cualquier modelo de 9B, es esperable en tareas factuales y de razonamiento complejo.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines que dependan de esas capacidades.
+- Modelo "uncensored"/"abliterated": la alineación de seguridad está reducida, por lo que puede generar contenido sensible, violento o sexual sin filtrado; no es apto para producción pública sin moderación propia.
+- Riesgo de alucinación no cuantificado: no hay benchmarks ni evaluaciones de fiabilidad.
+- Calidad multilingüe centrada en en/th; otras lenguas no están documentadas y podrían degradarse especialmente en cuantizaciones de 4 bits.
+- La cuantización a IQ4_XS o Q4_K_M puede reducir la coherencia en contextos largos; el autor recomienda contexto 4096-8192 en los ejemplos.
+- La model card no documenta límites de contexto máximos del modelo original, ni sesgos conocidos, ni restricciones de uso derivadas del modelo base.
+- Origen del modelo: no hay paper ni blog asociado; la validación es anecdótica.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado sin filtros recae en el desplegador.
+- Repositorio pequeño (1 like, 2024 descargas) sin mantenimiento demostrado más allá de la actualización de 2026-12-22.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Bhima68/Qwen3.5-9B-Abliterated-Thai-Imatrix-GGUF
 - Modelo base: https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion proporcionada.
+- No se han encontrado en la búsqueda web papers, blogs, repositorios ni demos adicionales asociados a esta ficha.

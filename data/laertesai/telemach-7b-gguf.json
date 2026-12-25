@@ -58,5 +58,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "LaertesAI/Telemach-7B-GGUF · Hugging Face",
+      "url": "https://huggingface.co/LaertesAI/Telemach-7B-GGUF",
+      "snippet": "Text Generation model with 8B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "LaertesAI/Telemach-7B · Hugging Face",
+      "url": "https://huggingface.co/LaertesAI/Telemach-7B",
+      "snippet": "Text Generation model with 8B parameters. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "LaertesAI/Telemach-7B-GGUF · Hugging Peers",
+      "url": "https://huggingpeers.co/models/LaertesAI/Telemach-7B-GGUF",
+      "snippet": "3 days ago · Model card Telemach-7B — GGUF Quantizations Official GGUF quantizations of LaertesAI/Telemach-7B — Deep …"
+    },
+    {
+      "title": "LaertesAI/Telemach-7B-GGUF — Downloads, Growth & Stats",
+      "url": "https://openmodelstats.com/models/laertesai/telemach-7b-gguf",
+      "snippet": "Telemach-7B-GGUF by LaertesAI: 547 all-time downloads, 547 in the last 30 days, 2 likes. A text generation model. Daily download …"
+    },
+    {
+      "title": "Telemach 7B by LaertesAI — VRAM 15.2GB, 32K context | LLM …",
+      "url": "https://llm-explorer.com/model/LaertesAI%2FTelemach-7B,xUtfCIM830FHzGtcjwuVm",
+      "snippet": "Telemach 7B is an open-source 7b LLM by LaertesAI. VRAM 15.2GB, 32K context. Compare benchmarks, capabilities, and …"
+    }
+  ]
 }

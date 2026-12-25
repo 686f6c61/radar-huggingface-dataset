@@ -2,109 +2,103 @@
 
 ## Resumen
 
-`billingsmoore/tibetan-ocr-all4-trocr-base` es un modelo de reconocimiento óptico de caracteres (OCR) para tibetano, desarrollado por J. Moore y P. Lauren en el marco del artículo "Syllable- and Word-Level Evaluation of Tibetan OCR" (arXiv:2611.21303). Se trata de un TrOCR-base (encoder BEiT-Base y decoder de 12 capas) afinado completamente sobre cuatro corpus de distinta tipología de escritura tibetana: tiposet moderno (KhyentseWangpo), xilografía (Karmapa8), cursiva (Drutsa) y semicursiva (Betsug).
+`tibetan-ocr-all4-trocr-base` es un modelo de reconocimiento optico de caracteres (OCR) a nivel de linea para tibetano, desarrollado por Jacob Moore y Paula Lauren y publicado en el hub bajo el identificador `billingsmoore/tibetan-ocr-all4-trocr-base`. Se trata de un TrOCR-base (codificador BEiT-Base mas decodificador de 12 capas) afinado por completo sobre cuatro corpus de tibetano impreso, xilografia y escritura manuscrita, con un total de 281,6 millones de parametros. El vocabulario de subpalabras del decodificador se sustituye por un vocabulario de caracteres tibetanos antes del ajuste fino.
 
-El modelo sustituye el vocabulario de subpalabras del decoder por un vocabulario de caracteres tibetanos y se entrena de forma conjunta sobre los cuatro conjuntos, con 89.249 líneas de entrenamiento y 9.929 de test. Es relevante porque aborda un idioma de bajos recursos con una arquitectura encoder-decoder ligera (281,7 millones de parámetros) que puede ejecutarse en GPU de consumo, y porque publica métricas a nivel de carácter, sílaba y palabra con intervalos de confianza bootstrap, algo poco habitual en OCR de lenguas de bajos recursos.
+El modelo resuelve un problema practico: el OCR de tibetano es un caso de baja disponibilidad de recursos, con escasez de modelos especificos y una evaluacion habitualmente mal definida por la ausencia de segmentacion de palabras en la escritura tibetana. Este checkpoint entrena de forma conjunta sobre cuatro datasets (KhyentseWangpo, Karmapa8, OCR-Drutsa y OCR-Betsug) y se acompana de una evaluacion a nivel de silaba y de palabra (CER, SER, BoTok-SWER, BERT-SWER y Gem-SWER) publicada en el articulo arXiv:2611.21303.
 
-Forma parte de una colección de 32 checkpoints que cubren nueve configuraciones de reconocedor (CRNN, Easter2.0, TrOCR-small y TrOCR-base en precisión estándar, 8 bits y 4 bits, y Qwen3-VL 4 bits con QLoRA) y siete condiciones de escritura.
+Es relevante ahora porque ofrece una linea base reproducible y de licencia permisiva (Apache 2.0) para digitalizacion de colecciones tibetanas, con codigo de entrenamiento e inferencia publico y una comparativa cuantitativa de configuraciones en punto flotante, 8 bits y 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-encoder-decoder (TrOCR-base: encoder BEiT-Base + decoder transformer de 12 capas) |
+| Arquitectura | Vision-encoder-decoder (TrOCR-base: BEiT-Base como codificador + decodificador transformer de 12 capas) |
 | Parametros totales | 281.708.288 (281,6 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen a texto; la longitud de secuencia de salida no se especifica en la información proporcionada) |
-| Tipos de cuantizacion | Estándar (fp32/fp16), 8 bits y 4 bits mediante bitsandbytes en tiempo de carga (`BitsAndBytesConfig`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: OCR a nivel de linea, entrada de imagen 384x384) |
+| Tipos de cuantizacion | fp32/fp16 nativo; cuantizacion post-entrenamiento en tiempo de carga con bitsandbytes (8 bits y 4 bits con computo fp16) |
 | Idiomas soportados | Tibetano (`bo`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), más `config.json`, `generation_config.json`, `char_vocab.json`, `tokenizer_config.json`, `tokenizer.py`, `meta.json` y `history.json` |
-| Modelo base | `microsoft/trocr-base-stage1` |
-| Resolución de entrada | 384 x 384 píxeles (procesador del checkpoint base) |
-| Tamaño del repositorio | 1,1 GB |
-| Pipeline | `image-to-text` |
-| Librería | transformers |
+| Formato de pesos | safetensors (`model.safetensors`), mas `config.json`, `generation_config.json`, `char_vocab.json`, `tokenizer_config.json`, `tokenizer.py`, `meta.json`, `history.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura TrOCR: un encoder de visión BEiT-Base que procesa la imagen de entrada redimensionada a 384 x 384 y un decoder transformer de 12 capas que genera la secuencia de texto. Antes del ajuste fino se reemplaza el vocabulario de subpalabras del decoder por un vocabulario de caracteres tibetanos: las matrices `embed_tokens` y `output_projection` se redimensionan y se reinicializan aleatoriamente, mientras que el resto de los pesos se conserva. El tokenizador es `TibetanCharTokenizer`, definido en `tokenizer.py` y respaldado por `char_vocab.json`.
+El modelo parte de `microsoft/trocr-base-stage1` y se afina por completo. La innovacion principal respecto al checkpoint base es la sustitucion del vocabulario de subpalabras del decodificador por un vocabulario de caracteres tibetanos: `embed_tokens` y `output_projection` se redimensionan y reinicializan de forma aleatoria, mientras que el resto de pesos se conservan. Las imagenes se redimensionan a 384x384 segun el procesador del checkpoint base. El tokenizador es `TibetanCharTokenizer`, definido en `tokenizer.py` con el vocabulario en `char_vocab.json`.
 
-El entrenamiento se realiza de forma conjunta sobre cuatro datasets de escritura tibetana: KhyentseWangpo (tiposet moderno), Karmapa8 (xilografía), Drutsa (cursiva) y Betsug (semicursiva). Cada conjunto se divide 90/10 agrupando por página de origen, de modo que ninguna página aporta líneas a ambas particiones; los conjuntos de entrenamiento y test son la concatenación de las particiones de cada componente, con 89.249 líneas de entrenamiento y 9.929 de test. El presupuesto de pasos se escala con el número de datasets para mantener aproximadamente constante el número de pasadas sobre cada ejemplo.
-
-Hiperparámetros: 16.000 pasos, warmup del 12,5 % (2.000 pasos), tasa de aprendizaje 2,5e-5, tamaño de lote efectivo 16 (2 x 8 con acumulación de gradiente), optimizador AdamW con estados en 8 bits y semilla 42. Las variantes de 8 y 4 bits no se entrenan por separado: son este mismo checkpoint cuantizado a posteriori en tiempo de carga con bitsandbytes (4 bits con cómputo en fp16).
+El entrenamiento es conjunto sobre cuatro datasets: KhyentseWangpo (tipografia moderna), Karmapa8 (xilografia), OCR-Drutsa (manuscrito cursivo) y OCR-Betsug (manuscrito semicursivo). Cada dataset se divide 90/10 agrupando por pagina de origen, de modo que ninguna pagina aporta lineas a ambas particiones; el conjunto de entrenamiento suma 89.249 lineas y el de test 9.929 lineas. El presupuesto de pasos se escala con el numero de datasets para mantener aproximadamente constante el numero de pasadas por ejemplo. La configuracion es de 16.000 pasos, warmup del 12,5 % (2.000 pasos), tasa de aprendizaje 2,5e-5, batch efectivo de 16 (2 x 8 de acumulacion) con estados del optimizador AdamW en 8 bits y semilla 42. No se menciona RLHF ni DPO: es un ajuste supervisado de OCR.
 
 ## Capacidades
 
-- Reconocimiento de texto tibetano en imagen (OCR de imagen a texto) en cuatro estilos de escritura: tiposet moderno, xilografía, cursiva y semicursiva.
-- Generación de transcripciones a nivel de carácter tibetano mediante decodificación greedy, según el script de inferencia publicado.
-- Manejo de vocabulario específico de caracteres tibetanos, incluido el separador de sílabas tsheg.
-- Evaluación a nivel de carácter (CER), sílaba (SER) y palabra (BoTok-SWER, BERT-SWER, Gem-SWER), con el paquete `tibetan-wer`.
-- No dispone de soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni modo de pensamiento: es un modelo especializado exclusivamente en OCR de un único idioma.
-- Capacidad multilingüe: no; solo tibetano (`bo`).
+- Reconocimiento optico de caracteres a nivel de linea sobre tibetano: texto impreso moderno, xilografia y escritura manuscrita cursiva y semicursiva.
+- Generacion de transcripcion de texto a partir de imagen (pipeline `image-to-text`, tipo `vision-encoder-decoder`).
+- Salida en caracteres tibetanos consistente con el vocabulario `char_vocab.json`.
+- Compatible con endpoints del Hub (`endpoints_compatible`) y con la libreria `transformers`.
+- Inferencia cuantizada en 8 y 4 bits mediante `BitsAndBytesConfig` para reducir requisitos de memoria.
+- Evaluacion reproducible a nivel de silaba y de palabra con el paquete `tibetan-wer` (CER, SER, BoTok-SWER, BERT-SWER, Gem-SWER).
+- No soporta tool calling, razonamiento multietapa ni capacidades de audio; no se declaran capacidades agente.
 
 ## Casos de uso
 
-- Digitalización de canon budista tibetano en xilografía: el modelo se entrenó específicamente con Karmapa8 (xilografía) y puede transcribir páginas escaneadas de ediciones de bloque, un material abundante en archivos como BDRC que apenas tiene herramientas OCR disponibles.
-- Procesamiento de manuscritos cursivos y semicursivos: al incluir Drutsa y Betsug en el entrenamiento conjunto, es adecuado para transcribir documentos manuscritos de archivo donde los OCR genéricos fallan por la variabilidad de trazo.
-- Construcción de corpus de texto tibetano para investigación lingüística: la salida a nivel de carácter y la evaluación con segmentación por tsheg permiten alimentar corpus anotados y medir la calidad por sílaba antes de integrarlos en bases de datos textuales.
-- Digitalización de textos tibetanos impresos modernos: KhyentseWangpo aporta tiposet moderno, por lo que el modelo sirve para convertir libros impresos en texto plano indexable y buscable.
-- Integración en pipelines de preservación digital de bibliotecas: el checkpoint cabe en GPU de consumo y puede desplegarse con transformers o cuantizado a 8 bits para procesar lotes de imágenes en servidores modestos.
-- Evaluación comparativa de OCR de bajos recursos: al formar parte de una colección de 32 checkpoints con métricas homogéneas (CER, SER, SWER con tres segmentadores), se puede usar como referencia para comparar reconocedores y estrategias de cuantización en tibetano.
-- Extracción de texto para motores de búsqueda y análisis de contenido en colecciones tibetanas: la transcripción carácter a carácter permite indexar documentos y aplicar búsqueda por sílabas o palabras tras segmentación con botok o BERT tibetano.
+- Digitalizacion de colecciones BDRC y OpenPecha: el modelo transcribe lineas de xilografia y de manuscritos cursivos de los mismos dominios de entrenamiento, con un CER de 0,0944 en el test conjunto.
+- Extraccion de texto de textos canonicos tibetanos tipografiados modernamente (KhyentseWangpo): adecuado porque el checkpoint incorpora tipografia moderna en su mezcla de entrenamiento.
+- Procesamiento de fondos historicos xilografiados (Karmapa8): permite convertir imagenes de bloques impresos en texto plano sin entrenar un modelo especifico.
+- Transcripcion de manuscritos cursivos y semicursivos: cubre los dos estilos caligraficos de Drutsa y Betsug, tareas habitualmente fuera del alcance de los OCR genericos.
+- Creacion de corpus para investigacion o para entrenamiento posterior de modelos de lenguaje en tibetano: genera transcripciones a nivel de linea que pueden encadenarse a pipelines de segmentacion con Botok o con el modelo `KoichiYasuoka/tibetan-bert-base-upos`.
+- Despliegue con restricciones de memoria: la configuracion en 8 bits mantiene un CER de 0,0901 con un consumo reducido frente a fp32, y permite ejecutar el modelo en entornos limitados.
+- Evaluacion comparativa de metodos de OCR tibetano: el checkpoint y los ficheros de salida de evaluacion (`billingsmoore/tibetan-ocr-eval-outputs`) sirven de linea base reproducible.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de test (9.929 líneas), promediados macro por línea tras eliminar espacios iniciales y finales; entre corchetes, intervalos bootstrap del 95 % con 10.000 remuestreos. SER se calcula sobre sílabas delimitadas por tsheg; BoTok-SWER y BERT-SWER son tasas de error por palabra tras segmentar con botok y con `KoichiYasuoka/tibetan-bert-base-upos`; Gem-SWER usa segmentación de Gemini 2.5 Flash Lite sobre un subconjunto aleatorio de 500 líneas. Tasas calculadas con el paquete `tibetan-wer`.
+Resultados declarados por el autor sobre el test conjunto de los cuatro datasets (9.929 lineas), con intervalos bootstrap del 95 % (10.000 remuestreos) entre corchetes. SER se calcula sobre silabas delimitadas por tsheg; BoTok-SWER y BERT-SWER son tasas de error a nivel de palabra tras segmentacion con botok y con `KoichiYasuoka/tibetan-bert-base-upos`; Gem-SWER usa segmentacion de Gemini 2.5 Flash Lite sobre un subconjunto aleatorio de 500 lineas.
 
-| Configuración | CER | SER | BoTok-SWER | BERT-SWER | Gem-SWER |
+| Configuracion | CER | SER | BoTok-SWER | BERT-SWER | Gem-SWER |
 |---|---|---|---|---|---|
-| Estándar | 0,0944 [0,0858; 0,1071] | 0,1371 [0,1333; 0,1410] | 0,1719 [0,1678; 0,1761] | 0,2591 [0,2543; 0,2638] | 0,5143 [0,4572; 0,5781] |
-| 8 bits | 0,0901 [0,0855; 0,0951] | 0,1400 [0,1362; 0,1439] | 0,1757 [0,1716; 0,1799] | 0,2644 [0,2594; 0,2694] | 0,5479 [0,4761; 0,6297] |
-| 4 bits | 0,1680 [0,1609; 0,1755] | 0,2472 [0,2418; 0,2528] | 0,3014 [0,2958; 0,3071] | 0,3925 [0,3865; 0,3988] | 0,7833 [0,6928; 0,8833] |
+| standard | 0,0944 [0,0858; 0,1071] | 0,1371 [0,1333; 0,1410] | 0,1719 [0,1678; 0,1761] | 0,2591 [0,2543; 0,2638] | 0,5143 [0,4572; 0,5781] |
+| 8-bit | 0,0901 [0,0855; 0,0951] | 0,1400 [0,1362; 0,1439] | 0,1757 [0,1716; 0,1799] | 0,2644 [0,2594; 0,2694] | 0,5479 [0,4761; 0,6297] |
+| 4-bit | 0,1680 [0,1609; 0,1755] | 0,2472 [0,2418; 0,2528] | 0,3014 [0,2958; 0,3071] | 0,3925 [0,3865; 0,3988] | 0,7833 [0,6928; 0,8833] |
 
-La cuantización a 8 bits mantiene el rendimiento dentro del intervalo de confianza de la configuración estándar en CER y SER; la cuantización a 4 bits degrada claramente las métricas (CER de 0,1680 frente a 0,0944 en estándar).
+No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparaciones directas con otros modelos de OCR tibetano.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 281,6 M de parámetros, en fp32 rondan 1,1 GB solo de pesos; en fp16 aproximadamente 0,56 GB; en 8 bits unos 0,28 GB; en 4 bits unos 0,14 GB. A esto hay que sumar la activación del encoder BEiT sobre imágenes de 384 x 384 y el búfer de generación, por lo que en la práctica se recomienda al menos 2-4 GB de VRAM en fp16.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM. Modelos como RTX 3050, RTX 3060, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo sin problemas; las GPU de gama alta no aportan ventaja significativa salvo por mayor throughput en procesamiento por lotes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (incluso en CPU con cuantización 8/4 bits, aunque con mayor latencia).
-- Opciones de despliegue: transformers con `TrOCRForCausalLM`/`VisionEncoderDecoderModel` y el tokenizador `TibetanCharTokenizer`; cuantización con bitsandbytes (`load_in_8bit=True` o `load_in_4bit=True` con cómputo fp16). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en fp32 para los pesos (281,6 M de parametros); en torno a 0,56 GB en fp16/bf16; menos de 0,3 GB con cuantizacion de 8 bits y alrededor de 0,15 GB con 4 bits, mas overhead de activaciones y del procesador de imagenes.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente en 8 bits o fp16. Para lotes grandes o fine-tuning completo conviene una A100, H100 o L40S; para investigacion y despliegue ligero, RTX 4090 o RTX 3090.
+- Cabe en GPU de consumo: si, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y tarjetas con 4 GB o mas; en cuantizacion de 8 o 4 bits puede ejecutarse incluso en iGPU con suficiente memoria compartida.
+- Opciones de despliegue: `transformers` (referencia del autor, con `inference.py` en el bundle de codigo) y endpoints del Hub; tambien es viable exportar a ONNX o usar servidores de inferencia compatibles con modelos vision-encoder-decoder.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La decodificacion es greedy segun el script de inferencia del autor.
 
 ## Comparativa con modelos similares
 
-La información proporcionada menciona que este checkpoint es uno de los 32 de la colección del artículo, que incluye CRNN, Easter2.0, TrOCR-small y Qwen3-VL 4 bits con QLoRA en siete condiciones de escritura, pero no se publican en la información disponible las métricas individuales de esos modelos para construir una comparativa numérica.
-
-| Modelo | Parámetros | Contexto | CER (test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tibetan-ocr-all4-trocr-base (este) | 281,6 M | No disponible | 0,0944 (estándar) | Apache 2.0 | Hugging Face, transformers |
-| TrOCR-small (variante de la colección) | No disponible | No disponible | No disponible | No disponible | Colección Tibetan OCR de billingsmoore |
-| Qwen3-VL 4 bits QLoRA (variante de la colección) | No disponible | No disponible | No disponible | No disponible | Colección Tibetan OCR de billingsmoore |
-| CRNN / Easter2.0 (variantes de la colección) | No disponible | No disponible | No disponible | No disponible | Colección Tibetan OCR de billingsmoore |
+| tibetan-ocr-all4-trocr-base | 281,6 M | no aplica (384x384 por linea) | CER 0,0944; SER 0,1371 (test all4) | Apache 2.0 | Hugging Face, pesos safetensors y codigo publico |
+| microsoft/trocr-base-stage1 | ~334 M (base de partida) | no aplica | no disponible sobre tibetano (vocabulario sin caracteres tibetanos) | MIT | Hugging Face |
+| OCRs genericos multilenguaje (p. ej. variantes de TrOCR o Tesseract) | no disponible | no aplica | no disponible en la informacion | variable | no disponible |
+
+No se dispone en la informacion proporcionada de resultados comparativos con otros OCR tibetanos, por lo que no se pueden ofrecer cifras contrastadas.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado exclusivamente en tibetano (`bo`); no reconoce otros idiomas ni escrituras.
-- La cuantización a 4 bits degrada sustancialmente la precisión (CER 0,1680 frente a 0,0944 en estándar); para producción se recomienda la configuración estándar o, como mucho, 8 bits.
-- Las métricas de error por palabra dependen fuertemente del segmentador utilizado: BoTok-SWER es 0,1719 mientras que Gem-SWER alcanza 0,5143 con el mismo modelo, lo que indica que la evaluación a nivel de palabra no es directamente comparable entre segmentadores.
-- La resolución de entrada está fijada en 384 x 384 por el procesador del checkpoint base; imágenes de mayor resolución se reescalan y pueden perder detalle en trazos finos.
-- El conjunto de entrenamiento Karmapa8 no declara licencia en su página de dataset, lo que puede afectar a la redistribución o al uso comercial de modelos derivados pese a que el checkpoint se publique con Apache 2.0.
-- Riesgo de alucinación en OCR: como todo modelo generativo de imagen a texto, puede producir caracteres o secuencias plausibles pero incorrectas en imágenes degradadas o con escritura no vista durante el entrenamiento.
-- No se han publicado datos de latencia, throughput ni requisitos de hardware específicos en la información disponible.
-- El modelo no incorpora mecanismos de detección de líneas ni de layout: se espera que la imagen de entrada corresponda a una línea de texto ya recortada, según el script de inferencia de referencia.
+- Ambito restringido: el modelo trabaja a nivel de linea y esta entrenado sobre imagenes de 384x384; imagenes con paginas completas o lineas muy largas requeriran recorte previo.
+- Cobertura de dominios limitada: solo se evalua sobre los cuatro datasets de entrenamiento, con estilos tipograficos y caligraficos concretos; el rendimiento fuera de esos dominios no esta documentado.
+- Riesgo de alucinacion caracteristica de modelos secuenciales de OCR: en lineas borrosas o danadas puede generar caracteres plausibles ausentes en la imagen.
+- Las metricas de la model card estan marcadas como no verificadas (`verified: false`) en el model-index; son resultados declarados por el autor.
+- La cuantizacion de 4 bits degrada notablemente la precision (CER 0,1680 frente a 0,0944 en estandar) y no debe usarse en produccion si se exige calidad maxima.
+- Las metricas Gem-SWER tienen intervalos de confianza amplios (subconjunto de 500 lineas) y no son directamente comparables con las calculadas sobre el test completo.
+- Restricciones de licencia de datos: el modelo es Apache 2.0, pero los datasets de entrenamiento incluyen ODC-By v1.0 y Karmapa8 sin licencia declarada en su pagina; conviene revisar la atribucion antes de uso comercial de los datos derivados.
+- La lengua soportada es exclusivamente tibetano (`bo`); no hay soporte declarado para otras lenguas ni para mezcla de scripts.
+- Para usos con segmentacion de palabras hay una dependencia externa (botok o `KoichiYasuoka/tibetan-bert-base-upos`) cuyo comportamiento afecta a las metricas de palabra.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/billingsmoore/tibetan-ocr-all4-trocr-base
-- Artículo: J. Moore y P. Lauren, "Syllable- and Word-Level Evaluation of Tibetan OCR", arXiv:2611.21303, 2026: https://arxiv.org/abs/2611.21303
-- Colección Tibetan OCR (32 checkpoints): https://huggingface.co/collections/billingsmoore/tibetan-ocr-6b297ea7e97adc100710d74d
-- Código de entrenamiento e inferencia: https://huggingface.co/billingsmoore/tibetan-ocr-khyentsewangpo
+- Articulo: J. Moore y P. Lauren, "Syllable- and Word-Level Evaluation of Tibetan OCR", arXiv:2611.21303 (2026): https://arxiv.org/abs/2611.21303
+- Salidas de evaluacion del test: https://huggingface.co/datasets/billingsmoore/tibetan-ocr-eval-outputs
+- Coleccion con todos los checkpoints: https://huggingface.co/collections/billingsmoore/tibetan-ocr-6b297ea7e97adc100710d74d
+- Codigo de entrenamiento e inferencia: https://huggingface.co/billingsmoore/tibetan-ocr-khyentsewangpo-bundle
 - Dataset BDRC/KhyentseWangpo: https://huggingface.co/datasets/BDRC/KhyentseWangpo
 - Dataset BDRC/Karmapa8: https://huggingface.co/datasets/BDRC/Karmapa8
 - Dataset openpecha/OCR-Drutsa: https://huggingface.co/datasets/openpecha/OCR-Drutsa
 - Dataset openpecha/OCR-Betsug: https://huggingface.co/datasets/openpecha/OCR-Betsug
+- Paquete de evaluacion `tibetan-wer`: https://pypi.org/project/tibetan-wer/
 - Modelo base: https://huggingface.co/microsoft/trocr-base-stage1
-- Paquete de evaluación: https://pypi.org/project/tibetan-wer/
-- Segmentador BERT tibetano: https://huggingface.co/KoichiYasuoka/tibetan-bert-base-upos

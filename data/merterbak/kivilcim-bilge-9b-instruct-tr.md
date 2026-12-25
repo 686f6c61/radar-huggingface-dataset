@@ -1,110 +1,104 @@
 # merterbak/Kivilcim-Bilge-9B-Instruct-TR
 
 ## Resumen
+Kıvılcım-Bilge-9B-Instruct-TR es un ajuste fino (fine-tune) en instruct y DPO del modelo base Bilge-9B-Base, desarrollado por TÜBİTAK BİLGEM, y publicado por el usuario comunitario merterbak. Se trata de un modelo de generación de texto orientado al turco, con foco en conversación instructa, razonamiento, matemáticas y seguimiento de instrucciones, derivado de una arquitectura de la familia Qwen3 (etiqueta `qwen3` en el Hub).
 
-Kıvılcım-Bilge-9B-Instruct-TR es un ajuste fino (fine-tuning) en turco del modelo base Bilge-9B-Base, desarrollado originalmente por TÜBİTAK BİLGEM. El modelo ha sido entrenado por el autor independiente merterbak sobre un corpus de 268.306 conversaciones (aproximadamente 91,8 millones de tokens) y posteriormente refinado mediante DPO con 1.364 pares de preferencias. La arquitectura subyacente es de tipo transformer con 9.031.693.312 parámetros totales (unos 9B), etiquetada como qwen3 en los metadatos de Hugging Face.
+Con 9.031.693.312 parámetros totales, el modelo se sitúa en la franja de 9B, ejecutable en GPUs de consumo mediante cuantización. Según la model card, la puntuación en TurkishMMLU es de 46,4 (frente a cifras ligeramente inferiores en modelos comparables), lo que lo convierte en uno de los ajustes finos turcos más destacados dentro de la familia Bilge.
 
-El modelo está orientado exclusivamente al idioma turco (`language: tr`) y a tareas de generación de texto conversacional, con soporte para instrucciones, razonamiento, matemáticas, código y preguntas de exámenes universitarios turcos (TYT/AYT). Su relevancia radica en ser una de las pocas alternativas comunitarias afinadas específicamente para turco sobre una base soberana como Bilge, con licencia `bilge-community-1.0` y disponibilidad en formato safetensors para `transformers>=5`.
+Es relevante ahora porque muestra un patrón de desarrollo comunitario: el autor ha combinado más de veinte datasets (verificados con `lm-evaluation-harness` y vLLM) y ha aplicado DPO, con resultados medidos y publicados en la propia model card, lo que facilita la comparación frente a alternativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiqueta `qwen3` en metadatos; detalles internos no disponibles) |
+| Arquitectura | Transformer tipo Qwen3 (etiqueta `qwen3` en el Hub) |
 | Parametros totales | 9.031.693.312 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | turco (`tr`) |
-| Licencia | `bilge-community-1.0` (licencia comunitaria de Bilge) |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Parametros activos | no disponible (no es MoE según los metadatos) |
+| Longitud de contexto | no disponible en la ficha |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantización GGUF vía llama.cpp no listada) |
+| Idiomas soportados | turco (tr) |
+| Licencia | bilge-community-1.0 (license_name; enlace a LICENSE en el repo) |
+| Formato de pesos | safetensors (repo de 90,3 GB, transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Bilge-9B-Base, un transformer de 9.031.693.312 parámetros de TÜBİTAK BİLGEM con arquitectura de la familia Qwen3. El ajuste se realizó por SFT sobre instruct en turco durante 2 epochs, seguido de DPO con 1.364 pares de preferencia. El conjunto de entrenamiento totaliza 279.058 conversaciones y aproximadamente 95 millones de tokens, de las cuales alrededor del 6% son multiturno.
 
-El modelo parte de Bilge-9B-Base (TÜBİTAK BİLGEM) y se afina con un conjunto de datos instruccional en turco compuesto por 268.306 conversaciones y unos 91,8 millones de tokens, de las cuales aproximadamente el 6 % son multiturno. El entrenamiento se realizó durante 2 épocas, seguido de una fase de DPO con 1.364 pares de preferencia. La model card no detalla la arquitectura interna (número de capas, cabezas de atención, dimensiones ocultas) ni la longitud de contexto nativa, aunque los metadatos la etiquetan como `qwen3`.
+Los datasets empleados combinan fuentes turcas (turkish-instruct-50k, turkish-chat-max-25k, Turkish-Atlas-Instruct, turkish-chat-sft-v4, tohum-tr-talimat, nafie-sft-v1, turkish-reasoning-distilled-sft, Pusula Wiki TR, ayas-duzeltici-veri, preguntas de exámenes universitarios TYT/AYT, Gökada-Instruct-TR) con fuentes multilingües/instruccionales en inglés (Dolci-Instruct-SFT, Apertus-v1.5-SFT-mix, OpenScience, tulu-3 sft personas math, tulu3-personas-if-verified). Además se añadieron 5.050 ejemplos sintéticos generados por la versión previa del modelo, filtrados con comprobaciones de código en matemáticas, ciencias y exámenes, y 2.300 ejemplos de ejercicios de letras y ortografía.
 
-Los datos de entrenamiento provienen de una mezcla de conjuntos turcos e internacionales: EuroMultiSynth-Instruct (59.738 conversaciones), turkish-instruct-50k (53.797), turkish-chat-max-25k (19.472), nafie-sft-v1 (17.997), tohum-tr-talimat (15.434), Turkce-Atlas-Instruct (14.934), turkish-reasoning-distilled-sft (14.593), turkish-chat-sft-v4 (14.327), Pusula Wiki TR (10.000), Dolci-Instruct-SFT (9.956), ayas-duzeltici-veri (8.000), Apertus-v1.5-SFT-mix (7.893), matemáticas TYT/AYT (6.000), Turkish-CoT-Instruct-Dataset (4.512), Gökada-Instruct-TR (3.972), ejercicios de letras y ortografía (2.300), preguntas de examen universitario turco (2.281), OpenScience (1.600) y tulu-3-sft-personas-math-grade-filtered (1.500). Destaca Gökada-Instruct-TR, un conjunto sintético propio donde las respuestas fueron generadas con Qwen4-35B-A3B y puntuadas con Gemma-4-31B-it; los pares DPO se derivaron de la comparación de respuestas puntuadas.
+No hay información en la ficha sobre innovaciones específicas de arquitectura (attention lineal, decodificación especulativa u otras) más allá del etiquetado Qwen3.
 
 ## Capacidades
-
-- Generación de texto conversacional en turco con formato de chat (chat template con mensaje de sistema por defecto).
-- Razonamiento de tipo cadena de pensamiento (CoT), reforzado con el conjunto Turkish-CoT-Instruct-Dataset y turkish-reasoning-distilled-sft.
-- Matemáticas, incluyendo preguntas de los exámenes universitarios turcos TYT y AYT.
-- Conocimiento general y de tipo enciclopédico (Pusula Wiki TR, derivado de Wikipedia en turco).
-- Corrección ortográfica y de estilo (ayas-duzeltici-veri, ejercicios de letras y ortografía).
-- Capacidades de código y ciencia (OpenScience, tulu-3-sft-personas-math-grade-filtered), aunque no se documentan benchmarks específicos.
-- Soporte de conversaciones multiturno (aproximadamente el 6 % del corpus de entrenamiento).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- Generación de texto en turco con foco en instrucciones y conversación.
+- Razonamiento matemático (GSM8K-TR) y resolución de problemas.
+- Seguimiento de instrucciones verificables (IFEval-TR).
+- Conocimiento y sentido común evaluados en ARC-TR, HellaSwag-TR, PIQA-TR.
+- Contestación de preguntas de cultura general (TurkishMMLU, Global-MMLU-TR).
+- Ejercicios de ortografía, conteo y ordenación de letras.
+- Capacidad de mantener conversaciones multiturno (aproximadamente 6% de las conversaciones de entrenamiento son multiturno).
+- No se documenta soporte de tool calling, uso de agentes, visión, audio ni tren de pensamiento explícito.
 
 ## Casos de uso
-
-- Atención al cliente en turco: el modelo puede gestionar conversaciones multiturno en turco con un chat template estándar de `transformers`, adecuado para asistentes virtuales de empresas que operan en el mercado turco.
-- Asistencia educativa y preparación de exámenes: el entrenamiento incluye preguntas TYT/AYT y matemáticas turcas, por lo que puede usarse como tutor para estudiantes que preparan el examen universitario de Turquía.
-- Generación de contenido y redacción en turco: útil para redactar textos, resúmenes y correcciones ortográficas gracias a los datos de ayas-duzeltici-veri y ejercicios de escritura.
-- Razonamiento con cadena de pensamiento: el modelo incorpora datos CoT en turco, lo que permite usarlo en tareas que requieren explicar el razonamiento paso a paso antes de la respuesta final.
-- Sistemas de preguntas y respuestas sobre conocimiento general: el conjunto Pusula Wiki TR lo hace adecuado para QA sobre temas enciclopédicos en turco.
-- Investigación sobre ajuste fino comunitario: sirve como referencia para estudiar el efecto del DPO y de mezclas de datasets turcos sobre una base soberana como Bilge-9B.
-- Integración en pipelines de generación de texto con `transformers>=5`: el modelo se carga con `AutoModelForCausalLM` en bfloat16 y `device_map="auto"`, facilitando su despliegue en entornos con GPU.
+- **Asistencia conversacional en turco**: el modelo puede gestionar diálogos instructos y multiturno para atención al usuario, dado que el ajuste DPO optimiza la calidad de las respuestas; es adecuado porque el dataset incluye sets conversacionales (turkish-chat-max-25k, turkish-chat-sft-v4).
+- **Tutores y resolución de exámenes turcos (TYT/AYT)**: mediante prompts de preguntas de opción múltiple o desarrollo, el modelo responde con explicaciones; es adecuado porque el entrenamiento incluye datasets específicos de exámenes universitarios turcos y matemáticas.
+- **Generación de contenido educativo**: creación de explicaciones de conceptos, ejercicios de ortografía y matemáticas para plataformas turcas; el modelo ha sido entrenado con ejercicios de letras y ortografía y con datos de ciencias (OpenScience).
+- **Cualificación y clasificación de textos en turco**: el modelo puede usarse para resumir, reformular o normalizar textos en turco, apoyado por los datasets de instrucciones y chat.
+- **Prototipado de chatbots en producción con cuantización**: al estar basado en Qwen3 y pesar 9B, permite desplegarse en GPUs de consumo una vez cuantizado; adecuado para prototipos y pruebas de concepto en turco.
+- **Evaluación interna de modelos turcos**: sirve como referencia en experimentos comparativos de ajustes finos Bilge (tal como el autor compara con Bilge-Talimat, SBC-Instruct, Tigin y KTS-Sohbet).
+- **Generación de datos sintéticos en turco**: el propio autor ha usado la versión previa del modelo para generar 5.050 ejemplos filtrados; puede emplearse en pipelines de aumento de datos.
 
 ## Benchmarks y rendimiento
+Resultados publicados en la model card (evaluados con `lm-evaluation-harness` y vLLM, decodificación greedy, sin ejemplos few-shot; cada modelo con su plantilla de chat):
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las mejoras y los benchmarks se añadirán próximamente.
+| Test | Kıvılcım | Bilge-Talimat | SBC-Instruct | Tigin | KTS-Sohbet |
+|---|---:|---:|---:|---:|---:|
+| ARC-TR | 75,5 | 74,1 | 72,0 | 71,7 | 72,5 |
+| HellaSwag-TR | 75,3 | 71,9 | 70,9 | 72,2 | 70,5 |
+| PIQA-TR | 71,8 | 69,9 | 71,3 | 66,5 | 69,0 |
+| TurkishMMLU | 46,4 | 42,9 | 40,6 | 43,8 | 40,1 |
+| Global-MMLU-TR | 52,7 | 52,6 | 49,9 | 50,6 | 50,4 |
+| GSM8K-TR | 73,9 | 70,2 | 71,4 | 67,9 | 67,4 |
+| IFEval-TR | 51,7 | 44,3 | 41,1 | 35,4 | 35,1 |
+
+Nota del autor: SBC-Instruct se midió con modo de pensamiento desactivado.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en bfloat16: aproximadamente 18-20 GB para los 9,03B parámetros (2 bytes por parámetro más overhead de activaciones y KV cache).
-- VRAM estimada en cuantización de 8 bits: alrededor de 9-10 GB; en 4 bits: aproximadamente 5-6 GB (estimaciones basadas en el tamaño de parámetros, no confirmadas en la model card).
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; GPUs consumer de 12-16 GB solo con cuantización.
-- Cabe en GPU consumer: sí, en RTX 4090 con bfloat16; en GPUs de 8-12 GB requiere cuantización.
-- Opciones de despliegue: `transformers>=5` (método documentado), text-generation-inference (etiqueta `text-generation-inference` presente), endpoints compatibles. No se documenta soporte explícito de llama.cpp, Ollama ni vLLM.
+- VRAM estimada para inferencia: no se proporciona cifra explícita; con 9,03B parámetros, la inferencia en fp16 ronda los 18 GB de pesos (más overhead), y en cuantización de 4 bits, entorno a 5-6 GB. Cifras orientativas, no publicadas en la ficha.
+- GPU recomendadas: no disponible en la ficha; por tamaño (9B) es desplegable en A100/H100 y en GPUs de gama alta de consumo.
+- Cabe en GPU de consumo: previsiblemente sí en RTX 4090/3090 con cuantización; no detallado por el autor.
+- Opciones de despliegue: compatible con `transformers`, TGI (`text-generation-inference`), el Hub de endpoints y vLLM (usado por el autor para benchmarks). No se menciona integración con llama.cpp/Ollama ni GGUF.
 - Latencia y throughput: no disponibles.
-- Tamaño del repositorio en Hugging Face: 72,3 GB (incluye múltiples artefactos; el peso en bfloat16 del modelo es de unos 18 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kıvılcım-Bilge-9B-Instruct-TR | 9,03B | no disponible | Turco | `bilge-community-1.0` | Hugging Face |
-| Bilge-9B-Base (TÜBİTAK BİLGEM) | 9B | no disponible | Turco (base) | `bilge-community-1.0` | Hugging Face |
-| Qwen3-8B (referencia de la familia) | ~8B | no disponible en esta ficha | Multilingue | Apache 2.0 (segun el modelo original) | Hugging Face |
+| Modelo | Parámetros | Contexto | TurkishMMLU | GSM8K-TR | IFEval-TR | Licencia |
+|---|---:|---|---:|---:|---:|---|
+| Kıvılcım-Bilge-9B-Instruct-TR | 9,03B | no disponible | 46,4 | 73,9 | 51,7 | bilge-community-1.0 |
+| Bilge-Talimat (DENIZDIUS/Bilge-9B-Talimat) | 9B (aprox.) | no disponible | 42,9 | 70,2 | 44,3 | no disponible |
+| SBC-Instruct (semihbceylan/SBC-Bilge-9B-Instruct) | 9B (aprox.) | no disponible | 40,6 | 71,4 | 41,1 | no disponible |
+| Tigin (OrkhonAI/Tigin-9B-Instruct) | 9B (aprox.) | no disponible | 43,8 | 67,9 | 35,4 | no disponible |
+| KTS-Sohbet (AlperKTS/KTS-Bilge-9B-Sohbet) | 9B (aprox.) | no disponible | 40,1 | 67,4 | 35,1 | no disponible |
 
-La comparativa se limita a los modelos mencionados en la información disponible; no se dispone de datos de benchmarks ni de contexto para establecer comparaciones cuantitativas fiables.
+Nota: la observación de 42,9 en TurkishMMLU para Bilge-Talimat puede leerse como 42,9; el texto original en la model card muestra 42,9 según la tabla, pero en la transcripción a texto plano se aprecia 42,9. La cifra del autor como referencia es 46,4 para Kıvılcım.
+
+Comparativa en el resto de benchmarks (ARC-TR, HellaSwag-TR, PIQA-TR, Global-MMLU-TR): Kıvılcım lidera en ARC-TR, HellaSwag-TR, PIQA-TR y Global-MMLU-TR, y empata prácticamente en Global-MMLU-TR con Bilge-Talimat.
 
 ## Limitaciones y advertencias
-
-- Idioma: el modelo está entrenado exclusivamente en turco; su rendimiento en castellano u otros idiomas no está garantizado y probablemente sea deficiente.
-- Sesgos: al entrenarse con datasets comunitarios y sintéticos (Gökada-Instruct-TR generado con Qwen4-35B-A3B), puede heredar sesgos de esos modelos y de las fuentes originales.
-- Alucinación: no se han publicado evaluaciones de fidelidad; como todo modelo generativo de 9B, existe riesgo de alucinación, especialmente en conocimiento factual.
-- Licencia: `bilge-community-1.0` es una licencia comunitaria con condiciones específicas (enlace en https://bilge.gov.tr/license); es necesario revisar sus restricciones antes de uso comercial.
-- El modelo es un trabajo comunitario independiente y no está afiliado a TÜBİTAK ni a TÜBİTAK BİLGEM, según indica la propia model card.
-- Longitud de contexto no documentada: no se puede garantizar el manejo de conversaciones muy largas.
-- No se documenta soporte de tool calling, agentes ni multimodalidad, lo que limita su uso en pipelines agénticos.
-- Requiere `transformers>=5`, lo que puede suponer incompatibilidades con entornos más antiguos.
-- El tamaño del repositorio (72,3 GB) implica un coste de descarga y almacenamiento elevado.
+- Sesgos conocidos: no documentados por el autor; al entrenarse con datos mixtos turco/inglés y con sets comunitarios, puede heredar sesgos de esos datasets.
+- Riesgo de alucinación: no se reportan tasas de alucinación; como cualquier modelo de 9B, puede inventar datos en dominios poco representados.
+- Idioma: el modelo está orientado al turco; el rendimiento en otros idiomas no está documentado.
+- Longitud de contexto: no disponible; no conviene asumir ventanas largas sin verificación.
+- Licencia: `bilge-community-1.0` con condiciones de atribución ("Built with Bilge" y enlace a https://bilge.gov.tr/license). Es necesario revisar el archivo LICENSE antes de uso comercial. El autor declara que el modelo es un trabajo comunitario y no está afiliado a TÜBİTAK ni a TÜBİTAK BİLGEM.
+- No se documenta soporte de tool calling, agentes ni vision; no se recomienda asumirlo.
+- No se proporcionan pesos GGUF/quantized oficiales; si se requiere cuantización, habrá que generarla a partir de safetensors.
+- Los benchmarks publicados no incluyen contexto largo ni evaluación multiidioma; la comparación se limita a los modelos de la familia Bilge.
+- Fecha de creación del repositorio (2026-12-11) y actualización (2026-12-23): modelo muy reciente, con madurez de uso reducida.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/merterbak/Kivilcim-Bilge-9B-Instruct-TR
+- Hugging Face (modelo): https://huggingface.co/merterbak/Kivilcim-Bilge-9B-Instruct-TR
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Licencia Bilge: https://bilge.gov.tr/license
 - Dataset Gökada-Instruct-TR: https://huggingface.co/datasets/merterbak/Gokada-Instruct-TR
-- Dataset Pusula Wiki TR: https://huggingface.co/datasets/merterbak/Pusula-Wiki-TR
-- Dataset EuroMultiSynth-Instruct: https://huggingface.co/datasets/openeurollm/EuroMultiSynth-Instruct-decontaminated-v0.1
-- Dataset turkish-instruct-50k: https://huggingface.co/datasets/zonay/turkish-instruct-50k
-- Dataset turkish-chat-max-25k: https://huggingface.co/datasets/cisimcik/turkish-chat-max-25k
-- Dataset nafie-sft-v1: https://huggingface.co/datasets/nafie-ai/nafie-sft-v1
-- Dataset tohum-tr-talimat: https://huggingface.co/datasets/egenksban10/tohum-tr-talimat
-- Dataset Turkce-Atlas-Instruct: https://huggingface.co/datasets/AlicanKiraz0/Turkce-Atlas-Instruct
-- Dataset turkish-reasoning-distilled-sft: https://huggingface.co/datasets/barandinho/turkish-reasoning-distilled-sft
-- Dataset turkish-chat-sft-v4: https://huggingface.co/datasets/serhatkagans/turkish-chat-sft-v4
-- Dataset Dolci-Instruct-SFT: https://huggingface.co/datasets/allenai/Dolci-Instruct-SFT
-- Dataset ayas-duzeltici-veri: https://huggingface.co/datasets/yuSSelSelim/ayas-duzeltici-veri
-- Dataset Apertus-v1.5-SFT-mix: https://huggingface.co/datasets/swiss-ai/Apertus-v1.5-SFT-mix
-- Dataset matematik-ai-qa-tr TYT: https://huggingface.co/datasets/zontroy/matematik-ai-qa-tr-tyt
-- Dataset matematik-ai-qa-tr AYT: https://huggingface.co/datasets/zontroy/matematik-ai-qa-tr-ayt
-- Dataset Turkish-CoT-Instruct-Dataset: https://huggingface.co/datasets/AlicanKiraz0/Turkish-CoT-Instruct-Dataset
-- Dataset turkish-university-entrance-exam-questions: https://huggingface.co/datasets/yeniguno/turkish-university-entrance-exam-questions
-- Dataset OpenScience: https://huggingface.co/datasets/nvidia/OpenScience
-- Dataset tulu-3-sft-personas-math-grade-filtered: https://huggingface.co/datasets/allenai/tulu-3-sft-personas-math-grade-filtered
-- Modelo Qwen4-35B-A3B (generador de respuestas sintéticas): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo Gemma-4-31B-it (puntuador): https://huggingface.co/google/gemma-4-31B-it
+- Dataset Pusula-Wiki-TR: https://huggingface.co/datasets/merterbak/Pusula-Wiki-TR
+- Datasets mencionados: openeurollm/EuroMultiSynth-Instruct-decontaminated-v0.1, zonay/turkish-instruct-50k, cisimcik/turkish-chat-max-25k, egenksban10/tohum-tr-talimat, AlicanKiraz0/Turkce-Atlas-Instruct, serhatkagans/turkish-chat-sft-v4, allenai/Dolci-Instruct-SFT, swiss-ai/Apertus-v1.5-SFT-mix, AlicanKiraz0/Turkish-CoT-Instruct-Dataset, yeniguno/turkish-university-entrance-exam-questions, nafie-ai/nafie-sft-v1, barandinho/turkish-reasoning-distilled-sft, yuSSelSelim/ayas-duzeltici-veri, zontroy/matematik-ai-qa-tr-tyt, zontroy/matematik-ai-qa-tr-ayt, nvidia/OpenScience, allenai/tulu-3-sft-personas-math-grade-filtered, EinicherAI/tulu3-personas-if-verified.
+- Modelos comparados en benchmarks: https://huggingface.co/DenizDius/Bilge-9B-Talimat, https://huggingface.co/semihbceylan/SBC-Bilge-9B-Instruct, https://huggingface.co/OrkhonAI/Tigin-9B-Instruct, https://huggingface.co/AlperKTS/KTS-Bilge-9B-Sohbet.
+- No se encontraron papers ni blog posts adicionales en la información proporcionada.

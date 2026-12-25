@@ -2,76 +2,85 @@
 
 ## Resumen
 
-AdversarialPolypWeights es un repositorio de pesos publicado en Hugging Face por el usuario mhshoisob bajo licencia Apache 2.0. El nombre sugiere que se trata de pesos asociados a un modelo o componente orientado a la deteccion de polipos en imagenes medicas (endoscopia) con un enfoque adversarial, aunque la model card no aporta ninguna descripcion funcional que lo confirme. El repositorio no tiene descargas ni likes, y no declara pipeline, idiomas ni arquitectura.
+Repositorio de pesos entrenados del proyecto AdversarialPolypBenchmark, un banco de pruebas centrado en la segmentacion de polipos colorrectales en imagenes de endoscopia. No se trata de un modelo unico, sino de una coleccion de checkpoints correspondientes a 16 arquitecturas de segmentacion distintas, cada una entrenada sobre 5 conjuntos de datos publicos del dominio clinico: ClinicDB, ColonDB, ETIS, KVASIR y SUN-SEG.
 
-La relevancia actual es limitada: se trata de un artefacto sin documentacion tecnica, sin resultados de evaluacion y sin indicacion de como cargarlo o usarlo. Para un desarrollador o investigador que necesite evaluar el modelo, la informacion disponible no permite determinar su arquitectura, tamano, contexto ni rendimiento, por lo que cualquier uso en produccion requeriria inspeccionar directamente los archivos del repositorio.
+El repositorio lo publica el usuario mhshoisob bajo licencia Apache 2.0 y ocupa 13.3 GB, lo que refleja la suma de los 80 ficheros de pesos (16 modelos x 5 datasets) en formato PyTorch (`.pth`). El objetivo declarado es reproducir y comparar el rendimiento de arquitecturas ligeras y basadas en transformer bajo evaluacion adversarial, un escenario relevante para desarrolladores que trabajan en deteccion temprana de cancer colorrectal asistida por IA.
+
+Su relevancia actual radica en que agrupa en un unico lugar pesos comparables de familias muy distintas (UNet, UNeXt, EGE-UNet, EMCAD, SwinUNet, TransUNet, PolypPVT, entre otras), lo que facilita la reproducibilidad de experimentos frente a modelos segmentadores medicos publicados de forma dispersa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | Coleccion de 16 arquitecturas de segmentacion (CNN y transformer): MK_UNet_T, UltraLight_VM_UNet, EGE_UNet, CMUNeXt_S, MK_UNet_M, UNeXt, EMCAD_B0, PolypPVT, EMCAD_B2, SwinUNet, SSFormer, PraNet, UNet, AttUNet, PVT_CASCADE, TransUNet |
+| Parametros totales | no disponible (varia por modelo; no se publican conteos individuales) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Longitud de contexto | no disponible (modelos de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en precision nativa PyTorch, sin versiones cuantizadas publicadas) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | PyTorch (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. El nombre del repositorio sugiere un componente relacionado con deteccion de polipos y entrenamiento adversarial, pero no hay datos que confirmen si se trata de un transformer, una CNN, un modelo de segmentacion o un conjunto de pesos parciales.
+El repositorio agrupa checkpoints de 16 arquitecturas de segmentacion semantica, que combinan disenos puramente convolucionales (UNet, AttUNet, UNeXt, CMUNeXt_S, EGE_UNet) con variantes hibridas y basadas en atencion (TransUNet, SwinUNet, SSFormer, PolypPVT, PVT_CASCADE, MK_UNet_T/M, EMCAD_B0/B2, UltraLight_VM_UNet, PraNet). Cada modelo se entrena de forma independiente sobre uno de los cinco datasets de referencia del benchmark (ClinicDB, ColonDB, ETIS, KVASIR, SUN-SEG).
 
-Tampoco se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes procesadas, la composicion de los datos, ni sobre tecnicas de ajuste como RLHF, DPO o entrenamiento adversarial propiamente dicho. No se documenta ninguna innovacion tecnica destacable.
+El proyecto se denomina AdversarialPolypBenchmark, lo que sugiere evaluacion bajo perturbaciones adversariales, si bien la model card no detalla el esquema de ataque, la funcion de perdida ni el numero de epocas o imagenes de entrenamiento. No se indica si se aplico aumentacion de datos, entrenamiento multi-dataset conjunto ni tecnicas de regularizacion especificas. Los scripts de entrenamiento y evaluacion se publican en el repositorio de GitHub enlazado, que es la fuente a consultar para detalles concretos del pipeline.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la model card.
-- No hay informacion sobre generacion de texto, razonamiento, codigo o matematicas.
-- No hay informacion sobre vision por computador, aunque el nombre del repositorio apunta a un posible uso en imagenes endoscopicas.
-- No hay informacion sobre tool calling o function calling.
-- No hay informacion sobre soporte de agentes o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales como etiquetas think, vision o audio.
+- Segmentacion binaria de polipos colorrectales en imagenes endoscopias (clasificacion pixel a pixel de lesion frente a fondo).
+- 16 arquitecturas distintas entrenadas de forma comparativa sobre los mismos cinco datasets, lo que permite analisis de ablacion entre familias CNN y transformer.
+- Pesos especificos por dataset: para cada combinacion modelo-dataset existe un checkpoint `.pth` independiente.
+- Modelos ligeros (UltraLight_VM_UNet, UNeXt, CMUNeXt_S) orientados a despliegue en entornos con recursos limitados.
+- Modelos basados en transformer (SwinUNet, TransUNet, PolypPVT, SSFormer) para escenarios donde prima la precision.
+- No dispone de capacidades de generacion de texto, razonamiento, tool calling ni agentes.
 
 ## Casos de uso
 
-- Inspeccion de artefactos de investigacion: un investigador puede clonar el repositorio y examinar los archivos de pesos para determinar su formato y estructura antes de decidir si son utiles para su trabajo.
-- Reproduccion de experimentos academicos: si los pesos corresponden a un trabajo publicado en otro lugar, podrian emplearse para reproducir resultados, aunque no hay enlaces a paper ni a codigo que lo confirmen.
-- Punto de partida para fine-tuning en deteccion de polipos: si los pesos resultan ser de un modelo de vision, podrian servir como inicializacion, pero sin documentacion no es posible verificar esta hipotesis.
-- Evaluacion de seguridad adversarial: el nombre sugiere un componente adversarial, por lo que podria interesar a equipos que estudian robustez de modelos medicos, siempre que se valide primero su contenido.
-- Archivo y trazabilidad: el repositorio puede registrarse como referencia de un experimento concreto, dado que incluye licencia y fecha de creacion.
-- Auditoria de licencias: al estar bajo Apache 2.0, el contenido puede reutilizarse comercialmente si se cumplen las condiciones de la licencia, aunque primero debe verificarse que los pesos son efectivamente originales del autor.
+- Evaluacion comparativa de segmentadores medicos: entrenar y desplegar cada uno de los 16 modelos sobre un dataset concreto y comparar metricas (Dice, IoU, sensibilidad) en el mismo split, usando los pesos como punto de partida reproducible.
+- Prototipado de sistemas de deteccion asistida en endoscopia: integrar uno de los checkpoints (por ejemplo, PolypPVT o EMCAD_B2) en un pipeline de video endoscopico para marcar regiones sospechosas en tiempo real.
+- Estudio de robustez adversarial: cargar los pesos como modelos de referencia y someterlos a perturbaciones controladas para medir degradacion de la segmentacion, que es precisamente el objetivo del benchmark.
+- Investigacion academica en segmentacion medica: usar los pesos preentrenados como linea base en articulos que comparen arquitecturas CNN frente a transformer en el dominio de polipos.
+- Despliegue en dispositivos de borde: seleccionar variantes ligeras (UNeXt, UltraLight_VM_UNet, CMUNeXt_S) para inferencia en hardware modesto dentro de unidades de endoscopia.
+- Validacion cruzada entre datasets: reutilizar el mismo modelo entrenado en ClinicDB sobre imagenes de ColonDB o ETIS para analizar generalizacion entre dominios.
+- Educacion y demostraciones: el repositorio sirve como material didactico para explicar diferencias arquitectonicas entre familias de segmentadores con pesos reales cargables via `snapshot_download`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tabla de metricas (Dice, IoU, HD95 u otras) para ninguno de los 16 modelos ni de los cinco datasets. Los resultados, si existen, estarian en el repositorio de GitHub del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano y la arquitectura del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se indica si los pesos son compatibles con vLLM, llama.cpp, Ollama, TGI u otros motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: los pesos ocupan 13.3 GB en total (80 checkpoints); un checkpoint individual probablemente ocupa una fraccion, aunque no se detalla. La VRAM necesaria por inferencia depende del modelo concreto (las variantes UltraLight y UNeXt son ligeras; SwinUNet y TransUNet son las mas pesadas).
+- GPU recomendadas: no disponible en la documentacion. Por el tipo de tareas (segmentacion de imagenes endoscopias de resolucion tipica 256x256 a 512x512) las variantes ligeras deberian caber en GPU consumer como RTX 3060/4060 o superiores; los modelos transformer suelen requerir RTX 3090/4090 o GPUs de datacenter (A100, H100) para lotes grandes.
+- Cabe en GPU consumer: previsiblemente si para las variantes ligeras (no confirmado en la model card).
+- Opciones de despliegue: los pesos son `.pth` de PyTorch, por lo que el despliegue se realiza con PyTorch nativo; no se publican versiones ONNX, TensorRT ni GGUF. El pipeline de inferencia debe tomarse del repositorio de GitHub.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo para identificar alternativas comparables en la misma categoria.
+| Modelo | Tipo | Datasets | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AdversarialPolypWeights (este repo) | Coleccion de 16 segmentadores | ClinicDB, ColonDB, ETIS, KVASIR, SUN-SEG | Apache 2.0 | Hugging Face + GitHub |
+| PraNet (checkpoint original) | Segmentador CNN especifico para polipos | Kvasir-SEG, CVC-ClinicDB | Uso academico (revisar repo) | GitHub del autor original |
+| TransUNet (checkpoint original) | Segmentador hibrido transformer | Synapse, datasets polipo | MIT/uso academico segun repo | GitHub del autor original |
+| PolypPVT | Segmentador basado en PVT | Kvasir-SEG, CVC-ClinicDB | no disponible | Repositorio del proyecto |
+
+El valor diferencial de este repositorio es el empaquetado unificado de 16 arquitecturas comparables bajo una unica licencia permisiva (Apache 2.0) y la organizacion por dataset, algo que los repositorios originales de cada modelo rara vez ofrecen. En contrapartida, otros proyectos como PraNet o TransUNet publican metricas detalladas en sus papers, mientras que este repositorio no incluye resultados.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene descripcion funcional, por lo que no es posible saber que hace el modelo ni como utilizarlo.
-- No hay informacion sobre sesgos conocidos.
-- No hay informacion sobre riesgo de alucinacion, aunque si el modelo opera sobre imagenes medicas el riesgo de falsos positivos o negativos seria relevante y no esta evaluado.
-- No se documentan limitaciones de contexto ni de idioma.
-- La licencia Apache 2.0 permite uso comercial con atribucion y cumplimiento de sus terminos, pero no hay garantia de que los pesos sean aptos para uso clinico o regulatorio.
-- El repositorio no tiene descargas ni likes y fue creado sin actualizaciones posteriores, lo que sugiere que no ha sido validado por la comunidad.
-- No se incluyen enlaces a paper, codigo de entrenamiento ni instrucciones de carga, lo que dificulta la reproducibilidad.
-- Cualquier uso en produccion, y especialmente en ambito sanitario, requeriria una evaluacion independiente y validacion regulatoria que no esta documentada.
+- No se publican metricas de rendimiento, por lo que no hay evidencia documentada en el repo sobre la calidad de estos checkpoints.
+- No se indica el esquema de entrenamiento (epocas, optimizador, aumentacion, splits exactos), lo que dificulta la reproducibilidad completa sin acudir al codigo en GitHub.
+- Destinado exclusivamente a segmentacion de imagenes de polipos; no es un modelo general ni de lenguaje.
+- No se detalla la robustez frente a dominios distintos a los cinco datasets publicados.
+- Licencia Apache 2.0: aunque permite uso comercial, hay que revisar las condiciones de los datasets originales (ClinicDB, ColonDB, ETIS, KVASIR, SUN-SEG) que pueden tener restricciones medicas o academicas adicionales.
+- Uso clinico: estos pesos no han sido validados para diagnostico real; cualquier aplicacion medica requiere validacion prospectiva y aprobacion regulatoria.
+- No existe documentacion sobre sesgos: los datasets de polipos estan dominados por imagenes de poblaciones y equipos especificos, lo que puede limitar la generalizacion.
+- El repositorio tiene 0 descargas en el momento del analisis y fue creado el 22 de diciembre de 2026; es un proyecto reciente sin verificacion comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mhshoisob/AdversarialPolypWeights
-- No se han encontrado otros enlaces (paper, blog, repositorio de codigo o demo) en la informacion disponible.
+- [Hugging Face: mhshoisob/AdversarialPolypWeights](https://huggingface.co/mhshoisob/AdversarialPolypWeights)
+- [GitHub: AdversarialPolypBenchmark](https://github.com/shoisob2004037/AdversarialPolypBenchmark)

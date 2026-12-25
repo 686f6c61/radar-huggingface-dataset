@@ -2,83 +2,82 @@
 
 ## Resumen
 
-Gryphe-Gemma-4-31B-StyleTune-GGUF es una recopilacion de cuantizaciones GGUF del modelo Gryphe/Gemma-4-31B-StyleTune, un ajuste de estilo (style-tune) sobre Gemma 4 de 31B orientado a generacion conversacional, instrucciones y escritura creativa. El repositorio lo mantiene el usuario dexgeh y se distribuye bajo licencia Apache 2.0.
+Gryphe-Gemma-4-31B-StyleTune-GGUF es la versión cuantizada en formato GGUF de Gryphe/Gemma-4-31B-StyleTune, un modelo de lenguaje de 31B parámetros (32.106.631.740 pesos según los metadatos del Hub) afinado para conversación, instrucciones y escritura creativa mediante una técnica de style-tune. La cuantización la publica el usuario dexgeh, que parte de los pesos BF16 de bartowski/Gryphe_Gemma-4-31B-StyleTune-GGUF y aplica `llama-quantize` con configuraciones personalizadas por tensor.
 
-El modelo cuenta con 32.106.631.740 parametros en pesos completos (aproximadamente 32,1B) y se ofrece en tres variantes de cuantizacion personalizadas: Q6_K_XL (~28 GB), Q5_K (~24 GB) y Q4_K_XL (~20 GB). Estas cuantizaciones se generaron a partir de los pesos BF16 de bartowski/Gryphe_Gemma-4-31B-StyleTune-GGUF mediante llama-quantize, con asignaciones de precision por tensor disenadas para preservar calidad en contexto largo.
+El modelo es relevante porque ofrece recetas de cuantización explícitas y reproducibles: mantiene capas críticas en precisión alta (Q6_K, Q8_0 o F32/F16 para normas, escalas y `rope_freqs`) y comprime ataques y FFN a Q4_0 en los perfiles más agresivos. El autor documenta además un problema concreto detectado en producción —la "pereza" del modelo Q4 tras 25-30k tokens de contexto— y propone mitigarlo manteniendo Q8_0 en las primeras y últimas 8 capas.
 
-Es relevante porque permite ejecutar un modelo de 31B en hardware de consumo o servidores modestos con cuantizaciones de 4 a 6 bits, manteniendo las capas normales y de escala en F32/F16 y las capas de atencion y FFN en Q6_K o Q4_0 segun la variante. La ficha se centra en las caracteristicas de estas cuantizaciones; los detalles del modelo base (arquitectura, entrenamiento, benchmarks) no estan documentados en la informacion disponible.
+El repositorio ocupa 120,2 GB e incluye varios perfiles de cuantización (~28 GB, ~24 GB y ~20 GB), pensados para ejecución local con llama.cpp y herramientas compatibles. La licencia declarada es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4, detalles no documentados) |
-| Parametros totales | 32.106.631.740 (~32,1B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (la model card menciona contexto de 25-30k en relacion a la cuantizacion Q5_K) |
-| Tipos de cuantizacion | Q6_K_XL (~28 GB), Q5_K (~24 GB), Q4_K_XL (~20 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer (familia Gemma 4), según el nombre del modelo; detalles internos no disponibles |
+| Parametros totales | 32.106.631.740 (~31B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (la model card menciona degradación tras 25-30k tokens en Q4) |
+| Tipos de cuantizacion | GGUF: MY-Q6_K_XL (~28 GB), MY-Q5_K_M / MY-IQ5_K_M (~24 GB), MY-Q4_K_XL (~20 GB); mezclas de Q6_K, Q8_0, Q4_0 y F32/F16 por tensor |
+| Idiomas soportados | No disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con imatrix opcional para los perfiles Q5_K_M / IQ5_K_M) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base Gemma 4 ni sobre su proceso de entrenamiento en la documentacion proporcionada. Los metadatos indican que el modelo base es Gryphe/Gemma-4-31B-StyleTune, un ajuste de estilo sobre Gemma 4 de 31B, con etiquetas que lo describen como conversacional, instruct, creative-writing y style-tune.
+El modelo base es Gryphe/Gemma-4-31B-StyleTune, un ajuste de estilo (style-tune) sobre Gemma 4 de 31B orientado a conversación, seguimiento de instrucciones y escritura creativa. No se dispone de información detallada sobre la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención o variantes como atención lineal o decodificación especulativa), ni sobre el volumen de tokens de entrenamiento, la composición del dataset o el uso de RLHF/DPO.
 
-La innovacion tecnica documentada en este repositorio reside en el esquema de cuantizacion. Las tres variantes usan `llama-quantize` con asignaciones por tensor: las capas de normalizacion (`_norm`) y las escalas de salida y frecuencias RoPE se mantienen en F32 o F16, mientras que atencion (k, q, output, v) y FFN (up, down, gate) se cuantizan a Q6_K en la variante Q6_K_XL o a Q4_0 en Q4_K_XL. La variante Q5_K aplica una estrategia mixta: mantiene las primeras y ultimas 8 capas en Q8_0 para evitar, segun el autor, "pereza" del modelo tras 25-30k de contexto, y cuantiza el resto a Q4_0. La cuantizacion de referencia de cada comando es Q8_0. No se documentan datos de entrenamiento, tokens, dataset ni tecnicas de RLHF/DPO.
+La información disponible se centra en el proceso de cuantización. Se parte de pesos BF16 (GGUF dividido en dos shards) de bartowski/Gryphe_Gemma-4-31B-StyleTune-GGUF y se aplica `llama-quantize` con reglas por tensor: las normas se mantienen en F32 (o F16 en Q5), `layer_output_scale` y `rope_freqs` en F32/F16, y se asignan Q6_K, Q8_0 o Q4_0 a atención, FFN y embeddings según el perfil. El perfil Q5_K_M / IQ5_K_M admite cuantización data-free o con una matriz de importancias (imatrix) de AtomicChat (`imatrix-coding.gguf`).
 
 ## Capacidades
 
-- Generacion de texto conversacional e instrucciones, segun las etiquetas del modelo (conversational, instruct).
-- Escritura creativa (creative-writing), con ajuste de estilo especifico (style-tune).
-- No se documentan capacidades de codigo, matematicas, vision, audio ni tool calling en la informacion disponible.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- No se menciona modo de razonamiento (etiquetas think) ni otras capacidades especiales.
+- Generación de texto conversacional e instrucciones (tags `conversational`, `instruct`).
+- Escritura creativa y ajuste de estilo (tag `creative-writing`, `style-tune`).
+- Conversaciones multi-turno con ventanas de contexto largas, aunque con degradación documentada en cuantizaciones Q4 más allá de 25-30k tokens.
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible` en los tags).
+- Capacidades de tool calling, agentes, visión, audio, matemáticas o código: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional en local: el modelo puede gestionar dialogos multi-turno en aplicaciones de chat autoalojadas, aprovechando que las cuantizaciones Q4_K_XL (~20 GB) y Q5_K (~24 GB) caben en GPUs de consumo de gama alta y en servidores con VRAM moderada.
-- Escritura creativa y generacion de ficcion: el ajuste de estilo (style-tune) lo hace adecuado para tareas de redaccion creativa, continuacion de textos y generacion de narrativa, donde el estilo del modelo es el objetivo principal del fine-tuning.
-- Prototipado de aplicaciones de IA en estaciones de trabajo: al estar en GGUF, puede desplegarse con llama.cpp u Ollama sin necesidad de infraestructura de servidores dedicada, lo que facilita pruebas rapidas de integracion.
-- Procesamiento de documentos largos: la variante Q5_K preserva las primeras y ultimas 8 capas en Q8_0 precisamente para mantener calidad en contextos de 25-30k tokens, lo que la hace apta para resumen o analisis de documentos extensos.
-- Despliegue en entornos con restricciones de memoria: la variante Q4_K_XL (~20 GB) permite ejecutar un modelo de 32B en GPUs de 24 GB (por ejemplo, RTX 4090) con margen para el contexto, siendo util en entornos de investigacion con presupuesto de hardware limitado.
-- Evaluacion comparativa de cuantizaciones: el repositorio documenta los comandos exactos de cuantizacion, lo que permite reproducir y comparar el impacto de distintos esquemas de precision por tensor en calidad y rendimiento.
+- Escritura creativa asistida: el ajuste de estilo del modelo base está diseñado para generar prosa con voz consistente; el perfil Q6_K_XL (~28 GB) preserva mejor los matices estilísticos al mantener atención y FFN en Q6_K.
+- Chat conversacional local multi-turno: los perfiles Q5_K_M (~24 GB) y Q4_K_XL (~20 GB) permiten desplegar un asistente conversacional en una sola GPU de consumo alta o en dos GPUs, con contexto extendido gracias a la retención en Q8_0 de las primeras y últimas 8 capas.
+- Generación de texto largo con contexto de 25-30k tokens: el perfil Q5_K_M con Q8_0 en capas extremas está específicamente pensado para evitar la "pereza" del modelo Q4 en contextos largos, siendo adecuado para resúmenes de documentos extensos o reescritura de capítulos.
+- Prototipado e investigación de cuantización: las recetas `llama-quantize` documentadas permiten reproducir los perfiles y estudiar el impacto de precisiones mixtas (Q4_0 frente a Q6_K/Q8_0) en la calidad de salida.
+- Integración en pipelines de inferencia con llama.cpp: el formato GGUF y la compatibilidad con endpoints permiten servir el modelo con llama.cpp o servidores compatibles en entornos sin GPUs de数据中心.
+- Evaluación comparativa de style-tunes: sirve como referencia para comparar el efecto del ajuste de estilo frente a otros Gemma 4 de 31B en tareas de escritura y diálogo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 20 GB para Q4_K_XL, 24 GB para Q5_K y 28 GB para Q6_K_XL, mas el espacio adicional para la cache KV segun la longitud de contexto.
-- GPU recomendadas: no se especifican en la documentacion; por tamano de pesos, la variante Q4_K_XL es compatible con GPUs de 24 GB (RTX 4090, A5000), la Q5_K requiere 24-32 GB (A6000, L40S) y la Q6_K_XL requiere 32 GB o mas (A100 40GB, H100).
-- Cabe en GPU de consumo: la variante Q4_K_XL (~20 GB) cabe en una RTX 4090 de 24 GB; las variantes mayores requieren GPUs profesionales o configuraciones multi-GPU.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y cualquier runtime compatible con GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: ~20 GB para MY-Q4_K_XL, ~24 GB para MY-Q5_K_M / MY-IQ5_K_M y ~28 GB para MY-Q6_K_XL (tamaños de archivo indicados por el autor; la VRAM real depende de la longitud de contexto y del backend).
+- GPUs recomendadas: A100 40/80 GB, H100, o configuraciones multi-GPU de consumo (por ejemplo, dos RTX 4090 de 24 GB) para los perfiles Q5 y Q6; una única RTX 4090 de 24 GB puede alojar el perfil Q4_K_XL (~20 GB) con margen limitado para contexto.
+- Cabe en GPU de consumo: sí, en GPUs con 24 GB o más para Q4_K_XL; los perfiles Q5 y Q6 requieren 24-28 GB o reparto entre varias GPUs.
+- Opciones de despliegue: llama.cpp (formato nativo), servidores compatibles con GGUF y endpoints de inferencia; Ollama, vLLM o TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo base Gryphe/Gemma-4-31B-StyleTune y la fuente de pesos BF16 bartowski/Gryphe_Gemma-4-31B-StyleTune-GGUF, que comparten arquitectura y parametros (~32,1B) pero difieren en el esquema de cuantizacion.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| dexgeh/Gryphe-Gemma-4-31B-StyleTune-GGUF | ~31B | No disponible | GGUF (Q4/Q5/Q6 personalizados) | Apache-2.0 | Cuantizaciones propias con reglas por tensor e imatrix opcional |
+| bartowski/Gryphe_Gemma-4-31B-StyleTune-GGUF | ~31B | No disponible | GGUF BF16 (origen) | Apache-2.0 (según base) | Pesos BF16 de referencia usados como entrada |
+| Gryphe/Gemma-4-31B-StyleTune | ~31B | No disponible | Safetensors (modelo base) | Apache-2.0 | Modelo sin cuantizar |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| dexgeh/Gryphe-Gemma-4-31B-StyleTune-GGUF | ~32,1B | no disponible | Apache 2.0 | GGUF |
-| Gryphe/Gemma-4-31B-StyleTune (base) | ~32,1B | no disponible | Apache 2.0 | no disponible |
-| bartowski/Gryphe_Gemma-4-31B-StyleTune-GGUF | ~32,1B | no disponible | Apache 2.0 | GGUF (BF16 y otras) |
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un style-tune de un modelo base, hereda los sesgos del modelo original, que no se detallan.
-- Riesgo de alucinacion: no se documenta; como modelo generativo conversacional, es esperable, pero no hay evaluaciones publicadas en la informacion disponible.
-- Limitaciones de contexto o idioma: la model card menciona que la variante Q5_K evita "pereza" tras 25-30k de contexto, lo que sugiere que el rendimiento puede degradarse en contextos muy largos; los idiomas soportados no estan documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; no obstante, conviene verificar la licencia del modelo base Gemma 4, ya que los terminos de Gemma pueden imponer condiciones adicionales.
-- Caveats para produccion: las cuantizaciones Q4_0 aplicadas a atencion y FFN en las variantes Q4_K_XL y Q5_K pueden reducir la calidad frente a los pesos BF16; no hay benchmarks que cuantifiquen esa perdida. La variante Q5_K usa Q4_0 para la mayoria de capas, por lo que su calidad puede diferir sustancialmente de Q6_K_XL pese a la proteccion de las capas extremas.
-- El repositorio no incluye model card propia con instrucciones de uso, plantillas de prompt ni parametros de muestreo recomendados.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: inherente a modelos de lenguaje; no se documenta evaluación específica.
+- Degradación en contextos largos: el autor advierte de "pereza" en cuantizaciones Q4 tras 25-30k tokens, mitigada parcialmente en Q5_K_M con Q8_0 en las primeras y últimas 8 capas.
+- Idiomas soportados no documentados; no se garantiza un rendimiento multilingüe específico.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Gemma 4 subyacente antes de producción.
+- Las cuantizaciones agresivas (Q4_0 en atención y FFN) pueden degradar la calidad estilística, especialmente en escritura creativa.
+- El repositorio ocupa 120,2 GB, lo que exige espacio en disco considerable si se descargan todos los perfiles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dexgeh/Gryphe-Gemma-4-31B-StyleTune-GGUF
 - Modelo base: https://huggingface.co/Gryphe/Gemma-4-31B-StyleTune
-- Pesos BF16 de referencia: https://huggingface.co/bartowski/Gryphe_Gemma-4-31B-StyleTune-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Pesos BF16 de origen: https://huggingface.co/bartowski/Gryphe_Gemma-4-31B-StyleTune-GGUF

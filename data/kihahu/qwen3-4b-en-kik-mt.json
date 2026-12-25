@@ -58,15 +58,27 @@
   "benchmarks": [
     {
       "task": "English to Kikuyu Translation",
-      "dataset": "Held-Out Kikuyu Test Split (300 rows, zero train overlap)",
+      "dataset": "Full Held-Out Kikuyu Test Split (4,299 rows, zero train overlap)",
       "metric": "SacreBLEU",
-      "value": 12.43
+      "value": 20.18
     },
     {
       "task": "English to Kikuyu Translation",
-      "dataset": "Held-Out Kikuyu Test Split (300 rows, zero train overlap)",
+      "dataset": "Full Held-Out Kikuyu Test Split (4,299 rows, zero train overlap)",
       "metric": "chrF++ (word_order=2)",
-      "value": 38.74
+      "value": 47.38
+    },
+    {
+      "task": "AfroBench FLORES-200 (eng_Latn -> kik_Latn, devtest, N=1,012)",
+      "dataset": "FLORES-200 devtest (eng_Latn-kik_Latn, 0% train overlap)",
+      "metric": "AfroBench chrF (official prompt_3)",
+      "value": 38.67
+    },
+    {
+      "task": "AfroBench FLORES-200 (eng_Latn -> kik_Latn, devtest, N=1,012)",
+      "dataset": "FLORES-200 devtest (eng_Latn-kik_Latn, 0% train overlap)",
+      "metric": "SacreBLEU (official prompt_3)",
+      "value": 10.7
     }
   ],
   "sources": []

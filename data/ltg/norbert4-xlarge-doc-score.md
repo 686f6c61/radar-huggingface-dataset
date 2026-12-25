@@ -2,86 +2,87 @@
 
 ## Resumen
 
-`ltg/norbert4-xlarge-doc-score` es un modelo de clasificacion de calidad documental en noruego, desarrollado por el Language Technology Group (LTG) y afinado a partir de `ltg/norbert4-xlarge`. No es un modelo generativo: es un encoder bidireccional de 987 millones de parametros que, en una sola pasada, asigna a un documento una puntuacion global de utilidad para preentrenamiento (escala 0,0-5,0), cuatro subpuntuaciones diagnosticas y diez probabilidades de defectos independientes.
+NorBERT4-xlarge-doc-score es un clasificador de calidad documental para noruego desarrollado por LTG (Language Technology Group, Universidad de Oslo). Se trata de un ajuste fino del modelo base ltg/norbert4-xlarge, de arquitectura GPT-BERT con aproximadamente 987 millones de parámetros, especializado en puntuar la utilidad de documentos en bruto para preentrenamiento, así como en detectar defectos y problemas de seguridad. Acepta documentos en bokmål, nynorsk y riksmål de hasta 10.240 tokens y devuelve una puntuación global continua (0,0-5,0), probabilidades ordinales calibradas, cuatro subpuntuaciones diagnósticas y diez indicadores independientes de defectos.
 
-Su relevancia practica esta en la curación de corpus: se uso para construir el dataset `ltg/norwegian-hq-corpus`, filtrando documentos de baja calidad, spam, corrupcion de codificacion, traduccion automatica deficiente o contenido no apto. El modelo esta especializado en bokmal, nynorsk y riksmal, distingue danes y sueco modernos como `wrong_language` y soporta documentos de hasta 10.240 tokens mediante una estrategia de ventana `head_mid_tail`. Se distribuye con licencia Apache 2.0.
+El modelo fue destilado a partir de 200.000 documentos diversos anotados por DeepSeek-V4-Flash bajo una rúbrica específica de utilidad para preentrenamiento noruego, y se utilizó para depurar el corpus ltg/norwegian-hq-corpus. Su relevancia actual radica en que cubre una carencia habitual en la cadena de datos de modelos noruegos: filtrar y priorizar documentos largos de forma fiable antes del entrenamiento. La licencia Apache 2.0 y el soporte de inferencia en CPU, GPU consumer y aceleradores profesionales lo hacen desplegable en distintos entornos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional (familia GPT-BERT / NorBERT4) con cabeza de regresion ordinal y cabezas de defectos |
-| Parametros totales | 987.459.843 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 10.240 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo se documenta en bfloat16/float32) |
-| Idiomas soportados | noruego bokmal (`nb`), nynorsk (`nn`), noruego generico (`no`); detecta y penaliza danes y sueco modernos |
+| Arquitectura | GPT-BERT (transformer bidireccional con atención completa; capa de clasificación personalizada `GptBertForDocumentScoring`) |
+| Parametros totales | 987.459.843 (~987 M) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 10.240 tokens (con truncado `head_mid_tail` para documentos mayores) |
+| Tipos de cuantizacion | No disponible en la documentación oficial; uso típico bfloat16/float32; cuantización a 8 bits o 4 bits posible mediante herramientas estándar de PyTorch (no documentada por el autor) |
+| Idiomas soportados | Noruego: bokmål (incluye formas radicales), nynorsk y riksmål; detecta y marca como defecto danés moderno, sueco y otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repo: 3,9 GB) |
+| Formato de pesos | safetensors; repo total de 3,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `ltg/norbert4-xlarge`, un encoder bidireccional de tipo GPT-BERT con 987 millones de parametros. Sobre ese backbone se anaden cabezas de prediccion para una tarea de regresion ordinal (la puntuacion global 0-5 con probabilidades calibradas por clase) mas cuatro subpuntuaciones continuas (`substance`, `reasoning_structure`, `language_quality`, `cleanliness`) y diez cabezas binarias independientes de defectos (`spam_injection`, `snippet_aggregator`, `wrong_language`, `mt_severe`, `encoding_corruption`, `listing_or_template`, `paywall_or_truncated`, `commercial_pitch`, `seo_filler`, `nsfw_or_toxic`).
+El modelo emplea la arquitectura GPT-BERT de NorBERT4, un transformer bidireccional con normalización y escalado que se ajusta mediante un wrapper personalizado (`modeling_gptbert.py`, clase `GptBertForDocumentScoring`). La salida no es una clasificación convencional: combina una regresión ordinal con probabilidades calibradas sobre seis niveles (0-5), cuatro subpuntuaciones diagnósticas (substance, reasoning_structure, language_quality, cleanliness) y diez probabilidades independientes de defectos (spam_injection, snippet_aggregator, wrong_language, mt_severe, encoding_corruption, listing_or_template, paywall_or_truncated, commercial_pitch, seo_filler, nsfw_or_toxic). Todo se produce en un único pase bidireccional.
 
-El entrenamiento se realizo por destilacion desde 200.000 documentos diversos anotados por DeepSeek-V4-Flash bajo una rubrica especifica de utilidad para preentrenamiento en noruego. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO (en un clasificador supervisado no seria lo habitual). Como innovaciones tecnicas destacables: soporte de ventana `head_mid_tail` (50% inicio + 25% medio + 25% final con separadores) para documentos largos, uso automatico de FlashAttention-2 sin padding en GPUs CUDA SM >= 8.0 con fallback a SDPA o atencion eager, y un metodo `prepare_for_inference()` que pliega pesos de LayerNorm/escala para acelerar la inferencia en PyTorch puro. Requiere `trust_remote_code=True` por el codigo personalizado en `modeling_gptbert.py`.
+El entrenamiento partió de 200.000 documentos anotados por DeepSeek-V4-Flash bajo una rúbrica diseñada para medir utilidad en preentrenamiento; no se detalla el número de tokens de entrenamiento ni la composición exacta del conjunto. Para documentos que superan los 10.240 tokens, el modelo aplica una ventana `head_mid_tail` (50 % del inicio, separador, 25 % del centro, separador, 25 % del final), de modo que la puntuación refleja el documento completo y no solo su apertura. El autor indica que el modelo mantiene paridad entre bokmål, nynorsk y riksmål mientras marca el danés y el sueco modernos como `wrong_language`.
 
 ## Capacidades
 
-- Puntuacion global de utilidad documental en escala continua 0,0-5,0 con probabilidades ordinales calibradas para los niveles 0 a 5.
-- Cuatro subpuntuaciones diagnosticas (0,0-5,0): sustancia, estructura de razonamiento, calidad linguistica y limpieza.
-- Diez banderas de defectos como probabilidades independientes (0,0-1,0), incluida deteccion de idioma incorrecto (danes/sueco moderno frente a noruego).
-- Procesamiento de documentos largos hasta 10.240 tokens con truncacion inteligente `head_mid_tail`.
-- Paridad de puntuacion entre bokmal (incluidas formas radicales), nynorsk y riksmal conservador.
-- Inferencia bidireccional en una sola pasada (no generativa), con mini-batching ordenado por longitud mediante `score_texts`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es exclusivamente un clasificador.
+- Puntuación global de utilidad documental en escala continua 0,0-5,0 con probabilidades ordinales para niveles 0 a 5.
+- Cuatro subpuntuaciones diagnósticas: substance, reasoning_structure, language_quality y cleanliness.
+- Diez indicadores de defectos y seguridad: spam_injection, snippet_aggregator, wrong_language, mt_severe, encoding_corruption, listing_or_template, paywall_or_truncated, commercial_pitch, seo_filler y nsfw_or_toxic.
+- Manejo de documentos largos (hasta 10.240 tokens) mediante truncado estructurado `head_mid_tail`.
+- Igualdad de trato entre bokmål, nynorsk y riksmål; detección de idiomas cercanos no noruegos.
+- API de alto nivel `score_texts` con minibatch ordenado por longitud y salida en diccionarios legibles.
+- Optimización de inferencia mediante `prepare_for_inference`, que pre-pliega pesos de LayerNorm y escalado.
+- Soporte automático de FlashAttention-2 sin relleno en GPU CUDA SM ≥ 8.0 si está instalado `flash-attn`; fallback a SDPA o atención eager en GPU antiguas, ROCm, MPS y CPU.
+- No dispone de capacidades generativas, de razonamiento conversacional, tool calling ni visión: es un clasificador puro.
 
 ## Casos de uso
 
-- Curacion de corpus de preentrenamiento: filtrar documentos web noruegos por umbral de `score` y descartar los que superen ciertos valores en `spam_injection`, `seo_filler` o `encoding_corruption` antes de incorporarlos a un dataset de entrenamiento.
-- Deteccion de idioma en pipelines multilingues: usar la bandera `wrong_language` para separar danes y sueco modernos de noruego en crawls escandinavos, donde los tres idiomas se confunden con frecuencia.
-- Control de calidad en ingestion de PDFs y libros: aplicar `head_mid_tail` sobre documentos de mas de 10.240 tokens para evaluar la totalidad del texto y no solo el principio, detectando truncamientos (`paywall_or_truncated`) o plantillas (`listing_or_template`).
-- Filtrado de seguridad en datasets: emplear la bandera `nsfw_or_toxic` como capa ortogonal de moderacion antes de publicar corpus abiertos.
-- Evaluacion de traduccion automatica: usar `mt_severe` para identificar textos traducidos automaticamente con calidad deficiente y excluirlos de mezclas de entrenamiento.
-- Auditoria de calidad editorial: clasificar articulos de un archivo periodistico noruego por `substance` y `language_quality` para priorizar digitalizacion o revision humana.
-- Construccion de datasets de alta calidad especificos: replicar el flujo que genero `ltg/norwegian-hq-corpus` para dominios concretos (legal, cientifico, sanitario) aplicando umbrales por subpuntuacion.
+- Depuración de corpus de preentrenamiento: el modelo puntúa cientos de miles de documentos web en lotes y permite filtrar aquellos con `score` por debajo de un umbral, `wrong_language` alto o defectos como `encoding_corruption` o `spam_injection`. Es la aplicación para la que se entrenó y se usó en ltg/norwegian-hq-corpus.
+- Priorización de documentos largos en colecciones mixtas: gracias al truncado `head_mid_tail`, puede evaluar artículos extensos, PDFs o capítulos enteros sin perder la mitad o el final del texto, algo útil en pipelines que filtran libros o conjuntos legislativos noruegos.
+- Detección de contenido comercial y spam en rastreos web: los flags `commercial_pitch`, `seo_filler` y `spam_injection` permiten descartar páginas generadas para marketing o posicionamiento antes de incorporarlas a un dataset.
+- Garantía de pureza lingüística: el indicador `wrong_language` separa danés moderno y sueco del noruego, útil para corpus escandinavos mal etiquetados que mezclan las tres lenguas.
+- Filtrado de seguridad previo a entrenamiento: el flag `nsfw_or_toxic` actúa como barrera ortogonal de contenido sensible antes de que los datos entren en el pipeline de modelado.
+- Control de calidad en aplicaciones RAG y bases documentales: puntuar documentos antes de indexarlos para evitar que textos truncados por paywall, plantillas o traducciones automáticas gravemente defectuosas contaminen el contexto recuperado.
+- Auditoría de calidad editorial en proyectos nynorsk/riksmål: las subpuntuaciones de `language_quality` y `cleanliness` permiten detectar textos con errores ortográficos o de codificación en publicaciones bilingües.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no proporciona métricas comparativas (por ejemplo, correlación con anotaciones humanas, precisión/recall de defectos, F1 o AUC) sobre conjuntos estandarizados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 2 GB solo para pesos (987 M de parametros), mas activaciones; con lotes de 8 y secuencias de 10.240 tokens la memoria puede crecer de forma significativa por la atencion cuadratica.
-- GPU recomendadas: A100, H100 o L40S para procesar corpus grandes con FlashAttention-2 (SM >= 8.0); RTX 4090 o RTX A6000 validas para inferencia interactiva o lotes pequenos.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en bfloat16 para documentos cortos; para documentos de 10.240 tokens conviene 16 GB o mas.
-- Opciones de despliegue: PyTorch con `transformers` y `trust_remote_code=True` (unica via documentada); no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, y al ser un encoder con cabezas personalizadas no es trivial exportarlo a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el modelo incluye `prepare_for_inference()` y mini-batching por longitud para reducir el coste.
+- VRAM estimada: con ~987 M de parámetros, en bfloat16/float16 ocupa aproximadamente 2 GB únicamente para pesos; en float32, unos 4 GB. Con activaciones y lotes moderados, entre 3 y 6 GB en GPU.
+- GPU recomendadas: cualquier GPU con SM ≥ 8.0 para aprovechar FlashAttention-2 (A100, H100, RTX 3090/4090, L4, L40S). En GPUs antiguas funciona sin FlashAttention-2 mediante SDPA.
+- GPU consumer: sí, cabe sin problema en RTX 3090, RTX 4090, RTX 4080 o incluso GPUs de 6-8 GB usando lotes pequeños y `prepare_for_inference`.
+- Opciones de despliegue: inferencia directa con Hugging Face Transformers (`trust_remote_code=True`); soporte para CPU, ROCm y MPS; integración con vLLM, llama.cpp u Ollama no está documentada por el autor.
+- Latencia y throughput estimados: no disponible en la información proporcionada. El API `score_texts` aplica minibatching ordenado por longitud para mejorar el throughput cuando se procesan lotes con documentos de distinta longitud.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `ltg/norbert4-xlarge-doc-score` | 987 M | 10.240 tokens | Calidad documental + defectos en noruego | Apache 2.0 | Hugging Face |
-| `ltg/norbert4-xlarge` | 987 M | no disponible | Encoder base noruego | no disponible en la informacion | Hugging Face |
-| Clasificadores de calidad tipo FineWeb (p. ej. `HuggingFaceFW/fineweb-edu-classifier`) | ~0,4-1,5 B | 512 tokens aprox. | Calidad educativa en ingles | no disponible en la informacion | Hugging Face |
-| Modelos de deteccion de idioma (p. ej. fastText lid.176) | ~1 M | n/a | Identificacion de idioma | MIT (fastText) | Amplia |
-
-La diferencia clave frente a clasificadores genericos de calidad es la especializacion en noruego (bokmal, nynorsk, riksmal), el contexto de 10.240 tokens y la salida multi-cabeza con subpuntuaciones y defectos especificos, en lugar de una unica etiqueta binaria o escalar.
+| Modelo | Arquitectura | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| ltg/norbert4-xlarge-doc-score | GPT-BERT + cabecera de scoring ordinal | 987 M | 10.240 tokens | Apache 2.0 | Hugging Face | Clasificador de calidad documental noruego |
+| ltg/norbert4-xlarge | GPT-BERT | ~1 B | No disponible | No especificada en la ficha | Hugging Face | Modelo base; no produce puntuaciones documentales salvo ajuste |
+| ltg/norbert3-base | NorBERT (encoder BERT clásico) | Otro orden de magnitud (base) | No disponible | No especificada en la ficha | Hugging Face | Generación anterior; sin las cabeceras de calidad ni la ventana de 10.240 tokens |
+| No disponible | — | — | — | — | — | No se han identificado en la información proporcionada otros clasificadores de calidad documental noruegos comparables |
 
 ## Limitaciones y advertencias
 
-- Es un modelo exclusivamente de clasificacion: no genera texto, no razona de forma multi-paso y no soporta tool calling ni uso como agente.
-- Las etiquetas de entrenamiento provienen de anotaciones de DeepSeek-V4-Flash: los sesgos y errores del anotador se transfieren al clasificador.
-- La puntuacion esta calibrada para utilidad de preentrenamiento en noruego; no debe interpretarse como una medida general de calidad editorial o factual.
-- El contexto maximo es de 10.240 tokens; documentos mas largos se truncan con `head_mid_tail`, por lo que contenido intermedio puede perderse.
-- Requiere `trust_remote_code=True` para cargar el codigo personalizado (`modeling_gptbert.py`), lo que implica ejecutar codigo del repositorio y revisarlo antes de usarlo en produccion.
-- No se han publicado benchmarks ni evaluaciones comparativas en la informacion disponible, por lo que el rendimiento real frente a alternativas no esta verificado de forma independiente.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de anotacion pueden tener condiciones adicionales no detalladas.
-- El modelo esta orientado a noruego; su uso en otros idiomas (incluido espanol) no esta soportado y probablemente produzca salidas poco fiables.
+- El modelo está especializado exclusivamente en noruego; fuera de bokmål, nynorsk y riksmål, los resultados de `score` y `subscores` no son fiables, aunque `wrong_language` debe marcar el idioma incorrecto.
+- Al ser un modelo de clasificación por regresión ordinal entrenado con anotaciones de otro modelo (DeepSeek-V4-Flash), puede heredar sesgos y errores de esa fuente de etiquetado; no se documenta validación frente a anotadores humanos.
+- No se han publicado benchmarks oficiales, por lo que las métricas de calibración y precisión de las probabilidades no están verificadas en la documentación disponible.
+- El uso de `trust_remote_code=True` implica ejecutar código personalizado del repo; revisar `modeling_gptbert.py` antes de desplegarlo en entornos sensibles.
+- Los documentos por encima de 10.240 tokens se truncan mediante `head_mid_tail`, por lo que se pierde parte del contenido intermedio y las puntuaciones de documentos muy largos pueden diferir respecto a un análisis completo.
+- Las puntuaciones de `score` son relativas a la rúbrica de utilidad para preentrenamiento; no deben interpretarse como juicios absolutos de calidad periodística, académica o técnica.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base ltg/norbert4-xlarge debe revisarse por si incorpora restricciones adicionales no reflejadas en esta ficha.
+- El número de descargas (32) indica que el modelo es reciente y poco validado por la comunidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ltg/norbert4-xlarge-doc-score
 - Modelo base: https://huggingface.co/ltg/norbert4-xlarge
-- Dataset curado con el modelo: https://huggingface.co/datasets/ltg/norwegian-hq-corpus
-- Repositorio de NorBERT 3 (imagen y referencia de la familia): https://huggingface.co/ltg/norbert3-base
+- Corpus asociado: https://huggingface.co/datasets/ltg/norwegian-hq-corpus
+- Repositorio previo NorBERT: https://huggingface.co/ltg/norbert3-base
+- No se han encontrado en la información proporcionada otros enlaces a papers, blogs o demos.

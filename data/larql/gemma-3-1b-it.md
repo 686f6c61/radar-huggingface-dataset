@@ -1,95 +1,79 @@
 # larql/gemma-3-1b-it
 
 ## Resumen
+`larql/gemma-3-1b-it` es un contenedor VINDEX3 que empaqueta los pesos BF16 sin modificar del modelo `google/gemma-3-1b-it` junto con la estructura del modelo como un grafo ejecutable e inspeccionable para la herramienta LARQL. Lo mantiene el perfil de Hugging Face `larql` y se distribuye bajo la licencia Gemma. No es por tanto un ajuste fino ni un modelo nuevo: es una recodificación del modelo instructivo de 1 B de parametros de Google en un formato propio orientado a ejecucion, inspeccion y anotacion de la estructura interna.
 
-`larql/gemma-3-1b-it` es un contenedor del modelo `google/gemma-3-1b-it` de Google, reempaquetado por el autor `larql` en el formato VINDEX3 para su uso con el motor de inferencia LARQL. No es un modelo nuevo ni un fine-tuning: los pesos BF16 son los originales de Gemma 3 1B instruct, sin modificar, a los que se anade una representacion ejecutable e inspeccionable de la estructura del modelo en forma de grafo.
+Su relevancia es practica para desarrolladores que quieren ejecutar y observar el modelo desde la CLI de LARQL mediante comandos como `larql pull`, `larql run`, `larql chat`, `larql serve`, LQL y `vindex3 observe`. El repositorio ocupa 2.0 GB y no registra descargas ni "likes" en el momento de la consulta, por lo que su adopcion publica es practicamente nula.
 
-El objetivo del proyecto es ofrecer inferencia con trazabilidad estructural: el contenedor expone la arquitectura interna del modelo como un grafo consultable, lo que permite inspeccionar capas, atencion y flujo de activaciones durante la generacion. Se distribuye bajo la licencia Gemma y el repositorio ocupa 2,0 GB, coherente con los pesos en BF16 de un modelo de aproximadamente 1.000 millones de parametros.
-
-Es relevante para desarrolladores interesados en herramientas de observabilidad e interpretabilidad de modelos, no tanto por capacidades nuevas del modelo subyacente como por el formato de empaquetado y el motor LARQL. El modelo base Gemma 3 1B es un transformer decoder-only con ventana de contexto de 32.000 tokens, capacidades multilingues y soporte de texto e imagen en sus variantes mayores; esta variante de 1B es solo texto.
+La model card incluye una salvedad de trazabilidad importante: la prueba de exactitud `hf-f64-accuracy/1` falla, mientras que la v2 pasa, pero ese resultado se obtuvo de forma retrospectiva reutilizando evidencia sellada sin reejecutar el modelo, por lo que no equivale a una validacion prospectiva. Los detalles se remiten a `PROVENANCE.md`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 1B), empaquetado como grafo VINDEX3 |
-| Parametros totales | aproximadamente 1.000 millones (1B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.000 tokens (heredado de Gemma 3 1B) |
-| Tipos de cuantizacion | pesos originales en BF16; cuantizaciones adicionales no disponibles en este repositorio |
-| Idiomas soportados | no disponibles en la informacion proporcionada (el modelo base es multilingue) |
-| Licencia | Gemma Terms of Use (licencia "gemma") |
-| Formato de pesos | contenedor VINDEX3 (pesos BF16 originales + grafo estructural); no se distribuye en safetensors ni GGUF en este repo |
+| Arquitectura | No disponible en la informacion proporcionada (hereda la del modelo base `google/gemma-3-1b-it`) |
+| Parametros totales | ~1 B (segun el identificador del modelo base; no desglosado en la model card) |
+| Parametros activos | No aplica o no disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (pesos originales sin modificar); no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponibles |
+| Licencia | Gemma (Gemma Terms of Use, afecta al contenedor redistribuido; permitida con restricciones de la seccion 3.2 y Gemma Prohibited Use Policy) |
+| Formato de pesos | Contenedor VINDEX3 con pesos BF16 de Gemma-3-1B-IT sin modificar, cargable con `larql` |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura y el entrenamiento de `google/gemma-3-1b-it`, del que la model card solo indica el commit de origen (`dcc83ea841ab6100d6b47a070329e1ba4cf78752`) y que los pesos BF16 se incluyen sin modificar. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-El modelo subyacente es Gemma 3 1B instruct de Google, un transformer decoder-only denso de aproximadamente 1.000 millones de parametros. Gemma 3 emplea atencion con ventana deslizante intercalada y atencion global, normalizacion RMSNorm y activaciones GeGLU, con un tokenizador multilingue de vocabulario amplio. El entrenamiento original de Gemma 3 incluyo preentrenamiento sobre billones de tokens de texto multilingue y una fase de ajuste por instrucciones con tecnicas de RLHF/DPO; los detalles exactos no se recogen en la informacion disponible para esta ficha.
-
-La aportacion de `larql` no esta en el entrenamiento sino en el empaquetado: el contenedor VINDEX3 anade al modelo un grafo ejecutable e inspeccionable de su estructura, accesible mediante el comando `vindex3 observe` del motor LARQL. La model card indica que los pesos BF16 no han sido modificados y que se codificaron a partir del commit `dcc83ea841ab6100d6b47a070329e1ba4cf78752` de `google/gemma-3-1b-it`. Se documenta una verificacion de precision `hf-f64-accuracy`: la version 1 fallo y la version 2 paso, pero de forma retrospectiva y post-hoc, reutilizando evidencias de inferencia ya selladas sin reejecutar el modelo; el autor advierte explicitamente de que ese resultado no equivale a uno prospectivo.
+La innovacion tecnica de este repositorio no esta en el modelo sino en el formato: VINDEX3 representa la estructura del modelo como un grafo ejecutable e inspeccionable, y declara soporte para generacion de texto mediante los comandos `run`, `chat`, `serve`, LQL y `vindex3 observe`. La model card advierte tambien que el verificador `hf-f64-accuracy/1` falla y que el `hf-f64-accuracy/2` pasa de forma retrospectiva, con reutilizacion de evidencia sellada y sin reejecucion del modelo.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva mediante los comandos `run`, `chat` y `serve` del motor LARQL.
-- Conversacion multi-turno en modo chat (modelo instruct).
-- Consultas estructuradas mediante el lenguaje LQL del motor LARQL.
-- Inspeccion estructural del modelo con `vindex3 observe`, que expone el grafo interno para analisis.
-- Capacidades multilingues heredadas del modelo base Gemma 3 1B (idiomas exactos no disponibles).
-- Razonamiento basico, respuesta a preguntas y generacion de texto general de un modelo de 1B.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible para esta variante.
-- Capacidades de vision o audio: no disponibles en esta variante de 1B (solo texto).
-- Modo thinking explicito: no disponible.
+- Generacion de texto en modo instructivo, segun el modelo base `gemma-3-1b-it`.
+- Interaccion mediante CLI: `larql run`, `larql chat` y `larql serve`.
+- Exposicion del modelo como grafo ejecutable e inspeccionable, con el comando `vindex3 observe`.
+- Consulta de la estructura/definicion del modelo mediante el lenguaje LQL.
+- Inspeccion y anotacion de la estructura interna del modelo (propia del formato VINDEX3).
+- Capacidades adicionales del modelo base (codigo, matematicas, tool calling, multilingue) no se detallan en la model card.
 
 ## Casos de uso
-
-- Inspeccion e interpretabilidad de modelos: usar `vindex3 observe` para recorrer el grafo estructural de Gemma 3 1B y estudiar como fluyen las activaciones capa a capa en un modelo de 1B, sin necesidad de instrumentar manualmente el codigo de inferencia.
-- Prototipado rapido de asistentes conversacionales: el modo `chat` permite montar un chatbot de bajo coste con contexto de 32.000 tokens, adecuado para pruebas de concepto antes de escalar a modelos mayores.
-- Despliegue local en entornos con recursos limitados: un modelo de 1B en BF16 ocupa unos 2 GB, por lo que cabe en portatiles y estaciones de trabajo sin GPU dedicada de gama alta.
-- Educacion y docencia: el grafo inspeccionable facilita explicar la estructura interna de un transformer real con pesos de produccion, en lugar de modelos de juguete.
-- Evaluacion de motores de inferencia: sirve como banco de pruebas para comparar LARQL frente a otros runtimes (llama.cpp, vLLM) sobre el mismo modelo base y los mismos prompts.
-- Generacion de texto en pipelines por lotes: tareas de resumen, clasificacion o extraccion sobre documentos de hasta decenas de miles de tokens, donde el coste por token de un 1B es muy inferior al de modelos de 7B o superiores.
-- Analisis de procedencia y reproducibilidad: el contenedor fija el commit exacto del modelo base y documenta la verificacion de precision en `PROVENANCE.md`, util en auditorias de modelos.
+- Ejecucion local de un modelo instructivo de 1 B: adecuado para prototipado rapido en entornos con recursos limitados mediante `larql run` o `larql chat`.
+- Servido como API: usar `larql serve` para exponer el modelo en un servicio HTTP de pruebas o demos internas.
+- Inspeccion de estructura interna: usar `vindex3 observe` para analizar y visualizar los componentes del modelo como grafo ejecutable, util en investigacion interpretativa o herramientas de visualizacion.
+- Consultas programaticas sobre la estructura del modelo: LQL permite hacer consultas sobre el modelo de manera anotable y reproducible, adecuado para documentacion tecnica y pipelines de analisis.
+- Reproducibilidad de un artefacto concreto: el contenedor fija el commit del modelo base y sus pesos BF16 sin modificar, util para entornos donde se necesita la version exacta del checkpoint.
+- Integracion con el ecosistema LARQL: proyectos que ya usan LARQL pueden incorporar este modelo sin conversion adicional con `larql pull`.
+- Pruebas de asignacion de hardware muy justo: el contenedor de 2.0 GB en BF16 permite ejecutarlo en equipos modestos sin cuantizacion adicional.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo recoge el resultado de la verificacion de precision del contenedor (`hf-f64-accuracy/1`: FAIL; `hf-f64-accuracy/2`: PASS, retrospectivo y post-hoc), que mide la fidelidad del empaquetado respecto a los pesos originales, no la calidad del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta el resultado del verificador interno: `hf-f64-accuracy/1: FAIL`, `hf-f64-accuracy/2: PASS (retrospectivo/post-hoc)`.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 2 GB para los pesos en BF16, mas overhead de activaciones y cache KV; en la practica, entre 3 y 4 GB para contexto moderado.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU dedicada moderna e incluso en CPU con suficiente RAM.
-- Opciones de despliegue: motor LARQL (comandos `run`, `chat` y `serve`); otros runtimes como llama.cpp, Ollama, vLLM o TGI requeririan convertir los pesos a GGUF o safetensors, conversion no documentada en este repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: alrededor de 2 GB de pesos mas activaciones; el repositorio ocupa 2.0 GB, lo que es coherente con un modelo de ~1 B de parametros en BF16.
+- GPU recomendadas: no disponibles datos especificos; por tamano, cabe en GPU de consumo como RTX 3060 12 GB, RTX 4060, RTX 4070, RTX 4090, y tambien en iGPU o CPU con precauciones de latencia.
+- Consumer GPU: si, cabe en modelos de ~8 GB o superiores segun la medicion anterior; no se documenta latencia real.
+- Opciones de despliegue: `larql pull` / `larql run` / `larql chat` / `larql serve` / LQL / `vindex3 observe`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este contenedor.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| larql/gemma-3-1b-it | aproximadamente 1B | 32.000 | Gemma Terms of Use | Hugging Face (contenedor VINDEX3) |
-| google/gemma-3-1b-it | aproximadamente 1B | 32.000 | Gemma Terms of Use | Hugging Face (safetensors) |
-| Llama 3.2 1B Instruct | aproximadamente 1,2B | 128.000 | Llama 3.2 Community License | Hugging Face |
-| Qwen2.5 1.5B Instruct | aproximadamente 1,5B | 32.768 | Apache 2.0 | Hugging Face |
-
-La diferencia clave frente al modelo base de Google es el formato: `larql/gemma-3-1b-it` prioriza la inspeccionabilidad estructural y el ecosistema LARQL, mientras que `google/gemma-3-1b-it` ofrece pesos estandar compatibles con el ecosistema transformers. Frente a Llama 3.2 1B y Qwen2.5 1.5B, la comparacion de rendimiento no esta disponible en la informacion proporcionada; Qwen2.5 destaca por licencia Apache 2.0, mas permisiva para uso comercial que la licencia Gemma.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| `larql/gemma-3-1b-it` | ~1 B | no disponible | Gemma | VINDEX3 con pesos BF16 | Repackaging de google/gemma-3-1b-it para LARQL; 0 descargas |
+| `google/gemma-3-1b-it` | ~1 B | ~32k (dato no verificado en la informacion dado) | Gemma | safetensors | Modelo base original; formato estandar del ecosistema HF |
+| Otros modelos de ~1 B | no disponible | no disponible | no disponible | no disponible | No se aportan datos comparativos |
 
 ## Limitaciones y advertencias
-
-- Modelo de 1B parametros: capacidad de razonamiento, conocimiento factual y seguimiento de instrucciones muy por debajo de modelos de 7B o superiores; propenso a errores en tareas complejas.
-- Riesgo de alucinacion alto en preguntas factuales y generacion de codigo, inherente al tamano del modelo.
-- La verificacion de precision del contenedor es post-hoc y retrospectiva; el propio autor advierte de que no equivale a una validacion prospectiva.
-- Ecosistema limitado: el formato VINDEX3 solo es utilizable con el motor LARQL; la interoperabilidad con transformers, llama.cpp o vLLM no esta documentada.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin senales de adopcion ni mantenimiento comunitario.
-- Licencia Gemma: el uso comercial esta permitido bajo las Gemma Terms of Use, pero sujeto a la Gemma Prohibited Use Policy; es necesario revisar ambas antes de desplegar en produccion.
-- Idiomas soportados no documentados en esta ficha; el modelo base es multilingue, pero el rendimiento por idioma no esta verificado.
-- Soporte de tool calling y function calling no confirmado para esta variante.
-- Fecha de creacion del repositorio posterior a la fecha actual del analisis (2026-11-18), lo que sugiere un artefacto reciente o con metadatos anomalos; conviene verificar la integridad de los pesos antes de usarlo.
+- El repositorio no es un modelo nuevo: reparte los pesos de Google sin modificar, por lo que hereda sesgos y limitaciones del modelo base.
+- Verificacion interna debil: `hf-f64-accuracy/1` falla y la v2 solo pasa de forma retrospectiva con evidencia sellada reutilizada sin reejecucion; la model card indica explicitamente que no es equivalente a una validacion prospectiva.
+- Licencia Gemma con restricciones de uso de la seccion 3.2 y Gemma Prohibited Use Policy; proveedor del servicio puede restringir usos comerciales si incumplen el texto.
+- El repositorio distribuye pesos BF16 sin cuantizacion documentada, por lo que no se proporciona un formato de baja precision para entornos mas restringidos.
+- Sin datos de idiomas, contexto, benchmarks externos ni descargas publicas; el modelo no tiene traccion comunidad.
+- Al ser un modelo de 1 B con arquitectura del modelo base, la generacion puede alucinar y no dispone de datos para medir su tasa.
+- El campo de libreria y el formato (VINDEX3) crean dependencia de la herramienta LARQL para ejecutarlo fuera del ecosistema estandar.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/larql/gemma-3-1b-it
+- Modelo en Hugging Face: https://huggingface.co/larql/gemma-3-1b-it
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- Documento de procedencia: https://huggingface.co/larql/gemma-3-1b-it/blob/main/PROVENANCE.md
-- Proyecto VINDEX3: https://vindex3.org
+- Formato VINDEX3: https://vindex3.org
 - Repositorio LARQL: https://github.com/chrishayuk/larql
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Politica de uso prohibido de Gemma: https://ai.google.dev/gemma/prohibited_use_policy
+- Terminos de Gemma: https://ai.google.dev/gemma/terms
+- Politica de uso prohibido: https://ai.google.dev/gemma/prohibited_use_policy
+- PROVENANCE.md: disponible dentro del repositorio del modelo

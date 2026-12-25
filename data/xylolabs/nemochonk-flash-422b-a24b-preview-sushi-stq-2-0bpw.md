@@ -2,113 +2,106 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw es una cuantizacion de precision reducida (2,0 bits por peso, STQ) del modelo multimodal mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por Xylolabs. El objetivo es empaquetar un modelo MoE de 422,1B parametros totales (24,1B activos) en un formato que quepa en Macs Apple Silicon de 128 GB de memoria unificada, manteniendo el drafter MTP y el encoder de vision Pixtral de 30 capas del checkpoint original.
+NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw es una cuantizacion optimizada de Mistral 5 Flash Preview, un modelo de lenguaje multimodal de tipo mixture-of-experts con 422,1B de parametros totales y 24,1B activos, desarrollado conjuntamente por Mistral AI y NVIDIA dentro de la Nemotron Coalition. La version original ofrece una ventana de contexto de 1M de tokens y acepta texto e imagen como entrada, produciendo texto como salida.
 
-El modelo subyacente, Mistral 5 Flash Preview, esta orientado a cargas agenticas y de programacion, con ventana de contexto de 1M tokens, entrada de texto e imagen y tres niveles de esfuerzo de razonamiento (low, high, max). La cuantizacion STQ reduce el peso de los safetensors a 103,64 GB (96,52 GiB), lo que permite ejecutar un modelo de esta escala en hardware de consumo de gama alta con arquitectura ARM en lugar de clusters de GPU.
+Esta variante, publicada por Xylolabs, aplica una cuantizacion STQ (Sushi Trellis Quantization) a 2,0 bits por peso en formato trellis, empaquetada en 103,64 GB de pesos safetensors (96,52 GiB). El objetivo es hacer viable la ejecucion del modelo en Macs de Apple Silicon con 128 GB de memoria unificada, un escenario donde el checkpoint original en MXFP4 + BF16 no cabe. El paquete incluye el drafter MTP y la torre de vision Pixtral de 30 capas.
 
-Su relevancia practica radica en que habilita inferencia local de un modelo fronterizo de 422B en un unico equipo, a costa de una perdida medible de fidelidad respecto al checkpoint MXFP4+BF16 original (KL de 0,130 en WikiText-2 y 87,69 % de top-1).
+La relevancia actual reside en que demuestra que un modelo frontier de 422B de parametros puede servirse en hardware de consumo de gama alta (Mac Studio o MacBook Pro con 128 GB) con una perdida de calidad medida y documentada, lo que amplia el acceso a capacidades agenticas y de codigo de nivel frontier fuera de clusters de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con drafter MTP y encoder de vision Pixtral de 30 capas |
+| Arquitectura | Mixture-of-experts (transformer) con drafter MTP y vision Pixtral de 30 capas |
 | Parametros totales | 422,1B |
 | Parametros activos | 24,1B |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | STQ 2,0 bpw (esta ficha); tambien disponibles GGUF, NVFP4, MLX 4-bit, MLX 3-bit, MLX 2-bit, Strata y Sushi sin STQ |
-| Idiomas soportados | No disponible (la model card no publica la lista; los benchmarks mencionan texto en ingles y coreano) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia "other", con atribucion en NOTICE) |
-| Formato de pesos | Safetensors empaquetados en formato Sushi STQ (103,64 GB / 96,52 GiB de pesos; 103,67 GB el paquete completo) |
-
-Datos adicionales: tokenizer n4-v6 con vocabulario de aproximadamente 262k tokens; modalidades de entrada texto e imagen, salida solo texto; tamaño del repositorio 103,7 GB; biblioteca de ejecucion trellis; fecha de creacion 19 de diciembre de 2026.
+| Tipos de cuantizacion | STQ 2,0 bpw (trellis); otros formatos disponibles: GGUF, NVFP4, MLX 4-bit, MLX 3-bit, MLX 2-bit, Strata, Sushi |
+| Idiomas soportados | no disponible |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (con atribucion en NOTICE) |
+| Formato de pesos | safetensors (pack trellis de Sushi) |
+| Tamano del repo | 103,7 GB (103,64 GB de pesos safetensors / 96,52 GiB) |
+| Tokenizer | n4-v6 (~262k vocabulario) |
+| Modalidades | Entrada de texto e imagen, salida de texto |
+| Esfuerzo de razonamiento | Low / High / Max (por defecto High) |
+| Biblioteca | trellis |
+| Hardware objetivo | Apple Silicon con 128 GB (macOS 26.2 o posterior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 422,1B parametros totales y 24,1B activos por token, lo que separa la capacidad de almacenamiento de la capacidad de computo por inferencia. Fue preentrenado conjuntamente por Mistral y NVIDIA en el marco de la Nemotron Coalition. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO, por lo que esos datos deben considerarse no disponibles.
+El modelo base es un transformer de arquitectura mixture-of-experts con 422,1B de parametros totales y 24,1B activos por token, lo que permite un coste computacional por token comparable al de un modelo denso de ~24B manteniendo la capacidad de representacion de un modelo de 422B. Incorpora un drafter MTP (multi-token prediction) para decodificacion especulativa y una torre de vision Pixtral de 30 capas que habilita la entrada de imagenes. El tokenizer n4-v6 cubre un vocabulario de aproximadamente 262k tokens.
 
-La innovacion tecnica de esta publicacion concreta es la cuantizacion STQ a 2,0 bits por peso (por debajo de 4,5 bpw), implementada sobre el runtime Sushi para Apple Silicon con soporte de `mistral5_stq_v1` en macOS 26.2 o posterior. El paquete conserva el drafter MTP (multi-token prediction), que permite decodificacion especulativa, y el encoder de vision Pixtral de 30 capas, de modo que la cuantizacion no elimina ni la aceleracion por prediccion multiple ni la capacidad multimodal. El modelo base expone ademas tres niveles de esfuerzo de razonamiento (low, high y max) seleccionables por peticion.
+El entrenamiento del modelo base fue realizado conjuntamente por Mistral AI y NVIDIA a traves de la Nemotron Coalition. No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion STQ 2,0 bpw es un trabajo de post-entrenamiento de Xylolabs que comprime los pesos por debajo de 4,5 bits por peso mediante una representacion trellis; la evaluacion de precision se realizo en NVIDIA H200 comparando contra el checkpoint upstream MXFP4 + BF16 sobre WikiText-2, Mistral v15 chat y texto held-out en ingles y coreano (ventanas de 512 tokens, 12 prompts greedy).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en multiples pasos, con niveles de esfuerzo de razonamiento configurables (low, high, max; por defecto high).
-- Programacion y tareas de codigo, con enfasis declarado del modelo base en cargas de trabajo de coding y agenticas.
-- Entrada multimodal: acepta texto e imagen y produce texto (pipeline image-text-to-text), con encoder de vision Pixtral de 30 capas.
-- Uso de herramientas y function calling, incluido uso de herramientas multi-paso.
-- Flujos agenticos de horizonte largo, favorecidos por la ventana de 1M tokens.
-- Procesamiento de documentos extensos y sesiones agenticas prolongadas gracias al contexto de 1M tokens.
+- Generacion de texto y razonamiento con tres niveles de esfuerzo configurables (Low, High, Max) por peticion.
+- Entrada multimodal texto e imagen, con salida de texto (pipeline image-text-to-text).
+- Capacidades de codigo y trabajo agentico: uso de herramientas en multiples pasos y tareas de horizonte largo.
+- Soporte de tool calling / function calling y flujos multi-paso.
+- Ventana de contexto de 1M de tokens para documentos extensos y sesiones agenticas prolongadas.
 - Decodificacion especulativa mediante el drafter MTP incluido en el paquete.
-- Capacidades multilingues: no disponible (no se publica la lista de idiomas; los benchmarks citan ingles y coreano).
+- Capacidades multilingues: la evaluacion menciona texto en ingles y coreano, aunque no se detalla la lista completa de idiomas soportados.
 
 ## Casos de uso
 
-- Copiloto de programacion en local: el modelo puede integrarse en un IDE o CLI en un Mac de 128 GB, aprovechando su enfasis en codigo y su soporte de tool calling para leer ficheros, ejecutar tests y aplicar parches sin enviar codigo a la nube.
-- Agentes autonomos de multiples pasos: con 1M tokens de contexto y uso de herramientas multi-paso, es adecuado para tareas largas como migraciones de codigo, auditorias de repositorios o investigacion iterativa con acumulacion de contexto.
-- Analisis de documentos extensos con imagenes: la combinacion de contexto de 1M tokens y entrada de imagen permite procesar informes, contratos o manuales tecnicos con figuras y tablas en una sola sesion.
-- Atencion al cliente automatizada: conversaciones multi-turno con historial largo, donde el nivel de razonamiento low reduce latencia en consultas simples y high o max se reserva para casos complejos.
-- Procesamiento de documentacion tecnica y extraccion estructurada: con instrucciones de sistema claras y ejemplos few-shot, el modelo puede generar salidas en formato fijo a partir de manuales o articulos con imagenes.
-- Evaluacion de modelos y experimentacion en investigacion: el paquete permite medir el impacto de la cuantizacion a 2,0 bpw frente al checkpoint original en tareas propias, con el drafter MTP activo.
-- Despliegue en entornos con requisitos de soberania de datos: al ejecutarse integramente en un equipo Apple Silicon sin GPU de datacenter, encaja en escenarios donde los datos no pueden salir de la organizacion.
+- Asistente de codigo local en Mac de 128 GB: el modelo puede ejecutarse con `sushi serve` en Apple Silicon, ofreciendo completado y refactorizacion de codigo sin depender de la nube gracias a sus 24,1B de parametros activos y modo de razonamiento configurable.
+- Agente autonomo de multiples pasos: con 1M de tokens de contexto y soporte de tool calling, puede mantener sesiones largas de resolucion de tareas con llamadas encadenadas a herramientas.
+- Analisis de documentos extensos con imagenes: la entrada multimodal (Pixtral 30L) combinada con el contexto de 1M tokens permite procesar informes, contratos o articulos con figuras y tablas en una sola pasada.
+- Atencion al cliente automatizada: conversaciones multi-turno con historial extenso sin truncar, ajustando el esfuerzo de razonamiento a Low para respuestas rapidas y a High para casos complejos.
+- Revision de codigo en pipelines de CI/CD: uso de function calling para integrarse con herramientas de analisis estatico y generar informes de revision en modo agente.
+- Prototipado de aplicaciones multimodales en investigacion: entorno de desarrollo local en macOS para experimentar con modelos frontier sin coste de GPU en la nube.
+- Generacion aumentada por recuperacion (RAG) sobre corpus amplios: el contexto de 1M tokens reduce la necesidad de chunking agresivo en dominios con documentos muy largos.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a la fidelidad de la cuantizacion frente al checkpoint upstream MXFP4 + BF16, medidos en NVIDIA H200 sobre ventanas de 512 tokens y 12 prompts con decodificacion greedy:
+La model card publica metricas de fidelidad de cuantizacion de esta variante frente al checkpoint upstream MXFP4 + BF16, medidas en NVIDIA H200 con ventanas de 512 tokens y 12 prompts greedy:
 
-| Metrica | WikiText-2 | Chat Mistral v15 | Texto held-out (ingles/coreano) |
-|---|---|---|---|
-| KL | 0,130427 | 0,054347 | 0,213342 |
-| Top-1 | 87,69 % | 92,27 % | 87,02 % |
-| Respuestas validas | No disponible | No disponible | 12/12 |
+| Metrica | STQ-2.0bpw |
+|---|---:|
+| Tamano | 103,64 GB |
+| WikiText-2 KL | 0,130427 |
+| WikiText-2 top-1 | 87,69% |
+| Mistral v15 chat KL | 0,054347 |
+| Mistral v15 chat top-1 | 92,27% |
+| Held-out (EN/KO) KL | 0,213342 |
+| Held-out (EN/KO) top-1 | 87,02% |
+| Respuestas validas | 12/12 |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card remite a BENCHMARKS.md y accuracy-by-size.csv para comparaciones entre formatos.
+No se han publicado en la informacion disponible resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K u otros) para este modelo ni para el base.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 103,64 GB de pesos en safetensors (96,52 GiB); el paquete completo ocupa 103,67 GB. Requiere un Mac Apple Silicon con 128 GB de memoria unificada, segun la model card.
-- GPU recomendadas: el formato Sushi STQ esta pensado para Apple Silicon; el modelo base sin cuantizar requiere 8xH100, 4xH200, 2xB200 o 2xB300.
-- GPU de consumo: no cabe en GPUs consumer de 24 GB ni 48 GB; el objetivo de este paquete es un unico Mac de 128 GB.
-- Opciones de despliegue: `sushi serve` con una build que soporte `mistral5_stq_v1` en macOS 26.2 o posterior. Para otros entornos existen variantes GGUF, NVFP4, MLX (4, 3 y 2 bits), Strata y Sushi sin STQ.
-- Latencia y throughput: no disponible (no se publican cifras de rendimiento de inferencia).
+- Inferencia en Apple Silicon con 128 GB de memoria unificada (unico destino de este pack; requiere macOS 26.2 o posterior y build de `sushi` con soporte para `mistral5_stq_v1`).
+- El paquete ocupa 103,67 GB completos, por lo que no cabe en Macs de 64 GB ni en GPU consumer de 24 GB.
+- El modelo base sin cuantizar requiere, segun la model card, 8xH100, 4xH200, 2xB200 o 2xB300.
+- Alternativas de despliegue publicadas por el mismo autor: GGUF, NVFP4, MLX 2/3/4-bit, Strata y Sushi.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamaño | Licencia |
-|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw | 422,1B totales / 24,1B activos | 1M tokens | Sushi STQ 2,0 bpw, 103,64 GB | Mistral 5 Ecosystem Open-Weight License |
-| NemoChonk-Flash-422B-A24B-Preview (upstream) | 422,1B / 24,1B | 1M tokens | MXFP4 + BF16 | Mistral 5 Ecosystem Open-Weight License |
-| NemoChonk-Flash-422B-A24B-Preview-MLX-2bit | 422,1B / 24,1B | 1M tokens | MLX 2-bit | Mistral 5 Ecosystem Open-Weight License |
-| NemoChonk-Flash-422B-A24B-Preview-GGUF | 422,1B / 24,1B | 1M tokens | GGUF | Mistral 5 Ecosystem Open-Weight License |
-
-La comparativa con modelos de otros fabricantes de la misma categoria (fronterizos MoE abiertos de 400B o mas) no esta disponible en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview (base) | 422,1B / 24,1B activos | 1M | MXFP4 + BF16 | Mistral 5 Ecosystem Open-Weight | Hugging Face (mistralai) |
+| Esta variante STQ-2.0bpw | 422,1B / 24,1B activos | 1M | Trellis STQ 2,0 bpw | Mistral 5 Ecosystem Open-Weight | Hugging Face (Xylolabs) |
+| Variantes NVFP4 / GGUF / MLX del mismo modelo | 422,1B / 24,1B activos | 1M | NVFP4, GGUF, MLX 2-4 bit | Mistral 5 Ecosystem Open-Weight | Hugging Face (Xylolabs) |
+| Otros modelos frontier comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2,0 bpw introduce perdida de fidelidad medible: KL de 0,130 en WikiText-2 y 0,213 en texto held-out, con top-1 de 87,69 % y 87,02 % respectivamente. No es equivalente al checkpoint original.
-- La model card indica explicitamente que el modelo no esta disenado para diagnostico medico, asesoria legal ni otras decisiones de alto riesgo sin revision humana.
-- Riesgo de alucinacion: no se publican tasas; debe asumirse el comportamiento tipico de un modelo generativo, agravado por la cuantizacion agresiva.
-- Idiomas soportados no documentados; la evaluacion de cuantizacion solo cubre ingles y coreano, por lo que el comportamiento en castellano no esta verificado.
-- Licencia Mistral 5 Ecosystem Open-Weight License: es una licencia "other" con atribucion obligatoria en NOTICE; deben revisarse sus terminos antes de uso comercial.
-- Dependencia de plataforma: el formato Sushi STQ requiere Apple Silicon y macOS 26.2 o posterior con una build de sushi que soporte `mistral5_stq_v1`; no es portable a CUDA sin recurrir a otra variante.
-- Requiere 128 GB de memoria unificada, lo que excluye la mayoria de equipos Apple Silicon del mercado.
-- El modelo es una preview del modelo base; su comportamiento puede cambiar en versiones posteriores.
-- La model card aparece truncada en la seccion de prompting tips, por lo que pueden faltar recomendaciones de uso.
+- La cuantizacion a 2,0 bpw introduce perdida frente al checkpoint original: KL de 0,130 en WikiText-2 y top-1 de 87,69%, por lo que no equivale a la precision del modelo base.
+- Riesgo de alucinacion inherente a modelos de lenguaje; la model card advierte de que no esta disenado para diagnostico medico, asesoramiento legal ni decisiones de alto impacto sin revision humana.
+- Requiere hardware y software muy especificos (Apple Silicon de 128 GB, macOS 26.2+, build de `sushi` con soporte `mistral5_stq_v1`); no es portable a un stack estandar de GPU sin usar otra variante.
+- Uso comercial sujeto a la Mistral 5 Ecosystem Open-Weight License, con obligaciones de atribucion detalladas en NOTICE; es necesario revisar el texto de la licencia antes de desplegar en produccion.
+- No se detalla la lista completa de idiomas soportados ni evaluaciones fuera de ingles y coreano.
+- El modelo base tampoco inclination documentada de sesgos; esta informacion no esta disponible en el material proporcionado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw
+- Hugging Face (este pack): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/nemochonk-flash-422b-a24b-preview-sushi-stq-2.0bpw/
-- Runtime Sushi: https://github.com/beamivalice/sushi
-- Repositorio de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Variante GGUF: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF
-- Variante NVFP4: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-NVFP4
-- Variante MLX-4bit: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-MLX-4bit
-- Variante MLX-3bit: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-MLX-3bit
-- Variante MLX-2bit: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-MLX-2bit
-- Variante Strata: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Strata-tt-model
-- Variante Sushi: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi
-- Benchmarks detallados: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw/resolve/main/BENCHMARKS.md
-- Datos de precision por tamaño: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw/resolve/main/accuracy-by-size.csv
-- Grafica de precision frente a tamaño: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw/resolve/main/accuracy-by-size.png
-- Licencia: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw/blob/main/LICENSE.md
-- NOTICE: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi-STQ-2.0bpw/blob/main/NOTICE
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/nemochonk-flash-422b-a24b-preview-sushi-stq-2.0bpw/
+- Repositorio sushi: https://github.com/beamivalice/sushi
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Formatos alternativos: GGUF https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-GGUF | NVFP4 https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-NVFP4 | MLX-4bit https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-MLX-4bit | MLX-3bit https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-MLX-3bit | MLX-2bit https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-MLX-2bit | Strata https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Strata-tt-model | Sushi https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Sushi
+- Documentacion de benchmarks y precision: BENCHMARKS.md y accuracy-by-size.csv en la pagina del modelo

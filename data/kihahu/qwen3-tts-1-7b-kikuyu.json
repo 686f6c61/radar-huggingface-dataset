@@ -59,7 +59,7 @@
     {
       "task": "Kikuyu Text-to-Speech",
       "dataset": "Kikuyu 12-Prompt Evaluation Suite (ex-p10 / All)",
-      "metric": "Human MOS (1-5)",
+      "metric": "Single-Listener Blind Native Check (n=1, 12 prompts, 1-5)",
       "value": 4.92
     },
     {

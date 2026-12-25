@@ -32,8 +32,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 123,
+  "likes": 1,
+  "downloads_30d": 178,
   "trending_score": 0,
   "parameters": 300176768,
   "parameters_human": "300.2M",
@@ -55,15 +55,15 @@
   "benchmarks": [
     {
       "task": "Arabic Text-to-SQL",
-      "dataset": "arabic-text2sql-university (test split)",
-      "metric": "Execution Accuracy",
-      "value": 91.05
+      "dataset": "Chicken Broaster restaurant Text-to-SQL (test split)",
+      "metric": "Execution Accuracy (chicken_broaster_v2)",
+      "value": 90.29
     },
     {
       "task": "Arabic Text-to-SQL",
-      "dataset": "arabic-text2sql-university (test split)",
+      "dataset": "Chicken Broaster restaurant Text-to-SQL (test split)",
       "metric": "Exact Match",
-      "value": 91.05
+      "value": 90.29
     }
   ],
   "sources": []

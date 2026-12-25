@@ -2,85 +2,92 @@
 
 ## Resumen
 
-CRISP-Qwen3-4B-GGUF es la version cuantizada en formato GGUF del modelo CRISP-Qwen3-4B, publicado por el usuario mradermacher en Hugging Face. El modelo base, alojado en el repositorio yunjae-won/CRISP-Qwen3-4B, es un ajuste fino de Qwen3-4B, un transformer denso de 4.000 millones de parametros de la familia Qwen3 de Alibaba. Este repositorio distribuye exclusivamente los pesos convertidos a GGUF para su uso con motores de inferencia locales como llama.cpp u Ollama.
+CRISP-Qwen3-4B es un modelo de lenguaje de 4.022.468.096 parametros derivado de Qwen3-4B, especializado en matematicas mediante destilacion de conocimiento (knowledge distillation). El modelo original ha sido desarrollado por el usuario `yunjae-won`, y esta ficha corresponde a la version cuantizada en GGUF publicada por `mradermacher`, una de las fuentes mas habituales de cuantizaciones listas para usar en `llama.cpp`, Ollama y otros runners basados en GGUF.
 
-La relevancia de esta ficha radica en que ofrece una via de despliegue en hardware de consumo de un modelo de 4B, con un abanico amplio de cuantizaciones (desde Q2_K hasta F16, incluyendo IQ4_XS y Q8_0) que permiten ajustar el equilibrio entre calidad y huella de memoria. No obstante, la informacion disponible sobre el modelo base es muy limitada: no se especifican la licencia, los idiomas soportados, el pipeline ni datos de entrenamiento o benchmarks.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo afinado especificamente para razonamiento matematico en hardware de consumo, con cuantizaciones que van desde 1,8 GB (Q2_K) hasta 8,2 GB (f16). El modelo base fue entrenado sobre el dataset `yunjae-won/openthoughts_math_30k_opsd_split` y esta asociado al preprint con identificador arXiv 2612.15491.
 
-Dado que se trata de una conversion mecanica de pesos (convert_type: hf, quantize_version: 2), las capacidades del modelo heredan las del Qwen3-4B original, pero no hay documentacion en la informacion proporcionada que confirme detalles especificos del ajuste CRISP.
+La model card de la cuantizacion no detalla la arquitectura interna, la ventana de contexto ni la licencia; esos datos no estan disponibles en la informacion proporcionada y se indican como tales en la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3-4B; no detallada en la informacion disponible) |
-| Parametros totales | 4B (segun el nombre del modelo; no confirmado en la model card) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (static quants) |
+| Arquitectura | no disponible (derivado de Qwen3-4B; transformer segun la familia base) |
+| Parametros totales | 4.022.468.096 (metadatos del Hub) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | no disponible |
+| Formato de pesos | GGUF |
+| Tamano del repo | 36,4 GB |
+| Cuantizado por | mradermacher |
+| Modelo base | yunjae-won/CRISP-Qwen3-4B |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo base CRISP-Qwen3-4B ni del Qwen3-4B subyacente. Por el nombre y la referencia al repositorio yunjae-won/CRISP-Qwen3-4B, se trata de un ajuste fino sobre Qwen3-4B, un transformer denso de 4.000 millones de parametros. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras.
+La informacion disponible no describe la arquitectura interna del modelo mas alla de su origen: es una derivacion de Qwen3-4B con 4.022.468.096 parametros. La model card etiqueta el modelo con `math` y `knowledge-distillation`, lo que indica que el ajuste se ha realizado mediante destilacion de conocimiento orientada a matematicas, usando el dataset `yunjae-won/openthoughts_math_30k_opsd_split`. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO.
 
-El repositorio actual es una conversion de pesos realizada con herramientas de cuantizacion (se observan metadatos como quantize_version: 2, output_tensor_quantised: 1 y convert_type: hf), que genera versiones estaticas en GGUF a partir de los pesos originales en formato Hugging Face. No se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
+La publicacion de `mradermacher` es una conversion estatica a GGUF (`convert_type: hf`, `quantize_version: 2`, `output_tensor_quantised: 1`). El autor indica que las cuantizaciones ponderadas o con imatrix no estaban disponibles en el momento de la publicacion, y que podrian solicitarse mediante una discusion comunitaria.
 
 ## Capacidades
 
-- Generacion de texto en formato conversacional y de completado, heredada de la familia Qwen3 (no confirmada explicitamente en la model card).
-- Razonamiento y matematicas: capacidad esperable en Qwen3-4B, aunque no hay documentacion especifica del ajuste CRISP.
-- Generacion de codigo: capacidad esperable en Qwen3-4B, no confirmada en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se listan idiomas soportados.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
+- Generacion de texto conversacional (el tag `conversational` aparece en los metadatos del Hub).
+- Razonamiento matematico y resolucion de problemas numericos, objetivo principal del ajuste por destilacion.
+- Capacidad de seguimiento de cadenas de razonamiento propias de la familia Qwen3 (incluido el modo de razonamiento con etiquetas think, segun la nomenclatura habitual de esa familia).
+- Soporte multilingue limitado al ingles segun la model card; no se confirman otros idiomas.
+- No se documentan capacidades de vision, audio, tool calling ni uso como agente en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar un modelo de 4B en GPUs con 8-12 GB de VRAM mediante llama.cpp u Ollama, lo que facilita prototipado sin depender de la nube.
-- Asistentes conversacionales offline: el formato GGUF y el tamano de 4B son adecuados para chatbots locales en entornos con requisitos de privacidad, siempre que se valide la calidad del ajuste CRISP en la tarea concreta.
-- Generacion de codigo en entornos de desarrollo integrados: si el modelo base conserva las capacidades de Qwen3-4B, podria integrarse en extensiones de editor mediante servidores locales compatibles con la API de OpenAI (llama.cpp server, Ollama).
-- Procesamiento de texto por lotes en CPU: las cuantizaciones Q3_K_S o Q2_K reducen la huella de memoria lo suficiente para ejecutar inferencia en CPU, util para tareas de clasificacion, resumen o extraccion en entornos sin GPU.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que permite medir el impacto de la precision en la calidad de salida para un mismo modelo base.
-- Investigacion sobre ajustes finos de Qwen3-4B: util para reproducir o comparar el comportamiento del ajuste CRISP frente al Qwen3-4B original en tareas especificas, una vez validada la licencia y los datos de entrenamiento del modelo base.
+- Resolucion de problemas matematicos en local: el modelo puede ejecutarse en un portatil con GPU de consumo usando las cuantizaciones Q4_K_M o Q5_K_M, lo que permite resolver ejercicios de algebra, calculo y probabilidad sin depender de la nube.
+- Tutoria educativa offline: integrado en un asistente de estudio que explique paso a paso la resolucion de problemas, aprovechando las etiquetas think de la familia Qwen3 para mostrar el razonamiento intermedio.
+- Generacion de datasets sinteticos de matematicas: utilizado como modelo generador en pipelines de destilacion o aumento de datos, por su especializacion en el dominio y su bajo coste de inferencia.
+- Evaluacion de pipelines de cuantizacion: al ofrecer 12 variantes GGUF del mismo modelo, sirve para medir el impacto de la cuantizacion en tareas matematicas comparando Q2_K con Q8_0 o f16.
+- Prototipado de agentes de calculo simbolico: el modelo puede actuar como capa de razonamiento previa a la llamada a herramientas de algebra computacional (SymPy, Wolfram Alpha) en entornos con poca memoria.
+- Despliegue en dispositivos con recursos limitados: las variantes Q2_K (1,8 GB) y Q3_K_S (2,0 GB) permiten ejecutar el modelo en Raspberry Pi o portatiles sin GPU dedicada mediante `llama.cpp`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de la cuantizacion no incluye tablas de MMLU, GSM8K, MATH ni HumanEval, y no se ha proporcionado informacion sobre el preprint arXiv 2612.15491.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (4B parametros, aproximada segun cuantizacion): F16 ~8-9 GB; Q8_0 ~4,5-5 GB; Q6_K ~3,5-4 GB; Q5_K_M ~3-3,5 GB; Q4_K_M ~2,5-3 GB; Q3_K_M ~2-2,5 GB; Q2_K ~1,5-2 GB. Estas cifras son estimaciones basadas en el tamano nominal del modelo, no datos publicados en la informacion disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria esperar compatibilidad con RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100, pero no hay confirmacion documentada.
-- Cabe en GPU de consumo: si, previsiblemente en GPUs con 6-8 GB de VRAM o mas usando cuantizaciones Q4_K_M o inferiores; no confirmado en la informacion disponible.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama.cpp server). vLLM y TGI no soportan GGUF de forma nativa en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente el tamano del archivo GGUF mas un margen para el contexto y las capas KV. Para Q2_K (1,8 GB) se requiere alrededor de 2,5-3 GB; para Q4_K_M (2,6 GB) unos 3,5-4 GB; para Q8_0 (4,4 GB) unos 5-6 GB; para f16 (8,2 GB) unos 9-10 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores para las cuantizaciones altas (Q6_K, Q8_0, f16). Para cuantizaciones bajas (Q2_K a Q4_K_M) basta una GPU de 6-8 GB.
+- Cabe en GPU de consumo: si. Una RTX 3060 de 12 GB ejecuta sin problemas todas las cuantizaciones; una GTX 1660 de 6 GB es suficiente para Q4_K_M.
+- Opciones de despliegue: `llama.cpp`, Ollama, LM Studio, llama-cpp-python y servidores compatibles con la API de OpenAI basados en GGUF (el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia).
+- Latencia y throughput: no disponible. Al tratarse de un modelo de 4.000 millones de parametros, se espera un rendimiento alto en GPU de consumo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| CRISP-Qwen3-4B-GGUF | 4B (segun nombre) | No disponible | No disponible | GGUF | Hugging Face (mradermacher) |
-| Qwen3-4B (original) | 4B | No disponible en esta ficha | No disponible en esta ficha | Safetensors / GGUF (terceros) | Hugging Face (Qwen) |
-| CRISP-Qwen3-4B (base del ajuste) | 4B (segun nombre) | No disponible | No disponible | Safetensors (hf) | Hugging Face (yunjae-won) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CRISP-Qwen3-4B-GGUF (este) | ~4,0 B | no disponible | no disponible | GGUF en Hugging Face |
+| Qwen3-4B base | ~4,0 B | no disponible | Apache 2.0 (segun la familia Qwen3) | Hugging Face |
+| CRISP-Qwen3-4B original | ~4,0 B | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros nominales, formato y disponibilidad.
+No se dispone de datos suficientes en la informacion proporcionada para comparar rendimiento numerico frente a modelos alternativos de tamano similar (por ejemplo, variantes destiladas de Llama-3.2-3B o Gemma-2-2B). Las licencias y contextos de los modelos comparados tam
+  
+poco estan documentados en la ficha de origen.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada en la informacion disponible; antes de cualquier uso comercial es imprescindible consultar la licencia del modelo base CRISP-Qwen3-4B y la de Qwen3-4B.
-- No se documentan los idiomas soportados ni el contexto maximo, lo que impide garantizar un comportamiento correcto en castellano o en conversaciones de contexto largo.
-- No hay benchmarks publicados en la informacion disponible; el rendimiento real del ajuste CRISP frente a Qwen3-4B original es desconocido.
-- Riesgo de alucinacion: inherente a los modelos de 4B y no evaluado en la informacion proporcionada.
-- Las cuantizaciones agresivas (Q2_K, Q3_K_S) degradan la calidad de salida de forma notable en modelos de este tamano; se recomienda Q4_K_M o superior para uso en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
-- La fecha de creacion indicada (2026-12-22) es posterior a la fecha actual habitual de consulta; conviene verificar la integridad y procedencia del repositorio antes de su uso.
-- No se especifica el pipeline ni la tarea para la que fue ajustado el modelo base, por lo que su idoneidad para casos de uso concretos debe validarse empiricamente.
+- Sesgos conocidos: no disponible. No se han documentado sesgos especificos del ajuste matematico.
+- Riesgo de alucinacion: `llama.cpp` y los formatos GGUF cuantizados introducen perdidas de precision; en cuantizaciones bajas (Q2_K, Q3_K_S) el riesgo de errores de calculo aumenta de forma notable.
+- Limitacion de contexto e idioma: la model card solo declara ingles; el uso en castellano no esta garantizado. La longitud de contexto no se especifica.
+- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no se puede confirmar la viabilidad comercial sin consultar al autor del modelo base `yunjae-won/CRISP-Qwen3-4B`.
+- Caveats para produccion: al ser una cuantizacion estatica sin imatrix, la calidad puede ser inferior a la de cuantizaciones ponderadas equivalentes. Se recomienda validar Q4_K_M o superior en tareas matematicas criticas.
+- El modelo es un ajuste destilado especificamente para matematicas; su rendimiento fuera del dominio puede degradarse respecto al Qwen3-4B original.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/CRISP-Qwen3-4B-GGUF
-- Modelo base del ajuste: https://huggingface.co/yunjae-won/CRISP-Qwen3-4B
+- Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/CRISP-Qwen3-4B-GGUF
+- Modelo original: https://huggingface.co/yunjae-won/CRISP-Qwen3-4B
+- Dataset de entrenamiento: https://huggingface.co/datasets/yunjae-won/openthoughts_math_30k_opsd_split
+- Preprint asociado: https://arxiv.org/abs/2612.15491
+- Pagina de descargas del autor: https://hf.tst.eu/model#CRISP-Qwen3-4B-GGUF
+- Guia sobre GGUFs: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests

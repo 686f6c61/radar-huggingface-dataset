@@ -2,89 +2,103 @@
 
 ## Resumen
 
-Telemach-7B-GGUF es la colección oficial de cuantizaciones en formato GGUF del modelo Telemach-7B, desarrollado por LaertesAI. Se trata de un modelo de generación de texto especializado en código, derivado de Qwen2.5-Coder-7B y afinado mediante técnicas de RLVR (Reinforcement Learning from Verifiable Rewards) y GRPO (Group Relative Policy Optimization) en un único GPU, según indica el autor. El modelo está pensado para ejecutarse localmente en entornos de desarrollo con Ollama, LM Studio y llama.cpp.
+Telemach-7B-GGUF es la publicacion oficial de cuantizaciones GGUF del modelo LaertesAI/Telemach-7B, un modelo de generacion de texto de 7B de parametros orientado a generacion de codigo y uso local en un unico GPU. El modelo base se deriva de Qwen2.5-Coder-7B y se ha afinado mediante RLVR (reinforcement learning con recompensas verificables) y GRPO, segun las etiquetas y la model card del autor.
 
-La relevancia de esta versión GGUF radica en que empaqueta el modelo en tres niveles de cuantización (Q4_K_M, Q6_K y Q8_0) con tamaños que van de 4,36 GB a 7,54 GB, lo que permite desplegarlo en GPUs de consumo y estaciones de trabajo sin necesidad de infraestructura de servidor. El modelo forma parte de un ecosistema más amplio del autor que incluye el harness de agentes Penelope (escrito en Rust), el modelo pequeño Nostos 0.6B y la variante Telemach 1.5B.
+La relevancia de esta ficha radica en que ofrece pesos GGUF listos para usar en Ollama, LM Studio y llama.cpp, con tres niveles de cuantizacion (Q4_K_M, Q6_K y Q8_0) que cubren desde ~4,4 GB hasta ~7,5 GB en disco. Esto permite desplegar un modelo de codigo con 32K de contexto en hardware consumer, sin depender de infraestructura en la nube.
 
-El modelo cuenta con 7.615.616.512 parámetros según los metadatos del Hub, licencia Apache 2.0 y soporte declarado para inglés y alemán. El repositorio ocupa 19,0 GB en total, incluyendo los tres archivos GGUF publicados.
+El modelo esta licenciado bajo Apache 2.0, soporta ingles y aleman y se enmarca en un ecosistema de la misma familia (Nostos 0.6B, Telemach 1.5B y Telemach 7B) junto a un harness de agentes en Rust llamado Penelope.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen2.5-Coder-7B) |
-| Parámetros totales | 7.615.616.512 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | inglés (en), alemán (de) |
+| Arquitectura | Transformer (derivado de Qwen2.5-Coder-7B), no disponible el detalle de atencion/MLP |
+| Parametros totales | 7.615.616.512 (7,6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32K (segun llm-explorer) |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (formato GGUF) |
+| Idiomas soportados | ingles (en), aleman (de) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base BF16) |
+| Formato de pesos | GGUF (el modelo base esta en BF16 y safetensors) |
+
+Tabla de ficheros GGUF disponibles:
+
+| Fichero | Cuantizacion | Tamano |
+|---|---|---:|
+| `Telemach-7B-Q4_K_M.gguf` | Q4_K_M | 4,36 GB |
+| `Telemach-7B-Q6_K.gguf` | Q6_K | 5,82 GB |
+| `Telemach-7B-Q8_0.gguf` | Q8_0 | 7,54 GB |
 
 ## Arquitectura y entrenamiento
 
-Telemach-7B es un transformer derivado de Qwen2.5-Coder-7B, según la model card del repositorio GGUF. El autor lo describe como un "Deep Single-GPU RLVR/GRPO Local Coder", lo que indica que el ajuste se realizó mediante aprendizaje por refuerzo con recompensas verificables (RLVR) y optimización de política relativa de grupo (GRPO), ejecutado en una sola GPU. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases adicionales de RLHF o DPO.
+La arquitectura es un transformer derivado de Qwen2.5-Coder-7B, con 7,6B de parametros en precision completa y una ventana de contexto de 32K tokens. El modelo base se entrena con RLVR (reinforcement learning with verifiable rewards) y GRPO (Group Relative Policy Optimization), una combinacion que penaliza/recompensa al modelo en funcion de la verificabilidad de las soluciones generadas; en el contexto de codigo, esto suele implicar recompensas por tests unitarios o ejecucion correcta.
 
-La versión publicada en este repositorio es una cuantización del modelo base LaertesAI/Telemach-7B (BF16). El autor mantiene un ecosistema asociado con el harness de agentes Penelope en Rust, que sugiere un enfoque orientado a flujos de trabajo agénticos y generación de código asistida por herramientas. No se proporcionan detalles técnicos adicionales sobre innovaciones de atención, decodificación especulativa o arquitecturas híbridas en la información disponible.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de SFT o DPO. El autor menciona un "agent harness" llamado Penelope implementado en Rust, del que no se especifican detalles tecnicos en la informacion disponible. Tampoco se confirma si existe decodificacion especulativa u otra innovacion de inferencia. El modelo se distribuye como cuantizacion oficial del original BF16, por lo que las capacidades son las del modelo base sin modificaciones arquitectonicas.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el pipeline declarado (text-generation) y la etiqueta "conversational".
-- Generación de código y tareas de programación, con etiquetas explícitas "code-generation" y "coding".
-- Integración con harness de agentes (etiqueta "agent-harness") y el sistema Penelope del autor.
-- Soporte de ejecución local mediante llama.cpp, Ollama y LM Studio.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- Capacidades multilingües limitadas a inglés y alemán según los metadatos.
-- No se menciona soporte explícito de tool calling, visión, audio ni modo de razonamiento extendido en la información disponible.
+- Generacion de codigo en varios lenguajes (la etiqueta principal del modelo es `code-generation` / `coding`).
+- Razonamiento sobre tareas de programacion verificables, potenciado por el entrenamiento con RLVR/GRPO.
+- Conversacion multi-turno (`conversational` en los tags).
+- Integracion con herramientas y agentes a traves del harness Penelope (Rust, open source) y de endpoints compatibles (`endpoints_compatible` en los tags).
+- Capacidad de ejecucion local en Ollama, LM Studio y llama.cpp, con cuantizaciones Q4/Q6/Q8.
+- Idiomas: ingles y aleman, segun los metadatos del Hub.
+- No se documentan capacidades de vision, audio ni modo "thinking" explicito con etiquetas think.
 
 ## Casos de uso
 
-- Autocompletado y generación de código en el editor: el modelo puede integrarse en flujos locales mediante Ollama o llama.cpp para asistir en la escritura de código, aprovechando su especialización en programación derivada de Qwen2.5-Coder-7B y su ejecución en GPU de consumo con la cuantización Q4_K_M de 4,36 GB.
-- Revisión y refactorización de código en pipelines locales: al ejecutarse con llama.cpp o LM Studio, puede usarse en scripts de pre-commit o tareas de CI que requieran un modelo local sin dependencia de API externa, con la ventaja de la licencia Apache 2.0 para uso comercial.
-- Agentes de programación con el harness Penelope: el autor publica Penelope en Rust como harness asociado, por lo que el modelo está pensado para integrarse en flujos agénticos de varios pasos orientados a tareas de código.
-- Asistencia conversacional técnica en inglés y alemán: el soporte declarado de ambos idiomas permite usarlo en soporte técnico o documentación bilingüe para equipos de desarrollo en entornos germanoparlantes.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: las cuantizaciones Q6_K (5,82 GB) y Q8_0 (7,54 GB) permiten mayor fidelidad en GPUs con 8-12 GB de VRAM, mientras que Q4_K_M cabe en GPUs de 6-8 GB.
-- Prototipado rápido de aplicaciones de generación de texto: al estar disponible en Ollama con un solo comando, es adecuado para pruebas de concepto y demos locales antes de escalar a modelos mayores.
-- Educación e investigación en RLVR/GRPO: al ser un modelo afinado con estas técnicas y con licencia permisiva, puede servir como referencia para estudiar el efecto de RLVR en modelos de código de 7B.
+- Autocompletado y generacion de codigo en el editor: el modelo, por su ventana de 32K, admite ficheros de codigo completos como contexto y puede usarse en IDEs con extensiones que hablen llama.cpp o con LM Studio.
+- Agente de codigo local con tool calling: a traves del harness Penelope o de cualquier cliente que implemente el protocolo OpenAI-compatible, el modelo puede invocar funciones definidas por el desarrollador (por ejemplo, ejecutar tests, leer ficheros) sin salir de la maquina.
+- CI/CD asistido para generacion de tests y parches: se puede integrar en scripts que llamen a Ollama (`ollama run hf.co/LaertesAI/Telemach-7B-GGUF:Q4_K_M`) y que evalues la salida con verificadores automaticos, aprovechando el entrenamiento con RLVR.
+- Asistentes de documentacion tecnica: tareas de resumen y generacion de comentarios a partir de ficheros de codigo, con coste marginal cero al ejecutarse en GPU consumer.
+- Refactorizacion asistida en local: el modelo puede recibir bloques de codigo extensos (hasta 32K) y proponer reescrituras, integrable como backend de un teclado o script personal.
+- Despliegue en entornos con requisitos de privacidad (por ejemplo, sanidad, defensa, banca): al ser Apache 2.0 y ejecutarse en local, no requiere enviar codigo o datos a terceros.
+- Evaluacion comparativa de modelos de codigo: util como baseline reproducible en investigacion, gracias a la licencia permisiva y a las cuantizaciones estandar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card del repositorio GGUF remite a la model card del modelo base (LaertesAI/Telemach-7B) para ver los benchmarks completos, pero esos datos no están incluidos en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la ficha del modelo base (LaertesAI/Telemach-7B) para ver el detalle completo de benchmarks, pero esa informacion no forma parte del material proporcionado. Tampoco hay cifras de HumanEval, MMLU, GSM8K ni equivalentes en las fuentes consultadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización: Q4_K_M aproximadamente 4,36 GB de pesos (más overhead de contexto, típicamente 1-2 GB adicionales); Q6_K aproximadamente 5,82 GB; Q8_0 aproximadamente 7,54 GB.
-- GPU recomendadas: el autor indica que el ajuste se hizo en una sola GPU ("Single-GPU"), pero no especifica modelo. Para inferencia, GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090 pueden ejecutar las tres cuantizaciones; GPUs de datacenter como A100 o H100 no son necesarias para un modelo de 7B.
-- Cabe en GPU de consumo: sí. Q4_K_M cabe en GPUs de 6-8 GB; Q6_K y Q8_0 requieren 8-12 GB para dejar margen al contexto.
-- Opciones de despliegue: Ollama (`ollama run hf.co/LaertesAI/Telemach-7B-GGUF:Q4_K_M`), llama.cpp (`llama-cli -hf LaertesAI/Telemach-7B-GGUF:Q4_K_M`), LM Studio (búsqueda directa del repositorio). No se mencionan vLLM ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: las cuantizaciones Q4_K_M (4,36 GB), Q6_K (5,82 GB) y Q8_0 (7,54 GB) implican un consumo inferior a la VRAM nominal del fichero una vez cargadas, sumando la cache KV. Con 32K de contexto la cache puede anadir 1-2 GB, por lo que se recomienda al menos 6 GB para Q4_K_M, 8 GB para Q6_K y 10 GB para Q8_0.
+- GPU consumer: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4070 Super, RTX 4090 y tarjetas Apple Silicon con 8-32 GB unificados. En GPUs de 8 GB cabe Q4_K_M con contextos reducidos.
+- GPU de datacenter: A100 40/80 GB, H100, L40S; sobrado para cargar el modelo en precision completa (BF16 del modelo base) o cuantizaciones altas.
+- Opciones de despliegue: Ollama (`ollama run hf.co/LaertesAI/Telemach-7B-GGUF:Q4_K_M`), llama.cpp (`llama-cli -hf LaertesAI/Telemach-7B-GGUF:Q4_K_M`), LM Studio (busqueda por nombre del repo), y servidores compatibles con la API de OpenAI. Para throughput maximo en produccion, vLLM o TGI sobre el modelo BF16 original (`LaertesAI/Telemach-7B`).
+- Latencia y throughput: no se han publicado cifras concretas en la informacion disponible. En GPUs consumer con Q4_K_M y llama.cpp suele esperarse una generacion del orden de decenas de tokens por segundo, pero no es un dato verificado en las fuentes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Telemach-7B-GGUF | 7,6B | no disponible | Apache 2.0 | GGUF | Derivado de Qwen2.5-Coder-7B, RLVR/GRPO |
-| Qwen2.5-Coder-7B | 7,6B | 32K (según documentación pública de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo base del que deriva Telemach |
-| Telemach-1.5B-GGUF | 1,5B (aprox.) | no disponible | Apache 2.0 | GGUF | Variante pequeña del mismo autor |
-| Nostos-0.6B | 0,6B (aprox.) | no disponible | no disponible | BF16, GGUF | Modelo pequeño del mismo autor orientado a tool calling |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Telemach-7B-GGUF | 7,6B | 32K | Apache 2.0 | HF: LaertesAI/Telemach-7B-GGUF |
+| Qwen2.5-Coder-7B (base directa) | 7,6B | 32K | Apache 2.0 (fuente: no verificada en esta ficha) | HF: Qwen/Qwen2.5-Coder-7B |
+| Telemach-1.5B | 1,5B (aprox.) | no disponible | Apache 2.0 | HF: LaertesAI/Telemach-1.5B y GGUF |
+| Nostos-0.6B | 0,6B | no disponible | Apache 2.0 | HF: LaertesAI/Nostos-0.6B |
 
-La comparación con Qwen2.5-Coder-7B se basa en que la propia model card identifica a Telemach-7B como derivado de ese modelo. No se dispone de datos de rendimiento comparativo en la información proporcionada.
+La comparativa directa mas relevante es frente a Qwen2.5-Coder-7B, dado que Telemach-7B parte de el y añade un ciclo de RLVR/GRPO. Las cifras de rendimiento de esa mejora no estan publicadas en la informacion disponible, por lo que no se puede cuantificar. Telemach-1.5B y Nostos-0.6B son variantes mas pequeñas de la misma familia, utiles para entornos con menos VRAM, pero sin datos comparativos de benchmarks accesibles.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen2.5-Coder-7B hereda los sesgos del modelo base, que no se detallan aquí.
-- Riesgo de alucinación: no se cuantifica en la información disponible; como todo modelo de 7B, es esperable en tareas de código y razonamiento abierto.
-- Limitaciones de contexto o idioma: el soporte multilingüe declarado se limita a inglés y alemán; no se especifica la longitud de contexto, lo que es un dato relevante ausente para planificar aplicaciones con ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se identifican restricciones adicionales en la información disponible.
-- Caveats para producción: el repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica un modelo muy reciente y sin validación comunitaria extensa. El autor no publica benchmarks en esta model card. La fecha de creación (2026-12-22) y la ausencia de datos de contexto y de entrenamiento recomiendan evaluar el modelo en el caso de uso concreto antes de adoptarlo en producción.
+- No hay benchmarks publicados en las fuentes consultadas, por lo que no es posible verificar la mejora frente al modelo base ni comparar con otros modelos de codigo de 7B.
+- Idiomas limitados a ingles y aleman segun los metadatos; no hay confirmacion de calidad en castellano, catalan o euskera.
+- Riesgo de alucinacion de APIs y librerias: como cualquier modelo de codigo, puede inventar funciones o firmas; conviene validar siempre con ejecucion de tests.
+- Sesgos: no se documentan analisis de sesgo. Al heredar del preentrenamiento de Qwen2.5-Coder, se asumen los sesgos tipicos del modelo original, no cuantificados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, con las obligaciones habituales de attribution y de mantener el aviso de licencia.
+- Cantidades de cuantizacion limitadas a tres niveles (Q4_K_M, Q6_K, Q8_0); no hay Q2, Q3, Q5 ni IQ dynamic, por lo que el despliegue en GPUs de menos de 4 GB no esta soportado.
+- El ecosistema (harness Penelope de LaertesAI, demo de Nostos en Spaces) no esta plenamente documentado en las fuentes, y su madurez para produccion no esta verificada.
+- El modelo base se entrena en BF16; las cuantizaciones Q4_K_M introducen perdida de precision no medida en las fuentes.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/LaertesAI/Telemach-7B-GGUF
 - Modelo base BF16: https://huggingface.co/LaertesAI/Telemach-7B
-- Harness Penelope (Rust): https://github.com/LaertesAI/Penelope
-- Demo de tool calling (Nostos 0.6B): https://huggingface.co/spaces/LaertesAI/Nostos-0.6B-Tool-Calling-Demo
-- Nostos 0.6B BF16: https://huggingface.co/LaertesAI/Nostos-0.6B
-- Nostos 0.6B GGUF: https://huggingface.co/LaertesAI/Nostos-0.6B-GGUF
-- Telemach 1.5B BF16: https://huggingface.co/LaertesAI/Telemach-1.5B
-- Telemach 1.5B GGUF: https://huggingface.co/LaertesAI/Telemach-1.5B-GGUF
+- Modelo Hermano Telemach-1.5B: https://huggingface.co/LaertesAI/Telemach-1.5B
+- Modelo Hermano Telemach-1.5B-GGUF: https://huggingface.co/LaertesAI/Telemach-1.5B-GGUF
+- Modelo Hermano Nostos-0.6B: https://huggingface.co/LaertesAI/Nostos-0.6B
+- Modelo Hermano Nostos-0.6B-GGUF: https://huggingface.co/LaertesAI/Nostos-0.6B-GGUF
+- Demo en vivo (Nostos-0.6B Tool Calling): https://huggingface.co/spaces/LaertesAI/Nostos-0.6B-Tool-Calling-Demo
+- Harness en Rust (Penelope): https://github.com/LaertesAI/Penelope
+- Ficha en llm-explorer: https://llm-explorer.com/model/LaertesAI%2FTelemach-7B,xUtfCIM830FHzGtcjwuVm
+- Ficha en Hugging Peers: https://huggingpeers.co/models/LaertesAI/Telemach-7B-GGUF
+- Estadisticas en OpenModelStats: https://openmodelstats.com/models/laertesai/telemach-7b-gguf

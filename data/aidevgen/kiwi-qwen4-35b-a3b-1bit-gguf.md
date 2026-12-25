@@ -2,96 +2,88 @@
 
 ## Resumen
 
-Kiwi es una cuantización GGUF experimental de 1 bit de Qwen4-35B-A3B, un modelo MoE (mixture of experts) de Qwen, publicada por aidevgen. Su objetivo es reducir el peso en disco hasta aproximadamente 21 GB, frente a los unos 34 GB de la variante Mango del mismo autor, para permitir inferencia en CPU en equipos con poca RAM. La cuantización parte del GGUF `UD-IQ1_S` de Unsloth y aplica una receta mixta de precisión sobre tensores densos.
+Kiwi-Qwen4-35B-A3B-1bit-GGUF es una cuantización experimental en formato GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por aidevgen. Se trata de una variante de precisión mixta en la que la mayoría de los expertos del modelo MoE se han comprimido a 1 bit, con el objetivo de reducir drásticamente la huella de memoria y permitir inferencia en equipos con poca RAM, incluso solo con CPU. El repositorio ocupa aproximadamente 22,7 GB, frente a los ~34 GB de la variante Mango del mismo autor, y solo Ternberry es más pequeño.
 
-El modelo conserva la arquitectura MoE del base, con 123 tensores de expertos enrutados almacenados a 1-2 bits por peso (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS) y 272 tensores siempre leídos rebajados a Q4_K (con el grupo de hyper-connection en Q5_K) bajo una regla de "nunca aumentar": solo se cambia un tensor si el tipo de la receta es menor que el original. El resultado es un archivo más pequeño y algo más rápido en CPU que Mango, pero con una divergencia respecto al modelo original aproximadamente tres veces mayor.
-
-Es relevante porque demuestra una ruta práctica para ejecutar un MoE de decenas de miles de millones de parámetros en equipos de consumo sin GPU, a costa de precisión. El autor lo marca explícitamente como experimental y recomienda Kiwi solo cuando la memoria es la restricción principal.
+El modelo está pensado como una opción cuando la restricción principal es la memoria disponible: según la model card, es ligeramente más rápido que Mango en CPU, pero pierde notablemente más precisión (alrededor de 3 veces la divergencia de Mango respecto al modelo original). El autor recomienda Kiwi cuando manda la memoria y Mango cuando importa la calidad. El soporte de ejecución se canaliza a través de una versión modificada de llama.cpp distribuida como "aidevgen engine", con requisitos de versión específicos (v1.2.4 recomendada) y un cabezal drafter (MTP) separado de 1,58 GB para decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B) |
-| Parametros totales | 1.875.743.488 (metadatos del Hub; el nombre indica 35B-A3B para el base) |
-| Parametros activos | no disponible (el base es A3B, pero no se detalla en la ficha) |
-| Longitud de contexto | no disponible (el script de ejemplo usa `-c 8192`) |
-| Tipos de cuantizacion | GGUF mixta: expertos enrutados en IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS; tensores densos en Q4_K y Q5_K; drafter head en Q4_K |
-| Idiomas soportados | en |
-| Licencia | aidevgen-community-license-1.0 (etiquetada como `other`) |
-| Formato de pesos | GGUF (safetensors no disponible) |
+| Arquitectura | MoE (según el nombre y etiquetas del modelo base; arquitectura interna del transformer no detallada). Decodificación especulativa con cabezal MTP (multi-token prediction) opcional |
+| Parametros totales | Modelo base: 35B-A3B según nombre; el repositorio GGUF declara 1.875.743.488 parámetros en metadatos del Hub (cifra que no coincide con el nombre comercial y probablemente refleje el recuento del archivo cuantizado) |
+| Parametros activos | "A3B": 3B parámetros activos por token según el nombre del modelo base |
+| Longitud de contexto | 8192 tokens en la configuración de ejemplo de la model card (no se indica la longitud máxima del modelo base) |
+| Tipos de cuantizacion | Precisión mixta con expertos a 1 bit ("1-bit experts", build interno `iq1s_A_mixB`); cabezal drafter en Q4_K |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | aidevgen-community-license-1.0 (campo `license: other`) |
+| Formato de pesos | GGUF (llama.cpp), más archivo auxiliar de vocabulario `draft_vocab_65536.txt` |
 
 ## Arquitectura y entrenamiento
 
-Kiwi no es un modelo entrenado desde cero, sino una recuantización del GGUF `UD-IQ1_S` de Unsloth sobre Qwen4-35B-A3B. La arquitectura subyacente es un transformer MoE con expertos enrutados; la ficha no detalla el número de capas, cabezas ni dimensión oculta. Sobre esa base, aidevgen aplica una receta de precisión mixta: los 272 tensores siempre leídos se rebajan a Q4_K (con el grupo de hyper-connection en Q5_K) y los 123 tensores de expertos enrutados se mantienen en el rango de 1-2 bits por peso. La regla de "nunca aumentar" garantiza que ningún tensor crezca respecto al original de Unsloth.
+Kiwi es una cuantización post-entrenamiento (no un modelo entrenado desde cero) de Qwen/Qwen4-35B-A3B, un modelo MoE con 35 mil millones de parámetros totales y 3 mil millones activos por token. La innovación principal de la cuantización es mantener los expertos del MoE en 1 bit con precisión mixta, bajo el identificador interno `iq1s_A_mixB`, mientras se conservan otras componentes a mayor precisión. El autor no publica en la model card detalles del esquema de cuantización interno, la calibración empleada ni la composición de los datos de entrenamiento del modelo base.
 
-Como innovación técnica destacable, la ficha incluye un drafter head separado (`mtphead-Qwen4-35B-A3B-Q4_K.gguf`, 1,58 GB) para decodificación especulativa con el motor aidevgen (`--spec-type draft-mtp`), que según el autor aporta una ganancia de velocidad medida sin cambiar la salida final. También se documentan variables de entorno específicas del motor (`AIDEV_RANGEKERN`, `AIDEV_FUSED_GATE`, `AIDEV_GDN_STATE_DIRECT`, entre otras) orientadas a optimizar la inferencia en CPU. No se proporcionan datos sobre el entrenamiento original de Qwen4-35B-A3B (tokens, composición del dataset, RLHF/DPO).
+Sobre la inferencia, el paquete incluye un cabezal drafter MTP cuantizado en Q4_K, de 1,58 GB, que se usa con decodificación especulativa (`--spec-type draft-mtp`, con `--spec-draft-n-min 0`, `--spec-draft-n-max 3` y `--spec-draft-p-min 0`) y un vocabulario restringido (`draft_vocab_65536.txt`) para la fase de borrador. Los tokens propuestos son verificados por el modelo principal. El binario recomendado es la versión modificada del servidor de llama.cpp distribuida por aidevgen (aidevgen engine v1.2.4), con variables de entorno y perfiles específicos (`--dld-profile exact_fast`) orientados a acelerar la inferencia solo en procesador.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y matemáticas: capacidades heredadas del modelo base, no detalladas en la ficha.
-- Código: no se documenta de forma específica.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas a inglés según el campo `language`.
-- Decodificación especulativa mediante drafter head MTP (multi-token prediction) en el motor aidevgen.
-- Compatibilidad con endpoints (`endpoints_compatible`) y despliegue vía `llama-server`.
-- Modo "low-RAM" en el motor aidevgen para equipos con menos de aproximadamente 40 GB de RAM.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Inferencia local en equipo de escritorio, con soporte explícito para ejecución en CPU pura, GPU o híbrida (parámetros `--where cpu`, `gpu`, `hybrid` del lanzador).
+- Beneficio de los expertos MoE comprimidos a 1 bit para ajustar el archivo en menos RAM.
+- Decodificación especulativa mediante cabezal MTP para acelerar la generación.
+- Servidor HTTP compatible con API de estilo OpenAI (`llama-server`, `endpoints_compatible`), con soporte de plantillas Jinja (`--jinja`).
+- Solo inglés: no se declaran capacidades multilingües.
+- No se mencionan en la información disponible capacidades de visión, audio, tool calling ni razonamiento agente especializado.
 
 ## Casos de uso
 
-- Inferencia local en CPU en equipos sin GPU: el archivo de unos 21 GB permite cargar el MoE en máquinas con 24-32 GB de RAM usando `llama-server` con `-ngl 0` y `--cache-ram 0`, lo que resulta adecuado cuando no hay VRAM disponible.
-- Asistente conversacional en inglés en estación de trabajo: con `--jinja` y un contexto de 8192 tokens, el modelo puede gestionar diálogos multi-turno locales sin depender de servicios en la nube.
-- Prototipado de pipelines de agentes en entornos aislados: el formato GGUF estándar permite integrarlo en herramientas compatibles con llama.cpp para pruebas de razonamiento y generación en redes sin acceso a internet.
-- Evaluación de cuantizaciones extremas en investigación: Kiwi sirve como referencia para medir el impacto de 1 bit en expertos enrutados frente a variantes como Mango (34 GB) o Cherry, comparando divergencia y velocidad en CPU.
-- Servidor HTTP local para aplicaciones de escritorio: `llama-server` expone una API compatible con OpenAI en `http://127.0.0.1:8080`, útil para integrar el modelo en herramientas internas de desarrollo.
-- Decodificación especulativa en CPU: con el drafter head `mtphead-Qwen4-35B-A3B-Q4_K.gguf` y `--spec-type draft-mtp`, se puede acelerar la generación en máquinas con pocos núcleos (el ejemplo usa `-t 8 -tb 12`).
-- Benchmarking de motores de inferencia: las variables `AIDEV_*` y las opciones `--lazy-mode`, `--spec-draft-n-max` permiten comparar configuraciones de rendimiento en CPU sobre un mismo archivo GGUF.
+- Asistente conversacional local en PC de gama media: con ~21 GB de archivo, el modelo puede cargarse en equipos de 24-32 GB de RAM usando inferencia CPU o híbrida, algo inviable con el archivo de ~34 GB de Mango.
+- Prototipado de chatbots en inglés sin GPU: el flujo de la model card arranca el servidor en CPU con 8 hilos y 12 hilos de batch, exponiendo un endpoint HTTP local para aplicaciones de desarrollo.
+- Pruebas de integración en pipelines de CI con RAM limitada: el modelo no necesita caber completamente en memoria para ejecutarse, según la model card, lo que permite usarlo en runners restrictivos con velocidad reducida.
+- Evaluación de cuantizaciones: comparar la divergencia de Kiwi frente a Mango y Ternberry sobre las mismas invitaciones sirve como caso de estudio del compromiso memoria-calidad en cuantización 1-bit.
+- Experimentación con decodificación especulativa: el cabo MTP y el vocabulario de borrador permiten medir ganancias de velocidad con `--spec-draft-n-max 3`.
+- Sustitución de modelos densos pequeños en tareas simples de generación de texto en inglés cuando se necesita mayor calidad que la de un modelo denso de 3B pero no hay memoria para un archivo de 34 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La ficha solo indica cualitativamente que Kiwi es "algo más rápido que Mango en CPU" y que su divergencia respecto al modelo original es "aproximadamente 3 veces la de Mango". No hay cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia concretos.
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval ni otros). El único dato cuantitativo de calidad es la afirmación del autor de que Kiwi presenta "aproximadamente 3 veces la divergencia de Mango respecto al modelo original", sin cifras concretas. En velocidad, la model card indica que es "ligeramente más rápido que Mango en CPU", también sin valores numéricos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el perfil principal; el script de ejemplo usa `-ngl 0` (todo en CPU) con `-dev none`.
-- RAM estimada: unos 21 GB para el archivo principal, más 1,58 GB del drafter head; el autor recomienda `--cache-ram 0` en equipos con menos de aproximadamente 40 GB de RAM.
-- GPU recomendadas: no disponible; la ficha no documenta perfiles con GPU. El autor menciona que se puede usar GPU, pero no da modelos concretos.
-- Cabe en GPU de consumo: no disponible en la información proporcionada.
-- Opciones de despliegue: `llama-server` de aidevgen engine (v1.2.1 o superior, v1.2.2+ recomendado por un bug corregido), llama.cpp estándar e ik_llama.cpp (el archivo es GGUF estándar, aunque las variables `AIDEV_*` y `--mtp-override` son exclusivas del motor aidevgen).
-- Latencia y throughput: no disponibles de forma numérica; el autor afirma que Kiwi es "algo más rápido que Mango en CPU" y que el drafter head aporta "una ganancia de velocidad medida" sin cambiar la salida final.
-- Nota de compatibilidad: `--lazy-mode` se deja en `off` deliberadamente en Kiwi porque en expertos de 1 bit mostró una ralentización errática en pruebas tempranas.
+- Espacio en disco: ~21-22,7 GB para el archivo del modelo más 1,58 GB del cabezal drafter (`mtphead-Qwen4-35B-A3B_Q4_K.gguf`) y el archivo `draft_vocab_65536.txt`.
+- RAM: el autor desaconseja el caché de prompts de 8 GB por defecto (`--cache-ram 0`) en equipos con menos de ~40 GB de RAM; el modelo "no necesita caber completamente en memoria: el tamaño de memoria decide la velocidad, no si se ejecuta". En la práctica, un perfil de bajo consumo de RAM está disponible en el lanzador.
+- GPU: no se especifican VRAM mínima ni GPU recomendadas; la configuración de ejemplo es pura CPU (`-dev none -ngl 0`). El motor soporta hasta 12 hilos de batch de CPU (`-t 8 -tb 12`).
+- Cabe en consumer GPU o CPU de escritorio con 24-32 GB de RAM; la VRAM estimada para GPU no está disponible.
+- Opciones de despliegue: aidevgen engine (llama-server modificado) v1.2.4 o superior; llama.cpp con requisitos de versión (`--mtp-override`, `--spec-type draft-mtp`, `--dld-profile exact_fast`); lanzador integrado `aidevgen --model kiwi`. vLLM, Ollama y TGI no se mencionan.
+- Latencia y throughput: no se publican cifras absolutas; solo comparaciones cualitativas medias en CPU. El autor menciona que las versiones v1.2.3 en adelante son más rápidas en tarjetas NVIDIA que la v1.2.2 según sus pruebas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano en disco | Precision de expertos | Divergencia vs. original | Licencia | Disponibilidad |
+| Modelo | Tamaño del repositorio | Precisión | Calidad relativa (según autor) | Velocidad CPU | Licencia |
 |---|---|---|---|---|---|
-| Kiwi (aidevgen) | ~21 GB | 1-2 bits (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS) | ~3x la de Mango | aidevgen-community-license-1.0 | Hugging Face, GGUF |
-| Mango (aidevgen) | ~34 GB | no disponible | referencia (1x) | no disponible | Hugging Face, GGUF |
-| Cherry (aidevgen) | no disponible | no disponible | no disponible | no disponible | Hugging Face, GGUF |
-| Durian (aidevgen) | no disponible | no disponible | no disponible | no disponible | Hugging Face, GGUF |
+| Kiwi (este) | ~21 GB | 1-bit en expertos, mixta | ~3x la divergencia de Mango respecto al original | Ligeramente más rápida que Mango | aidevgen-community-license-1.0 |
+| Mango | ~34 GB | no disponible | Referencia de calidad del autor | Ligeramente más lenta que Kiwi | no disponible en la información |
+| Ternberry | Menor que Kiwi (cifra no disponible) | Ternario | no disponible | no disponible | no disponible en la información |
 
-La ficha menciona Mango, Cherry y Durian como variantes del mismo autor sobre Qwen4-35B-A3B, pero solo aporta el tamaño de Mango y la comparación cualitativa de divergencia. No se dispone de datos de benchmarks ni de parámetros para una comparativa cuantitativa más completa.
+Todos comparten el modelo base Qwen/Qwen4-35B-A3B y el formato GGUF. No hay datos comparativos de benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: el autor lo marca como "EXPERIMENTAL" y recomienda Mango cuando la calidad importa.
-- Pérdida de precisión: la divergencia respecto al modelo original es aproximadamente tres veces la de Mango, por el uso de 1-2 bits en los expertos enrutados.
-- Riesgo de alucinación: no cuantificado en la ficha; la cuantización agresiva puede aumentar la degradación en tareas de razonamiento.
-- Idiomas: solo inglés según el campo `language`; no hay soporte multilingüe documentado.
-- Contexto: el script de ejemplo limita a 8192 tokens; no se especifica la longitud máxima del modelo base.
-- Licencia: `aidevgen-community-license-1.0` (etiquetada como `other`), con términos propios que deben revisarse antes de uso comercial; no es una licencia estándar de código abierto.
-- Bug conocido: la versión anterior del drafter head (`mtp-Qwen4-35B-A3B-Q4_K.gguf`) colisionaba con el auto-descubrimiento de llama.cpp y podía provocar un crash al arrancar; se corrigió renombrándolo a `mtphead-Qwen4-35B-A3B-Q4_K.gguf` y en el motor v1.2.2+. Si se usa v1.2.1, hay que borrar el archivo en caché.
-- Dependencia del motor: las variables `AIDEV_*` y la opción `--mtp-override` solo funcionan en aidevgen engine; otros motores las ignoran o fallan al reconocer el flag.
-- `--lazy-mode on` no se recomienda en Kiwi por una ralentización errática observada en expertos de 1 bit.
-- El perfil de bajo consumo de RAM no usa `--spec-type draft-mtp`, por lo que no se beneficia del drafter head.
-- No hay datos de benchmarks públicos que permitan validar la calidad real frente a otras cuantizaciones.
+- Estado experimental: el propio autor etiqueta el modelo como EXPERIMENTAL; no es adecuado como modelo por defecto en producción.
+- Pérdida de calidad notable: la divergencia respecto al modelo original es aproximadamente 3 veces la de Mango, según el autor.
+- Solo inglés: la ventana de contexto de ejemplo es de 8192 tokens; la longitud máxima del modelo base no está indicada.
+- Dependencia de un motor modificado: los scripts de ejemplo requieren aidevgen engine v1.2.4 o posterior; versiones anteriores rechazan `--mtp-override` o fallan al arrancar.
+- Incidente corregido de colisión de nombres: el cabezal drafter se renombró a `mtphead-Qwen4-35B-A3B_Q4_K.gguf` tras un fallo de descubrimiento automático en llama.cpp; copias antiguas `mtp-*.gguf` pueden provocar cierres inesperados en v1.2.1.
+- Licencia personalizada `aidevgen-community-license-1.0` (`other`); las condiciones de uso comercial no se detallan en la información disponible y deben verificarse en el archivo LICENSE.
+- Riesgo de alucinación no cuantificado en la información disponible; la compresión a 1 bit es un foco probable de degradación, especialmente en razonamiento y código.
+- No se declara soporte de tool calling, capacidades de visión ni uso agéntico.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aidevgen/Kiwi-Qwen4-35B-A3B-1bit-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante Mango: https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
-- Motor aidevgen (releases): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
+- Variante Ternberry: https://huggingface.co/aidevgen/Ternberry-Qwen4-35B-A3B-Ternary-GGUF
+- Motor aidevgen (última versión): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
 - Web del autor: https://aidevgen.org
+- Archivo de licencia: ver LICENSE en el repositorio de Hugging Face del modelo

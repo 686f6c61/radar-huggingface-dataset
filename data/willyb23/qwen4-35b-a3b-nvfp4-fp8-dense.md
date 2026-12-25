@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-FP8-Dense es una compilacion comunitaria cuantizada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario willyb23. No se trata de un modelo entrenado desde cero, sino de un checkpoint optimizado para servir el modelo base de Qwen con SGLang sobre GPUs NVIDIA Blackwell (arquitectura GB10, RTX 5090, RTX PRO 6000). El objetivo es reducir el peso en VRAM y acelerar la decodificacion sin recalibrar, manteniendo la calidad del modelo original.
+Qwen4-35B-A3B-NVFP4-FP8-Dense es una cuantización comunitaria del modelo Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal de la familia Qwen4. Lo publica el usuario willyb23 en Hugging Face y parte de la cuantización NVFP4 de RadixArk, a la que añade capas adicionales en FP8 por bloques (proyecciones de atención dispersa, atención lineal y expertos compartidos) que las versiones publicadas mantienen en BF16.
 
-La innovacion principal respecto a la build de referencia RadixArk/Qwen4-35B-A3B-NVFP4 es que, ademas de mantener los expertos enrutados en NVFP4 y la tabla de embeddings n-gram en FP8, convierte a FP8 por bloques las capas de atencion, los expertos compartidos y las proyecciones de atencion lineal que la build publicada conservaba en BF16. Esto reduce el checkpoint de 46,9 GB a 45,5 GB y libera VRAM para una ventana de contexto mayor y para decodificacion especulativa.
+El objetivo es reducir el tamaño del checkpoint (45,5 GB frente a 46,9 GB) y mejorar la velocidad de servicio en GPUs Blackwell (DGX Spark, RTX 5090, RTX PRO 6000), además de permitir ventanas de contexto más largas en tarjetas de 32 GB. Es relevante porque demuestra la viabilidad de servir un MoE multimodal de gran contexto en hardware de consumo y estaciones de trabajo con cuantización mixta NVFP4 + FP8 sin datos de calibración.
 
-El modelo base es un MoE de Qwen con 35B de parametros nominales (A3B indica aproximadamente 3B activos) y soporte multimodal image-text-to-text. El checkpoint cuantizado declara 56.823.261.843 parametros reales en safetensors, con licencia Apache 2.0 y un tamano de repositorio de 45,5 GB. Es relevante ahora porque permite ejecutar un modelo de contexto largo (hasta 262.144 tokens) en hardware consumer Blackwell con decodificacion especulativa activada.
+Se distribuye con licencia Apache 2.0, pesos en safetensors y configuración preparada para SGLang (rama principal) y vLLM (rama `vllm`). El repositorio ocupa 68,9 GB y el pipeline declarado es image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion hibrida (sparse-attention y linear-attention), torre de vision y cabeza MTP para decodificacion especulativa |
-| Parametros totales | 56.823.261.843 (segun safetensors del checkpoint cuantizado); el modelo base se denomina 35B-A3B |
-| Parametros activos | aproximadamente 3B (denominacion A3B del modelo base) |
-| Longitud de contexto | 262.144 tokens (configurado en el comando de SGLang) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados), FP8 E4M3 por bloques de 128x128 (atencion, expertos compartidos, proyecciones lineales), FP8 (tabla n-gram), BF16 (embeddings, LM head, routers, norms, cabeza MTP, torre de vision) |
+| Arquitectura | Transformer MoE híbrido con atención dispersa y atención lineal (según la model card del modelo base) |
+| Parametros totales | 35B (según el nombre del modelo; la model card indica que el recuento no está verificado) |
+| Parametros activos | 3B (según el nombre del modelo; no verificado) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), FP8 por bloques 128x128 E4M3 (atención dispersa, atención lineal, expertos compartidos), FP8 (tabla n-gram), BF16 (embeddings, LM head, routers, normas, cabeza MTP, torre de visión) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con hf_quant_config.json para carga MIXED_PRECISION en SGLang) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos (MoE) con 256 expertos enrutados por capa y 40 capas, segun se detalla en la tabla de cuantizacion de la model card. Combina capas de atencion dispersa (sparse-attention con proyecciones q/k/v/o) con capas de atencion lineal (in_proj_qkv, in_proj_z, out_proj), ademas de una torre de vision que habilita la modalidad image-text-to-text. Incluye una cabeza MTP (multi-token prediction) que se usa como drafter para decodificacion especulativa con el algoritmo NEXTN de SGLang.
+El modelo base, Qwen4-35B-A3B, es un MoE con 256 expertos enrutados por capa en 40 capas, combinación de capas de atención dispersa y atención lineal (con proyecciones `in_proj_qkv`, `in_proj_z` y `out_proj`), expertos compartidos y una torre de visión que habilita la entrada imagen-texto. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Esta build no entrena el modelo: parte de RadixArk/Qwen4-35B-A3B-NVFP4 y aplica cuantizacion FP8 por bloques a 250 tensores adicionales. El esquema de bloque usa pesos FP8 E4M3 con una escala FP32 por cada bloque de 128x128 (escala = max|w| / 448), activaciones dinamicas y sin datos de calibracion. El autor verifica que el conversor reproduce exactamente los bytes de los expertos FP8 de la release oficial de Qwen (27 de 27 tensores comprobados) cuando se ejecuta sobre el original en BF16. El error relativo de pesos de los tensores convertidos (norma de Frobenius) es del 2,65 % de media y 2,66 % maximo. El archivo hf_quant_config.json declara las capas extra como FP8_PB_WO con tamano de grupo 128 y restringe exclude_modules de RadixArk para que el cargador MIXED_PRECISION de SGLang seleccione el kernel adecuado por capa.
+La cuantización de esta versión parte de RadixArk/Qwen4-35B-A3B-NVFP4 y convierte 250 tensores (proyecciones q/k/v/o de atención dispersa, proyecciones de atención lineal y proyecciones gate/up/down de los expertos compartidos) a FP8 E4M3 por bloques con una escala FP32 por bloque de 128x128 (`scale = max|w| / 448`), activaciones dinámicas y sin datos de calibración. El error relativo de peso de los tensores convertidos (norma de Frobenius) es del 2,65 % de media y del 2,66 % máximo. El archivo `hf_quant_config.json` declara las capas añadidas como `FP8_PB_WO` con tamaño de grupo 128 y ajusta `exclude_modules`, de modo que el cargador `MIXED_PRECISION` de SGLang seleccione el kernel adecuado por capa.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activable (el comando de SGLang incluye --reasoning-parser qwen4).
-- Procesamiento multimodal image-text-to-text mediante torre de vision (pipeline declarado image-text-to-text).
-- Soporte de tool calling y function calling, con parser dedicado (--tool-call-parser qwen4).
-- Razonamiento agéntico multi-paso, con ajuste de pasos de borrador especifico para cargas de coding agéntico.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Decodificacion especulativa nativa mediante cabeza MTP y compatibilidad con el drafter DFlash2 de RadixArk.
-- Ventana de contexto larga de hasta 262.144 tokens en hardware Blackwell adecuado.
+- Generación de texto y razonamiento, con modo de pensamiento habilitado mediante el parser `qwen4`.
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`) gracias a la torre de visión incluida en el checkpoint.
+- Llamada a herramientas y herramientas de función (`--tool-call-parser qwen4`, `--enable-auto-tool-choice`).
+- Soporte de agentes y razonamiento en varios pasos, validado con cargas de codificación agéntica y múltiples agentes concurrentes.
+- Generación de código, validada en escenarios de codificación agéntica sobre RTX PRO 6000.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Decodificación especulativa con el borrador integrado MTP (NEXTN) y con DFlash2.
+- Atención lineal con backends FlashInfer y decodificación QSA con índice FP8 E4M3.
 
 ## Casos de uso
 
-- Coding agéntico en produccion: el modelo soporta tool calling con parser qwen4 y decodificacion especulativa de 2 pasos; en RTX PRO 6000 un agente decodifica a 316 tok/s con 2 pasos frente a 280 con 1, lo que lo hace adecuado para pipelines de generacion y revision de codigo con llamadas a herramientas.
-- Asistente de contexto largo: con 262.144 tokens de ventana en RTX 5090 (32 GB) y decodificacion especulativa activada, permite analizar repositorios completos o documentacion extensa en una sola sesion.
-- Servicio multiusuario en GPU profesional: en RTX PRO 6000 alcanza 1.382-1.449 tok/s agregados con 32 peticiones simultaneas y 1 paso de borrador, lo que sirve para desplegar una API interna con varias sesiones concurrentes.
-- Procesamiento de documentos con imagen: al ser image-text-to-text, puede extraer y razonar sobre contenido de capturas, formularios o diagramas combinados con texto largo.
-- Despliegue en estacion de trabajo compacta: en DGX Spark (GB10) ofrece 44,7-45,4 tok/s en un solo flujo con 3 pasos y 54,8-55,7 tok/s con 1 paso, suficiente para asistentes locales de desarrollo.
-- Analisis de trazas y logs extensos: la ventana de 262K tokens y el modo thinking permiten correlacionar eventos a lo largo de ficheros de log grandes en una sola pasada.
-- Evaluacion de agentes con muchas peticiones cortas: con --moe-runner-backend flashinfer_cutlass y 1 o 2 pasos de borrador se obtiene el mejor rendimiento agregado en cargas concurrentes.
+- Servicio de un asistente multimodal en una RTX 5090: el checkpoint permite cargar la ventana completa de 262.144 tokens junto con decodificación especulativa en 32 GB de VRAM, algo que la build NVFP4 de RadixArk no lograba (requería reducir a 64K).
+- Codificación agéntica con múltiples herramientas en una estación RTX PRO 6000: con `--speculative-num-steps 2` y `--moe-runner-backend flashinfer_cutlass` se obtienen 316 tok/s en un agente y estabilidad con 32 agentes concurrentes.
+- Servidor de inferencia en un DGX Spark (GB10): se logra 44,7-45,4 tok/s por flujo individual frente a 39,5-41,3 de la build de RadixArk, con `--mem-fraction-static 0.65` y backend `flashinfer_cutlass`.
+- Atención sobre documentos largos (hasta 262.144 tokens): útil para análisis de contratos, informes o código con contexto extenso sin truncar, aprovechando la ventana ampliada y el tamaño reducido del KV pool.
+- Pipeline de razonamiento multimodal en producción: con viñetas de imagen-texto y el parser de razonamiento `qwen4` se puede integrar en herramientas de análisis de capturas, documentos escaneados o interfaces gráficas.
+- Despliegue en vLLM (imagen nightly) como alternativa a SGLang: se obtuvieron 198 tok/s con una sola petición sin borrador y respuestas correctas con llamadas a herramientas.
+- Evaluación comparativa de cuantizaciones en investigación: el checkpoint sirve para medir el impacto de FP8 por bloques sin calibración frente a BF16 (error de peso del 2,65 %) en tareas reales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente aporta mediciones de velocidad propias, realizadas el 2026-12-05 con la misma imagen de motor y los mismos flags, variando solo el checkpoint. Prompt de 7.3K tokens, 1.024 tokens de salida, thinking activado; PRO 6000 limitada a 400 W.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son de velocidad de inferencia medidos por el autor el 2026-12-05:
 
-| Maquina | Checkpoint y pasos de borrador | Single (tok/s) | @8 (tok/s) | @32 (tok/s) |
-|---|---|---|---|---|
-| RTX PRO 6000 | RadixArk NVFP4, 3 pasos | 225-238 | 748-760 | 1.157-1.167 |
-| RTX PRO 6000 | esta build, 3 pasos | 235-244 | 774-791 | 1.212-1.221 |
-| RTX PRO 6000 | RadixArk NVFP4, 1 paso | 230 | 813 | 1.321 |
-| RTX PRO 6000 | esta build, 1 paso | 241-247 | 866-886 | 1.382-1.449 |
-| RTX PRO 6000 | RadixArk NVFP4 + DFlash2 | 275 | 726 | 1.027 |
-| RTX PRO 6000 | esta build + DFlash2 | 312 | 800 | 1.123 |
-| DGX Spark | RadixArk NVFP4, 3 pasos | 39,5-41,3 | 125-128 | no disponible |
-| DGX Spark | esta build, 3 pasos | 44,7-45,4 | 131-136 | no disponible |
-| DGX Spark | RadixArk NVFP4, 1 paso | 45,4 | 150 | no disponible |
-| DGX Spark | esta build, 1 paso | 54,8-55,7 | 159-165 | no disponible |
-
-Otros datos medidos por el autor: en RTX 5090 (32 GB) la ventana completa de 262.144 tokens cabe con decodificacion especulativa activada, mientras que la build de RadixArk requeria una ventana de 64K en esa GPU. En RTX PRO 6000 (96 GB) los pesos ocupan 22,0 GB frente a 23,0 GB, con un pool KV un 3 % mayor y un 13 % mas de velocidad en un solo flujo con el drafter DFlash2 (312 frente a 275 tok/s).
+| Plataforma | Métrica | Esta build | Referencia |
+|---|---|---|---|
+| DGX Spark (GB10) | tok/s un flujo | 44,7-45,4 | 39,5-41,3 (RadixArk) |
+| RTX 5090 (32 GB) | Contexto servible | 262.144 tokens con decodificación especulativa | 64K tokens (RadixArk) |
+| RTX PRO 6000 (96 GB) | Peso en GPU | 22,0 GB | 23,0 GB (RadixArk) |
+| RTX PRO 6000 (96 GB) | tok/s un flujo con DFlash2 | 312 | 275 |
+| RTX PRO 6000 (96 GB) | tok/s agéntico, 2 pasos de borrador | 316 | 280 (1 paso) |
+| RTX PRO 6000 (96 GB) | tok/s vLLM sin borrador | 198 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint ocupa 45,5 GB en disco; en RTX PRO 6000 (96 GB) los pesos en GPU son 22,0 GB. En RTX 5090 (32 GB) cabe con --mem-fraction-static 0.92 y offload de embeddings (--ple-offload-embedding).
-- GPUs recomendadas: NVIDIA Blackwell. Probado en DGX Spark (GB10), RTX 5090 (32 GB) y RTX PRO 6000 (96 GB). Requiere una build de SGLang con soporte Qwen4 (imagen lmsysorg/sglang:qwen4 publicada el 2026-12-04).
-- Cabe en GPU consumer: si, en RTX 5090 de 32 GB, con la configuracion de flags indicada en la model card.
-- Opciones de despliegue: SGLang con --tp 1 y carga MIXED_PRECISION; soporte de decodificacion especulativa NEXTN y del drafter DFlash2. No se mencionan otros motores (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
-- Latencia y throughput: ver tabla de benchmarks. Ajustes que importan: en coding agéntico, 2 pasos de borrador (316 tok/s frente a 310 con 3 y 280 con 1 en PRO 6000); en generacion de un solo turno, 1 paso es el mas rapido en todas las maquinas; 4 y 5 pasos fueron mas lentos en todos los casos. Para muchas peticiones, --moe-runner-backend flashinfer_cutlass.
+- GPU NVIDIA Blackwell obligatoria (el checkpoint usa NVFP4 y kernels específicos de esta arquitectura).
+- VRAM estimada: el checkpoint pesa 45,5 GB en disco; en RTX PRO 6000 ocupa 22,0 GB tras la carga. Para RTX 5090 (32 GB) es viable con `--mem-fraction-static 0.92 --ple-offload-embedding --max-mamba-cache-size 16 --max-total-tokens 270000 --max-running-requests 4 --chunked-prefill-size 2048`.
+- GPUs recomendadas: RTX 5090 (32 GB), RTX PRO 6000 (96 GB), DGX Spark (GB10). No está indicado soporte en A100, H100 ni RTX 4090.
+- Despliegue: SGLang con soporte Qwen4 (imagen `lmsysorg/sglang:qwen4` probada el 2026-12-04) y vLLM posterior a 0.35 mediante imagen nightly, con la rama `vllm` del repositorio.
+- Latencia y throughput: 44,7-45,4 tok/s en DGX Spark, 198 tok/s en RTX PRO 6000 con vLLM sin borrador, y 312 tok/s con DFlash2 en SGLang.
+- La longitud de borrador óptima depende de la carga: 1 paso en generación de un solo turno; 2 pasos en codificación agéntica; 4 y 5 pasos resultan más lentos en todas las máquinas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Velocidad / disponibilidad |
 |---|---|---|---|---|---|
-| willyb23/Qwen4-35B-A3B-NVFP4-FP8-Dense | 56,8B reales (35B-A3B nominal) | 262.144 | NVFP4 + FP8 por bloques + BF16 | Apache 2.0 | Build comunitaria para SGLang; +10-12 % en DGX Spark y +13 % con DFlash2 frente a RadixArk |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B-A3B | 262.144 (64K en RTX 5090) | NVFP4 + FP8 (n-gram) + BF16 | no disponible | Build de referencia; atencion y expertos compartidos en BF16 |
-| Qwen/Qwen4-35B-A3B | 35B-A3B | no disponible | BF16 (original) | Apache 2.0 | Modelo base sin cuantizar; referencia de calidad |
+| willyb23/Qwen4-35B-A3B-NVFP4-FP8-Dense | 35B totales / 3B activos | 262.144 | NVFP4 + FP8 + BF16 | Apache 2.0 | 44,7-45,4 tok/s DGX Spark; 22,0 GB en RTX PRO 6000 |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | no disponible | NVFP4 + FP8 n-gram + BF16 | no disponible | 39,5-41,3 tok/s DGX Spark; 23,0 GB en RTX PRO 6000; 275 tok/s con DFlash2 |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | BF16 (original) | no disponible | No disponible; referencia de tamaño y precisión |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | Borrador especulativo | no aplica | no disponible | no disponible | Acompaña a esta build en RTX PRO 6000 |
 
 ## Limitaciones y advertencias
 
-- Build no oficial: no esta afiliada ni respaldada por Qwen, RadixArk ni NVIDIA; el autor lo indica explicitamente.
-- Requiere GPU NVIDIA Blackwell y una build de SGLang con soporte Qwen4; no es portable a otros motores sin conversion.
-- La cuantizacion introduce un error relativo de pesos del 2,65 % de media (2,66 % maximo) en los tensores convertidos; no se han publicado evaluaciones de calidad que midan el impacto en tareas downstream.
-- El uso de --trust-remote-code ejecuta los ficheros Python de tokenizer y processor del repositorio; el autor afirma que son identicos byte a byte a los de RadixArk (checksums.sha256), pero conviene verificarlo antes de desplegar.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible para esta build; deben evaluarse sobre el modelo base.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
-- Rendimiento sensible a los flags: el numero de pasos de borrador, mem-fraction-static y el backend MoE cambian el throughput de forma significativa segun la carga.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base y de la build intermedia (RadixArk) deben revisarse por separado.
+- Esta build no está afiliada ni respaldada por Qwen, RadixArk ni NVIDIA.
+- La cuantización introduce un error relativo de peso del 2,65 % de media (máximo 2,66 %); no se han publicado evaluaciones de calidad en benchmarks tras la conversión.
+- Requiere GPUs NVIDIA Blackwell; no está soportada en generaciones anteriores ni se han publicado pruebas.
+- Necesita `--trust-remote-code` para ejecutar los archivos Python del tokenizador y del procesador; su integridad se comprueba con `checksums.sha256` idéntico al de RadixArk.
+- vLLM requiere una versión posterior a 0.35 (imagen nightly) y la rama `vllm`, por diferencias en los nombres de las escalas FP8.
+- Los idiomas soportados no están documentados; no se recomienda asumir cobertura multilingüe sin validación.
+- El rendimiento con decodificación especulativa depende del borrador y de la carga: 4 y 5 pasos empeoran la latencia.
+- Riesgo de alucinación no cuantificado; no se han publicado evaluaciones de seguridad, sesgos ni toxicidad.
+- Aunque la licencia Apache 2.0 permite uso comercial, el checkpoint depende de los términos del modelo base Qwen4 y del componente de visión incluidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/willyb23/Qwen4-35B-A3B-NVFP4-FP8-Dense
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Build de referencia NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Drafter DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Repositorio SGLang: https://github.com/sgl-project/sglang
+- [Hugging Face: willyb23/Qwen4-35B-A3B-NVFP4-FP8-Dense](https://huggingface.co/willyb23/Qwen4-35B-A3B-NVFP4-FP8-Dense)
+- [Rama vLLM](https://huggingface.co/willyb23/Qwen4-35B-A3B-NVFP4-FP8-Dense/tree/vllm)
+- [Modelo base: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+- [Build NVFP4 de referencia: RadixArk/Qwen4-35B-A3B-NVFP4](https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4)
+- [Borrador especulativo DFlash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2)
+- [SGLang](https://github.com/sgl-project/sglang)
+- [vLLM](https://github.com/vllm-project/vllm)

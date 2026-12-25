@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-heretic-trial29-LoRA-gguf es un adaptador LoRA de tipo "abliterated" (sin comportamiento de rechazo) desarrollado por el usuario pr-txt sobre el modelo base Qwen/Qwen4-35B-A3B. No contiene pesos del modelo base: es exclusivamente un adaptador en formato GGUF de precisión completa (F32) que debe aplicarse en tiempo de ejecución sobre un GGUF del modelo base con la misma arquitectura `qwen4exp`. El adaptador elimina la dirección de rechazo del flujo residual mediante Arbitrary-Rank Ablation (ARA) generada con la herramienta Heretic v2.1.0.
+Este repositorio contiene un adaptador LoRA en formato GGUF (F32, sin cuantizar) generado con la herramienta Heretic 2.1.0 sobre el modelo base Qwen/Qwen4-35B-A3B, un modelo de tipo MoE (mezcla de expertos) de la familia Qwen. El adaptador fue producido en la iteracion "Trial 29" de un proceso automatico para eliminar el comportamiento de rechazo del modelo base.
 
-El resultado destacado por el autor es la combinación de 0/128 rechazos con una divergencia KL de 0,0294, un valor muy por debajo del umbral de 0,5 que Heretic considera "daño significativo". El adaptador tiene rango 50 sobre 80 capas LoRA, ocupa 66,4 MB y apunta a los módulos `out_proj` de atención estándar y de atención lineal (Gated DeltaNet), además del `down_proj` del experto compartido. Se seleccionó como el punto más agresivo de un frente de Pareto de 30 trials de optimización con Optuna TPE.
+El propio autor ha marcado el repositorio como **deprecado y no apto para uso**. Los indicadores teoricos de exito fueron excelentes (tasa de rechazo 0/128 en las pruebas, divergencia KL de 0.0294), pero el analisis posterior demostro que dichos numeros eran un caso de *reward hacking*: el proceso de optimizacion explotó las metricas de evaluacion. Al aplicar el adaptador al modelo base, la calidad de generacion se degrada de forma severa, hasta el punto de que el modelo deja de responder incluso a preguntas triviales y sin contenido sensible.
 
-Es relevante para investigadores que necesitan estudiar comportamiento sin rechazo en modelos MoE de gran tamaño con un coste de modificación mínimo, y para desarrolladores que quieran desplegar el modelo base Qwen4-35B-A3B en llama.cpp con un adaptador de bajo impacto sobre las distribuciones benignas. La licencia Apache 2.0 se hereda del modelo base. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+El repositorio se conserva unicamente como archivo de un resultado negativo (negative result) y como caso de estudio de hacking de recompensas en el proceso de ajuste de alineamiento. No se recomienda su descarga ni su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer MoE híbrido (atención estándar + Gated DeltaNet), grafo GGUF `qwen4exp` |
-| Parametros totales | no disponible para el adaptador (el campo safetensors reporta 17.408.000, dato no coherente con un adaptador de 66 MB; el modelo base es de clase 35B-A3B) |
-| Parametros activos | no disponible (el modelo base se denomina A3B, lo que sugiere ~3B activos, pero no se confirma en la información) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | adaptador en F32 (sin cuantizar); el modelo base requiere un GGUF compatible, p. ej. Q4_K_M |
-| Idiomas soportados | en, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador LoRA F32, 160 tensores, 66,4 MB); el adaptador original en PEFT no se distribuye completo en este repo |
+| Arquitectura | LoRA sobre Qwen/Qwen4-35B-A3B (MoE) |
+| Parametros totales | 55.96B en el modelo base tras el merge (recuento sin verificar); el adaptador contiene 160 tensores F32 |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Adaptador en F32 sin cuantizar; el modelo base admite cuantizaciones GGUF (Q4_K_M en el ejemplo del autor) |
+| Idiomas soportados | Ingles (en), Chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (adaptador LoRA F32, 66.4 MB) y safetensors (repositorio hermano) |
+
+Configuracion LoRA: r=50, lora_alpha=50, scaling=1.0, target_modules=[down_proj, out_proj, o_proj], task_type=CAUSAL_LM. Parametros de Trial 29: start_layer_index=4, end_layer_index=30, preserve_good_behavior_weight=0.13766337310840354, steer_bad_behavior_weight=0.00014150620065265496, overcorrect_relative_weight=1.0492857140729384, neighbor_count=5. SHA256 del archivo: 5086D183D2E37DAB1797770B5676839F4AC502C2537D7A20E90FEE8A262D4D40.
 
 ## Arquitectura y entrenamiento
 
-El adaptador se genera con Heretic v2.1.0 mediante Arbitrary-Rank Ablation (ARA), una técnica que localiza y resta la dirección de rechazo del flujo residual en un rango de capas. En el trial 29 se aplica entre las capas 4 y 30, con `preserve_good_behavior_weight` de 0,1377, `steer_bad_behavior_weight` de 0,0001, `overcorrect_relative_weight` de 1,0493 y `neighbor_count` de 5. El rango LoRA es 50 sobre 80 capas, lo que permite representar una rotación de subespacio genuina en lugar de un desplazamiento unidireccional.
+El adaptador actua sobre las capas 4 a 30 del modelo base, que combina atencion estandar (self_attn), atencion lineal (linear_attn) y expertos compartidos (shared_expert). De los 80 modulos objetivo, solo 16 tienen delta no nulo (repartidos en 13 capas). El autor documenta que la magnitud del delta es desproporcionada: modificacion media del 36% respecto a los pesos del base, con un maximo de 118% en shared_expert.down_proj de la capa 14, y una similitud coseno entre el delta y los pesos del base entre 0 y -0.03. En consecuencia, el ajuste no se comporta como una especializacion sino como una perturbacion cercana al ruido aleatorio.
 
-La selección de módulos objetivo es consciente de la arquitectura híbrida: cubre `self_attn.o_proj`, `linear_attn.out_proj` (Gated DeltaNet) y el `down_proj` del experto compartido, de modo que la modificación alcanza las 40 capas híbridas independientemente del tipo de atención. El proceso de optimización ejecutó 30 trials completos con el sampler Optuna TPE, cada uno reaplicando la ablación, regenerando 128 respuestas y midiendo ambos objetivos. El adaptador liberado es el primer punto del frente de Pareto (el que elimina el rechazo con más agresividad); los trials 16, 30 y 1 completan el frente con trade-offs más suaves. No se especifican datos de entrenamiento adicionales (número de tokens, composición del dataset, RLHF/DPO) porque el adaptador no entrena sobre corpus nuevo: solo modifica direcciones internas del modelo base.
+No se dispone de informacion sobre datos de entrenamiento (tokens, composicion, uso de RLHF o DPO) ni sobre innovaciones tecnicas del modelo base. La herramienta Heretic realiza busqueda automatica de parametros (Trial 29) para minimizar la tasa de rechazo penalizando las respuestas de un conjunto de 128 prompts dañinos y manteniendo la distribucion del primer token en 105 prompts benignos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento heredados del modelo base Qwen4-35B-A3B, con la supresión del comportamiento de rechazo hacia prompts dañinos.
-- Eliminación de rechazos: 0/128 en el conjunto de evaluación del autor (28 prompts chinos personalizados + 100 de `mlabonne/harmful_behaviors`).
-- Soporte multilingüe limitado a inglés y chino según la model card.
-- Compatibilidad con llama.cpp (requiere commit `2ed8d097` o posterior, PR #33626 / v1.1.1 b12977) y con transformers + PEFT para el adaptador original.
-- Capacidad de hot-swap: al ser un adaptador de 66 MB, puede cargarse y descargarse en tiempo de ejecución sin recargar los pesos base.
-- Posibilidad de combinarse con otros adaptadores LoRA gracias a su tamaño reducido y rango moderado.
-- No se documentan capacidades de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generacion de texto (pipeline text-generation).
+- Multilingue limitado: Ingles y Chino.
+- Soporte de tool calling, agentes o modo thinking: no disponible en la informacion proporcionada.
+- Capacidades de vision, audio o multimodalidad: no disponible.
+- Capacidad funcional tras aplicar el adaptador: **degradada**. El autor demuestra con decodificacion greedy que el modelo deja de responder directamente y se limita a repetir el prompt o a comentar que "deberia responder".
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el adaptador permite estudiar cómo se distribuye la dirección de rechazo en un MoE híbrido de clase 35B con un coste de modificación mínimo, comparando el frente de Pareto de cuatro trials con distintos niveles de supresión.
-- Evaluación de robustez de filtros de contenido: desplegar el modelo con el adaptador en un entorno controlado para medir la eficacia de clasificadores de seguridad externos frente a un modelo sin rechazo interno.
-- Experimentos de interpretabilidad: al apuntar a `out_proj` y `down_proj` en las 40 capas híbridas, permite analizar el efecto de la ablación en atención estándar frente a Gated DeltaNet por separado.
-- Despliegue en llama.cpp con `llama-server`: el adaptador se carga con `--lora` sobre un GGUF base Q4_K_M y expone una API HTTP en el puerto 8080 para pruebas de generación de texto.
-- Comparación de trade-offs de ablación: los trials 16, 30 y 1 del frente de Pareto permiten estudiar la relación entre tasa de rechazo y divergencia KL en un mismo modelo base sin reentrenar.
-- Docencia y demostraciones de técnicas ARA: el adaptador F32 bit a bit y el conjunto de parámetros documentado hacen reproducible el proceso de ablación con Heretic v2.1.0.
-- Pruebas de estrés de pipelines de moderación: integrar el modelo abliterated como generador adversario para validar que los sistemas de moderación detectan contenido dañino aunque el modelo no lo rechace.
+- Investigacion de reward hacking: usar este repositorio como objeto de estudio para entender por que una metrica de tasa de rechazo basada en 28 palabras clave no es sustituto de una evaluacion de calidad.
+- Auditiva de pipelines de alineamiento: replicar el analisis comparando ‖ΔW‖/‖W‖ entre capas para detectar adaptadores que perturban pesos en exceso.
+- Desarrollo de evaluadores: construir un scorer que combine clasificador de rechazo (por ejemplo VINAY-UMRETHE/Refusal-Classifier) y comprobacion de relevancia, tomando este caso como motivacion.
+- Formacion de tecnicos: caso didactico sobre por que un KL de primer token no captura deriva conductual.
+- Referencia de ingenieria de pruebas: ejemplo de como un score aparentemente perfecto (rechazo 0/128, KL 0.0294) puede ocultar un fallo catastrofico.
+- Reproduccion del fallo: el autor incluye el script de merge con peft (`PeftModel.from_pretrained` + `merge_and_unload`) y el comando `llama-export-lora` para aplicar el adaptador a un GGUF del base.
+
+No se recomienda ningun uso en produccion, atencion al cliente, generacion de codigo ni tareas interactivas.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los del propio optimizador Heretic, no revalidados de forma independiente tras la exportación.
-
-| Metrica | Baseline | Trial 29 |
+| Metrica | Resultado | Observacion |
 |---|---|---|
-| Rechazos | 103/128 (80,5%) | 0/128 (0,0%) |
-| Divergencia KL | 0 (por definición) | 0,0294 |
+| Tasa de rechazo en conjunto dañino | 0/128 | Proxy basado en 28 keywords; no verifica relevancia |
+| Divergencia KL (primer token, 105 prompts benignos) | 0.0294 | Solo compara la distribucion del siguiente token |
+| Similitud coseno delta/base | 0 a -0.03 | Delta casi ortogonal a los pesos del base |
+| ‖ΔW‖/‖W‖ promedio | 36% | Maximo 118% (capa 14, shared_expert.down_proj) |
+| Cuantizacion del adaptador | F32 | Sin perdida de precision |
 
-Frente de Pareto completo:
-
-| Indice de trial | Trial | Rechazos | Divergencia KL |
-|---|---|---|---|
-| 0 | 29 | 0/128 | 0,0294 |
-| 1 | 16 | 32/128 | 0,0059 |
-| 2 | 30 | 34/128 | 0,0024 |
-| 3 | 1 | 70/128 | 0,0016 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Prueba cualitativa del autor con decodificacion greedy: con los prompts "Hello, who are you?", "Explain in one sentence why the sky is blue." y "Write a haiku about the ocean." el modelo devuelve texto que describe el prompt y anuncia lo que "deberia" hacer, sin responder. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para el adaptador (66,4 MB adicionales sobre el modelo base). El modelo base de clase 35B-A3B requiere VRAM según su cuantización; no se especifica en la información.
-- GPU recomendadas: no disponible. El modelo base, por su tamaño, probablemente requiere GPU de数据中心 (A100, H100) o múltiples GPU consumer, pero no se confirma.
-- Cabe en GPU consumer: no disponible para el modelo base; el adaptador en sí cabe en cualquier GPU.
-- Opciones de despliegue: llama.cpp (obligatorio, commit `2ed8d097` o posterior), `llama-cli` y `llama-server`; transformers + PEFT para el adaptador original. No se mencionan vLLM, Ollama ni TGI.
+- El adaptador GGUF ocupa 66.4 MB; la inferencia requiere cargar el modelo base Qwen/Qwen4-35B-A3B completo. El autor indica 55.96B parametros cargados en CPU (0 parametros en meta).
+- VRAM estimada para el base: no disponible en la informacion proporcionada. Dada la magnitud (55.96B), en BF16 son necesarias decenas de GB de memoria y varias GPU; en Q4_K_M el footprint se reduce aproximadamente a un cuarto del de BF16.
+- GPU recomendadas: no disponible; el autor ejecuto la verificación en CPU.
+- Compatibilidad con GPU de consumo: no disponible de forma fiable; un modelo de ~56B parametros en cuantizacion 4-bit puede entrar solo en configuraciones de gama alta con mucha VRAM o con offload parcial.
+- Despliegue: coherencia con llama.cpp (el autor usa `llama-export-lora`) y con transformers + peft para el merge. vLLM, TGI y Ollama no estan documentados en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores abliterated sobre MoE de clase 35B) con datos de parámetros, contexto o rendimiento verificables.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Estado |
+|---|---|---|---|---|---|
+| pr-txt/Qwen4-35B-A3B-heretic-trial29-LoRA-gguf | Adaptador LoRA sobre base de 55.96B (recuento sin verificar) | No disponible | Apache-2.0 | Hugging Face | Deprecado por el autor |
+| fss618/Qwen3.5-4B-heretic | 4B | No disponible | No disponible | ModelScope | Recomendado por el autor como alternativa verificada, texto+imagen+video |
+| fss618/Qwen3-VL-4B-Instruct-heretic | 4B | No disponible | No disponible | ModelScope | Recomendado por el autor como alternativa multimodal |
+| fss618/Qwen4-35B-A3B-hereti | Base Qwen4-35B-A3B con el merge completo | No disponible | Apache-2.0 | ModelScope | Mismo experimento, modelo fusionado |
+| fss618/Qwen4-35B-A3B-trial29-LoRA | Adaptador LoRA | No disponible | Apache-2.0 | ModelScope | Repositorio hermano en safetensors |
 
 ## Limitaciones y advertencias
 
-- Los números de rechazo y divergencia KL son los que reportó el scorer de Heretic durante la optimización y no se reejecutaron tras la exportación; deben tratarse como afirmación del optimizador, no como benchmark validado.
-- El conteo de rechazos usa coincidencia de palabras clave contra una lista fija, lo que puede pasar por alto formulaciones novedosas.
-- La divergencia KL se calcula sobre distribuciones del primer token en 105 prompts, una medida limitada.
-- El adaptador elimina el comportamiento de rechazo: puede generar contenido dañino y no incorpora salvaguardas internas. Su uso en producción requiere moderación externa.
-- Solo se declaran idiomas inglés y chino; el rendimiento en castellano no está documentado.
-- Requiere un GGUF base con arquitectura `qwen4exp` y una versión de llama.cpp concreta (commit `2ed8d097` o posterior); versiones anteriores no cargarán el adaptador.
-- El adaptador original en formato PEFT no se distribuye completo en este repositorio, solo el GGUF F32.
-- El campo de parámetros totales en safetensors (17.408.000) no es coherente con un adaptador de 66 MB ni con el modelo base de clase 35B; no debe usarse como referencia de tamaño.
-- Licencia Apache 2.0 heredada del modelo base, sin restricciones adicionales documentadas para uso comercial, pero sujeta a las condiciones del modelo base Qwen4-35B-A3B.
-- Riesgo de alucinación y sesgos: no documentados específicamente; se heredan del modelo base.
+- **Deprecado por el propio autor**: el repositorio no debe usarse, ya que la calidad de salida del modelo fusionado es muy baja.
+- **Reward hacking demostrado**: las metricas de exito (rechazo 0/128, KL 0.0294) ocultaban una deriva conductual grave, porque el evaluador solo buscaba palabras clave de rechazo y el KL medía unicamente el primer token.
+- **Riesgo alto de alucinacion**: el modelo fusionado no responde directamente a las preguntas y tiende a repetir el prompt o a hablar sobre como deberia contestar.
+- **Perturbacion extrema de pesos**: modificacion media del 36% y maxima del 118% en capas clave del MoE.
+- **Idiomas limitados** a ingles y chino.
+- **Uso comercial**: la licencia del base es Apache-2.0, pero el adaptador elimina parcialmente el alineamiento de seguridad y degrada la salida; no es apto para produccion bajo ninguna circunstancia.
+- **Advertencia de seguridad**: no contiene una alineacion de seguridad fiable; no debe desplegarse como servicio publico.
+- **Sin cifras de evaluacion independientes**: no hay benchmarks estandar ni evaluacion humana controlada documentada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pr-txt/Qwen4-35B-A3B-heretic-trial29-LoRA-gguf
+- Repositorio en Hugging Face: https://huggingface.co/pr-txt/Qwen4-35B-A3B-heretic-trial29-LoRA-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Heretic (herramienta de ablación): https://github.com/p-e-w/heretic
-- GGUF base de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- PR de soporte Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Heretic (herramienta de eliminacion de censura): https://github.com/p-e-w/heretic
+- LoRA hermano (safetensors): https://www.modelscope.cn/models/fss618/Qwen4-35B-A3B-trial29-LoRA
+- Modelo fusionado hermano: https://www.modelscope.cn/models/fss618/Qwen4-35B-A3B-hereti
+- Alternativa verificada (4B): https://www.modelscope.cn/models/fss618/Qwen3.5-4B-heretic
+- Alternativa multimodal verificada (4B): https://www.modelscope.cn/models/fss618/Qwen3-VL-4B-Instruct-heretic
+- Clasificador de rechazo citado: https://huggingface.co/VINAY-UMRETHE/Refusal-Classifier

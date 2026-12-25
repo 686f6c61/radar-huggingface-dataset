@@ -2,93 +2,93 @@
 
 ## Resumen
 
-so101-three-blocks-stacked-act es una política de robótica basada en la arquitectura ACT (Action Chunking with Transformers) desarrollada por OpenRoboBench como baseline oficial para la misión M03 del benchmark público SO-ARM101. El modelo resuelve una tarea concreta de manipulación robótica en simulación: apilar tres bloques, controlando el brazo robótico SO-ARM101 mediante predicciones de trozos de 100 acciones a partir de dos cámaras (frontal y de muñeca) y las 6 posiciones articulares actuales.
+`openrobobench/so101-three-blocks-stacked-act` es una política robótica de imitación entrenada con el algoritmo ACT (Action Chunking with Transformers) de LeRobot y publicada por OpenRoboBench como línea base oficial de la misión M03 (apilado de tres bloques) para el brazo robótico SO-ARM101 en simulación. El modelo consume imágenes de dos cámaras (frontal y de muñeca) junto con las 6 posiciones articulares actuales, y predice trozos de 100 acciones consistentes en 6 objetivos articulares por paso.
 
-Con aproximadamente 51,7 millones de parámetros y un tamaño de repositorio de 0,2 GB, es un modelo ligero diseñado para ejecutarse en CPU o GPU de consumo. Su relevancia radica en que sirve como referencia reproducible para validar servidores de políticas, conexiones y pipelines de evaluación antes de someter modelos propios al leaderboard. No está ajustado para ganar: su propósito es servir de punto de partida verificable.
+Con 51.668.614 parámetros y un repositorio de 0,2 GB en formato safetensors, la política se entrenó sobre 357 demostraciones simuladas (198.048 fotogramas a 30 fps) mediante 20.000 pasos de optimización con AdamW y tasa de aprendizaje 1e-5. Su relevancia actual radica en que OpenRoboBench la emplea como referencia pública con una puntuación oficial de 69% (138/200 episodios en semillas ocultas, intervalo del 95% entre 62% y 75%), de modo que cualquier investigador puede validar su servidor de políticas y su tubería de evaluación antes de sustituirla por su propio checkpoint.
+
+No es un modelo de lenguaje ni multimodal de propósito general: su pipeline en el Hub es `robotics` y su licencia es CC BY 4.0, lo que permite reutilizarla y adaptarla con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers) con backbone de visión ResNet-18 |
+| Arquitectura | ACT (Action Chunking with Transformers de LeRobot), backbone de visión ResNet-18 y política basada en transformador |
 | Parametros totales | 51.668.614 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; ventana de chunk de 100 acciones) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin cuantizaciones publicadas) |
-| Idiomas soportados | no disponible (modelo de robótica, sin capacidades de lenguaje) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible; el horizonte operativo es de 100 acciones por trozo (chunk) a 30 fps |
+| Tipos de cuantizacion | No disponible; pesos publicados en safetensors sin variantes GGUF ni cuantizadas |
+| Idiomas soportados | No disponible (política robótica, sin capacidades de lenguaje) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | safetensors (model.safetensors, ~0,2 GB) |
+| Formato de pesos | Safetensors (`model.safetensors`), con ficheros JSON de configuración y safetensors adicionales de normalización (pre/postprocesador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa LeRobot ACT, una variante de transformer para imitación robótica que predice chunks de 100 acciones futuras en lugar de una sola acción por paso. La entrada combina imágenes de dos cámaras (frontal y de muñeca) procesadas por un backbone ResNet-18 inicializado con pesos ImageNet de torchvision (BSD-3-Clause), junto con las 6 posiciones articulares actuales del brazo SO-ARM101. La salida son 6 objetivos articulares. El backbone entrenado está empaquetado dentro de model.safetensors, por lo que no se descargan pesos externos al cargar el modelo.
+La política sigue el diseño ACT de LeRobot: un codificador visual ResNet-18 (inicializado con pesos ImageNet de torchvision, BSD-3-Clause) procesa las observaciones de las cámaras frontal y de muñeca, y un transformador actúa como decodificador para predecir trozos (chunks) de 100 acciones. Las entradas son las dos imágenes de cámara y las 6 posiciones articulares actuales; las salidas son 6 objetivos articulares. El backbone entrenado queda integrado dentro de `model.safetensors`, por lo que `pretrained_backbone_weights` está vacío y no se descarga nada adicional al cargar el modelo.
 
-El entrenamiento se realizó sobre 357 demostraciones de la misión tres-bloques-apilados registradas en simulación, con un total de 198.048 fotogramas a 30 fps. Se ejecutaron 20.000 pasos con batch de 16 y optimizador AdamW con tasa de aprendizaje 1e-05. No se menciona RLHF, DPO ni ajuste por preferencias; es un modelo de imitación supervisada puro. Requiere LeRobot v0.7.0 para su carga mediante `lerobot-policy-server`.
+El entrenamiento se realizó sobre 357 demostraciones de la misión `so101_back_sim.three_blocks_stacked_v2` grabadas en simulación, con un total de 198.048 fotogramas a 30 fps. Se ejecutaron 20.000 pasos con tamaño de lote 16 y optimizador AdamW con tasa de aprendizaje 1e-5. No se menciona en la model card el uso de RLHF, DPO ni aprendizaje por refuerzo; se trata de una política de clonación de comportamiento (imitación) supervisada. La carga requiere LeRobot v0.7.0 mediante `lerobot-policy-server --model.repo_or_path=<carpeta>`.
 
 ## Capacidades
 
-- Predicción de chunks de 100 acciones articulares para control robótico de 6 grados de libertad.
-- Procesamiento de entrada multimodal visual: dos cámaras simultáneas (frontal y de muñeca) más estado propioceptivo.
-- Ejecución de la tarea específica de apilar tres bloques en simulación SO-ARM101 (misión M03).
-- Compatible con el pipeline de evaluación de OpenRoboBench y con el servidor de políticas de LeRobot.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, ni capacidades multilingües o de lenguaje natural.
-- No dispone de modo de razonamiento (thinking) ni de visión general fuera del contexto de la tarea robótica.
+- Generación de trayectorias de control articulares: predice 6 objetivos de articulación por paso en trozos de 100 acciones.
+- Percepción visual con dos cámaras: utiliza la vista frontal y la de muñeca como entradas, codificadas por un ResNet-18.
+- Condicionamiento en estado propioceptivo: incorpora las 6 posiciones articulares actuales como observación.
+- Ejecución en simulación: diseñada para la tarea de apilado de tres bloques sobre el brazo SO-ARM101.
+- Compatibilidad con el servidor de políticas de LeRobot v0.7.0 (`lerobot-policy-server`).
+- Evaluación con el juez oficial de OpenRoboBench y con la misma métrica del leaderboard.
+- Soporte de ejecución en CPU o GPU (el kit instala PyTorch con backend CUDA automáticamente si hay driver NVIDIA).
+- No incluye generación de texto, visión generalista, tool calling, razonamiento multi-paso simbólico ni capacidades multilingües.
 
 ## Casos de uso
 
-- Validación de infraestructura de evaluación: usar el modelo como política de referencia para comprobar que el servidor `lerobot-policy-server`, la conexión con el entorno de simulación y el pipeline de evaluación pública funcionan correctamente antes de probar modelos propios.
-- Punto de partida en el leaderboard de la misión M03: el modelo obtiene un 69 % oficial (138/200 episodios), por lo que sirve como umbral mínimo que un modelo candidato debe superar para considerarse una mejora real.
-- Reproducción de experimentos en local sin robot físico: el kit de simulación `so101_back_sim.three_blocks_stacked_v2` permite ejecutar 10 episodios en Linux o Mac con Apple Silicon y generar vídeos de salida para inspección cualitativa.
-- Docencia e investigación en imitación robótica: al ser un ACT con backbone ResNet-18 y configuración conocida, es útil como ejemplo didáctico de cómo se estructura una política LeRobot y cómo se integra con el ecosistema.
-- Benchmarking comparativo de políticas: cualquier política ACT o alternativa puede compararse contra este baseline con la misma métrica y los mismos seeds ocultos, ofreciendo una referencia estable.
-- Pruebas de integración de preprocesadores y postprocesadores: el repositorio incluye `policy_preprocessor.json`, `policy_postprocessor.json` y sus ficheros safetensors asociados, útiles para verificar el flujo completo de normalización y desnormalización de acciones.
-- Desarrollo de pipelines de CI para robótica: el modelo y el kit de simulación permiten montar tests automáticos de regresión que comprueben que cambios en el código de inferencia no degradan el rendimiento por debajo del baseline.
+- Validación de infraestructura de evaluación robótica: sirve como referencia para comprobar que el servidor de políticas, la conexión y la evaluación de práctica funcionan antes de sustituirla por un modelo propio.
+- Línea base para comparativas de leaderboard: permite medir la mejora de nuevas políticas frente al 69% oficial de la línea base en semillas ocultas.
+- Investigación en clonación de comportamiento (imitation learning): útil para reproducir un entrenamiento ACT sobre datos simulados y analizar el efecto de cambios en el número de demostraciones o el tamaño del chunk.
+- Desarrollo y depuración de tuberías de simulación a realidad: permite validar la interfaz de observación (dos cámaras + 6 posiciones) y los ficheros de normalización antes de trasladar el pipeline a hardware real.
+- Prototipado de tareas de manipulación de bloques: base para reentrenar o afinar políticas en tareas cercanas (apilado, recogida, clasificación de objetos) reutilizando la arquitectura y el formato de datos.
+- Pruebas de integración en CI/CD: como el repo pesa 0,2 GB y se puede ejecutar en CPU, encaja en pruebas periódicas de regresión de entornos LeRobot.
+- Formación de nuevos investigadores en robótica: kit descargable con 10 episodios de ejemplo y evaluación automática, pensado para ejecutarse en Linux o Mac con Apple Silicon.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| Puntuacion oficial (episodios ocultos) | 69 % (138/200 episodios) |
-| Rango del 95 % | 62–75 % |
-| Modo de ejecucion | Chunks de 100 acciones, como en el leaderboard |
-| Tarea | so101_back_sim.three_blocks_stacked_v2 (mision M03) |
+| Puntuación oficial en OpenRoboBench (semillas ocultas, trozos de 100 acciones) | 69% (138/200 episodios) |
+| Intervalo del 95% | 62% – 75% |
+| Tarea evaluada | SO-ARM101 Mission M03 (apilado de tres bloques) |
 
-No se han publicado resultados de benchmarks adicionales (tipo MMLU, HumanEval o GSM8K) en la informacion disponible, ya que el modelo no es de lenguaje sino de control robótico.
+No se han publicado resultados de benchmarks adicionales (tipo MMLU, HumanEval o GSM8K) en la información disponible; dichos benchmarks no aplican a una política robótica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (51,7 M de parámetros, ~0,2 GB de pesos) más el coste de las dos imágenes de entrada procesadas por ResNet-18; en la práctica cabe holgadamente en cualquier GPU moderna.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU y en cualquier GPU de consumo (RTX 3060, RTX 4090, Apple Silicon vía MPS).
-- Cabe en GPU de consumo: sí, en todas las gamas actuales, e incluso en CPU.
-- Opciones de despliegue: LeRobot v0.7.0 mediante `lerobot-policy-server --model.repo_or_path=<carpeta>`; el kit de simulación oficial incluye `run_public_seeds.py` para ejecución local en Linux o Mac con Apple Silicon.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 51,7 millones de parámetros y pesos safetensors de aproximadamente 0,2 GB, cabe holgadamente en GPUs de gama baja y en CPU.
+- GPU recomendada: cualquier GPU NVIDIA con driver actualizado (el kit instala la versión CUDA de PyTorch automáticamente); no se especifican modelos concretos.
+- Cabe en GPU consumer: sí, con un peso en disco de 0,2 GB es compatible con prácticamente cualquier GPU consumer actual; también funciona en CPU.
+- Sistemas operativos soportados por el kit: Linux y Mac con Apple Silicon, con Python 3.12 mediante `uv` 0.8 o superior.
+- Opciones de despliegue: `lerobot-policy-server` de LeRobot v0.7.0; el kit de práctica se ejecuta con `run_public_seeds.py --policy openrobobench/so101-three-blocks-stacked-act --episodes 10 --video out/`.
 - Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / chunk | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| so101-three-blocks-stacked-act (este) | 51,7 M | Chunk de 100 acciones | 69 % oficial (138/200) | CC BY 4.0 | Hugging Face, kit de simulación público |
-| Otros baselines de OpenRoboBench | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Políticas ACT de la comunidad LeRobot | no disponible | no disponible | no disponible | variable | no disponible |
-
-No se dispone de datos públicos de modelos comparables en la misma misión M03 dentro de la información proporcionada; el leaderboard de OpenRoboBench es el punto de comparación oficial.
+No disponible: la información proporcionada no incluye datos de otros modelos de la misma categoría para comparar parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Modelo específico para una única tarea (apilar tres bloques) y un único robot (SO-ARM101) en simulación; no generaliza a otras tareas ni a hardware físico sin reentrenamiento.
-- No es un modelo de lenguaje: carece de capacidades de texto, razonamiento simbólico, tool calling o multilingüismo.
-- El rendimiento del 69 % deja un 31 % de episodios fallidos; el rango del 95 % (62–75 %) indica variabilidad apreciable entre semillas.
-- Está entrenado exclusivamente con 357 demostraciones en simulación; el gap sim-to-real no está evaluado en la información disponible.
-- Aunque la licencia CC BY 4.0 permite uso comercial con atribución ("OpenRoboBench baseline (so101_m03_act)"), el modelo incluye un backbone derivado de pesos ImageNet de torchvision bajo BSD-3-Clause, cuyos términos deben respetarse.
-- Requiere LeRobot v0.7.0; versiones distintas pueden no cargar la configuración o los preprocesadores correctamente.
-- No está ajustado para maximizar la puntuación; su propósito es servir de referencia, por lo que no debe interpretarse su rendimiento como el estado del arte de la misión.
+- Alcance muy restringido: la política está entrenada específicamente para la tarea de apilado de tres bloques sobre el brazo SO-ARM101 en simulación; no generaliza a otras tareas ni a entornos reales sin reentrenamiento o ajuste.
+- No es un modelo de lenguaje ni multimodal generalista; no debe usarse para tareas de texto, código o razonamiento simbólico.
+- Riesgo de alucinación en el sentido robótico: es una política de imitación entrenada sobre 357 demostraciones, por lo que puede fallar ante configuraciones de objetos o cámaras fuera de distribución.
+- Dependencia de la versión de LeRobot: la model card indica carga con LeRobot v0.7.0; versiones distintas pueden presentar incompatibilidades de configuración o de ficheros de pre/postprocesado.
+- La puntuación del 69% tiene un intervalo del 95% de 62% a 75%; no conviene interpretar diferencias pequeñas respecto a otras políticas como mejoras significativas sin repetir la evaluación.
+- Restricciones de licencia: CC BY 4.0 permite uso comercial y modificaciones, pero exige atribución ("OpenRoboBench baseline (so101_m03_act)"). LeRobot (Apache-2.0) no está incluido en el repo; el backbone parte de pesos ImageNet ResNet-18 (BSD-3-Clause).
+- Dependencias del sistema: el kit de práctica requiere `uv` 0.8 o posterior y Python 3.12; en sistemas sin driver NVIDIA se instala PyTorch CPU, lo que puede aumentar la latencia.
+- Idiomas: no aplica, pero la documentación y los kits están en inglés.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/openrobobench/so101-three-blocks-stacked-act
-- Página de la misión M03 en OpenRoboBench: https://openrobobench.org/board/11
-- Página de envío: https://openrobobench.org/submit
+- Modelo en Hugging Face: https://huggingface.co/openrobobench/so101-three-blocks-stacked-act
+- Página de la misión M03 y leaderboard: https://openrobobench.org/board/11?utm_source=huggingface&utm_medium=card
+- Sitio principal de OpenRoboBench: https://openrobobench.org
 - Guía paso a paso: https://openrobobench.org/guide
+- Página de envío: https://openrobobench.org/submit
 - Kit de simulación: https://openrobobench.org/kits/so101_back_sim.three_blocks_stacked_v2.tar.gz
-- Dataset asociado: https://huggingface.co/datasets/openrobobench/so101-three-blocks-stacked
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Dataset de demostraciones: openrobobench/so101-three-blocks-stacked (referenciado en la model card)

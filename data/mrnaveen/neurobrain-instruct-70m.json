@@ -55,6 +55,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Causal Language Modeling (Stage 2 Base)",
+      "dataset": "Clean Educational & Story Held-Out Test Split (16K BPE)",
+      "metric": "Test Cross-Entropy Loss",
+      "value": 2.6284
+    },
+    {
+      "task": "Causal Language Modeling (Stage 2 Base)",
+      "dataset": "Clean Educational & Story Held-Out Test Split (16K BPE)",
+      "metric": "Test Perplexity",
+      "value": 13.85
+    },
+    {
+      "task": "Zero-Shot Physical Commonsense Reasoning",
+      "dataset": "PIQA",
+      "metric": "Zero-Shot Accuracy",
+      "value": 63.5
+    },
+    {
+      "task": "Zero-Shot Grade-School Science",
+      "dataset": "ARC-Easy",
+      "metric": "Zero-Shot Accuracy",
+      "value": 39.5
+    },
+    {
+      "task": "Instruction Following & Chat (SFT)",
+      "dataset": "Filtered Multi-Source English SFT Validation Split",
+      "metric": "SFT Validation Loss",
+      "value": 2.2643
+    },
+    {
+      "task": "Instruction Following & Chat (SFT)",
+      "dataset": "Filtered Multi-Source English SFT Validation Split",
+      "metric": "SFT Validation Perplexity",
+      "value": 9.62
+    }
+  ],
   "sources": []
 }

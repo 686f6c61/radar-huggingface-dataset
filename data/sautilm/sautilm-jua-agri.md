@@ -2,99 +2,104 @@
 
 ## Resumen
 
-SautiLM-Jua-Agri es un ajuste fino (fine-tuning) del modelo Gemma 3 270M IT de Google, desarrollado por el equipo de SautiLM / MusanTek Research en Bunia (Ituri, República Democrática del Congo). Se trata de un modelo de lenguaje de pequeno tamano (270 millones de parametros) orientado a agricultura, disenado para ejecutarse de forma 100% offline en dispositivos moviles Android de gama baja. Forma parte de una arquitectura modular multi-nivel del ecosistema SautiLM, que incluye clasificadores de vision (Nuru, hasta 45 MB), un nivel movil de 270M (Jua) y un nivel superior de 1B/4B (Kuu).
+SautiLM-Jua-Agri es un modelo de generacion de texto de 270 millones de parametros desarrollado por SautiLM Research (Bunia, Ituri, Republica Democratica del Congo) y empaquetado con LiteRT-LM para ejecucion 100 % offline en dispositivos Android de gama baja. Es un fine-tuning del modelo base unsloth/gemma-3-270m-it orientado al dominio agropecuario, con soporte declarado de frances, ingles y suajili, y forma parte de una arquitectura de niveles (Jua para movil de 270M, Kuu para 1B/4B, Radi como nivel flash planificado).
 
-El modelo se distribuye como un artefacto LiteRT-LM cuantizado en INT8 (`dynamic_wi8_afp32`) de 283,48 MB, pensado para hardware con ARM Cortex-A53/A55 y al menos 2 GB de RAM. Su proposito es ofrecer asistencia agricola en frances, ingles y suajili en entornos con conectividad limitada o nula, un escenario comun en Africa Oriental y Central.
+El modelo se distribuye como un artefacto LiteRT-LM de 283,48 MB cuantizado en INT8 con activaciones en FP32 (dynamic_wi8_afp32) y apunta a terminales con Android 8.0+ (API 26+), al menos 2 GB de RAM y CPU ARM Cortex-A53/A55. Su relevancia radica en el enfoque de despliegue: inferencia local sin conexion en entornos con conectividad limitada, con un modelo pequeno y un conjunto de entrenamiento muy reducido (341 ejemplos verificados).
 
-Es relevante por su enfoque de "IA soberana" y por su politica explicita de seguridad: el autor reconoce que a 270M los pesos parametricos puros rinden muy por debajo de lo aceptable (15,0% semantico en `domain_eval_v2`) y que el modelo debe desplegarse siempre emparejado con guardas deterministas y RAG hibrido, nunca en modo libre.
+Conviene tomarlo como un componente especializado y acoplado a guardas deterministas, no como un asistente generalista: el propio autor documenta que, a 270M de parametros, los pesos parametricos rinden un 15,0 % en evaluacion semantica de dominio y un 5,56 % en bbadha_eval_v1 (47,78 % con RAG hibrido), y que en produccion se empareja obligatoriamente con motores lexicos y verificadores deterministicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3 270M IT, `Gemma3ForCausalLM`, 18 capas, `hidden_size=640`) |
-| Parametros totales | 270 millones |
+| Arquitectura | Transformer causal (Gemma3ForCausalLM, 18 capas, hidden_size=640, cache_length=2048) |
+| Parametros totales | 270M (modelo base: gemma-3-270m-it) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2048 tokens (`cache_length=2048`) |
-| Tipos de cuantizacion | INT8 dinamico (`dynamic_wi8_afp32`); pesos en safetensors y artefacto LiteRT-LM |
+| Longitud de contexto | 2048 tokens (cache_length) |
+| Tipos de cuantizacion | dynamic_wi8_afp32 (pesos INT8, activaciones FP32) |
 | Idiomas soportados | Frances (fr), ingles (en), suajili (sw) |
 | Licencia | Gemma Terms of Use |
-| Formato de pesos | safetensors; artefacto `.litertlm` (283,48 MB) |
+| Formato de pesos | LiteRT-LM (artefacto .litertlm de 283,48 MB); repo con safetensors |
+| Tamano del repositorio | 0,9 GB |
+| Biblioteca de despliegue | litert-lm (`litert-torch`) |
+| Hardware objetivo | Android 8.0+ (API 26+), >= 2 GB RAM, ARM Cortex-A53/A55 |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/gemma-3-270m-it`, un transformer decoder-only de 18 capas con `hidden_size=640` y ventana de contexto de 2048 tokens. Sobre esta base se aplico un ajuste fino con LoRA (`r=16`, `alpha=32`) durante 108 pasos, con un entrenamiento de 341 ejemplos verificados y aislamiento estricto de dominio (el autor declara 0% de filtracion de datos del dominio Bbadha). La perdida final de entrenamiento fue de 1,8209 y la mejor de validacion de 2,4001. La exportacion se realizo con `litert-torch` en cuantizacion INT8 dinamica para despliegue movil.
+La arquitectura subyacente es la de Gemma 3 270M instruct, un transformer causal denso con 18 capas y dimension oculta de 640, adaptado para decodificacion autoregresiva con cache de 2048 tokens. El fine-tuning se realizo con LoRA de rango 16 y alpha 32 durante 108 pasos, partiendo de unsloth/gemma-3-270m-it, y la exportacion movil se hizo con `litert-torch` aplicando la cuantizacion `dynamic_wi8_afp32`. No se documentan innovaciones como decodificacion especulativa ni atencion lineal.
 
-La innovacion principal no esta en la arquitectura (heredada de Gemma 3) sino en el pipeline de despliegue: un artefacto LiteRT-LM optimizado para Android 8.0+ (API 26+) con CPU ARM Cortex-A53/A55 y 2 GB de RAM minimos. El autor reporta una verificacion de runtime de 4/8 en la base de 0 pasos, que sube a 8/8 tras la seleccion del checkpoint, lo que sugiere un proceso de evaluacion iterativo sobre tareas de dominio.
+El entrenamiento se declara «zero-leakage» sobre 341 ejemplos verificados, con aislamiento estricto de dominio (0 % de filtracion desde el lexico Bbadha). Las cifras reportadas son loss de entrenamiento 1,8209 y mejor validacion 2,4001. Se indica un «Runtime Verification» de 4/8 (6/8 en el base de 0 pasos, frente a 8/8 del modelo seleccionado). No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO, que quedan como no disponibles.
 
 ## Capacidades
 
-- Generacion de texto en frances, ingles y suajili, con foco en el dominio agricola.
-- Respuesta a consultas de dominio agrario dentro de un ecosistema con RAG hibrido y guardas deterministas.
-- Integracion con motores lexicos deterministas (`BbadhaDeterministicLexiconEngine`) para recuperacion de vocabulario controlado.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo es de un solo turno orientado a tareas acotadas.
-- Capacidades multilingues limitadas a fr, en y sw.
-- Capacidades especiales: modo "thinking", vision o audio no disponibles en esta variante (la vision corresponde a la linea Nuru).
+- Generacion de texto en el dominio agropecuario, con fine-tuning especifico sobre 341 ejemplos verificados.
+- Capacidades heredadas del base Gemma 3 270M IT: instrucciones basicas y respuesta a prompts conversacionales.
+- Soporte multilingue declarado en frances, ingles y suajili.
+- Inferencia 100 % offline en el dispositivo, sin llamadas de red, mediante LiteRT-LM.
+- Ejecucion en CPU ARM de gama baja (Cortex-A53/A55) con cuantizacion INT8.
+- Integrable en una cadena de RAG hibrido y motores lexicos deterministas (el autor reporta 47,78 % en bbadha_eval_v1 con RAG hibrido frente a 5,56 % con pesos crudos).
+- Tool calling, function calling, agentes multi-paso, vision y audio: no disponibles / no documentados.
 
 ## Casos de uso
 
-- Asistencia agricola offline en zonas rurales: el modelo responde consultas sobre cultivos y practicas agricolas en suajili o frances sin conexion, adecuado por su tamano de 283 MB y su ejecucion en Android de gama baja.
-- Aplicacion movil de extension agraria: integrado en la app `com.musantek.sautilm` con RAG hibrido, sirve como capa de generacion sobre una base de conocimiento local, apropiado porque el modelo esta disenado para emparejarse con guardas deterministas.
-- Triaje y enrutamiento de consultas: por su baja latencia en CPU ARM, puede clasificar y derivar consultas agricolas hacia el nivel superior (SautiLM-Kuu 1B/4B) cuando la consulta excede su dominio.
-- Soporte multilingue en suajili: util para cooperativas y ONG que operan en Africa Oriental y necesitan respuestas en swajili sin infraestructura cloud.
-- Educacion y formacion agraria: generacion de explicaciones breves y guiadas sobre tecnicas de cultivo, con contexto de 2048 tokens suficiente para fichas tecnicas cortas.
-- Despliegue en entornos con conectividad nula o intermitente: su caracter 100% offline y su licencia Gemma permiten distribuirlo en dispositivos sin depender de APIs externas.
-- Prototipado de asistentes de dominio acotado: sirve como base para experimentar con RAG y guardas antes de escalar al nivel Kuu.
+- Asistencia agricola offline en zonas rurales sin cobertura: el modelo responde consultas basicas de cultivo y ganaderia desde el propio movil, sin depender de conectividad, gracias a su tamano de 283,48 MB y ejecucion en CPU ARM.
+- Aplicaciones de extension agricola en la RDC y Africa Oriental: integrado en la app `com.musantek.sautilm`, atiende consultas en frances, ingles y suajili dirigidas a productores locales con dispositivos de 2 GB de RAM o menos.
+- Clasificacion y enrutado de consultas en un flujo mayor: al ser un modelo de 270M, encaja como capa de respuestas cortas o normalizacion de texto antes de consultar un lexico determinista o una base de conocimiento.
+- Soporte a documentacion y glosarios agropecuarios: combinado con RAG hibrido sobre guias de cultivo, puede generar resumenes y hojas informativas a partir de textos recuperados en el dispositivo.
+- Prototipado de asistentes multilingues de bajo coste: sirve como banco de pruebas para validar UX y prompts en suajili/frances antes de migrar a SautiLM-Kuu (1B movil o 4B escritorio).
+- Educacion y formacion de tecnicos agricolas: genera explicaciones breves y preguntas de refuerzo en castellano no, en frances o suajili, en tabletas sin internet.
+- Restriccion de licencia: al regirse por Gemma Terms of Use, su uso comercial queda supeditado a aceptar y cumplir dichos terminos, incluidas las politicas de uso prohibido.
 
 ## Benchmarks y rendimiento
 
 | Evaluacion | Resultado |
 |---|---|
-| `domain_eval_v2` (pesos parametricos puros) | 15,0% semantico |
-| `bbadha_eval_v1` (pesos parametricos puros) | 5,56% |
-| `bbadha_eval_v1` (RAG hibrido) | 47,78% |
-| `BbadhaDeterministicLexiconEngine` (guardas deterministas) | 81,11% de precision semantica sin hardcoding |
-| Verificacion de runtime (base 0 pasos) | 6/8 |
-| Verificacion de runtime (checkpoint seleccionado) | 8/8 |
+| `domain_eval_v2` (semantica) | 15,0 % con pesos crudos (el autor advierte que la cifra parametrica bruta es baja) |
+| `bbadha_eval_v1` (recuperacion de lexico) | 5,56 % en modo parametrico; 47,78 % con RAG hibrido |
+| `bbadha_eval_v1` con `BbadhaDeterministicLexiconEngine` | 81,11 % (motor lexico determinista, no el modelo) |
+| Runtime verification | 4/8 (base 0 pasos: 6/8; modelo seleccionado: 8/8) |
+| Loss de entrenamiento / validacion | 1,8209 / 2,4001 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las cifras anteriores provienen de la model card del autor y corresponden a evaluaciones internas de dominio.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: aproximadamente 283 MB de artefacto mas overhead de runtime; el autor indica un minimo de 2 GB de RAM en dispositivo.
-- GPU recomendadas: no aplica; el objetivo es CPU ARM Cortex-A53/A55 en Android 8.0+ (API 26+).
-- Cabe en GPU de consumo: no es el objetivo del modelo; su despliegue es movil y CPU-only.
-- Opciones de despliegue: LiteRT-LM (runtime oficial), con artefacto `.litertlm`; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles; el ecosistema menciona un nivel Radi con latencia < 50 ms, pero no se atribuye a este modelo.
+- VRAM/RAM estimada: el artefacto INT8 ocupa 283,48 MB en disco; la model card indica un minimo de 2 GB de RAM en el dispositivo, por lo que en escritorio cabria en tarjetas de 2 GB o menos, aunque el objetivo declarado es movil.
+- GPU recomendadas: no aplica en el escenario objetivo; se ejecuta en CPU ARM Cortex-A53/A55. No se documenta soporte de CUDA ni de aceleracion por GPU.
+- Capacidad en GPU de consumo: si, con margen amplio en cualquier GPU consumer con 2 GB o mas (RTX 3050 6 GB, RTX 4060 8 GB, RTX 4090 24 GB), aunque no es el perfil de despliegue disenado.
+- Opciones de despliegue: LiteRT-LM (`litert-torch`) como ruta oficial en Android; los pesos safetensors del repo permiten otras rutas de inferencia en escritorio, aunque no estan documentadas por el autor y da la opinion de que son no disponibles.
+- Latencia y throughput: no disponibles; no se reportan mediciones de tokens/segundo ni de tiempo de primera respuesta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue |
-|---|---|---|---|---|
-| SautiLM-Jua-Agri | 270M | 2048 | Gemma Terms of Use | LiteRT-LM movil offline |
-| Gemma 3 270M IT (base) | 270M | 2048 | Gemma Terms of Use | Multiples runtimes |
-| SautiLM-Kuu (1B/4B) | 1000M / 4000M | no disponible | Gemma Terms of Use | GGUF movil/PC |
-| SautiLM-Nuru (vision) | no disponible | no disponible | Gemma Terms of Use | TFLite INT8 <= 45 MB |
+| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| SautiLM-Jua-Agri | 270M | 2048 | LiteRT-LM INT8 (283,48 MB) | Gemma Terms of Use | Fine-tuning agropecuario, offline en movil, 341 ejemplos de entrenamiento |
+| unsloth/gemma-3-270m-it (base) | 270M | 2048 | safetensors / LiteRT | Gemma Terms of Use | Base generalista sin especializacion de dominio; 6/8 en la verificacion del autor |
+| Gemma 3 270M IT (Google) | 270M | 2048 | safetensors, GGUF y otros | Gemma Terms of Use | Modelo original; el autor prae la version de unsloth como base |
+| SautiLM-Jua-STEM / -Med / -Lex | 270M | 2048 | LiteRT-LM | Gemma Terms of Use | Mismos parametros y arquitectura, distintos dominios de especializacion |
+| SautiLM-Kuu | 1B movil / 4B escritorio | no disponible | GGUF (escritorio) | Gemma Terms of Use | Nivel superior de la misma arquitectura; 4B para PC |
 
-La comparativa con modelos de la misma categoria fuera del ecosistema SautiLM no esta disponible en la informacion proporcionada.
+No se han publicado cifras comparativas de MMLU, HumanEval o GSM8K para estos modelos en la informacion disponible, por lo que la comparacion de rendimiento se limita a las evaluaciones internas del autor.
 
 ## Limitaciones y advertencias
 
-- Rendimiento parametrico muy bajo: 15,0% semantico en `domain_eval_v2` y 5,56% en `bbadha_eval_v1` sin guardas; el modelo no es fiable en modo libre.
-- Requiere emparejamiento obligatorio con guardas deterministas (`BbadhaDeterministicLexiconEngine`, `ClinicalMobileGuard`, `LegalCitationVerifier`) y RAG hibrido en produccion.
-- Prohibido el uso para dosificacion pediatrica libre, citas legales sin fundamento o recuperacion de diccionario sin asistencia.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Riesgo de alucinacion elevado dada la escala del modelo y el reducido conjunto de entrenamiento (341 ejemplos).
-- Cobertura limitada a frances, ingles y suajili; sin soporte de otros idiomas.
-- Contexto corto (2048 tokens), insuficiente para documentos largos.
-- Licencia Gemma Terms of Use: restricciones de uso comercial y de redistribucion segun los terminos de Google; revisar antes de produccion.
-- Entrenamiento con 341 ejemplos y aislamiento estricto de dominio: alta especializacion y escasa generalizacion.
+- Tamano muy reducido (270M): el autor advierte explicitamente que los pesos parametricos crudos rinden un 15,0 % en `domain_eval_v2` y un 5,56 % en `bbadha_eval_v1`; no debe usarse como fuente de conocimiento sin apoyo externo.
+- Politica de seguridad de nivel obligatoria (`sautilm_sdk.MODEL_TIER_POLICY`): en produccion se exige emparejarlo con `BbadhaDeterministicLexiconEngine`, `ClinicalMobileGuard` y `LegalCitationVerifier`; nunca debe usarse para dosificacion pediatrica libre, citas legales sin fundamentar ni recuerdo sin apoyo de diccionario.
+- Riesgo alto de alucinacion en consultas fuera del dominio agropecuario o cuando se pide conocimiento factual especifico.
+- Cobertura linguistica limitada a frances, ingles y suajili; no se garantiza comportamiento correcto en otros idiomas, incluido el castellano.
+- Ventana de contexto corta (2048 tokens), insuficiente para documentos largos sin troceado y RAG.
+- Entrenamiento con 341 ejemplos y 108 pasos de LoRA: la especializacion es muy acotada y puede no generalizar a variedades agricolas no representadas.
+- Licencia Gemma Terms of Use: restricciones de uso prohibido y obligacion de cumplir dichos terminos en explotacion comercial.
+- Dependencia del runtime LiteRT-LM: el artefacto oficial es `.litertlm`; otras rutas de ejecucion no estan validadas por el autor.
+- Modelo de codigo de nivel 270M con verificacion de runtime 4/8: conviene ejecutar pruebas propias antes de incorporarlo a cadena de produccion.
+- No se documentan sesgos conocidos ni proceso de filtrado de datos mas alla de la afirmacion de aislamiento de dominio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sautilm/SautiLM-Jua-Agri
+- Repositorio en Hugging Face: https://huggingface.co/sautilm/SautiLM-Jua-Agri
 - Modelo base: https://huggingface.co/unsloth/gemma-3-270m-it
-- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms
 - Sitio web de SautiLM: https://sautilm.com
-- MusanTek: https://musantek.com
+- Socio tecnico MusanTek: https://www.musantek.com
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

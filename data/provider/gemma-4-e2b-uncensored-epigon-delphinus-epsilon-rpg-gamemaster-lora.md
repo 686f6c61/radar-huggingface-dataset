@@ -2,100 +2,93 @@
 
 ## Resumen
 
-Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-LoRA es un adaptador LoRA de tipo PEFT publicado por el usuario Provider sobre el modelo base `llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic`. Su proposito es especializar un modelo Gemma-4 de la variante E2B en rol (roleplay), escritura creativa y direccion de partidas de rol de mesa (TTRPG), con enfasis en la reduccion de rechazos y de "slop" (clichés y muletillas generadas por LLM), y en la emision limpia de llamadas a herramientas para Open Game Master y SillyTavern.
+Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-LoRA es un adaptador PEFT LoRA de rango 16 publicado por el autor Provider el 22 de diciembre de 2026. Se monta sobre el modelo base `llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic`, una variante del Gemma-4 E2B (familia de modelos eficientes de Google) afinada para eliminar rechazos y restricciones. El adaptador está orientado a rol en vivo (roleplay), escritura creativa y funciones de Game Master para juegos de mesa (TTRPG) en entornos como SillyTavern y Open Game Master.
 
-El adaptador forma parte de la serie "Epigon Delphinus Constellation", que cubre varios modelos base (NemoChonk-Nano 95B-A7B, Muse-Glimmer-1.5 30B, Gemma-4 12B, Gemma-4 E4B y Gemma-4 E2B). En esta variante Epsilon el adaptador se distribuye unicamente como LoRA, no como modelo fusionado BF16 ni como GGUF. El repositorio ocupa 0,1 GB y no registra descargas ni likes en el momento de la consulta.
+El problema que resuelve es doble: por un lado reduce el denominado "LLM slop" (tics repetitivos, clichés y sermones moralizantes en prosa creativa) mediante un paso de DPO con normalización de longitud; por otro mejora la emisión de llamadas a herramientas estructuradas (acciones de combate, tiradas de habilidad, generación de imágenes) sin filtrar respuestas falsas de herramientas en el texto narrativo. El adaptador ocupa 0,1 GB y solo modifica 205 capas lineales del modelo de lenguaje, dejando intactos los módulos de visión, audio, embeddings y projector.
 
-Su relevancia es acotada: se trata de un ajuste fino experimental, de nicho y con muy poca traccion, orientado a jugadores y desarrolladores que integran motores de rol asistidos por LLM. No hay datos publicados de benchmarks generales ni de evaluacion estandarizada.
+Su relevancia es acotada pero clara: demuestra un flujo de entrenamiento reproducible (DPO anti-slop + anclas de alineación sobre un modelo multimodal pequeño) y publica toda la constelación Epigon Delphinus con variantes BF16, GGUF y Basalt. El repositorio registra 72 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Gemma-4 E2B |
-| Parametros totales | No disponible (adaptador de 0,1 GB; el modelo base no se detalla) |
+| Arquitectura | PEFT LoRA (r=16, α=32) montado sobre Gemma-4 E2B multimodal (imagen-texto-a-texto); 205 capas lineales del modelo de lenguaje |
+| Parametros totales | No disponible (adaptador de 0,1 GB; el modelo base Gemma-4 E2B no especifica su recuento en la informacion disponible) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el adaptador; el modelo base y la serie incluyen BF16 y GGUF |
-| Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (PEFT LoRA, `r=16`, `α=32`, 205 capas lineales del LM; vision, audio, embedding y projector sin tocar) |
+| Tipos de cuantizacion | No disponible para este LoRA; existe variante GGUF en el repo hermano `Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-GGUF` |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (formato PEFT, librería `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base Gemma-4 E2B multimodal (entrada de imagen y audio, segun los tags y la clase `AutoModelForImageTextToText`). El LoRA afecta exclusivamente a 205 capas lineales del modulo de lenguaje; los modulos de vision, audio, embeddings y projector permanecen congelados. El rango es `r=16` con `α=32`.
+El adaptador es un LoRA PEFT de rango 16 con alpha 32 aplicado sobre 205 capas lineales del transformer de Gemma-4 E2B. Los módulos de visión, audio, embeddings y projector no se tocan, de modo que el modelo conserva la entrada multimodal heredada del base, aunque el entrenamiento se centra en la generación de texto narrativo y llamadas a herramientas.
 
-El entrenamiento combina DPO de "De-Slop" con normalizacion por longitud: 166 pares auditados contra fugas (leak-audited) multiplicados por 2 epocas, lo que da 83 pasos, con `beta=0.12`, `nll_w=0.20`, `lr=1.8e-5` y un margen de `+10.810`. Se intercalan anclas de alineacion y un mecanismo de parada enmascarada en `<|tool_response>`. El autor reporta una mejora en llamadas a herramientas de 3/5 en la linea base a 5/5 tras el ajuste. Los datos de entrenamiento provienen de datasets publicos de rol y tool calling (PIPPA, estilos Stheno/Kalo, trazas de SillyTavern y Open Game Master, estilo Toolmaxx) mas datasets privados de rol, narrativa y "permissive superalignment".
+El entrenamiento combina tres componentes. Primero, un DPO directo con normalización de longitud anti-slop: 166 pares auditados contra fugas × 2 épocas = 83 pasos, con `beta=0.12`, `nll_w=0.20`, `lr=1.8e-5` y un margen de +10,810. Segundo, un mecanismo de parada enmascarada en etiquetas `tool_response` para evitar que el modelo invente respuestas de herramientas dentro de la prosa. Tercero, anclas de alineación que llevan la tasa de tool calling de 3/5 en el baseline a 5/5. Los datos de entrenamiento provienen de datasets públicos de rol y herramientas (PIPPA, Stheno/Kalo, trazas de SillyTavern y Open Game Master, Toolmaxx) más un dataset privado de rol, narrativa y ética permisiva ("Permissive Superalignment"). No se especifican el número total de tokens ni la composición exacta del dataset.
 
 ## Capacidades
 
-- Generacion de texto orientada a rol, narrativa interactiva y escritura creativa.
-- Reduccion de rechazos y de respuestas moralizantes ("uncensored", "deslopped").
-- Reduccion de clichés y repeticiones caracteristicas de LLM ("De-Slop DPO").
-- Tool calling y function calling nativos, con emision estructurada de acciones de combate, tiradas de habilidad y generacion de imagenes.
-- Evita filtrar respuestas falsas de herramienta dentro de la prosa.
-- Soporte de agentes y razonamiento multi-paso dentro de una partida o aventura.
-- Mantenimiento de personaje a lo largo de conversaciones multi-turno largas.
-- Capacidades multimodales heredadas del modelo base: vision y audio (modulos no ajustados por el LoRA).
-- Etiquetas think del modelo base: el autor recomienda desactivarlas en inferencia (`enable_thinking=False` / `--reasoning off`).
-- Integracion con SillyTavern y Open Game Master.
+- Generación de texto narrativo y escritura creativa en carpetas largas de rol multirrenda.
+- Roleplay y juegos de mesa: funciones de Game Master con coherencia de personaje a lo largo de aventuras prolongadas.
+- Tool calling y function calling nativo (acciones de combate, tiradas de habilidad, generación de imágenes) con estructura limpia y sin filtrar respuestas falsas de problemas de herramientas.
+- Integración con SillyTavern y Open Game Master mediante interfaz de adaptador PEFT estándar.
+- Capacidad multimodal heredada del modelo base Gemma-4 E2B (visión y audio disponibles en arquitectura, no entrenados en este adaptador).
+- Reducción de rechazos y de discursos moralizantes gracias al DPO y al ajuste sobre un base "uncensored".
+- Modo thinking desactivado por recomendación de inferencia; el autor indica usar `enable_thinking=False` / `--reasoning off`.
+- Idioma principal no declarado; los datasets sugieren inglés. Multilingüe no disponible.
 
 ## Casos de uso
 
-- Direccion de partidas de rol de mesa (TTRPG/D&D): el modelo actua como game master, describe escenas, resuelve tiradas y gestiona PNJ a lo largo de una sesion multi-turno, con menos rechazos y menos clichés narrativos.
-- Integracion en SillyTavern: sirve como backend de rol conversacional con personajes persistentes, aprovechando la reduccion de "slop" y de respuestas moralizantes.
-- Automatizacion de acciones de combate y tiradas: el tool calling nativo permite emitir llamadas estructuradas (ataque, dano, tirada de habilidad) que el motor de juego ejecuta sin parsear texto libre.
-- Generacion de imagenes dentro de la partida: el modelo puede invocar una herramienta de generacion de imagenes para ilustrar escenas sin mezclar la respuesta falsa de la herramienta con la prosa.
-- Escritura creativa y narrativa interactiva: generacion de ficcion por capitulos con continuidad de personaje y estilo, reduciendo frases hechas.
-- Prototipado de agentes conversacionales de nicho: util como base para experimentar con DPO anti-slop y tool calling en un modelo pequeno y desplegable en local.
-- Desarrollo y pruebas de pipelines de function calling: el adaptador mejora la tasa de llamadas correctas (5/5 frente a 3/5) y puede usarse como banco de pruebas para integraciones de herramientas.
+- Mesas de rol virtuales en SillyTavern: el modelo actúa como Game Master de TTRPG manteniendo personaje y dirección dentro de aventuras de varios turnos, emitiendo llamadas a herramientas para tiradas de habilidad y acciones de combate.
+- Generación de narrativa interactiva y storywriting: escribe capítulos coherentes con personajes y reglas fijas, evitando clichés y repeticiones gracias al componente anti-slop.
+- Fichas y encuentros para Dungeons & Dragons u otros sistemas: produce estadísticas, encuentros y descripciones de escenas estructuradas llamando a herramientas de cálculo de daño o generación de mapas.
+- Asistente de juego de mesa híbrido: en Open Game Master, el adaptador emite Structured tool calls para imágenes de PNJ o enemigos sin mezclar el resultado en el texto narrativo.
+- Prototipado de agentes de rol con herramientas: dado que mantiene 5/5 de tasa de tool calling, sirve para tests de integración de pipelines con función calling personalizadas en local.
+- Generación de contenido creativo para juegos indie: diálogos de PNJ, misiones y lore introducciéndose en una ventana de contexto razonable (aunque el valor exacto no está publicado).
+- Base para generar datasets sintéticos de rol y roleplay con reducción de rechazos, para entrenar modelos más grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato cuantitativo reportado por el autor es la tasa de tool calling: 5/5 tras el ajuste frente a 3/5 en la linea base, y el margen DPO de +10.810.
+No se han publicado resultados de benchmarks en la información disponible. El único dato medido que reporta el autor es la tasa de acierto de tool calling: 5/5 tras el ajuste frente a 3/5 en el modelo base. No hay valores de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al ser un LoRA sobre Gemma-4 E2B, la huella depende del modelo base cargado en BF16 o cuantizado.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: plausible para un modelo E2B en cuantizacion, pero no confirmado en la ficha del autor.
-- Opciones de despliegue: carga mediante PEFT y `transformers` (`AutoModelForImageTextToText` + `PeftModel`). El autor no documenta vLLM, llama.cpp, Ollama ni TGI para este adaptador; la serie dispone de GGUF en otras variantes, no en esta.
-- Parametros de inferencia recomendados: `temp=0.7–0.75`, `top_p=0.9`, `min_p=0.05`, `repetition_penalty=1.0`, con thinking desactivado.
+- VRAM estimada para inferencia: no disponible. El repositorio pesa 0,1 GB, pero requiere cargar previamente el modelo base Gemma-4 E2B en BF16 para poder aplicar el adaptador.
+- GPU recomendadas: no disponibles. Al montar sobre Gemma-4 E2B (familia de modelos pequeños), se espera que quepa en GPUs consumer; sin embargo, la información disponible no confirma modelos concretos.
+- ¿Cabe en GPU consumer? Probablemente sí, dado el tamaño reducido del base, pero no está documentado.
+- Opciones de despliegue: `transformers` + `peft` (documentado por el autor), y variantes GGUF del repo hermano (`Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-GGUF`) para `llama.cpp`, Ollama u otros runtimes GGUF. No hay referencias a vLLM ni TGI para este adaptador.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Contexto | Formato | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Epigon-Delphinus-Epsilon (este) | Gemma-4 E2B | No disponible | No disponible | LoRA (safetensors) | apache-2.0 |
-| Epigon-Delphinus-Delta | Gemma-4 E4B | No disponible | No disponible | BF16, GGUF, LoRA | apache-2.0 |
-| Epigon-Delphinus-Gamma | Gemma-4 12B | No disponible | No disponible | BF16, GGUF, LoRA | apache-2.0 |
-| Epigon-Delphinus-Beta | Muse-Glimmer-1.5 30B | No disponible | No disponible | BF16, GGUF, LoRA | apache-2.0 |
-| Epigon-Delphinus-Alpha | NemoChonk-Nano 95B-A7B | No disponible | No disponible | GGUF (MXFP4), LoRA | apache-2.0 |
+| Gemma-4-E2B Epigon-Delphinus Epsilon RPG-GameMaster LoRA (este) | LoRA r=16 sobre E2B; base no especificado | no disponible | Tool calling 5/5; sin benchmarks públicos | Apache 2.0 | Hugging Face: 72 descargas, 1 like |
+| Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster (BF16) | Modelo completo Gemma-4 E2B | no disponible | Mismo adaptador, empaquetado | Apache 2.0 | Repo hermano del mismo autor |
+| Gemma-4-E4B Uncensored Epigon-Delphinus Delta RPG-GameMaster | Gemma-4 E4B | no disponible | Mismo pipeline, base mayor | Apache 2.0 | Repo hermano del mismo autor |
+| llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic (base) | Gemma-4 E2B | no disponible | Base sin adaptador | No especificada en la información | Hugging Face |
 
-Las variantes Delta, Gamma, Beta y Alpha de la misma serie son las alternativas directas, diferenciadas por modelo base y tamano. No se dispone de datos de rendimiento comparativo entre ellas en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de contextos para establecer una comparación de rendimiento numérica con alternativas externas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": puede generar contenido sensible, ofensivo o inapropiado; requiere moderacion y filtros en produccion.
-- Es un adaptador LoRA, no un modelo autonomo: necesita cargarse sobre `llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic`.
-- Entrenado con DPO sobre un conjunto pequeno (166 pares): riesgo de sobreajuste al estilo y de degradar capacidades generales fuera del dominio de rol y tool calling.
-- Riesgo de alucinacion en hechos, reglas de juego y respuestas de herramientas; el propio ajuste busca evitar fugas de respuestas falsas, pero no las elimina.
-- Idiomas soportados no declarados; el entrenamiento se describe en ingles y no hay garantia multilingue.
-- Longitud de contexto no especificada; el rendimiento en ventanas muy largas no esta verificado.
-- Licencia apache-2.0 en el adaptador, pero el modelo base tiene su propia licencia que debe respetarse; los datasets de la serie son CC-BY-ND-4.0.
-- Traccion minima (1 descarga, 0 likes): sin validacion comunitaria ni mantenimiento garantizado.
-- El autor recomienda desactivar el modo thinking; su activacion puede degradar el formato de las llamadas a herramientas.
+- El modelo está explícitamente "uncensored": no aplica filtros de contenido y puede generar material sensible, ofensivo o no apto para todos los públicos en contextos creativos.
+- Riesgo de alucinación en tool calls y en datos de mundo del rol; el autor ha entrenado para enmascarar respuestas falsas de herramientas, pero no hay evaluación de tasa de alucinación publicada.
+- Vocabulario y alcance limitados a los datasets de entrenamiento (inglés probable), con multilingüe no confirmado y capacidad de contexto no declarada, lo que dificulta planificar integraciones.
+- El modelo base y este adaptador son distintos entre sí en nomenclatura (el README cita `Provider/...-LoRA` sin el sufijo `-GameMaster`, mientras que el repo se llama `...-RPG-GameMaster-LoRA`); conviene verificar el identificador exacto antes de cargarlo.
+- Requiere desactivar el modo thinking para getting los resultados esperados; si se activa, la calidad del rol puede degradarse.
+- Licencia Apache 2.0 permite uso comercial, pero los datasets privados y los atribuidos a terceros pueden tener licencias CC-BY-ND-4.0, lo que impone restricciones sobre derivados.
 
 ## Enlaces
 
-- Hugging Face (adaptador): https://huggingface.co/Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-LoRA
-- Modelo base: https://huggingface.co/llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic
-- Variante BF16 de la serie (Epsilon): https://huggingface.co/Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster
-- Variante GGUF de la serie (Epsilon): https://huggingface.co/Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-GGUF
+- Repositorio del adaptador: https://huggingface.co/Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-LoRA
+- Modelo base en Hugging Face: https://huggingface.co/llmfan46/gemma-4-E2B-it-ultra-uncensored-heretic
+- Variante BF16 (repo hermano): https://huggingface.co/Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster
+- Variante GGUF (repo hermano): https://huggingface.co/Provider/Gemma-4-E2B-Uncensored-Epigon-Delphinus-Epsilon-RPG-GameMaster-GGUF
 - Dataset Permissive Superalignment: https://huggingface.co/datasets/Provider/Epigon-Permissive-Superalignment-Dataset
 - Dataset Provider Universe Book: https://huggingface.co/datasets/Provider/Provider-Universe-Book-Dataset
-- Open Game Master: https://opengamemaster.com
-- Open Game Master (GitHub): https://github.com/Lebbitheplow/open-game-master
-- SillyTavern: https://sillytavern.app
-- SillyTavern (GitHub): https://github.com/SillyTavern/SillyTavern
+- Open Game Master (repositorio): https://github.com/Lebbitheplow/open-game-master
+- Open Game Master (web): https://opengamemaster.com
+- SillyTavern (web): https://sillytavern.app
+- SillyTavern (repositorio): https://github.com/SillyTavern/SillyTavern

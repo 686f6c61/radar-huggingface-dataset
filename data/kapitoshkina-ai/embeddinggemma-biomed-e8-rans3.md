@@ -1,80 +1,94 @@
 # kapitoshkina-ai/EmbeddingGemma-Biomed-E8-RANS3
 
 ## Resumen
-EmbeddingGemma-Biomed-E8-RANS3 es un checkpoint cuantizado del modelo de extraccion de caracteristicas google/embeddinggemma-biomed, publicado por el usuario kapitoshkina-ai. Su pipeline es feature-extraction, por lo que su proposito es generar embeddings de texto en el ambito biomedico y clinico, no generar texto libre. El repositorio se presenta como una infraestructura de "metrologia computacional" (Wave 12 / Stage H, version v2.0.0-native-e8-rans-zero-hlut4) que aplica cuantizacion sobre retícula E8 de Gosset con codificacion entropica rANS64 y un esquema denominado zero-HLUT4.
 
-El checkpoint se anuncia como un fichero safetensors de 8.192 bytes alineado a DMA, con 24 capas de atencion de texto en BF16 sin perdida, 49 matrices PLE y un acondicionamiento Polar-Procrustes SO(512) de ocho secciones. El autor indica que el modelo cabe en 245,625 MiB de SRAM L1 activa en tres aceleradores Blackhole P150A Tensix, lo que sugiere un enfoque orientado a hardware especializado mas que a GPU convencional.
+EmbeddingGemma-Biomed-E8-RANS3 es una version cuantizada del modelo de embeddings google/embeddinggemma-biomed, publicada por kapitoshkina-ai (bespoke ontology) en el hub de Hugging Face el 22 de diciembre de 2026. El modelo esta orientado a la extraccion de caracteristicas y embeddings para texto clinico y biomedico, con idioma declarado en ingles. Su pipeline tag es feature-extraction y el repositorio ocupa 1,1 GB.
 
-La relevancia actual es limitada y debe interpretarse con cautela: el repositorio tiene 0 descargas y 0 likes, la model card esta mayoritariamente en estado de pre-creacion ("pre-created for... upload upon 0444 lock completion") y no incluye resultados de evaluacion. La licencia del modelo base es Health AI Developer Foundations (HAI-DEF), con codigo propio bajo Apache-2.0.
+La release se presenta como una cuantizacion "E8-RANS3" basada en codificacion entropica rANS sobre la lattice de Gosset E8, con codigo nativo en C++17 ("bespoke-dsv41-cpp17") en lugar de una libreria estandar de inferencia. La model card menciona cifras de almacenamiento y verificacion: 49/49 matrices PLE BF16 sin perdidas, 103,26 GiB para el almacen Engram-E8-HiFi8 y un sello criptografico NIST FIPS 205 SLH-DSA de 29.792 B. No se proporcionan parametros del modelo base, longitud de contexto original ni resultados de benchmarks.
+
+La relevancia de esta ficha radica en su uso en recuperacion de informacion sobre textos clinicos (RAG, busqueda semantica, deduplicacion de registros), pero conviene advertir que la model card contiene muchas afirmaciones de cumplimiento normativo (ISO 13485, ISO 27001, ISO 42001, California AB-2013, SB-942) sin documentacion verificable en la informacion disponible, por lo que debe tratarse con cautela en entornos de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 24 capas de atencion de texto (derivado de google/embeddinggemma-biomed), con 49 matrices PLE y acondicionamiento Polar-Procrustes SO(512) de 8 secciones; cuantizacion sobre retícula E8 de Gosset con rANS64 |
+| Arquitectura | Encoder de embeddings (Google EmbeddingGemma); la release se describe como cuantizacion E8-RANS con codificacion entropica rANS sobre lattice E8. No se detalla la arquitectura original en la informacion disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | E8 Gosset Lattice + rANS64 (zero-HLUT4, zero-Gaussian); pesos de atencion en BF16 sin perdida segun la model card |
-| Idiomas soportados | no disponible |
-| Licencia | health-ai-developer-foundations (pesos base); Apache-2.0 para codigo, receipts y documentacion propios |
-| Formato de pesos | safetensors (checkpoint anunciado de 8.192 bytes, alineado a DMA) |
+| Parametros activos | no aplica (no se declara MoE) |
+| Longitud de contexto | La model card menciona 1.048.576 tokens en su descripcion de "B=4..8 Box3D" y page leases, pero no especifica el contexto del encoder base |
+| Tipos de cuantizacion | "E8-RANS3" (rANS sobre lattice E8); tambien se mencionan variantes "E8-RANS4" y "Engram-E8-HiFi8" en el ecosistema del autor. No se especifica un formato de cuantizacion estandar (int8, int4, etc.) |
+| Idiomas soportados | Ingles (tag `en` en la model card); la metadata de HF indica "no disponibles" |
+| Licencia | health-ai-developer-foundations (license_name: health-ai-developer-foundations; license: other) |
+| Formato de pesos | Pesos nativos gestionados por la libreria `bespoke-dsv41-cpp17` (no se declara safetensors ni GGUF); el repo pesa 1,1 GB |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantizacion del base google/embeddinggemma-biomed, un modelo de extraccion de caracteristicas orientado a texto biomedico. La model card describe una arquitectura de 24 capas de atencion de texto mantenidas en BF16 sin perdida, junto con 49 matrices PLE (probablemente parameter-level embeddings o proyecciones equivalentes) y un acondicionamiento Polar-Procrustes sobre SO(512) dividido en ocho secciones, con fecha "Dec 22" y etiqueta P0-6.
 
-La innovacion tecnica declarada es la cuantizacion nativa sobre la retícula E8 de Gosset combinada con codificacion entropica rANS64, con cero tablas HLUT4 y cero componentes gaussianos. El autor menciona tambien referencias a Koksma-Hlawka, ISO 5725-2, California AB 2013 y NIST FIPS 205 (SLH-DSA-SHA2-256s) como parte de un marco de trazabilidad y firma post-cuantica. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO o ajuste por instrucciones; al tratarse de un modelo de embeddings, estos ultimos no serian aplicables en el sentido habitual.
+La informacion disponible indica que este repositorio es una release cuantizada (`base_model_relation: quantized`) del modelo base google/embeddinggemma-biomed. La arquitectura subyacente es la de un modelo de embeddings tipo encoder de texto de Google, orientado a consumo mediante `pipeline_tag: feature-extraction`. Sobre esa base, el autor aplica una cuantizacion propia denominada E8-RANS3, basada en codificacion entropica rANS sobre la lattice de Gosset E8, implementada en una libreria nativa en C++17 (`bespoke-dsv41-cpp17`) sin dependencias de Python.
+
+La model card afirma que se preservan sin perdidas las 49 matrices PLE BF16 (49/49), que el almacen Engram-E8-HiFi8 ocupa 103,26 GiB con 280 bytes por fila y 396.026.528 filas, y que se usan superpaginas `.kvblk v3` de 8.192 bytes y comprobaciones "KDL EST". Tambien menciona "5/5" teoremas verificados en Lean 4 y nanoda, 48/48 mutantes, y un sello criptografico NIST FIPS 205 SLH-DSA-SHA2-256s de 29.792 bytes. No se describen los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si hubo RLHF/DPO.
+
+Las cifras anteriores describen el envoltorio de ingenieria de la release, no mejoras del modelo de embeddings en si. No se ha publicado informacion verificable sobre el procedimiento de cuantizacion en la informacion disponible.
 
 ## Capacidades
-- Extraccion de caracteristicas (feature-extraction): generacion de embeddings de texto para similitud semantica y recuperacion.
-- Dominio biomedico y clinico declarado en el nombre y en las etiquetas (biomedical, clinical-regulatory).
-- Representaciones vectoriales de 512 dimensiones inferidas del acondicionamiento SO(512) mencionado; no confirmado explicitamente.
-- No se declara soporte de generacion de texto, razonamiento, codigo, matematicas, vision, audio, tool calling ni agentes.
-- No se declara modo thinking ni capacidades multilingues especificas.
-- El repositorio incluye referencias a trazabilidad regulatoria (ISO 5725-2, California AB 2013, 15 U.S.C. 9401(3), 21 CFR 201.57), si bien su aplicabilidad practica no esta verificada.
+
+- Extraccion de embeddings de texto (feature-extraction) para textos en ingles, orientada al dominio biomedico y clinico.
+- Generacion de vectores para busqueda semantica, recuperacion de informacion y similitud coseno.
+- Soporte de RAG sobre corpus clinicos, con la advertencia de que no se documenta la ventana de contexto efectiva del encoder.
+- Uso offline y "zero egress" segun la model card, mediante el runtime nativo C++17 del autor.
+- No se documentan capacidades de generacion de texto libre, razonamiento, codigo, matematicas, tool calling, agentes, vision, audio ni modo de pensamiento ("thinking mode") en la informacion disponible.
+- No se documenta soporte multilingue; el unico idioma declarado es ingles.
 
 ## Casos de uso
-- Busqueda semantica en corpus clinicos: el modelo generaria embeddings de notas clinicas y literatura biomedica para recuperacion por similitud, aprovechando su especializacion declarada en dominio sanitario.
-- Deduplicacion de registros de pacientes o historiales: comparando embeddings de textos clinicos para detectar duplicados o near-duplicates en procesos de integracion de datos.
-- Clasificacion zero-shot de documentos medicos: usando similitud coseno entre embeddings de documentos y etiquetas textuales de categorias diagnosticas o administrativas.
-- RAG sobre guias clinicas y protocolos: indexacion vectorial de guias para alimentar sistemas de pregunta-respuesta con recuperacion previa.
-- Agrupamiento de literatura cientifica: clustering de abstracts y articulos por tematica mediante embeddings, util para revisiones sistematicas.
-- Filtrado de contenido regulatorio: comparacion de textos de etiquetado o documentacion regulatoria frente a plantillas para detectar desviaciones.
-- Sistemas de recomendacion de casos clinicos similares: recuperacion de casos historicos parecidos a partir de descripciones textuales.
-- Integracion en pipelines de expedientes de dispositivo medico (DHF): la model card menciona un ZIP DHF sin PII y firmas post-cuanticas, aunque no se detalla como se usaria el modelo en ese flujo.
+
+- Busqueda semantica en historiales clinicos: indexar notas de historia clinica en ingles y recuperar documentos relevantes por similitud coseno, aprovechando el ajuste biomedico del modelo base y el formato compacto de 1,1 GB.
+- RAG en asistencia clinica documental: usar el modelo como embedder en un pipeline de recuperacion para responder preguntas sobre guias clinicas y protocolos medicos en ingles.
+- Deduplicacion y normalizacion de vocabularios medicos: agrupar conceptos equivalentes (diagnosticos, medicamentos, procedimientos) por proximidad en el espacio de embeddings.
+- Clasificacion de documentos sanitarios: entrenar clasificadores lineales sobre los embeddings para categorizar registros por especialidad o gravedad.
+- Recomendacion de articulos cientificos biomedicos: calcular similitud entre abstracts y perfiles de investigacion para sugerir lecturas relacionadas.
+- Deteccion de codificacion inconsistente en bases de datos: comparar embeddings de codigos CIE-10 o SNOMED con descripciones libres para detectar discrepancias.
+- Despliegue en entornos aislados: ejecutar inferencia sin salida a red ('zero egress') en entornos con requisitos de privacidad, segun las afirmaciones del autor, aunque esto requiere validacion propia.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye metricas del proceso de ingenieria (por ejemplo, 10/10 gates ISO, 48/48 mutantes, Clopper-Pearson 0.939497) pero no reporta numeros de evaluacion sobre tareas de embeddings como MTEB, retrieval biomedico tipo BEIR-BioASQ o similares.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; el autor indica que el checkpoint cabe en 245,625 MiB de SRAM L1 activa en tres aceleradores Blackhole P150A Tensix.
-- GPU recomendadas: no se especifican GPU convencionales (A100, H100, RTX 4090); el diseno apunta a hardware Tensix/Blackhole.
-- Compatibilidad con GPU consumer: no disponible.
-- Opciones de despliegue: no se mencionan vLLM, llama.cpp, Ollama ni TGI; el codigo propio se describe como C++17/HIP/TT-Metalium.
+
+- VRAM estimada para inferencia: no disponible de forma exacta. El repo pesa 1,1 GB, por lo que la cuantizacion deberia caber en GPUs de consumo, pero no se especifica la huella en memoria de la descompresion rANS en tiempo de ejecucion.
+- GPUs recomendadas por el autor: 5x AMD Instinct MI50 (gfx906, 300 CUs, 128 GiB HBM2), 3x Tenstorrent Blackhole P150A y AMD EPYC 7542 de 26 nucleos; tambien se referencian tracks CUDA 13.0 y TPU v6e en los repositorios hermanos.
+- Cabida en GPU de consumo: probablemente si atendiendo al tamano de 1,1 GB, aunque no se publican requisitos minimos; las configuraciones descritas por el autor son de centro de datos.
+- Opciones de despliegue: runtime nativo `bespoke-dsv41-cpp17` (C++17). No se anuncia soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EmbeddingGemma-Biomed-E8-RANS3 | no disponible | no disponible | Embeddings biomedicos cuantizados (E8 + rANS) | HAI-DEF (base) / Apache-2.0 (codigo) | Hugging Face, 0 descargas |
-| google/embeddinggemma-biomed | no disponible en la informacion | no disponible | Embeddings biomedicos | HAI-DEF | Modelo base en Hugging Face |
-| Otros modelos de embeddings biomedicos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Formatos | Disponibilidad |
+|---|---|---|---|---|---|---|
+| EmbeddingGemma-Biomed-E8-RANS3 (este) | no disponible | no disponible en el encoder base | Biomedico (heredado de google/embeddinggemma-biomed) | health-ai-developer-foundations | runtime propietario C++17 (E8-RANS) | HF, 0 descargas, 0 likes a fecha de la ficha |
+| google/embeddinggemma-biomed | no disponible | no disponible | Biomedico | terminos HAI-DEF de Google | safetensors (formato original de EmbeddingGemma) | HF (modelo base referenciado) |
+| EmbeddingGemma (Google) | no disponible en la informacion | no disponible | Generalista | Gemma terms | safetensors | HF |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
+La comparativa se limita al modelo base y su familia, ya que no se proporcionan datos de terceros en la informacion disponible. Las diferencias principales entre esta release y el modelo base son el runtime nativo y la cuantizacion E8-RANS3, no una mejora documentada de calidad.
 
 ## Limitaciones y advertencias
-- Repositorio en estado de pre-creacion: la model card indica que el checkpoint verificado se subira al completar el bloqueo 0444, por lo que los pesos pueden no estar disponibles o no ser definitivos.
-- Sin benchmarks ni evaluaciones publicadas: no hay evidencia cuantitativa de calidad de los embeddings.
-- Sin descargas ni likes: no hay validacion por parte de la comunidad.
-- Documentacion atipica: mezcla terminos de metrologia, regulatorios y de hardware especializado; conviene verificar la procedencia y reproducibilidad antes de usar en produccion.
-- Licencia HAI-DEF con terminos especificos para uso sanitario; revisar restricciones comerciales y de despliegue clinico en el enlace oficial.
-- Al ser un modelo de embeddings, no es adecuado para generacion de texto ni para tareas de razonamiento o agentes.
-- No se declaran idiomas soportados; el rendimiento fuera del ingles o del dominio biomedico no esta garantizado.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero si el riesgo de recuperar vecinos semanticos erroneos en dominios fuera de distribucion.
-- La referencia a firmas FIPS 205 y a cumplimiento regulatorio no implica certificacion; son afirmaciones del autor no verificadas.
+
+- Riesgo de alucinacion: en tareas de recuperacion no hay riesgo directo de invencion de texto, pero si de falsos positivos por similitud mal calibrada, especialmente si la cuantizacion introduce deriva numerica no documentada.
+- No hay benchmarks publicados que validen que la cuantizacion E8-RANS3 preserve la calidad de recuperacion del modelo base; las afirmaciones de "lossless" se refieren a matrices BF16 PLE concretas y no a la calidad end-to-end.
+- La model card contiene afirmaciones extensas de certificacion (ISO 13485, ISO 27001, ISO 42001, ISO 5725-2, California AB-2013 y SB-942, verificado con Lean 4, sello NIST FIPS 205) sin documentacion accesible en la informacion disponible; no deben asumirse cumplimientos regulatorios.
+- Licencia: health-ai-developer-foundations, ligada a terminos de Google para IA sanitaria; las condiciones de uso comercial y clinico deben revisarse en el enlace oficial antes de cualquier despliegue.
+- Idioma: solo ingles declarado; el uso con textos en castellano no esta respaldado por la documentacion.
+- Dependencia de un runtime propietario en C++17 (bespoke-dsv41-cpp17) sin soporte claro de vLLM, llama.cpp u Ollama, lo que complica la integracion y mantenimiento en produccion.
+- El repositorio presenta 0 descargas y 0 likes a la fecha de la ficha y su autoría se atribuye a un tercero no afiliado a Google; procede con precaucion y validacion propia antes de adoptarlo.
+- No se especifican parametros del modelo, contexto efectivo del encoder ni requisitos minimos de hardware.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-E8-RANS3
 - Modelo base: https://huggingface.co/google/embeddinggemma-biomed
+- Hermano E8-RANS4 en HF: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-E8-RANS4
+- Repositorio GitHub Track 1 (bare-metal): https://github.com/bespokeontology/embeddinggemma-biomed-e8-rans
+- Repositorio GitHub Track 2 (TPU v6e): https://github.com/bespokeontology/embeddinggemma-biomed-e8-rans-tpu
+- Repositorio GitHub Track 3 (CUDA 13.0): https://github.com/bespokeontology/embeddinggemma-biomed-e8-rans-cuda
+- Ancla de flota: https://github.com/bespokeontology/dsv41-flash-1214-e8-rans
 - Terminos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Sitio del autor: https://bespokeontology.com

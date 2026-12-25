@@ -1,128 +1,111 @@
 # TheHuggerFacer/AranMarkets
 
 ## Resumen
+AranMarkets es un modelo de ajuste fino para pronostico y clasificacion de mercados de prediccion, desarrollado por el usuario de Hugging Face TheHuggerFacer sobre la base Qwen/Qwen3.5-9B. Su tarea es ordenar posibles resultados en preguntas de tipo si/no y eleccion multiple: recibe una pregunta, evidencia fechada y, opcionalmente, una instantanea de precios de mercado, y devuelve una opcion elegida junto con una puntuacion para cada alternativa.
 
-AranMarkets es un modelo de extracción de características y clasificación de opciones múltiples construido sobre Qwen/Qwen3.5-9B (8.333.882.769 parámetros) por el usuario TheHuggerFacer. Su tarea es ordenar entre 2 y 16 resultados posibles de una pregunta, a partir de evidencia fechada y, opcionalmente, precios de mercado, devolviendo la opción mejor puntuada y una puntuación por alternativa. Está orientado a mercados de predicción (prediction markets) y ejecución local con Transformers.
+El modelo tiene 8.333.886.865 parametros (aproximadamente 8,3 mil millones) y se distribuye en formato safetensors con codigo personalizado (`custom_code`), lo que exige `trust_remote_code=True` en `transformers` (version 5.5.4) y PyTorch con soporte BF16. El repositorio ocupa 52,4 GB y los pesos unos 17,5 GB en disco segun la model card. Esta orientado exclusivamente al ingles y su licencia no esta declarada en los metadatos.
 
-El modelo se distribuye con código personalizado (`trust_remote_code=True`) y requiere `transformers==5.5.4`, Python 3.10+ y PyTorch con soporte BF16. El repositorio ocupa 34,9 GB y los pesos unos 17,5 GB en disco. La model card reporta una precisión del 70,69% (164/232) sobre eventos históricos de Polymarket en configuración de un paso con precios, frente al 68,10% del favorito de mercado y de dos modelos LogitCast comparados.
+Su relevancia actual radica en que reporta resultados competitivos en una evaluacion retrospectiva de Polymarket (194 eventos entre diciembre de 2023 y febrero de 2026), superando a modelos de mayor tamano como Foresight 32B y a OpenAI Decisions cuando se le proporciona historial de precios, con 139 aciertos de 194 (71,65%) en un solo paso.
 
-La relevancia actual es acotada: se trata de un fine-tune especializado de nicho, con cero descargas y cero likes en el Hub, licencia no especificada y resultados de evaluación con significación estadística débil (p = 0,21 frente al favorito de mercado). No hay resultados de trading en vivo.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Qwen/Qwen3.5-9B); detalles internos no disponibles |
-| Parámetros totales | 8.333.882.769 |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (la model card solo menciona BF16 para inferencia) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | No disponible |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.5-9B (ajuste fino con codigo personalizado para clasificacion/pronostico) |
+| Parametros totales | 8.333.886.865 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en BF16; no se listan cuantizaciones publicadas) |
+| Idiomas soportados | en (ingles) |
+| Licencia | no disponible |
 | Formato de pesos | safetensors |
-| Pipeline | multiple-choice |
-| Librería | transformers (con código personalizado) |
-| Tamaño del repositorio | 34,9 GB |
-| Modelo base | Qwen/Qwen3.5-9B |
 
 ## Arquitectura y entrenamiento
+AranMarkets parte del modelo base Qwen/Qwen3.5-9B y se ajusta para una tarea de clasificacion de opciones multiples mediante `AutoModelForMultipleChoice`, con una interfaz propia (`predict`) implementada en `modeling_aranmarkets.py`. La arquitectura subyacente es un transformer de aproximadamente 8,3 mil millones de parametros; no se proporciona informacion detallada sobre capas, atencion o configuracion interna.
 
-AranMarkets es un fine-tune de Qwen/Qwen3.5-9B con arquitectura transformer, adaptado a una tarea de ranking de opciones (multiple-choice) mediante una API `predict()` implementada en `modeling_aranmarkets.py`. El modelo recibe una pregunta, una lista de 2 a 16 opciones mutuamente excluyentes, evidencia fechada (`state`) y, opcionalmente, precios de mercado, y devuelve un índice de elección y puntuaciones por opción. Las puntuaciones no están calibradas y pueden ser negativas.
-
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí describe el procedimiento de inferencia: un parámetro `steps` controla el número de pasos de razonamiento (por defecto 5; el ejemplo usa 1) y `seed` fija la reproducibilidad. Una llamada puntúa un único orden de opciones; la evaluación promedia varios órdenes. No se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Si se documenta el procedimiento de inferencia evaluado: cinco arranques con semilla por cada orden de opciones, alineados a los mismos resultados entre ordenes, con `cfg=4` y `readout="mean"`, y un modo por defecto de cinco pasos (`steps=5`) frente a un modo de un solo paso (`steps=1`). La evaluacion combino dos paneles solapados con 194 eventos distintos y ventanas de corte entre el 28 de diciembre de 2023 y el 24 de febrero de 2026, manteniendo titulares de noticias y Reddit como evidencia fechada.
 
 ## Capacidades
-
-- Ranking de 2 a 16 resultados posibles de una pregunta, con puntuación por opción y selección de la mejor.
-- Clasificación de preguntas binarias (formato `["Yes", "No"]`), de opción múltiple y de rangos numéricos.
-- Procesamiento de evidencia fechada en texto libre (`state`) junto con la pregunta.
-- Integración opcional de historial de precios de mercado como señal adicional.
-- Modo de razonamiento configurable mediante el parámetro `steps` (1 o 5 pasos).
-- Ejecución local con Transformers, sin llamadas a servicios externos.
-- El modelo no obtiene noticias, no recupera precios ni ejecuta operaciones: el usuario debe aportar la instantánea de datos.
+- Pronostico de resultados si/no y eleccion multiple (de 2 a 16 opciones segun la documentacion de uso).
+- Clasificacion con puntuacion por alternativa (`scores`) y seleccion de opcion (`choice`).
+- Uso opcional de instantaneas de precios de mercado e historial de precios como senal adicional.
+- Razonamiento en multiples pasos configurable (`steps`), con valor por defecto de 5 y modo de un paso para menor latencia.
+- Integracion con evidencia textual fechada (titulares de prensa, titulos de Reddit) como contexto de entrada.
+- Ejecucion local sobre pesos abiertos, sin dependencia de API externa.
+- Soporte multiopcion con normalizacion de ordenes de respuesta (se evaluan varios ordenes y se promedian las puntuaciones).
+- No se documentan capacidades de vision, audio, generacion libre extensa ni tool calling.
 
 ## Casos de uso
-
-- Evaluación de mercados de predicción: el modelo ordena los resultados posibles de un evento de Polymarket a partir de evidencia fechada y precios, y devuelve la opción con mayor puntuación para comparar con el favorito del mercado.
-- Preguntas de rangos numéricos: para preguntas del tipo "¿en qué rango caerá la asistencia final?", el modelo elige entre rangos ofrecidos; según la model card, este es el tipo de pregunta donde AranMarkets obtiene mayor ventaja frente al favorito de mercado (24 aciertos de 38 frente a 17).
-- Clasificación de opción múltiple con evidencia: dado un conjunto de alternativas mutuamente excluyentes y un estado textual fechado, el modelo puntúa cada alternativa para priorizar la más probable.
-- Análisis retrospectivo de eventos históricos: el modelo puede reproducir rankings sobre paneles de eventos pasados con precios y evidencia, útil para estudiar la calibración de señales de mercado.
-- Priorización de hipótesis en investigación: cualquier tarea que consista en ordenar entre 2 y 16 alternativas con contexto textual puede formularse como pregunta de opción múltiple y resolverse con `predict()`.
-- Simulación de estrategias de selección: la model card describe simulaciones de retorno bruto invirtiendo 10 USD por evento en la opción mejor rankeada, lo que permite estudiar el comportamiento del modelo como regla de selección (sin órdenes reales).
-- Filtrado previo en pipelines de decisión: usar las puntuaciones por opción como señal auxiliar en un sistema mayor que combine varias fuentes, teniendo en cuenta que las puntuaciones no están calibradas.
+- Analisis de mercados de prediccion: dado un evento de Polymarket con precio historico y noticias fechadas, el modelo ordena los resultados posibles y asigna puntuaciones, util como senal de apoyo frente a la lectura directa del precio de mercado.
+- Investigacion sobre pronostico retrospectivo: replicar la evaluacion descrita (194 eventos, multiples ordenes de opciones, cinco semillas) para estudiar calibracion y sesgos en tareas de forecasting.
+- Filtrado previo de eventos: usar la puntuacion de cada opcion como ranking para priorizar que preguntas requieren analisis humano o modelos de mayor tamano.
+- Agregacion de evidencia textual: alimentar al modelo con titulares y discusiones fechadas para obtener una lectura estructurada de la probabilidad relativa entre alternativas.
+- Benchmarking interno de forecasting: comparar checkpoints propios contra las cifras publicadas de AranMarkets, LogitCast y Foresight en el mismo conjunto de eventos.
+- Sistemas de clasificacion restringida: la interfaz de eleccion multiple (2-16 opciones) sirve para tareas donde las etiquetas son un conjunto cerrado y se necesita una distribucion de puntuaciones por opcion.
+- Evaluacion de sensibilidad al contexto de precios: ejecutar el modelo con y sin historial de precios para medir cuanto cambia la prediccion y detectar dependencia excesiva de la senal de mercado.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 232 eventos históricos de Polymarket (mismos eventos en todas las filas; ambas condiciones incluyen evidencia fechada):
+Evaluacion retrospectiva sobre 194 eventos de Polymarket (115 si/no y 79 de eleccion multiple), con historial de precios:
 
-| Modelo o regla | Con historial de precios | Sin historial de precios |
-|---|---:|---:|
-| AranMarkets · un paso | 164/232 (70,69%) | 132/232 (56,90%) |
-| AranMarkets · cinco pasos (por defecto) | 162/232 (69,83%) | 129/232 (55,60%) |
-| LogitCast · JEV | 158/232 (68,10%) | 143/232 (61,64%) |
-| Qwen 3.5 9B LogitCast | 158/232 (68,10%) | 138/232 (59,48%) |
-| Mayor último precio suministrado | 158/232 (68,10%) | — |
+| Modelo o regla | Si/no | Eleccion multiple | Total |
+| --- | ---: | ---: | ---: |
+| AranMarkets, un paso | 98/115 | 41/79 | 139/194 (71,65%) |
+| AranMarkets, cinco pasos (por defecto) | 98/115 | 39/79 | 137/194 (70,62%) |
+| LogitCast JEV | 95/115 | 44/79 | 139/194 (71,65%) |
+| LogitCast Qwen 3.5 9B | 98/115 | 41/79 | 139/194 (71,65%) |
+| OpenAI Decisions | 86/115 | 42/79 | 128/194 (65,98%) |
+| Foresight 32B | 85/115 | 39/79 | 124/194 (63,92%) |
+| Precio mas alto del ultimo dato | 98/115 | 43/79 | 141/194 (72,68%) |
 
-Aciertos por tipo de pregunta:
+Mismos eventos y evidencia, sin precios ni historial de precios:
 
-| Precios | Tipo de pregunta | Eventos | Un paso | Cinco pasos | JEV | Qwen | Mercado |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Con | Binaria | 115 | 95 | 96 | 95 | 98 | 98 |
-| Con | Opción múltiple | 79 | 45 | 46 | 44 | 41 | 43 |
-| Con | Rangos numéricos | 38 | 24 | 20 | 19 | 19 | 17 |
-| Sin | Binaria | 115 | 87 | 86 | 93 | 92 | — |
-| Sin | Opción múltiple | 79 | 38 | 34 | 39 | 39 | — |
-| Sin | Rangos numéricos | 38 | 7 | 9 | 11 | 7 | — |
+| Modelo | Si/no | Eleccion multiple | Total |
+| --- | ---: | ---: | ---: |
+| AranMarkets, un paso | 91/115 | 36/79 | 127/194 (65,46%) |
+| AranMarkets, cinco pasos (por defecto) | 90/115 | 31/79 | 121/194 (62,37%) |
+| LogitCast JEV | 93/115 | 39/79 | 132/194 (68,04%) |
+| LogitCast Qwen 3.5 9B | 92/115 | 39/79 | 131/194 (67,53%) |
+| OpenAI Decisions | 86/115 | 40/79 | 126/194 (64,95%) |
+| Foresight 32B | 86/115 | 35/79 | 121/194 (62,37%) |
 
-Simulación de retornos brutos (10 USD por evento, con historial de precios, sin órdenes reales):
-
-| Regla de selección | Ganancia o pérdida bruta | Retorno sobre el total apostado |
-|---|---:|---:|
-| AranMarkets · un paso | +85,68 USD | +3,69% |
-| AranMarkets · cinco pasos | +13,21 USD | +0,57% |
-| LogitCast · JEV | +46,41 USD | +2,00% |
-| Qwen 3.5 9B LogitCast | −124,82 USD | −5,38% |
-| Favorito de mercado | −239,15 USD | −10,31% |
-
-Significación estadística: con precios, AranMarkets (un paso) y el favorito de mercado discreparon en 22 eventos; AranMarkets acertó solo en 11, el mercado en 5 y ambos fallaron en 6. El test exacto pareado bilateral da p = 0,21; frente a JEV, p = 0,34; frente a Qwen, p = 0,24.
+En comparacion directa por pregunta con precios, AranMarkets acerto 26 preguntas que Foresight fallo frente a 11 en sentido inverso, y 23 frente a 12 contra OpenAI Decisions. No hay datos publicados de MMLU, HumanEval, GSM8K u otros benchmarks estandar.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; los pesos en BF16 ocupan unos 17,5 GB en disco, por lo que se necesita memoria adicional para activaciones y contexto.
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño (8,33 mil millones de parámetros en BF16), encaja en GPU de 24 GB o más (por ejemplo, RTX 4090, A100 40/80 GB, H100), aunque el dato no está confirmado por el autor.
-- GPU de consumo: no confirmado; con cuantización no documentada, el BF16 de 17,5 GB exigiría al menos 24 GB de VRAM.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` y `transformers==5.5.4`, Python 3.10+ y PyTorch con BF16. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El modo `steps=1` es más rápido que el modo por defecto de 5 pasos, pero no se publican medidas.
+- Pesos en BF16 de aproximadamente 17,5 GB en disco; memoria adicional necesaria para inferencia (la model card no cuantifica el pico de VRAM).
+- La prueba de latencia citada se ejecuto en una A100 compartida con parte de los pesos en CPU, lo que indica que no cabe comodamente en GPUs de consumo sin cuantizacion o descarga parcial a CPU.
+- GPUs de centro de datos recomendadas: A100, H100 o similares con al menos 24-40 GB de VRAM para mantener los pesos en GPU.
+- Compatibilidad con GPU de consumo: no confirmada; se requiere cuantizacion o particionado, y no se publican builds GGUF ni cuantizaciones oficiales.
+- Opciones de despliegue: `transformers` 5.5.4 con `trust_remote_code=True` y PyTorch con BF16; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: en una prueba separada sobre cuatro preguntas ficticias con una version anterior, el tiempo mediano hasta respuesta completa fue de 1,39 segundos frente a 3,10 segundos de ChatGPT Instant; esas cifras no miden el checkpoint actual.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión con precios (232 eventos) | Licencia | Disponibilidad |
+| Modelo | Parametros | Con precios | Sin precios | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AranMarkets | 8,33 B | No disponible | 70,69% (un paso) | No disponible | Hugging Face (0 descargas) |
-| LogitCast · JEV | No disponible | No disponible | 68,10% | No disponible | Hugging Face |
-| Qwen 3.5 9B LogitCast | ~9 B (según nombre) | No disponible | 68,10% | No disponible | Hugging Face |
-| Favorito de mercado (regla) | — | — | 68,10% | — | — |
-
-Sin historial de precios, ambos modelos LogitCast superan a AranMarkets (61,64% y 59,48% frente a 56,90%).
+| AranMarkets | 8,33 B | 139/194 (71,65%), un paso | 127/194 (65,46%) | no disponible | Hugging Face, codigo personalizado |
+| LogitCast Qwen 3.5 9B | basado en Qwen 3.5 9B | 139/194 (71,65%) | 131/194 (67,53%) | no disponible | Hugging Face (revision fijada) |
+| LogitCast JEV | no disponible | 139/194 (71,65%) | 132/194 (68,04%) | no disponible | Hugging Face (revision fijada) |
+| Foresight 32B | 32 B | 124/194 (63,92%) | 121/194 (62,37%) | no disponible | Hugging Face y build GGUF Q6_K de terceros |
+| OpenAI Decisions | no disponible (API) | 128/194 (65,98%) | 126/194 (64,95%) | propietaria | API de OpenAI |
 
 ## Limitaciones y advertencias
-
-- Licencia no disponible: no se puede confirmar el uso comercial ni las obligaciones de atribución.
-- Código personalizado: requiere `trust_remote_code=True`; la model card recomienda revisar `modeling_aranmarkets.py` antes de habilitarlo y fijar la misma revisión en las dos cargas con `revision=`.
-- Puntuaciones sin calibrar y potencialmente negativas: no deben interpretarse como probabilidades.
-- La ventaja frente al favorito de mercado no es estadísticamente significativa (p = 0,21) y la simulación es sensible a pocos eventos: eliminar las dos mayores ganancias deja el resultado en −2,51 USD; pagar dos céntimos más por acción lo reduce a +2,76 USD y tres céntimos más lo lleva a −33,69 USD.
-- Sin resultados de trading en vivo; la simulación no verifica cotizaciones ejecutables, tamaño disponible, comisiones, spread ni deslizamiento.
-- Solo inglés; no se documenta soporte multilingüe.
-- El modelo no obtiene noticias, no recupera precios ni ejecuta operaciones: depende por completo de la instantánea que aporte el usuario.
-- La última observación de precio puede estar obsoleta.
-- Longitud de contexto no documentada: no se puede garantizar el manejo de evidencias largas.
-- Evaluación repetida durante el desarrollo: la model card advierte de incertidumbre adicional por este motivo y por la correlación entre preguntas relacionadas.
-- El modelo base (Qwen/Qwen3.5-9B) puede introducir sesgos no evaluados; no se publican análisis de sesgo.
+- El panel de evaluacion se reutilizo durante el desarrollo y la seleccion de checkpoints; no puede descartarse exposicion previa a los eventos o a sus resultados publicos.
+- Las diferencias de pocos aciertos no son estadisticamente concluyentes: la model card advierte explicitamente de que los resultados no establecen precision en pronostico en vivo ni rentabilidad de trading.
+- Con precios, el modelo queda por detras de la regla trivial de elegir el precio mas alto (139 frente a 141 aciertos de 194).
+- Sin precios, AranMarkets rinde peor que ambos modelos LogitCast (127 frente a 132 y 131), y el modo por defecto de cinco pasos obtiene resultados inferiores al de un paso en la mayoria de escenarios.
+- La licencia no esta declarada, lo que impide determinar si el uso comercial esta permitido; debe verificarse antes de cualquier despliegue productivo.
+- El modelo solo soporta ingles.
+- La longitud de contexto no esta documentada publicamente.
+- Requiere ejecutar codigo remoto (`trust_remote_code=True`); la model card recomienda revisar `modeling_aranmarkets.py` y fijar la misma revision en carga de pesos y tokenizador.
+- La evaluacion depende de evidencia (titulares de noticias y Reddit) que en algunos casos solo coincidia con el tema y de resultados que podrian haber sido evidentes antes del cierre del mercado.
+- Riesgo de alucinacion no evaluado en la model card; el modelo no es generativo abierto, pero las puntuaciones dependen de la evidencia suministrada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/TheHuggerFacer/AranMarkets
-- Código de inferencia: https://huggingface.co/TheHuggerFacer/AranMarkets/blob/main/modeling_aranmarkets.py
-- LogitCast · JEV: https://huggingface.co/kutaytire01/LogitCast/tree/7cef53034fef731d5224798aa357a84334be15e7
-- Qwen 3.5 9B LogitCast: https://huggingface.co/kutaytire01/Qwen-3.5-9B-LogitCast/tree/957e76c4e1de6119cbb5b8b73af25c722474baac
+- Modelo en Hugging Face: https://huggingface.co/TheHuggerFacer/AranMarkets
+- Revision anterior de AranMarkets: https://huggingface.co/TheHuggerFacer/AranMarkets/tree/ec0960616e6b895b48ab878bd3e186a59b9a16bf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- LogitCast JEV: https://huggingface.co/kutaytire01/LogitCast/tree/7cef53034fef731d5224798aa357a84334be15e7
+- LogitCast Qwen 3.5 9B: https://huggingface.co/kutaytire01/Qwen-3.5-9B-LogitCast/tree/957e76c4e1de6119cbb5b8b73af25c722474baac
+- Foresight 32B: https://huggingface.co/LightningRodLabs/foresight-32B
+- Foresight 32B GGUF Q6_K: https://huggingface.co/mradermacher/foresight-32B-GGUF

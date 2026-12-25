@@ -52,6 +52,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Diabetes risk classification",
+      "dataset": "Pima Diabetes (cleaned)",
+      "metric": "ROC-AUC",
+      "value": 0.826
+    },
+    {
+      "task": "Diabetes risk classification",
+      "dataset": "Pima Diabetes (cleaned)",
+      "metric": "Accuracy",
+      "value": 0.779
+    },
+    {
+      "task": "Diabetes risk classification",
+      "dataset": "Pima Diabetes (cleaned)",
+      "metric": "Recall",
+      "value": 0.815
+    },
+    {
+      "task": "Diabetes risk classification",
+      "dataset": "Pima Diabetes (cleaned)",
+      "metric": "F1",
+      "value": 0.721
+    }
+  ],
   "sources": []
 }

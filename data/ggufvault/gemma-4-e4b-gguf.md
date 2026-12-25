@@ -1,110 +1,96 @@
 # ggufvault/gemma-4-E4B-GGUF
 
 ## Resumen
+`gemma-4-E4B-GGUF` es la version cuantizada en formato GGUF del modelo multimodal `google/gemma-4-E4B`, publicada por el usuario ggufvault. Se trata de un modelo de tipo image-text-to-text (etiquetado tambien como any-to-any) de aproximadamente 8.000 millones de parametros, basado en la arquitectura `Gemma4ForConditionalGeneration`, que acepta entradas de texto e imagen y genera texto. La cuantizacion se ha realizado con llama.cpp en variantes estaticas K-Quants (Q8_0, Q6_K, Q5_K_M y Q4_K_M), pensadas para ejecucion local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-`ggufvault/gemma-4-E4B-GGUF` es un repositorio de cuantizaciones GGUF estáticas del modelo multimodal `google/gemma-4-E4B`, generadas por el usuario ggufvault con llama.cpp. El modelo base es un modelo condicional de Google (arquitectura `Gemma4ForConditionalGeneration`) orientado a tareas de imagen-texto-a-texto, con 7.518.069.290 parámetros según los metadatos del Hub (la model card indica 8.00B). El repositorio ofrece cuatro niveles de cuantización K-Quant: Q8_0, Q6_K, Q5_K_M y Q4_K_M.
+El interes practico de esta publicacion es que reduce un modelo de 8B multimodal a ficheros de entre 6,18 GB (Q4_K_M) y 8,00 GB (Q8_0), lo que permite ejecutarlo en GPUs de consumo con 8-10 GB de VRAM o incluso en CPU con RAM suficiente. La calibracion se ha hecho con un corpus hibrido orientado a chat multi-turno, tool calling, matematicas con cadena de razonamiento y codigo, lo que busca preservar esas capacidades tras la cuantizacion.
 
-Su relevancia práctica es que permite ejecutar un modelo multimodal de ~8B parámetros en hardware de consumo mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI, con soporte de proyección multimodal (`mmproj`) y tool calling nativo mediante `--jinja`. La cuantización Q4_K_M (6.18 GB, ~4.85 bpw) se presenta como la opción de equilibrio entre calidad, velocidad y memoria.
-
-La licencia declarada es Apache 2.0 y el pipeline es `image-text-to-text`, con etiquetas que indican capacidades `any-to-any` y de visión. No se proporcionan datos sobre longitud de contexto, idiomas soportados ni benchmarks en la información disponible.
+El modelo se distribuye bajo licencia Apache 2.0 segun los metadatos del repositorio. No se dispone de informacion publicada sobre longitud de contexto, idiomas soportados ni resultados de benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4ForConditionalGeneration (transformer multimodal, imagen-texto-a-texto) |
-| Parametros totales | 7.518.069.290 (metadatos Hub) / 8.00B (model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la configuracion de ejemplo de Ollama usa `num_ctx 8192`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); I-Quants (IQ4_NL, IQ4_XS, IQ3_M) en repositorio separado `ggufvault/gemma-4-E4B-i1-GGUF` |
+| Arquitectura | Gemma4ForConditionalGeneration (multimodal, transformer; detalles internos no disponibles) |
+| Parametros totales | 8,00B segun model card (7.518.069.290 segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el Modelfile de ejemplo usa num_ctx 8192) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas); variantes iQuant IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con `mmproj` para vision |
+| Formato de pesos | GGUF (llama.cpp), con soporte mmproj para vision |
 
-Tamanos y requisitos declarados por el autor:
+Tamano de los ficheros por cuantizacion:
 
-| Cuantizacion | Fichero | Tamano | RAM/VRAM minima |
-|---|---|---:|---:|
-| Q8_0 | `gemma-4-E4B-Q8_0.gguf` | 8.00 GB | ~9.8 GB |
-| Q6_K | `gemma-4-E4B-Q6_K.gguf` | 7.05 GB | ~8.7 GB |
-| Q5_K_M | `gemma-4-E4B-Q5_K_M.gguf` | 6.60 GB | ~8.1 GB |
-| Q4_K_M | `gemma-4-E4B-Q4_K_M.gguf` | 6.18 GB | ~7.6 GB |
-
-Tamano total del repositorio: 27.8 GB.
+| Cuantizacion | Tamano del fichero | RAM/VRAM minima indicada |
+|---|---|---|
+| Q8_0 | 8,00 GB | ~9,8 GB |
+| Q6_K | 7,05 GB | ~8,7 GB |
+| Q5_K_M | 6,60 GB | ~8,1 GB |
+| Q4_K_M | 6,18 GB | ~7,6 GB |
 
 ## Arquitectura y entrenamiento
+La arquitectura declarada es `Gemma4ForConditionalGeneration`, una clase de transformers para modelos multimodales que procesan imagen y texto. La model card no detalla la composicion interna (numero de capas, tipo de atencion, mecanismo de fusion visual) ni el proceso de entrenamiento del modelo base `google/gemma-4-E4B`: no se indica numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO. Tampoco se especifica si el modelo emplea mezcla de expertos; los parametros activos figuran como no disponibles.
 
-La arquitectura del modelo base es `Gemma4ForConditionalGeneration`, una arquitectura de generacion condicional multimodal que acepta entradas de imagen y texto y produce texto. El repositorio no documenta detalles internos de la arquitectura del modelo base (tipo de atencion, número de capas, dimensiones, mecanismos de vision), por lo que esos datos quedan como no disponibles.
-
-Respecto al proceso de cuantizacion, el autor indica que se usó llama.cpp con el corpus de calibracion `bartowski_v6` (GGUFVault v6 Hybrid, que combina chat, tool calling, codigo y chain-of-thought). La composicion del dataset de calibracion es: `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los parametros de calibracion declarados son `--chunks 40` y `--chunk 512`, es decir, aproximadamente 20.480 tokens de calibracion. No se informa de detalles del entrenamiento original del modelo base (tokens, dataset, RLHF/DPO).
-
-El formato de prompt es el formato de turnos de Gemma 4, con tokens de parada `<turn|>` y `<eos>`, y los valores por defecto de generacion del modelo base son `temperature=1.0`, `top_p=0.95`, `top_k=64`.
+Lo que si documenta la model card es el proceso de cuantizacion. Se han generado cuantizaciones estaticas K-Quants con llama.cpp y un componente `mmproj` para la parte visual. La calibracion usa el corpus `bartowski_v6` (GGUFVault v6 Hybrid, combinacion de chat, tool calling, codigo y cadena de razonamiento), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los parametros de calibracion son `--chunks 40` y `--chunk 512`, es decir, aproximadamente 20.480 tokens de calibracion. Los valores por defecto de generacion del modelo base son `temperature=1.0`, `top_p=0.95` y `top_k=64`, y el formato de prompt es el formato de turnos de Gemma 4 con tokens de parada `<turn|>` y `<eos>`.
 
 ## Capacidades
-
-- Generacion de texto e inferencia multimodal de imagen-texto-a-texto (pipeline `image-text-to-text`, etiqueta `any-to-any`).
-- Soporte de vision mediante el fichero de proyeccion multimodal (`mmproj`), con carga automatica en llama.cpp (`--mmproj-auto`).
-- Tool calling / function calling nativo en llama.cpp al activar `--jinja`.
-- Capacidades de razonamiento y codigo potenciadas por el corpus de calibracion, que incluye chain-of-thought matematico (gsm8k) e instrucciones de codigo Python.
-- Conversacion multi-turno mediante el formato de turnos de Gemma 4 (`<|turn>system`, `<|turn>user`, `<|turn>model`).
-- Compatibilidad con endpoints OpenAI (`endpoints_compatible`), lo que permite integrarlo en Open WebUI, LM Studio y clientes compatibles con la API de OpenAI.
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional en formato de turnos de Gemma 4 (`<|turn>system`, `<|turn>user`, `<|turn>model`).
+- Procesamiento de imagenes y texto (pipeline image-text-to-text; etiqueta any-to-any), con soporte de proyeccion multimodal mediante `mmproj` en llama.cpp.
+- Tool calling y function calling nativo, segun la documentacion de ejecucion (se recomienda `--jinja` en llama-server para activarlo).
+- Razonamiento matematico con cadena de pensamiento, segun el corpus de calibracion que incluye gsm8k.
+- Generacion de codigo, con calibracion sobre instrucciones de Python.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento explicito o thinking: no disponible.
 
 ## Casos de uso
-
-- Asistente local multimodal en escritorio: ejecutar el modelo con Q4_K_M en una GPU de consumo para consultas sobre imagenes (capturas, documentos escaneados, fotos) sin enviar datos a la nube, usando `llama-mtmd-cli` o `llama-server` con `--mmproj-auto`.
-- Atencion al cliente con entrada de imagenes: el modelo puede procesar capturas de pantalla o fotos de productos junto con texto en conversaciones multi-turno, con `num_ctx` configurable (la configuracion de ejemplo usa 8192 tokens).
-- Automatizacion de agentes con tool calling: al activar `--jinja` en `llama-server`, el modelo puede invocar funciones y encadenar pasos en flujos de agentes, integrándose en Open WebUI o en clientes compatibles con la API de OpenAI.
-- Generacion y revision de codigo en local: el corpus de calibracion incluye instrucciones de codigo Python, lo que hace al modelo adecuado para asistencia de programacion en entornos sin conexion o con requisitos de privacidad.
-- Analisis de documentos con imagenes: extraccion y resumen de informacion de documentos escaneados o capturas en pipelines internos, desplegando `llama-server` en un servidor con GPU de 10-16 GB de VRAM.
-- Prototipado e investigacion con modelos cuantizados: comparar el impacto de distintas cuantizaciones (Q8_0 frente a Q4_K_M) en tareas multimodales y de razonamiento, usando el repositorio de I-Quants para experimentos adicionales de precision.
-- Despliegue en entornos con RAM limitada: usar Q4_K_M (~7.6 GB de RAM/VRAM minima) en equipos sin GPU dedicada potente mediante llama.cpp u Ollama, con el Modelfile de ejemplo proporcionado por el autor.
+- Asistente local multimodal en escritorio: con Q4_K_M (6,18 GB) y el `mmproj` correspondiente, el modelo puede responder preguntas sobre capturas de pantalla o fotografias dentro de una aplicacion local en Ollama o LM Studio, sin enviar datos a la nube.
+- Atencion al cliente con contexto de imagenes: un chatbot que recibe fotos de productos defectuosos y texto del usuario; el modelo procesa ambos y responde en formato de turnos. La ventana de contexto exacta no esta publicada, por lo que habria que validar el limite real en produccion.
+- Agente con tool calling en pipelines internos: desplegado con `llama-server --jinja`, el modelo expone una API compatible con OpenAI y puede llamar funciones para consultar bases de datos o ejecutar acciones, integrándose en flujos multi-paso.
+- Generacion de codigo asistida en IDE local: con Q6_K o Q8_0 se preserva mejor la calidad de codigo; el modelo puede integrarse en complementos que consumen una API local compatible con OpenAI.
+- Clasificacion y extraccion de informacion de documentos escaneados: al aceptar imagen y texto, puede extraer campos estructurados de facturas o formularios en un pipeline por lotes ejecutado en CPU o GPU de consumo.
+- Prototipado de investigacion en IA multimodal: al ser Apache 2.0 y ejecutable en hardware modesto, sirve para experimentar con prompts multimodales y comparar cuantizaciones (Q4_K_M frente a Q8_0) midiendo degradacion.
+- Ejecucion aislada en entornos sin GPU: con Q4_K_M y unos 7,6 GB de RAM, puede correr en CPU mediante llama.cpp u Ollama para tareas de chat y analisis de imagenes de baja frecuencia.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas; solo describe el corpus de calibracion y los parametros usados para generar las cuantizaciones.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una guia de ajuste a hardware y recomendaciones cualitativas por cuantizacion (por ejemplo, Q8_0 descrito como practicamente indistinguible de BF16 y Q4_K_M como la opcion mas popular por equilibrio velocidad/calidad), sin cifras de MMLU, HumanEval, GSM8K ni comparaciones numericas.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia (según el autor):
-  - Q8_0: ~9.8 GB (pesos de 8.00 GB).
-  - Q6_K: ~8.7 GB (pesos de 7.05 GB).
-  - Q5_K_M: ~8.1 GB (pesos de 6.60 GB).
-  - Q4_K_M: ~7.6 GB (pesos de 6.18 GB).
-- GPU recomendadas: no disponibles de forma explícita; por los requisitos de memoria, encajan GPUs con 10-16 GB de VRAM o más (por ejemplo, RTX 3080/4070/4080/4090 en el rango de consumo), y A100/H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, con Q4_K_M (~7.6 GB) en GPUs de 8 GB o más; Q8_0 requiere al menos ~10 GB.
-- Opciones de despliegue: llama.cpp (`llama-mtmd-cli`, `llama-server`), Ollama (Modelfile incluido), LM Studio, Jan, Open WebUI (conexión OpenAI-compatible a `http://127.0.0.1:8080/v1`) y `llama-swap`.
+- VRAM/RAM minima estimada segun la model card: ~9,8 GB para Q8_0; ~8,7 GB para Q6_K; ~8,1 GB para Q5_K_M; ~7,6 GB para Q4_K_M. Estas cifras incluyen margen sobre el tamano del fichero de pesos.
+- GPU de consumo: Q4_K_M (6,18 GB) cabe en GPUs de 8 GB de VRAM como la RTX 3060 Ti o RTX 4060, y con holgura en 12 GB (RTX 3060 12 GB, RTX 4070). Q8_0 requiere al menos 10 GB de VRAM, por lo que encaja en RTX 3080 10 GB o superiores.
+- GPU de datacenter: A100, H100, L40S y similares ejecutan cualquier cuantizacion del repositorio sin problemas; no se publican cifras de throughput ni latencia.
+- Ejecucion en CPU: viable con Q4_K_M si se dispone de ~8 GB de RAM libres; el rendimiento en tokens por segundo no esta publicado.
+- Opciones de despliegue documentadas: llama.cpp (`llama-mtmd-cli` con `--mmproj-auto` y `-ngl 99`), llama-server con `--jinja` para tool calling, Ollama mediante Modelfile, LM Studio, Jan, Open WebUI (conexion OpenAI-compatible a `http://127.0.0.1:8080/v1`) y llama-swap.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de datos de rendimiento del modelo base ni de los cuantizados en la informacion proporcionada, por lo que no es posible una comparativa numerica fiable. A continuacion se compara solo lo verificable en metadatos y model card:
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia estructural, el propio repositorio ofrece alternativas de cuantización del mismo modelo base:
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gemma-4-E4B-GGUF (este) | 8,00B | no disponible | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | apache-2.0 | Hugging Face, 2.131 descargas |
+| google/gemma-4-E4B (base) | 8,00B (no confirmado en la informacion) | no disponible | pesos originales de transformers | no disponible en la informacion | Hugging Face (referenciado como modelo base) |
+| ggufvault/gemma-4-E4B-i1-GGUF | 8,00B | no disponible | GGUF iQuant (IQ4_NL, IQ4_XS, IQ3_M) | no disponible en la informacion | Hugging Face (repositorio separado del mismo autor) |
 
-| Variante | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| ggufvault/gemma-4-E4B-GGUF (Q4_K_M) | ~7.5B-8B | no disponible | apache-2.0 | GGUF |
-| ggufvault/gemma-4-E4B-GGUF (Q8_0) | ~7.5B-8B | no disponible | apache-2.0 | GGUF |
-| ggufvault/gemma-4-E4B-i1-GGUF (I-Quants) | ~7.5B-8B | no disponible | apache-2.0 | GGUF |
-| google/gemma-4-E4B (base, BF16) | ~7.5B-8B | no disponible | apache-2.0 | safetensors (transformers) |
+No se han identificado en la informacion proporcionada otros modelos comparables de la misma categoria (multimodales de ~8B en GGUF) con los que contrastar cifras.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles; no se documenta análisis de sesgos del modelo base ni de las cuantizaciones.
-- Riesgo de alucinación: no se proporcionan evaluaciones; como modelo generativo de ~8B, cabe esperar alucinaciones en tareas factuales, pero no hay datos que lo cuantifiquen.
-- Limitaciones de contexto o idioma: la longitud de contexto del modelo base no está documentada; la configuración de ejemplo de Ollama usa `num_ctx 8192`. Los idiomas soportados no están disponibles.
-- Restricciones de licencia: la licencia declarada es Apache 2.0, lo que permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base `google/gemma-4-E4B` antes de producción.
-- Las cuantizaciones K-Quant estáticas introducen pérdida de precisión respecto a BF16; el autor recomienda Q6_K o Q5_K_M para retención alta de razonamiento y código, y Q4_K_M como equilibrio diario.
-- El repositorio es una cuantización de terceros (ggufvault), no una publicación oficial de Google; la calidad depende del corpus de calibración (`bartowski_v6`) y de los parámetros usados (~20.480 tokens de calibración), que es una muestra relativamente pequeña.
-- Los metadatos de parámetros difieren entre el Hub (7.518.069.290) y la model card (8.00B); conviene tratar el tamaño como aproximado.
-- Para visión es necesario cargar el fichero `mmproj` correspondiente; sin él, las capacidades de imagen no están disponibles.
-- El soporte de tool calling requiere `--jinja` en llama.cpp; sin esa opción, el comportamiento de function calling puede no ser nativo.
+- Sesgos conocidos: no se documentan en la informacion disponible; al tratarse de un modelo entrenado con datos web y de chat, es esperable que herede sesgos del corpus base, pero no hay datos verificables aqui.
+- Riesgo de alucinacion: no cuantificado; en tareas de extraccion de informacion de imagenes o documentos conviene validar las salidas.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan publicados; el ejemplo de configuracion usa 8192 tokens de contexto, que no debe interpretarse como el maximo del modelo.
+- Degradacion por cuantizacion: Q4_K_M y Q5_K_M pueden perder calidad en tareas de razonamiento o codigo frente a Q8_0; la model card no aporta mediciones de esa perdida.
+- Licencia: el repositorio declara apache-2.0, pero la licencia del modelo base `google/gemma-4-E4B` no se detalla en la informacion proporcionada; conviene verificar los terminos del modelo base antes de un uso comercial.
+- Vision: la parte visual requiere el fichero `mmproj` correspondiente; no se enumeran en la informacion los ficheros mmproj concretos ni su tamano.
+- Produccion: no hay benchmarks publicados que respalden afirmaciones de calidad; cualquier despliegue deberia ir precedido de evaluacion propia.
+- El repositorio tiene 0 likes y 2.131 descargas en el momento de la consulta, lo que indica una adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/gemma-4-E4B-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/gemma-4-E4B-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E4B
-- Repositorio de I-Quants: https://huggingface.co/ggufvault/gemma-4-E4B-i1-GGUF
+- Repositorio de cuantizaciones iQuant del mismo autor: https://huggingface.co/ggufvault/gemma-4-E4B-i1-GGUF
 - Perfil del autor: https://huggingface.co/ggufvault
-- Fichero Q4_K_M: https://huggingface.co/ggufvault/gemma-4-E4B-GGUF/resolve/main/gemma-4-E4B-Q4_K_M.gguf
+- Fichero recomendado Q4_K_M: https://huggingface.co/ggufvault/gemma-4-E4B-GGUF/resolve/main/gemma-4-E4B-Q4_K_M.gguf
 - Fichero Q8_0: https://huggingface.co/ggufvault/gemma-4-E4B-GGUF/blob/main/gemma-4-E4B-Q8_0.gguf
+- Fichero Q6_K: https://huggingface.co/ggufvault/gemma-4-E4B-GGUF/blob/main/gemma-4-E4B-Q6_K.gguf
+- Fichero Q5_K_M: https://huggingface.co/ggufvault/gemma-4-E4B-GGUF/blob/main/gemma-4-E4B-Q5_K_M.gguf
 - llama.cpp: https://github.com/ggml-org/llama.cpp

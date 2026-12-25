@@ -57,6 +57,25 @@
   "removal_pattern": null,
   "renamed_to": "billingsmoore/trocr-base-tibetan-ocr-khyentsewangpo-karmapa8",
   "renamed_at": "2026-12-24T07:30:41.816Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo + Karmapa8 (joint print)",
+      "metric": "CER",
+      "value": 0.0406
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo + Karmapa8 (joint print)",
+      "metric": "SER",
+      "value": 0.0939
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo + Karmapa8 (joint print)",
+      "metric": "BoTok-SWER",
+      "value": 0.1271
+    }
+  ],
   "sources": []
 }

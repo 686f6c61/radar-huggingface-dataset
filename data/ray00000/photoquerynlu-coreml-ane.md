@@ -2,105 +2,105 @@
 
 ## Resumen
 
-PhotoQueryNLU-CoreML-ANE es un modelo de comprensión del lenguaje natural (NLU) conjunto, desarrollado por el usuario Ray00000, especializado en el análisis de consultas en chino para búsqueda de fotos y vídeos en dispositivos Apple. Se trata de un modelo compacto de 12,29 millones de parámetros derivado de `hfl/chinese-electra-180g-small-discriminator` mediante destilación de conocimiento desde un profesor `hfl/rbt3` de 38,5 millones de parámetros, con regularización R-Drop y decodificación Viterbi restringida por gramática BIO.
+PhotoQueryNLU-CoreML-ANE es un modelo de comprensión del lenguaje natural (NLU) conjunto, desarrollado por Ray00000, especializado en interpretar consultas de búsqueda de fotos y vídeos en chino y en chino-inglés mixto directamente en el dispositivo. Deriva mediante fine-tuning y destilación de conocimiento de `hfl/chinese-electra-180g-small-discriminator` y se distribuye como paquetes Core ML optimizados para la Apple Neural Engine (ANE) de iOS y macOS, con un total de 12,29 millones de parámetros.
 
-El modelo resuelve un problema concreto: descomponer una consulta en lenguaje natural en una sola pasada forward (longitud de secuencia 64) en 10 tipos de slots BIO ortogonales (21 etiquetas) y 4 cabeceras de intención a nivel de oración. De este modo separa la semántica visual (destinada a recuperación multimodal por embeddings) de las restricciones simbólicas estructuradas (ubicación, fecha, hora del día, persona, texto OCR, habla de vídeo, atributos de medio, exclusiones, acciones de refinamiento, modalidad documental, orden cronológico y ámbito de viaje).
+El modelo resuelve un problema concreto: descomponer una consulta en lenguaje natural en restricciones simbólicas estructuradas (10 tipos de etiquetas BIO, 21 etiquetas BIO en total, decodificadas con un CRF lineal de cadena con Viterbi y marginales Forward-Backward) y 4 cabeceras de intención a nivel de frase con pooling por atención. De este modo separa la semántica visual (destinada a recuperación multimodal con embeddings como EmbeddingGemma 2 o SigLIP 2) de las restricciones simbólicas estructuradas.
 
-Su relevancia radica en que se distribuye como paquete Core ML cuantizado a INT8 de 11,98 MB, con una latencia de aproximadamente 0,5 ms en el Apple Neural Engine de un M4 y una caída de precisión del 0,00 % frente a FP32, lo que permite ejecutar NLU en el dispositivo sin conexión y sin depender de Apple Intelligence.
+Su relevancia actual radica en la eficiencia: 290 operaciones en ANE, 0 en CPU y 0 en GPU, con una latencia mediana de 0,366 ms y p95 de 0,386 ms en Apple M4 Neural Engine, y un peso total de 10,31 MB (7,55 MB de Core ML LUT6 más 2,76 MB de tabla de embeddings INT8 mapeada en memoria). Todo ello sin conexión y sin depender de Apple Intelligence.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder ELECTRA-small (discriminador), con cabeceras conjuntas de clasificación de tokens BIO y de intención a nivel de oración |
-| Parametros totales | 12.289.057 (12,29 M) |
+| Arquitectura | Transformer tipo ELECTRA (discriminador) con cabecera CRF lineal de cadena y pooling por atención; exportado a Core ML MLProgram Multi-Function (`s32`/`s64`) |
+| Parametros totales | 12.290.309 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 64 tokens (longitud de secuencia de inferencia) |
-| Tipos de cuantizacion | INT8 por canal (Core ML MLProgram), FP16 (Core ML MLProgram), FP32 (PyTorch) |
-| Idiomas soportados | Chino (zh) |
+| Longitud de contexto | no disponible (metadatos del Hub); el modelo expone grafos Multi-Function `s32` para consultas cortas y `s64` para consultas largas |
+| Tipos de cuantizacion | LUT6 (6 bits, 7,55 MB), INT8 (9,43 MB), FP16 (18,39 MB), LUT4 (4 bits, 5,08 MB); tabla de embeddings INT8 con bloques de 32 y tabla de posiciones/lexicón FP16 |
+| Idiomas soportados | Chino (zh) e inglés (en), incluido texto mixto chino-inglés; el campo `language` del Hub solo declara `zh` |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML `.mlpackage` (INT8 y FP16), `safetensors` (PyTorch FP32, 209 tensores) |
+| Formato de pesos | Core ML MLProgram `.mlpackage` (LUT6, INT8, FP16, LUT4), `model.safetensors` FP32 (215 tensores) y `joint_nlu_embed.bin` (mmap INT8/FP16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del discriminador `hfl/chinese-electra-180g-small-discriminator`, un encoder transformer de tipo ELECTRA con tokenizador WordPiece de 21.128 tokens. Sobre esa base se añaden dos tipos de cabeceras: una cabecera de etiquetado de tokens que produce 21 etiquetas BIO correspondientes a 10 tipos de slot (LOC, VIS, PERSON, OCR, SPEECH, EXCL, entre otros), y cuatro cabeceras de intención a nivel de oración (`action`, `modality`, `sort_order`, `trip_scope`).
+El modelo parte de `hfl/chinese-electra-180g-small-discriminator` y se obtiene por fine-tuning con destilación de conocimiento desde un profesor de 12 capas `hfl/chinese-macbert-base` (102,30 M de parámetros), con pooling por atención enmascarado (`[CLS]` + AttnPool) para las 4 cabeceras de intención y R-Drop aplicado sobre el CRF bidireccional completo. El objetivo conjunto combina etiquetado de secuencias BIO (10 tipos de slot, 21 etiquetas BIO) y clasificación de intención a nivel de frase.
 
-El entrenamiento combina destilación de conocimiento desde un profesor `hfl/rbt3` de 38,5 M de parámetros, regularización R-Drop basada en divergencia KL bidireccional y minería de negativos duros centrada en negativos de persona, ciudades raras sin preposición y modalidad documental. La decodificación en inferencia aplica Viterbi con restricciones de gramática BIO, lo que reduce los errores en 2.000 ciudades no vistas en entrenamiento en un factor de 8 (del 99,60 % al 99,95 % de joint EM). El modelo incorpora además un token placeholder `[unused1]` para insertar nombres de persona privados sin riesgo de OOV.
+Entre las innovaciones técnicas destacan: la fusión de 12 capas QKV y de cuatro cabeceras de intención en una única salida `intent_logits [1, 12]`; la inclusión de los parámetros del CRF y de la calibración de temperatura en los metadatos `userDefined["nlu_meta_json"]` de Core ML; la deduplicación de pesos entre las funciones `s32` y `s64`; y la adición de un lexicón de límites de lugar offline (`tokenizer/place_lexicon.zlib`, 119 KB, con 19.495 lugares chinos y 6.081 ingleses) con dropout de lexicón a nivel de muestra de 0,12. El conjunto de entrenamiento consta de 56.000 muestras y se evaluó con una suite adversaria de 166 casos (165/166, 99,40 %). Según el autor, la cuantización LUT6 no produce pérdida de precisión (0,00 % de caída sobre 3.488 grupos de canales).
 
 ## Capacidades
 
-- Clasificación conjunta de intención y extracción de slots (joint NLU) en una sola pasada forward.
-- Descomposición de consultas en 10 tipos de slot BIO: ubicación, semántica visual, persona, texto OCR, habla de vídeo, atributos de medio, exclusiones, acciones de refinamiento y otros.
-- Cuatro cabeceras de intención a nivel de oración: acción (`action`), modalidad (`modality`), orden cronológico (`sort_order`) y ámbito de viaje (`trip_scope`).
-- Desambiguación de topónimos homógrafos con alimentos o razas (por ejemplo, distinguir "深圳草地" como ubicación frente a "北京烤鸭" como semántica visual).
-- Manejo de múltiples lugares en una misma oración y de texto que contiene topónimos (OCR, habla).
-- Reconocimiento de acciones conversacionales de seguimiento: refinamiento (`refine`) y ranking (`rank`).
-- Placeholder dinámico de nombres de persona mediante `[unused1]` para integrar contactos privados del usuario sin OOV.
-- Soporte de decodificación Viterbi restringida por gramática BIO.
-- Capacidad multilingüe: no disponible (solo chino).
+- Etiquetado de secuencias BIO conjunto con CRF lineal de cadena (decodificación Viterbi y marginales Forward-Backward) para 10 tipos de slot ortogonales.
+- Clasificación de 4 intenciones de consulta a nivel de frase mediante pooling por atención.
+- Comprensión de consultas de búsqueda de fotos y vídeos en chino y en chino-inglés mixto.
+- Desambiguación de topónimos e instituciones poco frecuentes mediante lexicón offline (por ejemplo, «都灵», «鹿特丹», «焦作», «雷克雅未克», «因特拉肯»).
+- Distinción entre canales de texto/OCR y de voz (SPEECH) en las consultas.
+- Placeholder dinámico de nombres propios OOV mediante el token `[unused1]` para integrar contactos o bibliotecas privadas del usuario sin exponer datos.
+- Ejecución 100 % en Apple Neural Engine (290 operaciones ANE, 0 CPU, 0 GPU) con grafos Multi-Function `s32`/`s64`.
+- Inferencia offline sin dependencia de Apple Intelligence.
+- No se documentan capacidades de generación de texto libre, razonamiento multimodal directo, visión propiamente dicha ni tool calling.
 
 ## Casos de uso
 
-- Búsqueda de fotos en iOS y macOS: el modelo analiza la consulta del usuario y separa los términos visuales que se envían a un recuperador multimodal por embeddings de las restricciones duras (ubicación, fecha, persona), que se aplican como filtros estructurados sobre el índice local.
-- Búsqueda offline en el dispositivo: al ejecutarse en el Apple Neural Engine con 11,98 MB en INT8 y ~0,5 ms de latencia, permite NLU sin conexión y sin enviar las consultas a servidores, algo adecuado para aplicaciones de galería con requisitos de privacidad.
-- Filtrado por persona mediante contactos privados: el uso del token `[unused1]` permite mapear nombres de la agenda del usuario a un único token y distinguir consultas como "[persona] en la playa" (slot PERSON) de "un café como el de [persona]" (semántica visual).
-- Búsqueda documental dentro de la galería: la cabecera de modalidad detecta consultas como "la tarjeta de embarque azul que pone Aeropuerto de Shenzhen" y las enruta a texto OCR y a filtro de documento.
-- Búsqueda en vídeos por contenido hablado: el slot SPEECH permite localizar vídeos donde se menciona un lugar o término concreto, combinándolo con filtros temporales.
-- Refinamiento conversacional de resultados: las acciones `refine` y `rank` permiten interpretar seguimientos como "quita las capturas de pantalla" o "muéstrame diez puestas de sol bonitas" y reordenar o filtrar el conjunto de resultados ya mostrado.
-- Ordenación cronológica y ámbito de viaje: las cabeceras `sort_order` y `trip_scope` habilitan consultas como "las fotos antiguas del año pasado guardadas la semana pasada", distinguiendo fecha de captura y fecha de guardado.
+- Búsqueda de fotos en iOS: el modelo convierte «最近三个月在海边拍的照片» en restricciones estructuradas (rango temporal, lugar, semántica visual) que alimentan un índice de embeddings multimodales, con 0,366 ms de latencia mediana en ANE.
+- Búsqueda de vídeo con restricciones temporales y de persona: distingue expresiones como «最近几个人运动» frente a «最近几个月运动», asignando la restricción temporal y el criterio visual correctos.
+- Búsqueda por texto contenido en imágenes (OCR): etiqueta como OCR consultas del tipo «含林远», «图片里有林远», «带林远俩字的» o «文字:林远», y como SPEECH las que incluyen indicadores explícitos de voz.
+- Desambiguación geográfica en consultas globales: el lexicón offline de 19.495 lugares chinos y 6.081 ingleses permite filtrar por ciudades poco frecuentes que el modelo base no habría visto.
+- Integración de nombres privados: mediante el token `[unused1]`, la aplicación puede sustituir nombres de la agenda del usuario y mantener la privacidad sin reentrenar el modelo.
+- Filtrado de instituciones y platos como semántica visual: consultas como «北京儿童医院», «上海交通大学», «北京烤鸭» o «新疆大盘鸡» se etiquetan como VIS y no como restricciones duras de lugar.
+- Ejecución completamente offline en dispositivos Apple: útil en escenarios sin red o con requisitos de privacidad, al no enviar las consultas a servidores externos.
 
 ## Benchmarks y rendimiento
 
-Evaluación con decodificación Viterbi restringida por gramática BIO sobre particiones estrictamente disjuntas: `val` (2.400 consultas), `test_unseen` (2.000 consultas con ciudades regionales no vistas en entrenamiento) y `test_adversarial` (104 consultas difíciles).
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| Latencia p50 (ANE, Apple M4) | 0,366 ms | Core ML LUT6, Multi-Function |
+| Latencia p95 (ANE, Apple M4) | 0,386 ms | Core ML LUT6, Multi-Function |
+| Latencia p50 (ANE, Apple M4) | 0,349 ms | Core ML LUT4 |
+| Suite adversaria v4 (166 casos) | 165/166 (99,40 %) | Según el autor |
+| Suite adversaria v3 (130 casos) | 129/130 (99,23 %) | Según el autor |
+| Pares de badcases nuevos v4 | 36/36 (100,0 %) | Según el autor |
+| Profesor MacBERT-base sobre suite adversaria v3 | 130/130 | Según el autor |
+| Precisión en casos no vistos del profesor | 99,60 % | Según el autor |
+| Caída por cuantización LUT6 | 0,00 % | Sobre 3.488 grupos de canales |
+| Similitud coseno de la tabla de embeddings INT8 | 0,999985 | Frente a la tabla original |
+| Operaciones en ANE / CPU / GPU | 290 / 0 / 0 | Core ML LUT6 |
 
-| Modelo | Parametros / Tamano | Val jointEM (2.400) | Val person_negative | Ciudades no vistas jointEM (2.000) | Ciudades no vistas LOC F1 | Adversarial (95 orig.) | Adversarial (104 ext.) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| PhotoQueryNLU v1 (electra-small INT8) | 12,29 M / 11,98 MB | 99,79 % | 92,11 % | 99,60 % (8 fallos) | 99,45 % | 94/95 (98,95 %) | no disponible |
-| v2 Teacher (hfl/rbt3, R-Drop) | 38,50 M / ~38,5 MB | 99,75 % | 100,00 % | 99,80 % (4 fallos) | 99,72 % | 94/95 (98,95 %) | 101/104 (97,12 %) |
-| v2 Student FP32 (electra-small, KD + R-Drop) | 12,29 M / 49,18 MB | 100,00 % | 100,00 % | 99,95 % (1 fallo) | 100,00 % | 95/95 (100 %) | 102/104 (98,08 %) |
-| v2 Core ML FP16 | 23,62 MB | no disponible | no disponible | 100,00 % (subconjunto de 300) | no disponible | 95/95 (100 %) | 102/104 (98,08 %) |
-| v2 Core ML INT8 | 11,98 MB | no disponible | no disponible | 100,00 % (subconjunto de 300) | no disponible | 95/95 (100 %) | 102/104 (98,08 %) |
-
-Las cuatro cabeceras de intención a nivel de oración (`action`, `modality`, `sort_order`, `trip_scope`) alcanzan el 100,0 % de precisión en `val`, `test_unseen` y `test_adversarial`. La cuantización a INT8 no produce caída de precisión respecto a FP32/FP16 (0,00 %).
-
-Latencia medida en Apple M4 con `MLComputeUnits.cpuAndNeuralEngine` y `seq_len = 64`: aproximadamente 0,5 ms por inferencia. Los percentiles p50 y p95 concretos de los conjuntos adversarial y unseen-300 no están disponibles en la información proporcionada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido habitual; el modelo se ejecuta en Apple Neural Engine o CPU. El paquete INT8 ocupa 11,98 MB y el FP16 23,62 MB en disco y en memoria.
-- GPU recomendadas: no requiere GPU dedicada; está diseñado para el Apple Neural Engine de chips Apple Silicon (M4 medido).
-- Compatibilidad con GPU de consumo: no aplica; el formato Core ML está orientado a hardware Apple. Los pesos PyTorch en `safetensors` (49,18 MB en FP32) pueden ejecutarse en cualquier GPU con PyTorch.
-- Opciones de despliegue: Core ML MLProgram (iOS 18+ y macOS) con `MLComputeUnits.cpuAndNeuralEngine`, y PyTorch con los scripts de ejemplo incluidos. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~0,5 ms por inferencia en ANE de Apple M4 con secuencia de 64 tokens; el throughput no está disponible.
+- VRAM/tamaño en disco: 10,31 MB en la variante LUT6 (7,55 MB de modelo más 2,76 MB de tabla de embeddings); 12,19 MB en INT8; 7,84 MB en LUT4; 18,39 MB en FP16 sin cuantizar; 49,19 MB para los pesos FP32 en `safetensors`.
+- Hardware objetivo: Apple Neural Engine de Apple M4 (mediciones publicadas); los paquetes Core ML MLProgram requieren iOS 18 o macOS con soporte de Multi-Function.
+- GPU recomendadas: no aplica; el modelo está diseñado para ejecutarse en ANE, no en GPU dedicada. No se documentan requisitos para CUDA, A100, H100 ni RTX 4090.
+- Cabe en dispositivos de consumo: sí, en iPhone/iPad/Mac con Neural Engine y iOS 18 o posterior.
+- Opciones de despliegue: Core ML en iOS y macOS (integración en PhotoHub para iOS); también se ofrece un script de inferencia en PyTorch con lexicón y CRF y una demo en navegador con WASM FP32 más CRF.
+- Latencia y throughput: p50 de 0,366 ms y p95 de 0,386 ms en Apple M4 ANE con LUT6; p50 de 0,349 ms con LUT4. El throughput no se ha publicado explícitamente.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-| --- | ---: | ---: | --- | --- | --- |
-| PhotoQueryNLU v2 Student (electra-small) | 12,29 M | 64 tokens | Joint NLU chino para búsqueda de fotos, Core ML INT8 | Apache 2.0 | Hugging Face, Core ML y PyTorch |
-| PhotoQueryNLU v2 Teacher (hfl/rbt3) | 38,50 M | no disponible | Joint NLU chino, profesor de destilación | no disponible | Uso interno en destilación |
-| hfl/chinese-electra-180g-small-discriminator | ~12 M | 512 tokens (modelo base) | Encoder chino de propósito general | Apache 2.0 | Hugging Face |
-| hfl/rbt3 | 38,50 M | 512 tokens (modelo base) | Encoder chino de propósito general | Apache 2.0 | Hugging Face |
+|---|---|---|---|---|---|
+| PhotoQueryNLU-CoreML-ANE (LUT6) | 12,29 M | no disponible | NLU conjunto (slot filling + intención) en ANE | Apache 2.0 | Hugging Face (Core ML y safetensors) |
+| hfl/chinese-electra-180g-small-discriminator | no disponible en la información | no disponible | Codificador de chino para tareas NLU | no disponible en la información | Hugging Face |
+| hfl/chinese-macbert-base (profesor) | 102,30 M | no disponible | Codificador de chino para tareas NLU | no disponible en la información | Hugging Face |
 
-El modelo base `hfl/chinese-electra-180g-small-discriminator` y `hfl/rbt3` son encoders de propósito general sin cabeceras de NLU conjunto; PhotoQueryNLU añade las 10 cabeceras BIO y las 4 cabeceras de intención, además del empaquetado Core ML y la decodificación Viterbi. No se dispone de otros modelos comparables específicos de NLU conjunto chino para búsqueda de fotos en la información proporcionada.
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta chino; no hay capacidades multilingües documentadas.
-- La longitud de contexto de inferencia es de 64 tokens, insuficiente para consultas largas o conversaciones multi-turno extensas.
-- El modelo está especializado en el dominio de búsqueda de fotos y vídeos; su rendimiento fuera de ese dominio no está evaluado.
-- El formato Core ML requiere iOS 18+ o macOS con Apple Silicon; no es portable a otros sistemas sin conversión desde los pesos PyTorch.
-- Riesgo de alucinación en la extracción de slots: la evaluación adversarial muestra un 98,08 % en el conjunto extendido de 104 casos, es decir, 2 fallos, por lo que persisten errores en consultas atípicas.
-- La desambiguación de topónimos depende de la cobertura de entrenamiento; aunque se han medido 2.000 ciudades no vistas con un 99,95 % de joint EM, no hay garantía para topónimos muy raros o inexistentes en el corpus.
-- El placeholder `[unused1]` requiere que la aplicación gestione el mapeo de nombres de contacto a ese token; un uso incorrecto puede degradar la precisión en el slot PERSON.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia del modelo base.
-- Los datos de latencia percentil p50/p95 y de throughput no están completos en la información disponible, por lo que las estimaciones de producción deben medirse en el hardware objetivo.
+- El modelo está especializado en NLU de consultas de búsqueda de fotos y vídeos; no es un modelo generativo ni un sistema general de razonamiento.
+- Los datos de evaluación proceden del autor (suite adversaria de 166 casos); no hay validación independiente en la información disponible.
+- Soporte de idiomas declarado en el Hub únicamente como `zh`, aunque la model card indica chino e inglés; la cobertura fuera de esos dos idiomas no está documentada.
+- La longitud de contexto no está publicada; solo se indica la existencia de grafos `s32` y `s64` para consultas cortas y largas.
+- Requiere Core ML MLProgram con soporte Multi-Function (iOS 18 o posterior); no es portable directamente a otros runtimes sin conversión.
+- El lexicón de lugares cubre 25.576 entradas; topónimos fuera de ese conjunto pueden clasificarse de forma incorrecta.
+- Riesgo de alucinación de etiquetas en entradas mal formadas o fuertemente ambiguas; no se documentan tasas de error fuera de la suite adversaria.
+- El placeholder `[unused1]` implica que la aplicación debe gestionar la sustitución de nombres privados antes de la inferencia; su uso incorrecto puede producir etiquetas erróneas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base `hfl/chinese-electra-180g-small-discriminator` y del profesor `hfl/chinese-macbert-base`, cuya licencia no se detalla en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Ray00000/PhotoQueryNLU-CoreML-ANE
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Ray00000/PhotoQueryNLU-Demo
+- Hugging Face: https://huggingface.co/Ray00000/PhotoQueryNLU-CoreML-ANE
+- Demo en el navegador: https://huggingface.co/spaces/Ray00000/PhotoQueryNLU-Demo
 - Repositorio PhotoHub (iOS): https://github.com/elloray/photohub
 - Modelo base: https://huggingface.co/hfl/chinese-electra-180g-small-discriminator
-- Profesor de destilación: https://huggingface.co/hfl/rbt3
-- Snapshot v2 con checksums: https://huggingface.co/Ray00000/PhotoQueryNLU-CoreML-ANE/tree/60583a7a4b670f4a69dca95575c4e1e430657d96

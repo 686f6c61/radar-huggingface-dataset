@@ -2,108 +2,112 @@
 
 ## Resumen
 
-`ntc-ai/deloop-inkling-mini` es un adaptador de investigación publicado por ntc-ai sobre el modelo base `nokeepai/Inkling-2-Mini-Unbound` (revisión v3), orientado a tareas de elección múltiple en inglés. Su objetivo es destilar el comportamiento de las pasadas recurrentes segunda y tercera del modelo base en una única pasada, mediante un adaptador enrutado que predice la memoria que las capas intermedias reciben normalmente de una pasada previa y ajusta su atención en consecuencia.
+`deloop-inkling-mini` es un adaptador de tipo LoRA (peso de 8,26 MB) desarrollado por ntc-ai sobre el modelo base `nokeepai/Inkling-2-Mini-Unbound`. El objetivo del proyecto es reducir el coste computacional de Inkling, un modelo recurrente en profundidad que por defecto ejecuta sus doce capas centrales tres veces (48 evaluaciones de capa en total) para producir una respuesta. El adaptador permite aproximar el comportamiento de tres pasadas con una o dos pasadas, manteniendo en gran medida la precisión.
 
-El adaptador se aplica a las 12 capas centrales del modelo y se controla en inferencia con un único parámetro de fuerza (*slider*). Según la model card, en el conjunto de 942 preguntas de ARC-Challenge de cuatro opciones, la pasada única del modelo base obtiene un 26,2 % de acierto, mientras que con el adaptador de 1.792 actualizaciones y fuerza 0,5 se alcanza un 81,2 %; el modelo nativo a tres pasadas llega al 94,9 %. Un esquema de dos pasadas con el slider a 0,75 reporta 860/942 (91,3 %).
+El trabajo combina dos fases: primero se entrenó un Particle LoRA (PLoRA) de 12,3 MB mediante ParticleGAN que predice las señales de retroalimentación ausentes y ajusta la atención y el feedback en las doce capas repetidas; después se destiló ese adaptador en un LoRA estándar de 8,26 MB cargable con Hugging Face PEFT, sin necesidad de código de partículas ni de predicción de feedback. Los resultados se evaluaron sobre ARC-Challenge (942 preguntas) y ARC-Easy (256 preguntas).
 
-Es relevante como experimento reproducible de destilación de profundidad recurrente con adaptadores ligeros (unos 9,6-11 MB) que no requieren reentrenar el modelo base ni ejecutar pasadas adicionales del profesor en inferencia. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0,0 GB.
+Es relevante porque demuestra, en un caso concreto de arquitectura recurrente en profundidad, que es posible destilar un adaptador de investigación (PLoRA) en un LoRA convencional y así abaratar la inferencia: en ARC-Challenge, con una sola pasada, se pasa del 26,2% del modelo original al 82,0% con PLoRA y al 59,3% con el LoRA destilado. El autor señala que el LoRA estándar es experimental y no alcanzó el umbral de retención del 75% que se había fijado (se quedó en el 59,4% del margen de mejora de PLoRA en una pasada).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador enrutado sobre transformer con profundidad recurrente (recurrent-depth); actualiza las 12 capas centrales del modelo base |
-| Parametros totales | No disponible para el adaptador; el checkpoint del adaptador ocupa 9,6 MB (versión de 896 pasos). El modelo base descarga unos 19,5 GB |
+| Arquitectura | Adaptador PEFT sobre Inkling-2-Mini-Unbound (transformer con profundidad recurrente; 24 capas en total, 12 centrales repetibles) |
+| Parametros totales | No disponible para el modelo base. Tamaño del repo: 0,1 GB; PLoRA 12,3 MB; LoRA destilado 8,26 MB |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el adaptador se distribuye en safetensors y el runtime CUDA mantiene los expertos empaquetados en GPU |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors; requiere un loader Python propio (no es compatible con un merge PEFT estándar) |
+| Formato de pesos | safetensors (librería PEFT); descarga del modelo base ~19,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El adaptador actúa sobre el modelo base `nokeepai/Inkling-2-Mini-Unbound`, un modelo con profundidad recurrente que puede ejecutarse con una, dos o tres pasadas. En lugar de repetir las 12 capas centrales, el adaptador las ejecuta una sola vez, predice la memoria que esas capas recibirían de una pasada anterior y modifica su atención de forma dependiente de la entrada. Por eso no puede expresarse como un merge PEFT convencional y necesita el loader Python suministrado, que mantiene los expertos empaquetados en la GPU mediante el runtime CUDA.
+Inkling es un modelo de lenguaje con 24 capas de texto. Las seis primeras leen el prompt, las doce centrales pueden repetirse y las seis finales producen la respuesta. La particularidad es que cada repetición arranca del mismo estado inicial, incorporando información de la pasada anterior. Con una, dos y tres pasadas se realizan 24, 36 y 48 evaluaciones de capa respectivamente. El modelo original alcanza su mejor rendimiento con tres pasadas (94,9% en ARC-Challenge).
 
-El entrenamiento se describe como destilación de conocimiento (*knowledge-distillation*) con el profesor nativo de tres pasadas, usando preguntas sin etiquetar de la familia del benchmark ARC-Challenge (`allenai/ai2_arc`). Se publicaron dos variantes: una de 896 actualizaciones y otra de 1.792. La evaluación se realiza puntuando el siguiente token A-D. La model card indica que duplicar datos y actualizaciones no produjo una ventaja clara: en las 174 preguntas previamente no vistas, la ejecución larga con fuerza 0,4375 obtuvo 140/174 frente a 141/174 de la referencia original con fuerza 0,5. El diagnóstico del 94,3 % requirió estados ocultos del profesor sobre un conjunto distinto de 247 preguntas de validación.
+El adaptador se entrenó en dos etapas. Primero, con ParticleGAN se entrenó un Particle LoRA (PLoRA) que predice dos señales de retroalimentación ausentes y ajusta la atención y el feedback en las doce capas repetidas; se partió del comportamiento del modelo original con tres pasadas. Después, mediante el text fitter de Particle Sliders, se aproximaron sus correcciones de atención con matrices LoRA estándar, obteniendo el LoRA destilado. Este último no dispone de un mecanismo separado para inyectar el feedback predicho, y ninguna de las dos versiones necesita el modelo profesor (teacher) para responder. Ambos PLoRA se ejecutan con fuerza 0,5 en cada pasada; el LoRA estándar se ejecuta con fuerza 1 porque sus pesos ya incorporan la escala del PLoRA. No se dispone de datos sobre el número de tokens de entrenamiento ni sobre la composición del dataset más allá de `allenai/ai2_arc`.
 
 ## Capacidades
 
-- Clasificación de elección múltiple de cuatro opciones (pipeline `multiple-choice`), puntuando el siguiente token A-D.
-- Razonamiento científico de nivel escolar en inglés, evaluado sobre ARC-Challenge.
-- Ejecución en una sola pasada con el adaptador activado, o en dos y tres pasadas con el modelo base nativo.
-- Control de la fuerza del adaptador mediante un slider en inferencia (valores de referencia: 0,5 y 0,4375; 0,75 para el esquema de dos pasadas).
-- No se documentan capacidades de generación abierta, código, matemáticas, visión, audio, tool calling ni uso como agente.
-- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
+- Respuesta a preguntas de opción múltiple (pipeline `multiple-choice`), evaluada sobre preguntas de ciencias de ARC.
+- Aproximación de modelos con profundidad recurrente mediante adaptadores LoRA, permitiendo elegir entre 1, 2 o 3 pasadas.
+- Adaptador cargable con Hugging Face PEFT y compatible con safetensors.
+- Versión PLoRA con predicción de feedback; versión attention-only que desactiva el feedback aprendido y conserva las 24 actualizaciones de atención enrutadas por partículas.
+- Rigidez lingüística: solo inglés.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Evaluación de investigación en destilación de profundidad recurrente: permite comparar una pasada con adaptador frente a dos y tres pasadas nativas sobre el mismo conjunto de preguntas, con predicciones y métricas publicadas para auditar.
-- Clasificación de preguntas de ciencias en inglés: el adaptador responde preguntas de cuatro opciones de la familia ARC-Challenge puntuando el token A-D, con un 81,2 % de acierto en una pasada según la model card.
-- Reproducción de experimentos: los scripts `evaluate_arc.py --audit --panel pooled` y `--panel fresh` permiten verificar las predicciones registradas sin cargar el modelo y ejecutar el estudiante sobre las 174 preguntas nuevas.
-- Prototipado de adaptadores ligeros: sirve como referencia de un adaptador de ~10 MB que modifica la atención de las capas centrales sin reentrenar el modelo base.
-- Reducción de coste de inferencia en modelos recurrentes: sustituye dos pasadas adicionales por una sola pasada con el slider activado, a cambio de una caída de acierto frente al profesor nativo (81,2 % frente a 94,9 % en una pasada; 91,3 % en el esquema de dos pasadas).
-- Banco de pruebas de robustez de adaptadores enrutados: el diseño dependiente de la entrada y la rama de memoria permiten estudiar cómo generalizan los adaptadores fuera del benchmark de entrenamiento, un aspecto que la model card deja explícitamente abierto.
+- Evaluación académica de preguntas de ciencias: usar el LoRA destilado para responder bancos de preguntas tipo ARC con una sola pasada, reduciendo de 48 a 24 evaluaciones de capa por consulta.
+- Investigación sobre destilación de adaptadores: reproducir la conversión de PLoRA a LoRA con el script de text fitting y comparar cuánto margen de mejora se conserva.
+- Análisis de ablações en arquitecturas recurrentes en profundidad: activar o desactivar el feedback aprendido (attention-only) para estudiar el papel de las señales de retroalimentación.
+- Validación experimental de pipelines PEFT: usar `verify_lora.py` para comprobar la integridad de las matrices descargadas sin cargar el modelo base completo.
+- Docencia y formación sobre LoRA y PEFT: demostrar con un caso reproducible (ARC-Challenge, 942 preguntas) la diferencia entre adaptadores de varios megas y su destilación.
+- Prototipado de reducción de coste en inferencia: comparar latencias y precisión entre 1, 2 y 3 pasadas en un mismo entorno CUDA para decidir la configuración de despliegue.
+- Evaluación de sensibilidad al número de pasadas: usar la tabla de resultados para elegir el punto de compromiso entre precisión (94,9% con 3 pasadas) y coste (24, 36 o 48 evaluaciones de capa).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 942 preguntas de cuatro opciones de ARC-Challenge (comparación propia del autor):
+Resultados de precisión sobre ARC-Challenge (942 preguntas):
 
-| Sistema | Pasadas | Aciertos / 942 | Precisión |
-|---|---:|---:|---:|
-| Inkling Unbound v3, sin adaptador | 1 | 247 | 26,2 % |
-| Inkling Unbound v3, sin adaptador | 2 | 558 | 59,2 % |
-| Adaptador Joint2, 896 actualizaciones, fuerza 0,5 | 1 | 762 | 80,9 % |
-| Adaptador Joint2, 1.792 actualizaciones, fuerza 0,5 | 1 | 765 | 81,2 % |
-| Profesor nativo | 3 | 894 | 94,9 % |
-| Adaptador de 896 pasos, dos pasadas con slider a 0,75 | 2 | 856 | 90,9 % |
-| Adaptador nuevo, dos pasadas con slider a 0,75 | 2 | 860 | 91,3 % |
-| Adaptador de 896 pasos, una pasada, fuerza 0,5 | 1 | 772 | 82,0 % |
+| Pasadas | Original | PLoRA | Distilled | Attention-only PLoRA |
+|---|---:|---:|---:|---:|
+| 1 | 26,2% | 82,0% | 59,3% | 62,1% |
+| 2 | 59,2% | 88,0% | 83,8% | 86,4% |
+| 3 | 94,9% | 94,1% | 94,3% | 94,6% |
 
-En las 174 preguntas no utilizadas previamente, la ejecución de 1.792 actualizaciones con fuerza 0,4375 obtuvo 140/174 frente a 141/174 de la referencia de 896 pasos con fuerza 0,5. La model card señala que las 942 preguntas incluyen 768 usadas en comparaciones anteriores y que la diferencia de cuatro respuestas en el esquema de dos pasadas aporta poca evidencia de mejora. No hay resultados publicados para MMLU, HumanEval, GSM8K ni otras tareas.
+Resultados de precisión sobre ARC-Easy (256 preguntas):
+
+| Pasadas | Original | PLoRA | Distilled | Attention-only PLoRA |
+|---|---:|---:|---:|---:|
+| 1 | 30,1% | 86,7% | 62,9% | 68,8% |
+| 2 | 68,8% | 93,0% | 90,2% | 89,5% |
+| 3 | 96,5% | 97,7% | 98,0% | 98,0% |
+
+Diagnósticos adicionales aportados por el autor:
+
+- En ARC-Challenge, el LoRA estándar conservó el 59,4% del margen de mejora de PLoRA con una pasada (312 de 525 respuestas correctas netas adicionales) y el 85,2% con dos pasadas.
+- Con una pasada en ARC-Challenge, el LoRA obtuvo 559/942 frente a 772/942 del PLoRA. Si se mantiene el LoRA fijo y se restaura solo el feedback aprendido del PLoRA, se alcanza 767/942 (diagnóstico que requiere ambos adaptadores).
+- PLoRA y Distilled discreparon en 323 preguntas con una pasada; PLoRA acertó 248, Distilled 35 y ambos fallaron 40.
+- En el conjunto de validación separado, el LoRA estándar retuvo el 60,1% del margen de mejora sobre la base, por debajo del mínimo del 75% fijado antes de puntuar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el entorno probado es una GPU CUDA de 48 GB (RTX A6000) y la primera ejecución descarga unos 19,5 GB del modelo base.
-- GPU recomendadas: RTX A6000 de 48 GB (probada por el autor); no se documentan otras.
-- GPU de consumo: no disponible; no se indica que quepa en GPUs de consumo.
-- Despliegue: loader Python propio (`inkling_deloop.py`, `two_pass.py`) con Python 3.12 sobre Linux y `huggingface_hub==2.8.0`; el runtime CUDA mantiene los expertos empaquetados en GPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Inferencia 2×GPU 2×48 GB: el entorno oficial de validación usa una RTX A6000 de 48 GB con CUDA y Python 3.12 en Linux.
+- Modelo base: la primera ejecución descarga y verifica Inkling original, unos 19,6 GB.
+- Memoria estimada: no disponible de forma explícita; por el tamaño del modelo base (~19,6 GB en precisión nativa), se requiere GPU de alta gama con al menos 24 GB en cuantización o 48 GB sin cuantizar.
+- GPU recomendadas: RTX A6000 (48 GB) es la documentada; no se confirman otras.
+- Despliegue: runners propios `deloop.py` y `verify_lora.py` incluidos en el repositorio; carga vía PEFT/safetensors. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Requisitos adicionales: el loader fija y verifica los archivos del modelo base (revisión v3, commit `14d5c3e1ced6140d2f150feb74e4c60f65be7bf5`); otras revisiones, incluida v3.1, tienen pesos distintos. No requiere instalar ParticleGAN ni etiquetas de respuesta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en ARC-Challenge (942) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `ntc-ai/deloop-inkling-mini` (adaptador sobre Inkling-2-Mini-Unbound v3) | Adaptador de 9,6 MB; base de ~19,5 GB | No disponible | 81,2 % en una pasada; 91,3 % en dos pasadas | MIT | Hugging Face, 0 descargas |
-| Inkling-2-Mini-Unbound v3 sin adaptador | No disponible | No disponible | 26,2 % (1 pasada), 59,2 % (2 pasadas), 94,9 % (3 pasadas) | No disponible | Hugging Face (`nokeepai/Inkling-2-Mini-Unbound`) |
-| `ntc-ai/deloop-inkling-particle-slider-joint2` | Adaptadores de 896 y 1.792 actualizaciones | No disponible | 80,9 % y 81,2 % en una pasada; 90,9 % y 91,3 % en dos pasadas | No disponible | Hugging Face |
+| Modelo | Tipo | Mejora en 1 pasada (ARC-Challenge) | Tamaño | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| `nokeepai/Inkling-2-Mini-Unbound` (original) | Modelo base recurrente | 26,2% | ~19,6 GB | No disponible | Hugging Face |
+| `ntc-ai/deloop-inkling-mini` (esta ficha) | LoRA destilado | 59,3% | 8,26 MB | MIT | Hugging Face |
+| `ntc-ai/deloop-inkling-mini` (PLoRA) | Particle LoRA | 82,0% | 12,3 MB | MIT | Hugging Face |
 
-No se dispone de comparación con modelos de elección múltiple de propósito general ni con otros adaptadores de destilación de profundidad recurrente en la información proporcionada.
+No se han identificado en la información proporcionada otros modelos comparables de la misma categoría (adaptadores para reducción de profundidad en modelos recurrentes).
 
 ## Limitaciones y advertencias
 
-- El experimento solo evalúa preguntas de cuatro opciones de la familia ARC-Challenge; la model card deja abierto cómo transfieren los resultados a otras tareas o a conversación.
-- Las 942 preguntas de evaluación incluyen 768 usadas en comparaciones previas, por lo que las cifras principales no son una medida limpia de generalización; en las 174 preguntas nuevas la mejora del entrenamiento más largo no es concluyente.
-- El adaptador no es compatible con un merge PEFT estándar: requiere el loader Python suministrado y el runtime CUDA; no se documenta soporte para vLLM, llama.cpp u otros motores.
-- Dependencia estricta de la revisión v3 del modelo base; otras revisiones, como v3.1, tienen pesos distintos y pueden invalidar los resultados.
-- Solo inglés; no se documentan capacidades multilingües.
-- Licencia MIT para el adaptador; la licencia del modelo base no se indica en la información disponible y debe verificarse antes de uso comercial.
-- Riesgo de alucinación y sesgos: no evaluados en la model card; el uso previsto es de investigación, no de producción.
-- El repositorio tiene 0 descargas y 0 likes, y el tamaño del repo figura como 0,0 GB, lo que sugiere que los pesos pueden no estar alojados en este repositorio; la model card enlaza los archivos del adaptador en el repositorio `ntc-ai/deloop-inkling-particle-slider-joint2`.
-- El pipeline declarado es `multiple-choice`; no debe esperarse generación abierta ni uso como asistente general.
+- El LoRA estándar es experimental: retuvo el 59,4% del margen de mejora de PLoRA en una pasada y el 60,1% en el conjunto de validación, por debajo del umbral del 75% fijado por el autor.
+- Por encima de dos pasadas, el PLoRA queda por debajo del modelo original en ARC-Challenge (94,1% frente a 94,9%); no conviene usarlo con 3 pasadas si se busca máxima precisión.
+- Solo soporta inglés, y su evaluación documentada se limita a preguntas de ciencias de ARC (ARC-Challenge y ARC-Easy). No hay datos sobre otros dominios ni tareas generativas.
+- Riesgo de alucinación inherente a modelos de lenguaje; no se documentan controles específicos.
+- La información sobre contexto, cuantización y despliegue en frameworks estándar es limitada.
+- Licencia MIT, sin restricciones documentadas de uso comercial, pero el uso experimental, la madurez del repositorio (0 descargas) y la ausencia de benchmarks fuera de ARC aconsejan validación propia antes de producción.
+- Los adaptadores PLoRA y LoRA no deben combinarse en la misma ejecución; el propio autor indica usar un adaptador a la vez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ntc-ai/deloop-inkling-mini
-- Modelo base: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Revisión v3 del modelo base: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound/tree/14d5c3e1ced6140d2f150feb74e4c60f65be7bf5
-- Repositorio del adaptador y scripts: https://huggingface.co/ntc-ai/deloop-inkling-particle-slider-joint2
-- Addendum del experimento: https://huggingface.co/ntc-ai/deloop-inkling-particle-slider-joint2/blob/main/ADDENDUM.md
-- Protocolo y limitaciones: https://huggingface.co/ntc-ai/deloop-inkling-particle-slider-joint2/blob/main/EXPERIMENT.md
-- Adaptador de 896 pasos (9,6 MB): https://huggingface.co/ntc-ai/deloop-inkling-particle-slider-joint2/resolve/main/separate-896-late.safetensors
-- Runner de dos pasadas: https://huggingface.co/ntc-ai/deloop-inkling-particle-slider-joint2/blob/main/two_pass.py
-- Predicciones de dos pasadas: https://huggingface.co/ntc-ai/deloop-inkling-particle-slider-joint2/blob/main/evaluation/two_pass/predictions.csv
-- Predicciones registradas: https://huggingface.co/ntc-ai/deloop-inkling-particle-slider-joint2/blob/main/evaluation/predictions.csv
-- Barrido de validación: https://huggingface.co/ntc-ai/deloop-inkling-particle-slider-joint2/blob/main/evaluation/validation.json
-- Dataset ARC: https://huggingface.co/datasets/allenai/ai2_arc
+- [Modelo en Hugging Face](https://huggingface.co/ntc-ai/deloop-inkling-mini)
+- [Descarga directa de PLoRA (safetensors)](https://huggingface.co/ntc-ai/deloop-inkling-mini/resolve/main/deloop-inkling-mini.safetensors)
+- [Archivos del LoRA estándar](https://huggingface.co/ntc-ai/deloop-inkling-mini/tree/main/standard-lora)
+- [Convertir PLoRA a LoRA (LORA.md)](https://huggingface.co/ntc-ai/deloop-inkling-mini/blob/main/LORA.md)
+- [Resultados y tiempos (RESULTS.md)](https://huggingface.co/ntc-ai/deloop-inkling-mini/blob/main/RESULTS.md)
+- [Repositorio GitHub](https://github.com/HyperGAN/deloop-inkling-particle-slider)
+- [Particle Sliders text fitter](https://github.com/HyperGAN/particle-sliders/blob/d1fa0e279c994fff4e25a474d5ebd49af0eff2a6/packages/particle-sliders-vibe/src/particle_sliders_vibe/text_distill.py#L33-L107)
+- [Modelo base Inkling-2-Mini-Unbound](https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound)
+- [Revisión específica del modelo base v3](https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound/tree/14d5c3e1ced6140d2f150feb74e4c60f65be7bf5)

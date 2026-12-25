@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "nikh360pro/capsbro-parakeet-en",
+  "slug": "nikh360pro-capsbro-parakeet-en",
+  "author": "nikh360pro",
+  "url": "https://huggingface.co/nikh360pro/capsbro-parakeet-en",
+  "created_at": "2026-12-25T18:39:45.000Z",
+  "updated_at": "2026-12-25T18:40:05.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "sherpa-onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "parakeet",
+    "tdt",
+    "int8",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:nvidia/parakeet-tdt-0.6b-v2",
+    "base_model:quantized:nvidia/parakeet-tdt-0.6b-v2",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 661319818,
+  "storage_human": "661 MB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt-0.6b-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

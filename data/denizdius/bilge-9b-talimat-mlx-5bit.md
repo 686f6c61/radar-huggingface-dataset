@@ -2,93 +2,108 @@
 
 ## Resumen
 
-Bilge-9B-Talimat-MLX-5bit es la version cuantizada a 5 bits en formato MLX del modelo Bilge-9B-Talimat v1.8, un modelo de lenguaje de 9.000 millones de parametros ajustado para instrucciones y conversacion en turco e ingles. Lo publica el usuario DenizDius como fine-tune independiente sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TUBITAK BILGEM, y no constituye una publicacion oficial de dicho organismo.
+Bilge-9B-Talimat-MLX-5bit es la version cuantizada a 5 bits para Apple Silicon (framework MLX) del modelo de instrucciones Bilge-9B-Talimat v1.8, desarrollado por DenizDius. Se trata de una cuantizacion especifica con grupo 64 (5,5 bits por peso) y un tamano de repositorio de 6,2 GB, pensada para Macs con chip de la serie M y al menos 16 GB de memoria unificada.
 
-La relevancia de esta variante concreta reside en su optimizacion para Apple Silicon: emplea cuantizacion de 5 bits con tamano de grupo 64 (5,5 bits por peso), lo que reduce el repositorio a unos 6,2 GB y permite ejecutar el modelo en Macs con 16 GB de memoria unificada. El autor justifica la eleccion de 5 bits frente a 4 bits con un experimento en el que las variantes de 4 bits degradaban el comportamiento multilingue (respondian en turco a preguntas formuladas en ingles), mientras que la de 5 bits mantenia el comportamiento del modelo en BF16.
+El modelo origen tiene aproximadamente 9.000 millones de parametros (arquitectura Qwen3, segun las etiquetas del repositorio) y esta orientado a generacion de texto conversacional en turco e ingles, con soporte de tool calling y un modo de razonamiento opcional que se activa mediante una etiqueta think al final del prompt. El autor declara que la cuantizacion a 5 bits es la opcion que mejor preserva la identidad del modelo base: mientras que las variantes 4-bit producian respuestas en turco a preguntas formuladas en ingles (13/15 en 4-bit grupo 64, 2/15 en 4-bit grupo 32), la de 5 bits y la de 8 bits dieron 0/15, igual que BF16.
 
-El modelo soporta generacion de texto, razonamiento mediante un modo de pensamiento activado con la etiqueta `/think`, y llamadas a herramientas (tool calling). Esta pensado para despliegue local en entornos macOS con `mlx-lm` o LM Studio.
+La relevancia practica es doble: permite ejecutar un modelo de 9B en portatiles Apple con 16 GB de RAM a unos 15 tokens/s, y documenta de forma transparente el estudio de sensibilidad a la cuantizacion realizado por el autor, algo poco habitual en repositorios de cuantizaciones comunitarias. Es importante senalar que se trata de un fine-tune independiente: no es una publicacion oficial de TUBITAK BILGEM, cuyo modelo Bilge-9B-base se usa como origen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, segun los tags del repositorio) |
-| Parametros totales | 9.000 millones (segun el nombre del modelo; recuento no verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer tipo Qwen3 (según etiquetas del repositorio; detalles no disponibles) |
+| Parametros totales | 9B (según nombre del modelo; recuento no verificado por el autor) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 5-bit, tamano de grupo 64 (5,5 bits por peso); el modelo base dispone de variantes BF16, 4-bit, 8-bit y mixta 4/6-bit |
+| Tipos de cuantizacion | MLX 5-bit con group size 64 (5,5 bits por peso); variantes 4-bit, 8-bit y mixta 4/6-bit existen en el ecosistema del autor |
 | Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | Bilge Community License 1.0 (identificador `other`) |
-| Formato de pesos | MLX (safetensors), libreria `mlx` |
+| Licencia | Bilge Community License 1.0 (licencia "other" con nombre propio) |
+| Formato de pesos | MLX safetensors; tamano del repo 6,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de la familia Qwen3, segun los tags del repositorio, y se distribuye como un fine-tune de instrucciones y chat sobre BILGEM-AI/Bilge-9B-base de TUBITAK BILGEM. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el ajuste de Bilge-9B-Talimat v1.8.
+La arquitectura base corresponde a Qwen3, segun las etiquetas declaradas en el repositorio, pero la model card no detalla numero de capas, dimensiones, atencion, datos de entrenamiento ni si hubo RLHF, DPO u otros metodos de alineamiento. No se dispone de esa informacion en el material proporcionado.
 
-La innovacion tecnica destacable de esta variante es la cuantizacion MLX de 5 bits con grupo de 64, que el autor selecciona tras medir el comportamiento multilingue de distintas precisiones. En una prueba con 15 preguntas en ingles con modo de pensamiento (decodificacion greedy), el modelo BF16 respondio en turco en 0 de 15 casos; las variantes de 4 bits respondieron en turco en 13 de 15 (grupo 64) y 2 de 15 (grupo 32), la mixta 4/6 bits en 12 de 15, y tanto la de 5 bits como la de 8 bits en 0 de 15. Segun el autor, la identidad del modelo, las llamadas a herramientas (el modo de pensamiento se desactiva cuando se proporcionan herramientas) y las matematicas con modo de pensamiento se comportan igual que en el modelo a precision completa.
+El elemento tecnico destacable de esta version es la cuantizacion MLX a 5 bits con grupo 64. El autor documenta un estudio comparativo con 15 preguntas `think` formuladas en ingles: en BF16 (18 GB) se obtenian 0/15 respuestas en turco (es decir, el modelo respondia en el idioma de la pregunta), mientras que las cuantizaciones 4-bit grupo 64 (5,1 GB) daban 13/15, las 4-bit grupo 32 (5,6 GB) daban 2/15, las mixtas 4/6-bit (5,5 GB) daban 12/15, y tanto la 5-bit (6,2 GB) como la 8-bit (9,6 GB) dieron 0/15, manteniendo el comportamiento de precision completa. Esta deriva hacia el turco en modelos 4-bit es un fenomeno de sensibilidad a la cuantizacion especifico de este fine-tune. El propio autor indica que, cuando se proporcionan herramientas (tool calling), el modo de razonamiento se desactiva.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turco e ingles, con plantilla de chat aplicable mediante `apply_chat_template`.
-- Razonamiento en modo de pensamiento, activado anadiendo la etiqueta `/think` al mensaje del usuario.
-- Llamadas a herramientas (tool calling); el modo de pensamiento se desactiva automaticamente cuando se pasan herramientas.
-- Resolucion de problemas matematicos con el modo de pensamiento activado.
-- Mantenimiento de la identidad del modelo y del idioma de respuesta equivalente al modelo en BF16, segun las pruebas del autor.
-- Ejecucion local en Apple Silicon mediante `mlx-lm` y LM Studio (motor MLX).
+- Generacion de texto conversacional multi-turno en turco e ingles.
+- Modo de razonamiento activable mediante una etiqueta think al final del prompt (el autor lo denota con `/think`); se desactiva automaticamente cuando se pasan definiciones de herramientas.
+- Tool calling y function calling, segun las etiquetas del repositorio y la nota del autor sobre el comportamiento con herramientas.
+- Capacidades matematicas cuando se usa el modo de razonamiento: el autor indica que se comporta como el modelo de precision completa.
+- Preservacion de la identidad del modelo base: el autor afirma que identidad, llamadas a herramientas y matematicas con `think` se comportan igual que en BF16.
+- No se ha declarado soporte de vision, audio ni otros modalidades.
 
 ## Casos de uso
 
-- Asistente conversacional local en turco para usuarios de Mac: el modelo se ejecuta integramente en un equipo con 16 GB de memoria unificada gracias a sus 6,2 GB de pesos, sin necesidad de conexion a servicios en la nube ni GPU dedicada.
-- Razonamiento paso a paso en tareas de matematicas y analisis: el modo de pensamiento activado con `/think` permite obtener cadenas de razonamiento antes de la respuesta final, util en entornos educativos o de analisis tecnico en turco.
-- Agentes con acceso a herramientas: el soporte de tool calling permite integrar el modelo en flujos donde debe invocar funciones externas (consultas a APIs, calculos, recuperacion de datos), con el modo de pensamiento desactivado automaticamente para reducir latencia.
-- Prototipado de aplicaciones de chat en macOS: mediante `mlx_lm.chat` o LM Studio se puede validar rapidamente una experiencia conversacional en turco antes de invertir en infraestructura de servidor.
-- Procesamiento de documentos y preguntas en turco en estaciones de trabajo individuales: investigadores y desarrolladores turcohablantes pueden analizar textos y formular preguntas sin enviar datos a terceros.
-- Evaluacion y ajuste de modelos: al ser un fine-tune independiente con licencia comunitaria, sirve como base para experimentos de cuantizacion o ajuste adicional en el ecosistema MLX.
+- Inferencia local en Mac con 16 GB: el modelo ocupa unos 6,2 GB y alcanza aproximadamente 15 tokens/s en un M2 MacBook Air de 16 GB, con un pico de 6,4 GB de memoria, lo que permite ejecutarlo junto a otras aplicaciones abiertas.
+- Asistentes conversacionales en turco sobre datos privados: al correr en local, se pueden procesar conversaciones en turco sin enviar datos a terceros, con un ajuste de temperatura 0,6 y top-p 0,9 recomendado por el autor.
+- Integracion en pipelines con tool calling: el modelo soporta definiciones de herramientas y desactiva el modo de razonamiento cuando se le pasan, lo que reduce latencia y coste en tareas de llamada a APIs o consulta de bases de datos.
+- Razonamiento paso a paso con etiqueta think en tareas matematicas o logicas: apropiado cuando se requiere un borrador interno antes de la respuesta final; conviene usar `presence_penalty` 0,5 en respuestas think extensas para evitar repeticiones.
+- Prototipado rapido con LM Studio: el modelo funciona en el motor MLX de LM Studio con los mismos hiperparametros que la version completa, lo que facilita a desarrolladores probar un 9B sin infraestructura cloud.
+- Fine-tune o evaluacion comparativa de cuantizaciones: el repositorio documenta el efecto sistematico de la cuantizacion sobre el idioma de respuesta, por lo que sirve como referencia para quienes investigan degradacion por cuantizacion en modelos 9B.
+- Aplicaciones de bajo consumo en portatiles Apple: el formato MLX aprovecha la memoria unificada y el rendimiento por vatio de los chips de la serie M, adecuado para demos y prototipos desplazados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo reporta mediciones propias de comportamiento multilingue y de rendimiento en hardware:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares).
 
-| Prueba | Resultado |
-|---|---|
-| Preguntas en ingles con `/think` respondidas en turco (15 prompts, greedy) | 0/15 (BF16: 0/15; 4-bit grupo 64: 13/15; 4-bit grupo 32: 2/15; mixta 4/6-bit: 12/15; 8-bit: 0/15) |
-| Velocidad en M2 MacBook Air (16 GB) | Aproximadamente 15 tokens/s |
-| Memoria pico en M2 MacBook Air (16 GB) | 6,4 GB |
+Los unicos datos de evaluacion disponibles son los del estudio de sensibilidad a la cuantizacion sobre idioma de respuesta:
+
+| Version | Tamano | Respuestas en turco a 15 prompts en ingles (greedy) |
+|---|---|---|
+| BF16 (precision completa) | 18 GB | 0/15 |
+| MLX 4-bit, grupo 64 | 5,1 GB | 13/15 |
+| MLX 4-bit, grupo 32 | 5,6 GB | 2/15 |
+| MLX mixta 4/6-bit | 5,5 GB | 12/15 |
+| MLX 5-bit (este repositorio) | 6,2 GB | 0/15 |
+| MLX 8-bit | 9,6 GB | 0/15 |
+
+Rendimiento medido por el autor en un M2 MacBook Air de 16 GB: aproximadamente 15 tokens/s y pico de 6,4 GB de memoria.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: unos 6,2 GB de pesos; el autor indica 6,4 GB de memoria pico en un M2 MacBook Air de 16 GB.
-- Hardware recomendado: Macs con Apple Silicon (M1, M2, M3 o M4) y al menos 16 GB de memoria unificada.
-- No esta pensado para GPU NVIDIA ni CUDA; el formato MLX es especifico de Apple Silicon.
-- Opciones de despliegue: `mlx-lm` (linea de comandos con `mlx_lm.chat` y API de Python `load`/`generate`) y LM Studio con el motor MLX.
-- Ajustes recomendados de muestreo: temperatura 0,6, top-p 0,9, penalizacion de repeticion desactivada (1,0); para respuestas largas con modo de pensamiento, `presence_penalty` de 0,5.
-- Rendimiento estimado: aproximadamente 15 tokens/s en un M2 MacBook Air de 16 GB, segun el autor.
+- Memoria: aproximadamente 6,2 GB de pesos y 6,4 GB de pico medido en inferencia; el autor indica que funciona comodamente en un Mac de 16 GB.
+- GPU soportadas: chips Apple Silicon de la serie M (requisito del framework MLX). No se indica compatibilidad con CUDA ni con GPU NVIDIA.
+- Consumer GPU: no aplica en el sentido habitual (no es un formato GGUF ni CUDA); en Apple Silicon cabe en Mac de 16 GB o superiores.
+- Opciones de despliegue: `mlx-lm` (`mlx_lm.chat` o API de Python `load`/`generate`) y LM Studio con su motor MLX.
+- Latencia y throughput: unos 15 tokens/s en M2 MacBook Air de 16 GB segun el autor; no se han publicado mediciones en otros chips.
+- Hiperparametros recomendados: temperature 0,6, top-p 0,9, repeat penalty desactivado (1,0) y `presence_penalty` 0,5 en respuestas think largas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion/tamano | Idiomas | Licencia | Plataforma |
-|---|---|---|---|---|---|
-| Bilge-9B-Talimat-MLX-5bit (este) | 9.000 millones | MLX 5-bit, 6,2 GB | tr, en | Bilge Community 1.0 | Apple Silicon (MLX) |
-| Bilge-9B-Talimat (base, BF16) | 9.000 millones | BF16, 18 GB | tr, en | Bilge Community 1.0 | Multiplataforma |
-| Bilge-9B-Talimat MLX 4-bit (grupo 64) | 9.000 millones | MLX 4-bit, 5,1 GB | tr, en | Bilge Community 1.0 | Apple Silicon (MLX) |
-| Bilge-9B-Talimat MLX 8-bit | 9.000 millones | MLX 8-bit, 9,6 GB | tr, en | Bilge Community 1.0 | Apple Silicon (MLX) |
+No se dispone de benchmarks publicados del modelo base ni de sus alternativas en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas verificables y queda parcialmente como no disponible.
 
-No se dispone de informacion sobre modelos comparables de otros desarrolladores en la documentacion proporcionada.
+| Aspecto | Bilge-9B-Talimat-MLX-5bit | Bilge-9B-Talimat (BF16) | Otras cuantizaciones MLX del autor (4-bit / 8-bit) |
+|---|---|---|---|
+| Parametros | 9B (no verificado) | 9B (no verificado) | 9B (no verificado) |
+| Tamano | 6,2 GB | 18 GB | 5,1-5,6 GB / 9,6 GB |
+| Contexto | no disponible | no disponible | no disponible |
+| Idioma de respuesta en prompts en ingles (15 preguntas think) | 0/15 en turco | 0/15 en turco | 13/15, 2/15 o 12/15 segun variante / 0/15 en 8-bit |
+| Licencia | Bilge Community License 1.0 | Bilge Community License 1.0 | Bilge Community License 1.0 |
+| Disponibilidad | Hugging Face, MLX | Hugging Face | Hugging Face, MLX |
+| Rendimiento en benchmarks | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un fine-tune independiente de DenizDius sobre BILGEM-AI/Bilge-9B-base; no es una publicacion oficial de TUBITAK BILGEM.
-- La licencia Bilge Community License 1.0 es de tipo comunitario y no equivale a una licencia permisiva estandar; deben revisarse los archivos LICENSE, NOTICE y TRADEMARK.md antes de cualquier uso comercial.
-- El modelo solo declara soporte para turco e ingles; el rendimiento en otros idiomas no esta documentado.
-- Las cuantizaciones de 4 bits del mismo modelo muestran degradacion multilingue (respuestas en turco a preguntas en ingles), por lo que esta variante de 5 bits es la minima recomendada para mantener el comportamiento del modelo BF16.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es directamente utilizable en GPU NVIDIA ni en servidores x86 convencionales.
-- No hay datos publicados de benchmarks estandar, longitud de contexto ni evaluaciones de sesgo o alucinacion.
-- El recuento de parametros no esta verificado y procede del nombre del modelo.
-- El modo de pensamiento se desactiva cuando se proporcionan herramientas, lo que puede reducir la calidad de razonamiento en flujos de tool calling.
+- Licencia Bilge Community License 1.0: no es una licencia open source estandar; antes de uso comercial hay que revisar `LICENSE`, `NOTICE` y `TRADEMARK.md` en el repositorio, ya que pueden existir restricciones sobre marcas y redistribucion.
+- El modelo es un fine-tune independiente de DenizDius, no un lanzamiento oficial de TUBITAK BILGEM; el modelo base es BILGEM-AI/Bilge-9B-base.
+- Recuento de parametros no verificado por el autor: no conviene derivar de el estimaciones de VRAM ni de tamano de pesos.
+- Solo se declaran turco e ingles como idiomas; no hay informacion sobre otros idiomas ni sobre rendimiento fuera de esos dos.
+- No hay datos de benchmarks estandar (MMLU, HumanEval, GSM8K u otros), por lo que no se puede comparar objetivamente su calidad con modelos similares.
+- Riesgo de alucinacion y sesgos: no se documentan en la model card; se aplican los riesgos habituales de un modelo de 9B de tipo instruct.
+- Sensibilidad a la cuantizacion: este fine-tune cambia el idioma de respuesta con cuantizaciones 4-bit; aunque la 5-bit no muestra esa deriva en las pruebas del autor, la evaluacion se hizo con solo 15 prompts.
+- Limitaciones de contexto y de agentes multi-paso: la longitud de contexto no esta disponible y no hay informacion sobre fiabilidad en cadenas largas de razonamiento o agentes.
+- Requiere Apple Silicon y el framework MLX; no es utilizable directamente en GPU NVIDIA ni en entornos CUDA sin conversion adicional no documentada.
+- Hiperparametros sensibles: con repeat penalty distinto de 1,0 o `presence_penalty` inadecuado pueden aparecer degradaciones; el autor solo valida una configuracion concreta (temperature 0,6, top-p 0,9).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/DenizDius/Bilge-9B-Talimat-MLX-5bit
-- Modelo base (fine-tune): https://huggingface.co/DenizDius/Bilge-9B-Talimat
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Proyecto MLX: https://github.com/ml-explore/mlx
+- Modelo base (BF16): https://huggingface.co/DenizDius/Bilge-9B-Talimat
+- Modelo base original de TUBITAK BILGEM: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Repositorio MLX (framework): https://github.com/ml-explore/mlx
+- Licencia, aviso y marca: archivos `LICENSE`, `NOTICE` y `TRADEMARK.md` en el repositorio de Hugging Face
+- Demos, papers y blogs: no disponible

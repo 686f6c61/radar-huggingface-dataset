@@ -2,105 +2,120 @@
 
 ## Resumen
 
-syki-lite es un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-2B, publicado por el usuario youshinh y distribuido en formato GGUF para su uso con llama.cpp. Está diseñado como un asistente local en japonés para edición de texto, reescritura, resumen y estructuración en Markdown, con un enfoque explícito en la inferencia rápida en CPU y GPU de consumo sin conexión a la nube. La versión actual del repositorio es la v6, cuantizada en Q4_K_M con un tamaño de 1,20 GiB.
+syki-lite es una familia de modelos destilados en japonés e inglés publicada por youshinh (distribución en GGUF cuantizado, `quantized_by: youshinh`), pensada para el asistente offline [syki](https://github.com/youshinh/syki) bajo licencia Apache 2.0. Se construye mediante destilación desde `third-intelligence/edama-petit-0.1-31b-a3b-gguf` (Apache 2.0) sobre los modelos base `Qwen/Qwen3.5-4B` y `Qwen/Qwen3.5-2B`, con entrenamiento de adaptadores descrito en la model card como "lora-muon".
 
-El modelo se presenta como un especialista ultraligero: según la model card, alcanza unos 39,9 tok/s en CPU con 4 hilos y unos 241,8 tok/s en una RTX 4070 con Vulkan, y obtiene un 96,7% (58/60) en un conjunto de evaluación de 60 prompts. El repositorio incluye además una versión v5 basada en Qwen3 (2,33 GiB), orientada a conocimiento general en japonés y seguimiento estricto de instrucciones, mientras que la v6 prioriza estabilidad de formato y ausencia de mezcla de chino simplificado y bucles de repetición.
+El objetivo declarado es obtener un asistente ligero y rápido que pueda ejecutarse en CPU, con fidelidad estricta a instrucciones en japonés, reescritura, resumen y estructuración en Markdown, y con ausencia de filtración de chino simplificado y de bucles repetitivos. La familia incluye variantes 4B (v8.2, v8, v7 y v5 heredada) y 2B (v8-mini y v7-mini); el repositorio publica pesos completos con 1.881.825.088 parámetros según los metadatos del Hub para la variante 2B.
 
-Su relevancia radica en ofrecer un asistente japonés completamente offline con requisitos de memoria muy bajos (≥ 2,5 GB de RAM libre), licencia Apache 2.0 y compatibilidad con el ecosistema llama.cpp, lo que facilita su integración en aplicaciones de escritorio y entornos sin GPU dedicada.
+Su relevancia actual radica en que combina un rendimiento medido en decenas de tokens por segundo sobre Vulkan o CPU con ventanas de contexto configurables de 2048 a 4096 tokens, y en que la model card reporta `M-IFEval-Ja` de 62,73% para v8.2 frente a 42,24% de v7, además de eliminar los bucles observados en el modelo base `Qwen3.5-2B`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-2B); detalles internos no disponibles |
-| Parametros totales | 1.881.825.088 (metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 2048 en CPU y 4096 en GPU según los ejemplos de llama-server; contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | Q4_K_M (v6 y v5); no se listan otras cuantizaciones |
-| Idiomas soportados | Japonés (ja) y inglés (en) según la model card; el tag del Hub solo indica ja |
+| Arquitectura | Transformer (fine-tune destilado de Qwen3.5-4B / Qwen3.5-2B); no se especifica el detalle interno de la arquitectura base en la informacion disponible |
+| Parametros totales | 1.881.825.088 (metadatos del Hub para la variante 2B); no disponible para las variantes 4B |
+| Parametros activos | no disponible |
+| Longitud de contexto | Configurable en servidor; ejemplos de la model card con 2048 y 4096 tokens (valor maximo nativo no disponible) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada) |
+| Idiomas soportados | Japones y ingles (`ja`, `en` en la model card; el campo `language` del Hub solo declara `ja`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (library_name: gguf), consumible por llama.cpp / llama-server |
 
 ## Arquitectura y entrenamiento
 
-syki-lite v6 es un ajuste fino del modelo Qwen/Qwen3.5-2B, según los metadatos del Hub (`base_model_relation: finetune`). La model card no detalla la arquitectura interna del modelo base ni el proceso de entrenamiento: no se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras. Tampoco se documenta ninguna innovación técnica propia más allá del ajuste fino y la cuantización Q4_K_M realizada por youshinh.
+syki-lite no es un modelo entrenado desde cero, sino un fine-tune destilado: se parte de `Qwen/Qwen3.5-4B` y `Qwen/Qwen3.5-2B` (ambos Apache 2.0) y se destila el comportamiento de `third-intelligence/edama-petit-0.1-31b-a3b-gguf`, un modelo japonés de 31B con activación de 3B por token. La model card etiqueta el método como "distillation" y "lora-muon", lo que indica adaptadores LoRA optimizados con Muon, aunque no se detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
 
-La información disponible se centra en el resultado del ajuste: la v6 reduce el tamaño a 1,20 GiB frente a los 2,33 GiB de la v5, elimina la mezcla de chino simplificado y los bucles de repetición observados en versiones anteriores, y mejora la puntuación en el conjunto de evaluación de 60 prompts (96,7% frente a 88,3%). La model card menciona que el conjunto de evaluación tiene cero coincidencias exactas y cero solapamiento de 15-gramas con los datos de entrenamiento, lo que sugiere un cuidado por evitar contaminación en la evaluación, aunque no se detalla el corpus de entrenamiento.
+La principal innovación declarada es el control de adherencia a instrucciones en japonés y la supresión de artefactos degenerados. La model card indica que v8.2 eleva `M-IFEval-Ja` (161 prompts, verificador de especificación en japonés v2) de 42,24% a 62,73% (+20,50 puntos, `p_holm < 0,0001`) manteniendo `eval_60` en 95,0% y `JMMLU` en 67,26% (frente a 70,24% de v7, no significativo, `p_holm = 0,53`), con cero filtración de chino simplificado y cero bucles. La model card recomienda además desactivar el modo de razonamiento de Qwen3.5 en servidores llama.cpp para evitar que las etiquetas think se filtren en la salida.
 
 ## Capacidades
 
-- Generación de texto en japonés e inglés, orientada a respuestas concisas y directas.
-- Reescritura en línea (inline rewriting) y resumen de notas.
-- Estructuración de contenido en Markdown.
-- Generación de notas técnicas concisas.
-- Seguimiento estricto de instrucciones (la v5 se describe como más fuerte en este aspecto que la v6).
-- Modo de razonamiento (thinking) desactivable mediante `--reasoning off` y `--chat-template-kwargs '{"enable_thinking":false}'`; la model card recomienda desactivarlo para respuestas limpias y concisas.
-- Compatibilidad con la API de chat de llama-server (`/v1/chat/completions`), con endpoints compatibles.
-- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso.
+- Generacion de texto conversacional en japones e ingles con fidelidad estricta a instrucciones.
+- Reescritura y resumen de textos, con control de formato y longitud.
+- Estructuracion en Markdown (la variante 2B v8-mini obtiene 13/13 en `markdown_struct`).
+- Redaccion de notas tecnicas y documentacion.
+- Razonamiento y conocimiento general de dominio japones medido con `JMMLU` y `M-IFEval-Ja`.
+- Servido con API compatible con OpenAI a traves de `llama-server`, con `chat_template_kwargs: {"enable_thinking": false}`.
+- Ejecucion local y offline, incluida CPU sin GPU.
+- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo think habilitado (va desactivado por recomendacion del autor).
 
 ## Casos de uso
 
-- Edición y reescritura de notas en japonés: el modelo está ajustado específicamente para reescritura en línea y respuestas concisas, por lo que puede integrarse en editores de texto o aplicaciones de notas para reformular párrafos sin salir del equipo local.
-- Estructuración de documentos en Markdown: la v6 prioriza la estabilidad de formato y la ausencia de bucles, lo que la hace adecuada para convertir notas desordenadas en listas, tablas o secciones Markdown de forma fiable.
-- Asistente de escritorio offline: con un tamaño de 1,20 GiB y un requisito de ≥ 2,5 GB de RAM libre, puede ejecutarse en portátiles sin GPU dedicada mediante llama-server con 4 hilos de CPU, manteniendo los datos del usuario en local.
-- Resumen de documentación técnica: el modelo puede condensar notas técnicas en japonés en puntos clave, aprovechando su ajuste hacia respuestas breves y directas.
-- Servicio local compatible con OpenAI: al exponer llama-server en `127.0.0.1:8080` con el endpoint `/v1/chat/completions`, puede conectarse a clientes que esperan la API de OpenAI para tareas de generación de texto en japonés.
-- Integración en la aplicación syki: la model card indica que la v6 se descarga desde la interfaz de syki (Ajustes → AI Models), con modo thinking desactivado automáticamente y liberación de memoria en reposo, lo que facilita su uso como asistente integrado en escritorio.
-- Procesamiento por lotes en CPU: con ~40 tok/s en 4 hilos, es viable para tareas de reescritura o resumen de lotes moderados de texto en entornos sin GPU.
+- Atencion al cliente en japones: conversaciones multi-turno con contexto de 2048-4096 tokens y temperatura 0,0 para respuestas deterministas en consultas repetitivas.
+- Reescritura y pulido de documentacion tecnica: convertirlo en el paso de formateo de un pipeline que recibe borradores y devuelve Markdown limpio con listas y encabezados, aprovechando el 13/13 en `markdown_struct` de la variante 2B.
+- Resumen de notas y actas en entornos ofimaticos: integracion en el asistente de escritorio syki para resumir articulos o reuniones sin salida a red, con el 4B v8.2 como predeterminado.
+- Asistente local en portatiles sin GPU: la variante 2B v7-mini corre en CPU con `-ngl 0 -t 4` a 207,2 tok/s sobre Vulkan, apropiada para equipos con poca RAM.
+- Clasificacion y formateo de tickets: usar el modelo como paso previo a un sistema de tickets para normalizar entradas en japones y extraer puntos clave en listas.
+- Generacion de notas de version y changelogs: a partir de diffs o listas de cambios, pedir al modelo que produzca un changelog en Markdown en japones o ingles.
+- Procesado por lotes offline en investigacion: ejecucion local con `llama-server` en contenedores sin acceso a Internet, cumpliendo requisitos de privacidad de datos.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una comparativa entre la v6 y la v5 medida con `llama-bench` (b12818) en una RTX 4070 (12 GB VRAM, Vulkan) y CPU de 4 hilos:
+Evaluados con `llama-server b12818` (Vulkan), `Q4_K_M`, `temperature=0.0` y modo think desactivado, segun la model card.
 
-| Metrica | v6 (Q4_K_M) | v5 (Q4_K_M) |
-|---|---|---|
-| Tamano del modelo | 1,20 GiB | 2,33 GiB |
-| CPU 4T (`-ngl 0 -t 4`) | 39,9 tok/s | 16,4 tok/s |
-| GPU Vulkan (`-ngl 99`) | 241,8 tok/s | 145,3 tok/s |
-| Evaluacion de 60 prompts | 96,7% (58/60) | 88,3% (53/60) |
-| Mezcla de chino / bucles | 0 / 0 | 0 / 1 |
+Clase 4B:
 
-La model card también menciona que la v5 obtiene JMMLU 60,1% y M-IFEval-Ja 44,0%, significativamente por delante de la v6 en conocimiento general y seguimiento de instrucciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para la v6 en la información disponible.
+| Modelo | Tamano | Velocidad | `eval_60` | `M-IFEval-Ja` | `JMMLU` (168) | `cn / loop` |
+|---|---:|---:|---:|---:|---:|---:|
+| syki-lite-v8.2 (4B) | 2,55 GiB | 98,8 tok/s | 57/60 (95,0%) | 62,73% (`v2`, 161) | 67,26% | 0 / 0 |
+| syki-lite-v8 (4B) | 2,55 GiB | 96,6 tok/s | 56/60 (93,3%) | 60,87% (`v2`, 161) | 68,45% | 0 / 0 |
+| syki-lite-v7 (4B) | 2,55 GiB | 106,2 tok/s | 57/60 (95,0%) | 42,24% (`v2`, 161) | 70,24% | 0 / 0 |
+| syki-lite-v5 (heredado, base Qwen3) | 2,33 GiB | 137,3 tok/s | 53/60 (88,3%) | 44,0% (141) | 60,1% | 0 / 1 |
+| Qwen3.5-4B (base) | 2,55 GiB | 111,7 tok/s | 53/60 (88,3%) | 39,7% (141) | 69,0% | 0 / 0 |
+| Qwen3-4B-Instruct-2507 | 2,33 GiB | 142,9 tok/s | 50/60 (83,3%) | no disponible | no disponible | no disponible |
+
+Clase 2B (datos parciales de la model card):
+
+| Modelo | Tamano | Velocidad | `eval_60` | `JMMLU` | Extras |
+|---|---:|---:|---:|---:|---|
+| syki-lite-v8-mini (2B) | 1,20 GiB | 179,8 tok/s | 90,0% | 48,21% | `markdown_struct` 13/13 |
+| syki-lite-v7-mini (2B) | 1,20 GiB | 207,2 tok/s | 85,0% | no disponible | Recomendado para CPU/RAM baja |
+
+La model card indica ademas que el 4B supera a `gemma-4-E2B-it`, `gemma-3-4b-it` y `Qwen3-4B-Instruct-2507` por entre 7 y 16 items en `eval_60`, y que el 2B v8-mini elimina los bucles observados en `Qwen3.5-2B`. No se publican resultados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se especifica; el archivo Q4_K_M ocupa 1,20 GiB, y la model card indica un requisito de ≥ 2,5 GB de RAM libre para uso en CPU.
-- GPU recomendadas: la model card cita una RTX 4070 (12 GB VRAM) con Vulkan para las pruebas de rendimiento; no se enumeran otras GPU concretas.
-- Cabe en GPU de consumo: sí, con 1,20 GiB de pesos en Q4_K_M es viable en GPU de consumo con al menos ~2 GB de VRAM disponible; la model card no detalla el mínimo exacto.
-- Opciones de despliegue: llama.cpp (llama-server, llama-bench), integración en la aplicación syki; no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: ~39,9 tok/s en CPU con 4 hilos (`-ngl 0 -t 4`) y ~241,8 tok/s en RTX 4070 con Vulkan (`-ngl 99`), según `llama-bench` b12818.
+- VRAM/RAM para 4B: 2,55 GiB de pesos Q4_K_M; con contexto de 4096 conviene reservar entre 3,5 y 4,5 GiB totales (estimacion).
+- VRAM/RAM para 2B: 1,20 GiB de pesos Q4_K_M; ejecutable en CPU con `-ngl 0 -t 4` y contexto de 2048.
+- Consumo de GPU: el autor proporciona cifras sobre Vulkan; no recomienda modelos concretos. Inferencia con `-ngl 99` en GPU consumer de 8 GB es viable por tamano de pesos; el rendimiento en RTX 4090, A100 o H100 no esta publicado.
+- Cabe en GPU consumer: si, en cualquier GPU con 4 GB o mas para 4B y 2 GB o mas para 2B (estimacion basada en el tamano del archivo).
+- Despliegue: `llama-server` (llama.cpp) o la aplicacion de escritorio syki (Windows x64). No hay referencias a vLLM, TGI u Ollama en la informacion disponible.
+- Rendimiento medido: 98,8 tok/s (4B v8.2 Q4_K_M, Vulkan), 179,8 tok/s (2B v8-mini), 207,2 tok/s (2B v7-mini). No se publica TTFT ni latencia p95.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| syki-lite v6 | 1.881.825.088 | 2048 (CPU) / 4096 (GPU) segun ejemplos | 96,7% en eval de 60 prompts; ~40 tok/s CPU 4T | Apache 2.0 | GGUF en Hugging Face |
-| syki-lite v5 | no disponible | no disponible | 88,3% en eval de 60 prompts; JMMLU 60,1%; M-IFEval-Ja 44,0% | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-2B (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Criterio | syki-lite-v8.2 (4B) | Qwen3.5-4B | Qwen3-4B-Instruct-2507 | syki-lite-v8-mini (2B) |
+|---|---|---|---|---|
+| Parametros | base 4B | 4B | 4B | base 2B (1.881.825.088 en metadatos del Hub) |
+| Contexto | 2048-4096 configurable en ejemplos | no disponible | no disponible | 2048 en configuracion CPU de ejemplo |
+| `eval_60` | 57/60 | 53/60 | 50/60 | 90,0% |
+| `M-IFEval-Ja` | 62,73% | 39,7% | no disponible | no disponible |
+| `JMMLU` | 67,26% | 69,0% | no disponible | 48,21% |
+| Licencia | Apache 2.0 | Apache 2.0 | no disponible en la informacion | Apache 2.0 |
+| Disponibilidad | GGUF Q4_K_M en este repo | modelo base | modelo base | GGUF Q4_K_M en este repo |
 
-No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada.
+La model card menciona otros peers (`gemma-4-E2B-it`, `gemma-3-4b-it`, `LFM3-1.7B`) pero solo reporta el delta en `eval_60` y el bloqueo de `LFM3-1.7B` por licencia no Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- La v6 prioriza estabilidad de formato sobre conocimiento general: la propia model card recomienda la v5 para conocimiento general en japonés y seguimiento estricto de instrucciones, ya que la v6 queda por detrás en JMMLU y M-IFEval-Ja.
-- Riesgo de alucinación: no se documenta una evaluación específica de alucinación; al ser un modelo de 2B ajustado, la fiabilidad factual en conocimiento general es limitada.
-- Idiomas: el soporte se limita a japonés e inglés según la model card; el tag del Hub solo declara japonés. No se garantiza un rendimiento adecuado en otros idiomas.
-- Contexto: los ejemplos de llama-server usan 2048 tokens en CPU y 4096 en GPU; no se especifica el contexto nativo máximo del modelo base.
-- Modo thinking: la model card recomienda desactivarlo para respuestas limpias; si se deja activado, el comportamiento puede no ser el esperado.
-- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen/Qwen3.5-2B, cuya licencia no se detalla en la información disponible.
-- Cuantización: solo se ofrece Q4_K_M; no hay versiones de mayor precisión (Q8, FP16) en el repositorio, lo que limita la evaluación de pérdida de calidad por cuantización.
-- Uso en producción: el modelo está orientado a edición de texto y resumen en japonés; no se documentan capacidades de tool calling, agentes ni visión, por lo que no es adecuado para pipelines que requieran esas funciones.
+- El campo `language` del Hub solo declara `ja`; el ingles consta en la model card pero no esta garantizado en todos los prompts.
+- Riesgo de filtración de etiquetas think si se deja activado el modo razonamiento de Qwen3.5; el autor exige `enable_thinking: false` en llama-server.
+- Ventana de contexto efectiva limitada por configuracion (2048-4096 tokens en los ejemplos); no se documenta el maximo nativo.
+- Solo se publica cuantizacion Q4_K_M; no hay versiones FP16/BF16 ni otras cuantizaciones para comparar perdida de calidad.
+- No hay evidencia de alineamiento adicional tipo RLHF/DPO, por lo que el riesgo de alucinacion en conocimiento factual no esta mitigado de forma explicita.
+- No consta soporte de tool calling ni de agentes multi-paso, lo que excluye su uso directo en orquestacion automatizada compleja.
+- El benchmark `eval_60` es propio del autor (60 items) y no un estandar externo; conviene replicarlo antes de adoptarlo en produccion.
+- La variante v5 heredada registra un bucle (`loop = 1`) y debe evitarse salvo por compatibilidad.
+- El repositorio ocupa 17,3 GB, muy superior al tamano de un unico GGUF Q4_K_M, por la coexistencia de multiples variantes; el usuario debe descargar solo el archivo necesario.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/youshinh/syki-lite
-- Repositorio GitHub de syki: https://github.com/youshinh/syki
-- Releases de syki (Windows x64): https://github.com/youshinh/syki/releases/latest
-- Vídeo de presentación (JA): https://youtu.be/Oflt-sd5Lps
+- Modelo en Hugging Face: https://huggingface.co/youshinh/syki-lite
+- README en japones: https://huggingface.co/youshinh/syki-lite/blob/main/README.ja.md
+- Repositorio syki en GitHub: https://github.com/youshinh/syki
+- Releases de syki: https://github.com/youshinh/syki/releases/latest
+- Registro de entrenamiento y auditoria (Zenn, JA): https://zenn.dev/youshin/scraps/c299d951d87931
+- Video de presentacion (JA): https://youtu.be/Oflt-sd5Lps
 - Product Film (EN): https://youtu.be/EKQ3n2gvK8s
-- Descarga directa v6 (Q4_K_M): https://huggingface.co/youshinh/syki-lite/resolve/main/syki-lite-qwen35-2b-edama-Q4_K_M.gguf
-- Descarga directa v5 (Q4_K_M): https://huggingface.co/youshinh/syki-lite/resolve/main/syki-lite-v5-qwen3-Q4_K_M.gguf
-- Checksums: https://huggingface.co/youshinh/syki-lite/blob/main/SHA256SUMS.txt
-- Conjunto de evaluación: https://huggingface.co/youshinh/syki-lite/blob/main/eval_prompts_60.jsonl
-- README en japonés: https://huggingface.co/youshinh/syki-lite/blob/main/README.ja.md
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B y https://huggingface.co/Qwen/Qwen3.5-2B
+- Modelo destilado origen: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b-gguf
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

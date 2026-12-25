@@ -2,102 +2,98 @@
 
 ## Resumen
 
-`SafaaYaseer/diabetes-risk-model` es un modelo de clasificación tabular publicado en Hugging Face por el usuario SafaaYaseer. No es un modelo de lenguaje ni una red neuronal profunda: se trata de una regresión logística entrenada con `scikit-learn` sobre el dataset Pima Indians Diabetes, orientada a predecir riesgo de diabetes a partir de seis variables clínicas numéricas. El artefacto se distribuye en formato `joblib` dentro de un repositorio de la librería `sklearn`, con pipeline `tabular-classification`.
+El modelo `SafaaYaseer/diabetes-risk-model` es un pequeño Transformer de clasificación tabular binaria desarrollado por el usuario SafaaYaseer para estimar el riesgo de diabetes a partir de seis variables clínicas del conjunto de datos Pima Indians Diabetes. Con apenas 1.918 parámetros, emplea auto-atención multi-cabeza (2 cabezas) sobre representaciones vectoriales de 16 dimensiones por variable, seguido de capas densas con conexiones residuales y normalización de capa.
 
-Su relevancia es limitada pero clara como ejemplo didáctico de extremo a extremo: carga de datos tabulares, imputación de valores ausentes con la mediana del conjunto de entrenamiento, ponderación balanceada de clases y evaluación con métricas estándar (ROC-AUC, accuracy, recall y F1). El modelo reporta un ROC-AUC de 0,811 sobre un conjunto de test de 154 muestras, lo que lo sitúa como una línea base razonable para problemas de cribado tabular, siempre que se respeten sus restricciones de dominio.
+El problema que aborda es la predicción de diabetes tipo 2 en población concreta (mujeres de ascendencia Pima, mayores de 21 años) usando únicamente mediciones tabulares: embarazos, glucosa, presión arterial, IMC, función de pedigrí diabético y edad. Es relevante como ejemplo didáctico de aplicación de mecanismos de atención a datos tabulares en Keras/TensorFlow, con un pipeline de limpieza documentado y una demo interactiva en Hugging Face Spaces.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB, coherente con un artefacto de regresión logística de muy pocos parámetros. La licencia es MIT.
+El modelo se distribuye en formato nativo de Keras (`model.keras`) y como `model.json` para inferencia en navegador, con licencia MIT. No es un modelo de propósito general: es un clasificador específico de un único conjunto de datos clínico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica (scikit-learn), no es una red neuronal |
-| Parametros totales | No disponible (coeficientes de regresion logistica sobre 6 caracteristicas; el numero exacto no se publica) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo tabular, no secuencial) |
-| Tipos de cuantizacion | No disponible (artefacto `joblib`; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No disponible (no procesa texto; entradas numericas tabulares) |
+| Arquitectura | Transformer tabular con auto-atención multi-cabeza (2 cabezas), feed-forward denso (2 capas de 16), conexiones residuales y layer normalization |
+| Parámetros totales | 1.918 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada tabular de 6 características fijas) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible (etiqueta `en` en metadatos; sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | `joblib` (serializacion de scikit-learn) |
-| Libreria | sklearn |
-| Pipeline | tabular-classification |
-| Entradas | 6 variables en orden: Pregnancies, Glucose, BloodPressure, BMI, DiabetesPedigreeFunction, Age |
-| Tratamiento de valores ausentes | Imputacion con la mediana del conjunto de entrenamiento |
-| Dataset de entrenamiento | `khoaguin/pima-indians-diabetes-database` |
-| Tamano del repositorio | 0,0 GB |
+| Formato de pesos | `model.keras` (Keras nativo), `model.json` (para demo web) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresión logística implementada con `scikit-learn`. No hay información publicada sobre hiperparámetros concretos (solver, regularización, número de iteraciones) ni sobre el proceso de selección de características. La model card indica que se usan pesos de clase balanceados, lo que implica que el entrenamiento ajusta la función de pérdida para compensar el desequilibrio entre casos positivos y negativos del dataset Pima.
+El modelo transforma cada una de las seis variables de entrada en un vector de 16 dimensiones (tokens tabulares), aplica auto-atención multi-cabeza con dos cabezas para que cada variable atienda a las demás, y pasa el resultado por un bloque feed-forward con dos capas densas de 16 neuronas, con conexiones residuales y layer normalization en ambos bloques. Finalmente promedia los seis vectores y aplica una sigmoide para obtener la puntuación de riesgo.
 
-Los datos de entrenamiento provienen del dataset Pima Indians Diabetes, que recoge mediciones de mujeres de ascendencia Pima de 21 años o más. Las seis variables de entrada son Pregnancies, Glucose, BloodPressure, BMI, DiabetesPedigreeFunction y Age. Los valores ausentes se rellenan con la mediana calculada sobre el conjunto de entrenamiento, un detalle relevante porque evita fuga de información si se replica el pipeline. No se documenta el tamaño exacto del conjunto de entrenamiento, ni si hubo validación cruzada, ni el particionado train/test más allá de que el test tiene 154 muestras.
+El entrenamiento usa el optimizador Adam y pérdida de entropía cruzada binaria con pesos de clase (el 35 % de las filas son positivas), con early stopping sobre la pérdida de validación. El pipeline de datos incluye: eliminación de duplicados, tratamiento de ceros en Glucose, BloodPressure y BMI como valores faltantes, descarte de Insulin y SkinThickness (con 49 % y 30 % de valores ausentes respectivamente), partición estratificada train/validación/test, imputación con medianas del conjunto de entrenamiento, recorte de valores atípicos a límites de 1,5 IQR y escalado a media 0 y desviación estándar 1 dentro de la red. El autor indica que el recorte de atípicos no mejoró el ROC-AUC en 12 particiones aleatorias.
 
 ## Capacidades
 
-- Clasificación binaria tabular de riesgo de diabetes a partir de seis variables clínicas numéricas.
-- Inferencia sobre una única fila o sobre lotes de filas, siempre que se respete el orden de columnas indicado.
-- Imputación implícita de valores ausentes mediante la mediana del entrenamiento.
-- Ponderación de clases balanceada, orientada a no infrarepresentar la clase positiva.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de procesamiento de texto.
-- No dispone de modo de razonamiento, visión ni audio.
+- Clasificación binaria tabular de riesgo de diabetes a partir de seis variables clínicas.
+- Auto-atención sobre variables de entrada (mecanismo interpretable de atención entre características).
+- Inferencia en navegador mediante `model.json`.
+- Soporte de tool calling / function calling: no disponible.
+- Razonamiento multi-paso y agentes: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales: demo interactiva en Hugging Face Spaces; sin modo de razonamiento, visión ni audio.
 
 ## Casos de uso
 
-- Cribado exploratorio en cuadernos de análisis: el modelo sirve como línea base rápida para comparar contra árboles de decisión, random forest o gradient boosting sobre el mismo dataset antes de invertir en modelos más complejos.
-- Docencia y formación en machine learning tabular: por su simplicidad, permite ilustrar el ciclo completo de imputación, entrenamiento con pesos balanceados y evaluación con ROC-AUC y recall en un caso real.
-- Prototipado de APIs de scoring: al serializarse en `joblib`, se puede envolver en un endpoint ligero (Flask, FastAPI) que reciba seis campos numéricos y devuelva una puntuación de riesgo para demos internas.
-- Validación de pipelines de datos: sirve para comprobar que el orden de columnas, los tipos y la imputación de nulos llegan correctamente desde un sistema upstream antes de conectar un modelo más costoso.
-- Análisis de sensibilidad de variables: los coeficientes de la regresión logística permiten inspeccionar de forma directa cómo varía el score al modificar Glucose, BMI o Age, algo útil en sesiones de explicabilidad con stakeholders.
-- Benchmark de referencia en competiciones internas: su ROC-AUC de 0,811 sobre 154 muestras de test ofrece un umbral objetivo que cualquier modelo candidato debe superar para justificar su complejidad adicional.
+- **Triaje exploratorio en entornos clínicos de investigación:** el modelo puede puntuar pacientes con las seis variables disponibles (glucosa, presión arterial, IMC, etc.) para priorizar cribados en estudios epidemiológicos con población comparable a la del dataset Pima.
+- **Educación y docencia en machine learning aplicado a salud:** sirve como ejemplo reproducible de Transformer tabular con auto-atención, con notebook en Colab, pipeline de limpieza documentado y código de entrenamiento (`train.py`) apto para cursos de deep learning.
+- **Prototipado de aplicaciones web de salud:** la demo en Spaces y el `model.json` permiten integrar el modelo en un frontend de comprobación rápida de riesgo sin servidor backend, útil para demostraciones y validaciones de concepto.
+- **Comparación de arquitecturas en datos tabulares pequeños:** con 1.918 parámetros y resultados comparados frente a una red densa simple, es útil como referencia para evaluar si la auto-atención aporta ventajas frente a modelos densos en datasets tabulares reducidos.
+- **Investigación sobre calibración y métricas clínicas:** el modelo documenta recall (0,815) y puntuaciones ponderadas por clase no calibradas, lo que lo convierte en un caso de estudio para discutir calibración de probabilidades en modelos de cribado.
+- **Base para pipelines de reentrenamiento en datos propios:** el código de limpieza y entrenamiento permite adaptarlo a otros conjuntos de datos tabulares binarios manteniendo la misma arquitectura, como cribado de otras patologías con variables numéricas.
 
 ## Benchmarks y rendimiento
 
-| Metrica (test, n=154) | Valor |
-|---|---|
-| ROC-AUC | 0,811 |
-| Accuracy | 0,734 |
-| Recall | 0,704 |
-| F1 | 0,650 |
+Resultados declarados por el autor (`verified: false`) sobre el split de test (n=154) del dataset Pima Diabetes (cleaned):
 
-No se han publicado resultados comparativos frente a otros modelos en la información disponible.
+| Métrica | Transformer | Red densa simple |
+|---|---|---|
+| ROC-AUC | 0,826 | 0,803 |
+| Accuracy | 0,779 | 0,766 |
+| Recall | 0,815 | 0,778 |
+| F1 | 0,721 | 0,700 |
+
+El autor advierte que el conjunto de test es pequeño (154 muestras), por lo que diferencias de esta magnitud pueden variar con otra partición.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB en GPU; el artefacto `joblib` de una regresión logística con seis características ocupa kilobytes y se ejecuta en CPU.
-- GPU recomendadas: no aplica; no se requiere GPU.
-- Cabe en cualquier equipo, incluido un portátil de gama baja o un contenedor con 256 MB de RAM.
-- Opciones de despliegue: carga directa con `joblib.load` en Python, o exposición mediante Flask, FastAPI o cualquier framework web ligero. No aplica vLLM, llama.cpp, Ollama ni TGI, que son runners para modelos de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; por la naturaleza del modelo, la inferencia es del orden de microsegundos por fila en CPU.
+- **VRAM estimada:** despreciable (menos de 1 MB para los pesos, 1.918 parámetros) para inferencia; consumo mínimo en CPU.
+- **GPU recomendadas:** no se requiere GPU; cualquier CPU moderna ejecuta la inferencia en milisegundos.
+- **¿Cabe en GPU consumer?** Sí, con enorme margen, en cualquier GPU, integrada o dedicada, e incluso en CPU.
+- **Opciones de despliegue:** Keras/TensorFlow (`model.keras`), ejecución en navegador con `model.json`, y Hugging Face Spaces; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- **Latencia y throughput estimados:** no disponibles en la información proporcionada, aunque dado el tamaño (1.918 parámetros) la inferencia por muestra es prácticamente instantánea en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| SafaaYaseer/diabetes-risk-model | Regresion logistica tabular | No disponible | No aplica | ROC-AUC 0,811; accuracy 0,734; recall 0,704; F1 0,650 (n=154) | MIT | Hugging Face |
-| Regresion logistica de referencia sobre Pima (implementacion propia) | Regresion logistica tabular | No disponible | No aplica | Depende del particionado; no disponible en esta ficha | No aplica | Implementable con scikit-learn |
-| Random forest sobre Pima (implementacion propia) | Ensemble de arboles tabular | No disponible | No aplica | Depende del particionado; no disponible en esta ficha | No aplica | Implementable con scikit-learn |
-| XGBoost o LightGBM sobre Pima (implementacion propia) | Gradient boosting tabular | No disponible | No aplica | Depende del particionado; no disponible en esta ficha | Apache 2.0 (LightGBM) / Apache 2.0 (XGBoost) | Implementable con sus librerias |
+| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SafaaYaseer/diabetes-risk-model | 1.918 | 6 variables tabulares | ROC-AUC 0,826, Accuracy 0,779 (test n=154) | MIT | Hugging Face |
+| Red densa simple del mismo autor | No disponible | 6 variables tabulares | ROC-AUC 0,803, Accuracy 0,766 (test n=154) | MIT (mismo repo) | Hugging Face |
+| Alternativas sobre Pima Indians Diabetes | No disponibles en la información proporcionada | — | — | — | — |
 
-No se dispone de comparativas publicadas con modelos equivalentes en la información proporcionada. Las alternativas listadas son implementaciones de referencia que cualquier equipo puede reproducir sobre el mismo dataset; no son modelos publicados con métricas verificadas en esta ficha.
+No se dispone en la información proporcionada de otros modelos comparables publicados en Hugging Face con arquitectura Transformer tabular sobre Pima Indians Diabetes; la única comparación empírica documentada es frente a la red densa simple del propio autor.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el dataset Pima cubre exclusivamente mujeres de ascendencia Pima de 21 años o más. Aplicar el modelo a hombres, a otras etnias o a menores no está respaldado por los datos de entrenamiento.
-- No es una probabilidad calibrada: la model card advierte explícitamente que, al usar pesos de clase balanceados, la salida no debe interpretarse como una probabilidad calibrada. Para umbrales clínicos habría que recalibrar (Platt, isotónica) o transformar el score.
-- No apto para diagnóstico: la propia model card indica "Not for diagnosis". Cualquier uso clínico real exigiría validación externa, revisión regulatoria y supervisión médica.
-- Sesgo de selección del dataset: la muestra original es pequeña y no representativa de poblaciones generales; los coeficientes pueden reflejar particularidades de la cohorte Pima.
-- Riesgo de alucinación: no aplica en el sentido de modelos generativos, pero sí existe riesgo de extrapolación silenciosa si se introducen valores fuera del rango visto en entrenamiento (por ejemplo, glucosa negativa o edades atípicas).
-- Sin información sobre versiones de scikit-learn: la carga del artefacto `joblib` puede fallar o comportarse de forma distinta entre versiones de la librería, lo que conviene fijar en producción.
-- Cobertura de pruebas limitada: las métricas provienen de un único conjunto de test de 154 muestras, sin intervalos de confianza ni validación cruzada documentada.
-- Licencia MIT: permisiva para uso comercial, pero sin garantía alguna sobre idoneidad clínica ni sobre exactitud en poblaciones distintas a la de entrenamiento.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de mantenimiento ni de revisión por terceros.
+- **Población restringida:** los datos cubren exclusivamente mujeres de ascendencia Pima mayores de 21 años; el modelo no debe aplicarse a otras poblaciones sin reentrenamiento y validación.
+- **Probabilidad no calibrada:** la puntuación usa pesos de clase, por lo que no debe interpretarse como una probabilidad calibrada.
+- **No apto para diagnóstico:** el autor indica explícitamente "Not for diagnosis".
+- **Tamaño de muestra reducido:** el conjunto de test tiene 154 muestras; las métricas tienen alta incertidumbre y pueden variar con otras particiones.
+- **Variables descartadas:** Insulin y SkinThickness se excluyen por valores ausentes del 49 % y 30 %, lo que limita la información disponible.
+- **Sesgo de clase y desbalance:** el 35 % de filas positivas, mitigado con pesos de clase, que sesgan la salida hacia el recall (0,815) frente al F1 (0,721).
+- **Sin idiomas ni uso conversacional:** no es un modelo de lenguaje; no soporta generación de texto, tool calling ni agentes.
+- **Licencia MIT:** permite uso comercial y modificación con atribución y aviso de licencia, pero la limitación clínica y poblacional persiste independientemente de los términos legales.
+- **Reproducibilidad:** no se indican semillas ni versiones exactas de TensorFlow/Keras para reproducir los resultados numéricos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SafaaYaseer/diabetes-risk-model
-- Dataset de entrenamiento: https://huggingface.co/datasets/khoaguin/pima-indians-diabetes-database
-- Librería scikit-learn: https://scikit-learn.org/stable/
-- Documentación de joblib: https://joblib.readthedocs.io/
+- [Hugging Face: SafaaYaseer/diabetes-risk-model](https://huggingface.co/SafaaYaseer/diabetes-risk-model)
+- [Demo interactiva en Hugging Face Spaces](https://huggingface.co/spaces/SafaaYaseer/Diabetes-Risk-Check)
+- [Dataset limpio: SafaaYaseer/pima-diabetes-clean](https://huggingface.co/datasets/SafaaYaseer/pima-diabetes-clean)
+- [Dataset original: khoaguin/pima-indians-diabetes-database](https://huggingface.co/datasets/khoaguin/pima-indians-diabetes-database)
+- [Notebook de entrenamiento en Colab](https://colab.research.google.com/#fileId=https%3A//huggingface.co/SafaaYaseer/diabetes-risk-model/blob/main/notebook.ipynb)
+- Código de entrenamiento y limpieza: `train.py` y `notebook.ipynb` en el repositorio del modelo

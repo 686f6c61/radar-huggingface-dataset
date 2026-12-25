@@ -2,48 +2,49 @@
 
 ## Resumen
 
-rMix es un modelo publicado en Hugging Face por el usuario riWa bajo licencia Apache 2.0. El repositorio, creado en julio de 2024 y actualizado por ultima vez en noviembre de 2026, ocupa 60,2 GB, lo que sugiere pesos de gran tamano, probablemente en formato de precision completa o de alta precision. La model card asociada contiene unicamente la palabra "Testing", sin documentacion tecnica adicional.
+rMix es un repositorio de compilación de pruebas mantenido por el usuario riWa en Hugging Face, que agrupa checkpoints de modelos de difusión para generación de imágenes, fusiones (merges) y variantes cuantizadas de distintas familias de modelos open-weight. No se trata de un modelo único con una arquitectura propia, sino de un contenedor que reúne derivados de varios modelos upstream: Krea 2, MOSS-Image y la línea rRealisMAX (asociada a MiniMax-H3 y adaptadores de realismo de la comunidad).
 
-No se dispone de informacion publica sobre la arquitectura, el numero de parametros, los datos de entrenamiento ni las capacidades del modelo. El repositorio no registra descargas ni interacciones, lo que apunta a un experimento personal o a una publicacion en fase de prueba mas que a un modelo listo para produccion.
+El problema que resuelve es la distribución y validación de variantes experimentales (merges, builds `int8` e `int8_convrot`) para flujos de generación de imágenes, orientado a pruebas de cuantización y calidad. Su relevancia es limitada y de carácter experimental: el repositorio no publica detalles de arquitectura, parámetros ni contexto, y su licencia `other` refleja términos mixtos heredados de cada modelo upstream, no una autorización global.
 
-Dada la ausencia de documentacion y de resultados verificables, esta ficha recoge los pocos datos objetivos disponibles (licencia, tamano del repositorio, fechas) y marca explicitamente como "no disponible" todo aquello que no puede confirmarse. Se recomienda precaucion antes de evaluar o desplegar este modelo.
+El tamaño del repositorio es de 286,1 GB, coherente con la acumulación de múltiples checkpoints de difusión en formato safetensors, algunos de ellos cuantizados. No hay información sobre parámetros totales, longitud de contexto ni idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el tamano del repo, 60,2 GB, sugiere un modelo de gran escala, pero no se confirma) |
+| Arquitectura | Modelos de difusion para generacion de imagenes (no se detalla la arquitectura interna de cada checkpoint) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el tamano del repositorio es compatible con safetensors o binarios de precision completa, sin confirmacion) |
+| Tipos de cuantizacion | int8, int8_convrot (segun la model card); tambien pesos safetensors sin cuantizar |
+| Idiomas soportados | no disponible (modelo de generacion de imagenes; no aplica idioma de texto) |
+| Licencia | other (terminos mixtos heredados de cada modelo upstream) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o cualquier otra variante. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF, DPO o ajuste supervisado.
+La model card no describe una arquitectura única. El repositorio agrupa checkpoints de modelos de difusión para generación de imágenes procedentes de tres linajes: Krea 2 (`Krea2_*`, con variantes Raw y Turbo), MOSS-Image (`moss_image-*`, con variantes Base y SFT) y rRealisMAX (`rRealisMAX-*`, ligado a la línea H3 / MiniMax-H3 y a adaptadores de realismo como el LoRA de fal). Sobre esos modelos base se aplican fusiones (merges) y cuantizaciones propias del mantenedor.
 
-El unico dato objetivo relacionado con el entrenamiento es el tamano del repositorio (60,2 GB), que resulta coherente con pesos de un modelo de decenas de miles de millones de parametros almacenados en alta precision, aunque esta inferencia no puede confirmarse sin acceso a los archivos de configuracion.
+No se proporcionan datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) ni innovaciones técnicas específicas más allá de las cuantizaciones `int8` e `int8_convrot` y las fusiones de checkpoints. El propósito declarado es servir de banco de pruebas para experimentación y comprobaciones de calidad de cuantización.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay evidencia publica de soporte de tool calling ni function calling.
-- No hay evidencia publica de capacidades de agente o razonamiento multi-paso.
-- No se ha confirmado el soporte multilingue ni la lista de idiomas.
-- No se ha confirmado soporte de vision, audio ni modos de razonamiento extendido.
-- La model card unicamente contiene el texto "Testing", sin descripcion funcional.
+- Generación de imágenes mediante modelos de difusión (a partir de los linajes Krea 2, MOSS-Image y rRealisMAX).
+- Fusión de pesos (merge) de checkpoints para combinar estilos o capacidades de distintos modelos base.
+- Distribución de variantes cuantizadas en `int8` e `int8_convrot` para reducir el footprint de memoria.
+- Experimentación con adaptadores de realismo (p. ej. LoRA de la línea MiniMax-H3).
+- Uso como banco de pruebas de cuantización y calidad, según el alcance declarado por el autor.
+- No hay información sobre capacidades de texto, razonamiento, código, tool calling, agentes o multimodalidad de texto; el repositorio se centra en generación de imágenes.
 
 ## Casos de uso
 
-- Evaluacion experimental: el modelo puede utilizarse como objeto de estudio en entornos de investigacion controlados, siempre que se valide previamente su comportamiento mediante pruebas propias, dado que no existe documentacion de referencia.
-- Pruebas de infraestructura de despliegue: su tamano de repositorio permite emplearlo para validar pipelines de carga de pesos, sharding y servido en entornos de prueba, sin garantias de calidad de salida.
-- Comparativas internas de rendimiento: puede incluirse como referencia en pruebas de throughput y latencia de frameworks de inferencia, midiendo el coste de carga de un checkpoint de gran tamano.
-- Analisis de reproducibilidad: util para estudiar como se comportan repositorios sin model card ni metricas publicadas en terminos de trazabilidad y buenas practicas.
-- Docencia sobre publicacion de modelos: sirve como ejemplo practico de un repositorio que incumple las convenciones minimas de documentacion en Hugging Face.
-- No se recomienda su uso en aplicaciones de atencion al cliente, generacion de codigo en produccion, analisis documental ni cualquier escenario con requisitos de calidad, al no existir evidencia de sus capacidades.
+- Evaluación de cuantización `int8`: cargar las variantes `int8`/`int8_convrot` y comparar la calidad visual frente a los pesos safetensors originales para decidir qué nivel de cuantización usar en despliegue.
+- Experimentación con merges de estilos: combinar checkpoints de Krea 2, MOSS-Image o rRealisMAX para obtener estilos híbridos y validar resultados en un entorno de pruebas antes de fijar una versión.
+- Pruebas de adaptadores de realismo: aplicar el linaje rRealisMAX (H3 + LoRA de realismo) para generar retratos fotorrealistas y medir la fidelidad frente al modelo base.
+- Banco de pruebas para CI de modelos generativos: integrar los checkpoints en pipelines de comprobación de calidad (identidad de caras, artefactos, coherencia) antes de promover una versión.
+- Comparación de checkpoints upstream: usar el repositorio como punto único para descargar y comparar variantes Raw/Turbo (Krea 2) y Base/SFT (MOSS-Image) bajo las mismas condiciones de inferencia.
+- Repackaging para ComfyUI: aprovechar las variantes cuantizadas y los merges para flujos de trabajo en ComfyUI (existen repackagings upstream como Comfy-Org/MOSS-Image), reduciendo el uso de VRAM en equipos de consumo.
+- Investigación sobre degradación por cuantización: medir métricas objetivas (FID, CLIP, SSIM) entre builds `int8` y `fp16`/`bf16` para cuantificar la pérdida de calidad.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (60,2 GB) implica que la carga en precision completa requeriria al menos ese volumen de memoria, pero se desconoce el numero real de parametros y el formato de los pesos.
-- GPU recomendadas: no disponible. Para un checkpoint de ese tamano serian necesarias GPU de centro de datos con memoria agregada elevada (por ejemplo, varias A100 o H100), pero no puede confirmarse sin conocer la configuracion.
-- Compatibilidad con GPU de consumo: no confirmada. Un modelo de este tamano en precision completa no cabria en GPUs de consumo habituales (RTX 4090 con 24 GB, por ejemplo), salvo que existan versiones cuantizadas, que no se han publicado segun la informacion disponible.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma específica; depende del checkpoint concreto y de su cuantización. El repositorio completo ocupa 286,1 GB, por lo que no cabe en una única GPU de consumo.
+- GPU recomendadas: no disponible en la información proporcionada. Para modelos de difusión de este tamaño, en general se requiere al menos una GPU de 24 GB o superior (p. ej. RTX 4090) en cuantización `int8`, y GPUs de datacenter (A100, H100) para pesos sin cuantizar.
+- Cabida en GPU de consumo: no confirmada; las variantes `int8` pueden ser candidatas a GPUs de 24 GB, pero no hay datos específicos por checkpoint.
+- Opciones de despliegue: no se listan explícitamente. Por el formato safetensors y las cuantizaciones `int8`, son plausibles difflib/ComfyUI y runners de difusión compatibles con safetensors; vLLM, llama.cpp y Ollama no aplican al tratarse de modelos de difusión.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No es posible identificar modelos comparables al no conocerse la arquitectura, el tamano ni las capacidades de rMix.
+No se dispone de datos comparativos concretos (parámetros, contexto, benchmarks) en la información proporcionada. A nivel de disponibilidad y licencia:
+
+| Repositorio | Familia | Licencia | Disponibilidad |
+|---|---|---|---|
+| riWa/rMix (este repo) | Krea 2, MOSS-Image, rRealisMAX (agregado) | other (mixta) | 0 descargas, 0 likes; repo de 286,1 GB |
+| krea/Krea-2-Raw y Krea-2-Turbo | Krea 2 | Krea 2 Community License | upstream oficial |
+| OpenMOSS-Team/MOSS-Image-Base y -SFT | MOSS-Image | ver card de cada repo | upstream oficial |
+| MiniMaxAI/MiniMax-H3 | H3 | ver card del repo upstream | upstream oficial |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene "Testing", por lo que no hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones.
-- Riesgo elevado de alucinacion y comportamiento impredecible: sin benchmarks ni descripcion funcional, no puede validarse la calidad de las respuestas.
-- Sesgos desconocidos: al no detallarse la composicion del dataset ni el proceso de alineacion, no es posible evaluar sesgos de genero, idioma, cultura o dominio.
-- Idiomas no confirmados: no se puede garantizar el soporte de castellano ni de ningun otro idioma.
-- Licencia Apache 2.0: permite uso comercial y modificacion, pero la licencia no compensa la falta de garantias tecnicas sobre el comportamiento del modelo.
-- Repositorio sin traccion: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que existan validaciones externas.
-- No apto para produccion sin una evaluacion propia exhaustiva y sin acceso a la configuracion del modelo.
+- Licencia `other` de ámbito repositorio que refleja términos upstream mixtos, no un permiso global; para fusiones de varios modelos se aplica la licencia upstream más restrictiva.
+- Uso previsto por el autor: experimentación y comprobaciones de cuantización/calidad; no está orientado a producción ni a uso comercial sin verificar la procedencia y las licencias de cada modelo base, adaptador y dataset.
+- No se publican especificaciones de arquitectura, parámetros, contexto ni idiomas, por lo que no es posible evaluar el rendimiento de forma rigurosa.
+- El estado del repo (0 descargas, 0 likes) y la etiqueta `testing` sugieren un uso experimental y sin validación comunitaria.
+- Ausencia de benchmarks que permitan comparar calidad frente a los modelos upstream originales.
+- Riesgo de deriva de calidad al aplicar cuantizaciones `int8`/`int8_convrot` y merges sin datos de evaluación publicados.
+- Repositorio muy voluminoso (286,1 GB); la descarga y el almacenamiento parcial deben planificarse por checkpoint individual.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/riWa/rMix
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.
+- Repositorio Hugging Face de rMix: https://huggingface.co/riWa/rMix
+- Autor: https://huggingface.co/riWa
+- Krea 2 Raw: https://huggingface.co/krea/Krea-2-Raw
+- Krea 2 Turbo: https://huggingface.co/krea/Krea-2-Turbo
+- MOSS-Image Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- MOSS-Image SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- Repackaging ComfyUI de MOSS-Image: https://huggingface.co/Comfy-Org/MOSS-Image
+- MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- LoRA de realismo de la línea H3: https://huggingface.co/fal/MiniMax-H3-Realism-People-LoRA

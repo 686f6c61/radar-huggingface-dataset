@@ -2,98 +2,97 @@
 
 ## Resumen
 
-`tibetan-ocr-khyentsewangpo-karmapa8-crnn` es un checkpoint de investigación de reconocimiento óptico de caracteres (OCR) para tibetano (བོད་ཡིག), desarrollado por J. Moore (usuario `billingsmoore`) como parte del estudio "Syllable- and Word-Level Evaluation of Tibetan OCR" (arXiv:2611.21303). Se trata de una red CRNN (CNN + BiLSTM con decodificación CTC) de 8,8 millones de parámetros, entrenada desde inicialización aleatoria para leer texto tibetano tipográfico y xilográfico a partir de imágenes de líneas individuales.
+`tibetan-ocr-khyentsewangpo-karmapa8-crnn` es un modelo de reconocimiento optico de caracteres (OCR) a nivel de linea para tibetano impreso, tanto tipografico moderno como xilografico. Lo desarrolla Jacob Moore (usuario `billingsmoore`) junto con Paula Lauren, y se publica bajo licencia Apache 2.0 con pesos en formato safetensors.
 
-El modelo forma parte de un conjunto de 32 checkpoints que respaldan las nueve configuraciones de reconocedores comparadas en el artículo (CRNN, Easter2.0, TrOCR-small, TrOCR-base y Qwen3-VL 4-bit QLoRA, en distintas condiciones de cuantización y scripts). Su relevancia radica en que proporciona una línea base reproducible y verificable para OCR en un idioma de bajos recursos, con métricas a nivel de carácter, sílaba y palabra (CER, SER, BoTok-SWER, BERT-SWER, Gem-SWER) y con una arquitectura sencilla que puede ejecutarse en hardware modesto.
+Tecnicamente es una CRNN clasica (CNN + BiLSTM + decodificacion CTC, siguiendo Shi et al. 2017) entrenada desde inicializacion aleatoria, con 8,8 millones de parametros y una unica modificacion respecto al diseno original: la altura de entrada se eleva a 64 px (frente a 32 px) porque las silabas tibetanas apilan hasta cuatro componentes glificos en vertical. Las imagenes de linea se redimensionan a 64x2048 px y se decodifican de forma voraz con CTC.
 
-El autor advierte explícitamente de que se trata de un checkpoint de investigación y no de un modelo de producción: fue entrenado para un estudio de evaluación y benchmarking, no para ser el mejor OCR tibetano disponible.
+Su relevancia esta en el dominio: el tibetano es un idioma de bajos recursos y la evaluacion estandar de OCR suele ser fragil con escrituras no segmentadas. El modelo se entrena de forma conjunta sobre dos corpus del Buddhist Digital Resource Center (uno tipografico moderno y otro xilografico), y viene acompanado de un articulo que propone metricas a nivel de silaba y palabra (SER, BoTok-SWER, BERT-SWER, Gem-SWER) en lugar de solo CER.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN (CNN + BiLSTM + CTC, Shi et al., 2017), altura de entrada 64 px |
-| Parámetros totales | 8.777.610 (≈8,8 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen a texto por línea; entrada de imagen 64×2048 px) |
-| Tipos de cuantización | No disponible (el checkpoint se distribuye en safetensors; el estudio evalúa configuraciones estándar/8-bit/4-bit para otros reconocedores) |
-| Idiomas soportados | Tibetano (bo) |
+| Arquitectura | CRNN: CNN + BiLSTM con decodificacion CTC (Shi et al., 2017), altura de entrada 64 px |
+| Parametros totales | 8.777.610 (8,8 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; entrada de imagen de linea de 64x2048 px, salida de transcripcion de linea |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precision de entrenamiento) |
+| Idiomas soportados | tibetano (`bo`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, state_dict) |
+| Formato de pesos | safetensors (`model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura CRNN publicada (CNN + BiLSTM + CTC) con una modificación clave: la altura de entrada es de 64 px en lugar de los 32 px originales, porque el tibetano apila hasta cuatro componentes glíficos verticalmente. Las imágenes de línea se redimensionan a 64×2048 px. Se entrenó desde inicialización aleatoria (sin modelo base) durante 8.000 pasos, con warmup del 12,5 % (1.000 pasos), tasa de aprendizaje 1e-3, batch efectivo de 128 (16×8 con acumulación de gradientes) y semilla 42. El presupuesto de pasos se escala con el número de datasets para mantener aproximadamente constante el número de pasadas sobre cada ejemplo.
+La red es una CRNN de dos etapas: un extractor convolucional que produce una secuencia de rasgos a partir de la imagen de linea y una pila bidireccional de LSTM que modela el contexto horizontal, seguida de una capa de salida con funcion de perdida CTC. La decodificacion en inferencia es voraz (greedy), sin modelo de lenguaje externo. El vocabulario de caracteres se distribuye en `ctc_vocab.json`, con el indice 0 reservado para el token blank.
 
-Los datos de entrenamiento son KhyentseWangpo (tipografía moderna) y Karmapa8 (xilografía), ambos del Buddhist Digital Resource Center (BDRC). Cada dataset se dividió 90/10 agrupado por página fuente, de modo que ninguna página aporta líneas a ambos conjuntos; el conjunto de entrenamiento resultante tiene 34.648 líneas y el de test 3.852 líneas. No se emplearon técnicas de RLHF ni DPO; el entrenamiento es puramente supervisado con pérdida CTC.
+El entrenamiento parte de inicializacion aleatoria, sin modelo base, durante 8.000 pasos con un 12,5 % de warmup (1.000 pasos), tasa de aprendizaje 1e-3, tamano de lote efectivo 128 (16 x 8 de acumulacion de gradiente) y semilla 42. Los datos son 34.648 lineas de entrenamiento y 3.852 de test, procedentes de KhyentseWangpo (tipografia moderna) y Karmapa8 (xilografia), cada uno dividido 90/10 agrupando por pagina de origen, de modo que ninguna pagina aporta lineas a ambos conjuntos. El presupuesto de pasos se escala con el numero de datasets para mantener aproximadamente constante el numero de pasadas por ejemplo. No se mencionan RLHF, DPO ni ajuste fino posterior.
 
 ## Capacidades
 
-- Reconocimiento de texto tibetano (bo) en imágenes de líneas individuales, tanto tipografía moderna como xilografía.
-- Salida de secuencia de caracteres mediante decodificación CTC voraz (greedy).
-- Procesamiento de imágenes de línea de hasta 64×2048 px, adecuado para glifos apilados verticalmente.
-- Evaluación a nivel de carácter (CER), sílaba (SER) y palabra (SWER) mediante el paquete `tibetan-wer`.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No dispone de modo de pensamiento (thinking mode), visión general ni audio.
-- Capacidad multilingüe limitada al tibetano; no se declaran otros idiomas.
+- Reconocimiento de texto tibetano a nivel de linea sobre texto tipografico y xilografico, con transcripcion a caracteres Unicode tibetanos.
+- Manejo de glifos apilados verticalmente gracias a la altura de entrada de 64 px.
+- Generalizacion entre dos dominios de impresion distintos (moderno y bloque de madera) mediante entrenamiento conjunto.
+- Evaluacion con metricas especificas para escritural segmentada por tsheg: CER, SER (silabas), BoTok-SWER y BERT-SWER (palabras).
+- Inferencia por decodificacion voraz CTC con el paquete `tibetan-wer` para el calculo de errores.
+- No dispone de tool calling, modo de razonamiento, vision general, audio ni capacidades de agente: es un modelo de OCR especializado y de un solo proposito.
 
 ## Casos de uso
 
-- Digitalización de canon budista tibetano: el modelo puede transcribir líneas de textos xilográficos escaneados (como los de BDRC/Karmapa8) para alimentar bases de datos de texto, aprovechando su CER de 0,0096 en el conjunto de test del estudio.
-- Línea base reproducible para investigación en OCR de bajos recursos: sirve para comparar nuevas arquitecturas o técnicas de cuantización contra una referencia pública con métricas y código de evaluación disponibles.
-- Evaluación de pipelines de OCR a nivel de sílaba: al estar acompañado del paquete `tibetan-wer`, permite medir SER y SWER en corpus propios y detectar errores específicos de segmentación silábica.
-- Procesamiento de colecciones tipográficas modernas: el entrenamiento conjunto con KhyentseWangpo (tipografía moderna) lo hace adecuado para transcribir ediciones impresas contemporáneas en tibetano.
-- Integración en flujos de preservación documental: con 8,8 M de parámetros y un repositorio de 0,1 GB, puede desplegarse en servidores modestos o incluso en equipos locales para digitalización por lotes.
-- Prototipado de correctores ortográficos tibetanos: las transcripciones del modelo pueden servir como entrada para sistemas de posprocesado o corrección basados en modelos de lenguaje tibetanos.
-- Estudio comparativo de cuantización: el checkpoint forma parte de una colección de 32 modelos que permite analizar el impacto de 8-bit y 4-bit en la precisión de OCR.
+- Digitalizacion de canon budista tibetano: procesar colecciones de BDRC y similares linea a linea y obtener transcripciones con CER inferior al 1 %, suficiente para indexacion y recuperacion frente a la revision manual completa.
+- Reconocimiento de xilografias historicas: la inclusion de Karmapa8 en el entrenamiento permite atacar impresos de bloque de madera, un dominio donde los OCR genericos fallan por la irregularidad de la tinta y el desgaste.
+- Construccion de corpus para investigacion linguistica: al entrenarse sobre datos BDRC, las transcripciones encajan con la anotacion de syllabification de tsheg y alimentan analisis morfologicos y de frecuencia silabica.
+- Integracion en pipelines de preservacion digital: el modelo es pequeno (8,8 M de parametros, repo de 0,1 GB) y puede ejecutarse en CPU en un servidor modesto, por lo que encaja en procesos por lotes de digitalizacion masiva.
+- Sistema de doble revision en edicion academica: usar el OCR como primera pasada y comparar la salida con transcripciones humanas para localizar discrepancias con las metricas de la paper (SER, BoTok-SWER).
+- Evaluacion comparativa de OCR tibetano: los autores publican las salidas de test en `billingsmoore/tibetan-ocr-eval-outputs`, de modo que el modelo sirve como linea base reproducible para nuevos sistemas de OCR tibetano.
+- Aplicaciones de busqueda sobre textos tibetanos escaneados: combinando el modelo con un indice de texto completo se puede consultar un archivo de imagenes sin transcripcion previa.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el split de test (3.852 líneas), macro-promediados por línea tras eliminar espacios iniciales y finales; intervalos bootstrap del 95 % (10.000 remuestreos) entre corchetes. SER se calcula sobre sílabas delimitadas por tsheg; BoTok-SWER y BERT-SWER son tasas de error a nivel de palabra tras segmentación con botok y `KoichiYasuoka/tibetan-bert-base-upos`; Gem-SWER usa segmentación con Gemini 2.5 Flash Lite en un subconjunto aleatorio de 500 líneas. Tasas calculadas con el paquete `tibetan-wer`.
+Resultados declarados por el autor en el split de test conjunto KhyentseWangpo + Karmapa8 (3.852 lineas), macro-averaged por linea tras eliminar espacios al inicio y al final; intervalos bootstrap al 95 % (10.000 remuestreos) entre corchetes. SER es sobre silabas delimitadas por tsheg; BoTok-SWER y BERT-SWER son tasas de error por palabra tras segmentar con botok y con `KoichiYasuoka/tibetan-bert-base-upos`; Gem-SWER usa segmentacion de Gemini 2.5 Flash Lite en un subconjunto aleatorio de 500 lineas.
 
-| Configuración | CER | SER | BoTok-SWER | BERT-SWER | Gem-SWER |
+| Configuracion | CER | SER | BoTok-SWER | BERT-SWER | Gem-SWER |
 |---|---|---|---|---|---|
-| CRNN | 0,0096 [0,0074, 0,0126] | 0,0226 [0,0199, 0,0260] | 0,0308 [0,0277, 0,0348] | 0,0722 [0,0679, 0,0769] | 0,2099 [0,1580, 0,2694] |
+| CRNN | 0.0096 [0.0074, 0.0126] | 0.0226 [0.0199, 0.0260] | 0.0308 [0.0277, 0.0348] | 0.0722 [0.0679, 0.0769] | 0.2099 [0.1580, 0.2694] |
 
-No se han publicado en la información disponible resultados comparativos frente a los otros reconocedores del estudio (Easter2.0, TrOCR, Qwen3-VL).
+No se han publicado en la informacion disponible resultados de estos mismos benchmarks para modelos comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (8,8 M de parámetros en fp32 ≈ 35 MB de pesos, más activaciones de las capas CNN/BiLSTM sobre imágenes de 64×2048 px).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es más que suficiente; también funciona en CPU para procesamiento por lotes.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: carga directa con `safetensors.torch.load_file` en la clase de `crnn.py`; el repositorio incluye `inference.py` con el preprocesado y la decodificación voraz del artículo. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 8,8 M de parametros el peso en fp32 ocupa unos 35 MB y en fp16 unos 18 MB, mas el coste de activaciones de las imagenes de 64x2048 px.
+- GPU recomendadas: no hay recomendaciones publicadas en la model card; por tamano cabe en practicamente cualquier GPU.
+- Cabe en GPU de consumo: si, en cualquier GPU consumer actual e incluso en CPU para procesamiento por lotes.
+- Opciones de despliegue: inferencia directa con PyTorch cargando `model.safetensors` mediante `safetensors.torch.load_file` en la clase de `crnn.py`, y el script `inference.py` del repositorio `billingsmoore/tibetan-ocr-khyentsewangpo-bundle`. No se mencionan exportaciones a ONNX, vLLM, llama.cpp ni Ollama (no aplica a este tipo de modelo).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento (CER test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento en el mismo test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tibetan-ocr-khyentsewangpo-karmapa8-crnn | 8,8 M | Imagen 64×2048 px | 0,0096 | Apache 2.0 | Hugging Face |
-| Easter2.0 (misma colección) | No disponible | No disponible | No disponible en la información | No disponible | Colección Tibetan OCR |
-| TrOCR-small (misma colección) | No disponible | No disponible | No disponible en la información | No disponible | Colección Tibetan OCR |
-| TrOCR-base (misma colección) | No disponible | No disponible | No disponible en la información | No disponible | Colección Tibetan OCR |
-| Qwen3-VL 4-bit QLoRA (misma colección) | No disponible | No disponible | No disponible en la información | No disponible | Colección Tibetan OCR |
+| tibetan-ocr-khyentsewangpo-karmapa8-crnn | 8,8 M | imagen de linea 64x2048 px | CER 0.0096; SER 0.0226 | Apache 2.0 | Hugging Face |
+| Otras configuraciones del mismo estudio (CRNN individuales por corpus, etc.) | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | coleccion `billingsmoore/tibetan-ocr` en Hugging Face |
+| Otros sistemas de OCR tibetano | no disponible | no disponible | no disponible en la informacion proporcionada | no disponible | no disponible |
 
-Los cuatro alternativas forman parte de la misma colección de 32 checkpoints del estudio; los datos comparativos detallados están en el artículo arXiv:2611.21303, no en la información disponible.
+Las salidas del test para todas las configuraciones comparadas en el articulo se publican en `billingsmoore/tibetan-ocr-eval-outputs`, pero los valores concretos de modelos alternativos no figuran en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación, no de producción: el autor indica explícitamente que fue entrenado para un estudio de evaluación y benchmarking, no para ser el mejor OCR tibetano disponible.
-- Riesgo de degradación fuera de dominio: se esperan más errores en otros libros, manos, scripts o escaneos distintos de los del conjunto de test.
-- Sesgo de dominio: entrenado únicamente con KhyentseWangpo (tipografía moderna) y Karmapa8 (xilografía); puede fallar en manuscritos u otras tradiciones de impresión.
-- Riesgo de alucinación: como todo modelo CTC entrenado de forma discriminativa, puede producir transcripciones plausibles pero incorrectas en imágenes degradadas o con ruido.
-- Limitación de idioma: solo tibetano (bo); no se declara soporte para otros idiomas.
-- Restricciones de licencia: el modelo es Apache 2.0, pero Karmapa8 no declara licencia en su página de dataset, lo que puede afectar a usos comerciales derivados; KhyentseWangpo es ODC-By v1.0 (requiere atribución).
-- Dependencia de código externo: `crnn.py` importa `src.config` del código del estudio para la altura de entrada por defecto de 64 px, por lo que la carga requiere ese paquete.
-- Sin verificación independiente: las métricas del model-index figuran con `verified: false`.
+- Dominio limitado: esta entrenado unicamente con KhyentseWangpo y Karmapa8, ambos del ambito BDRC; la precision puede degradarse con otras fuentes, estilos caligraficos (por ejemplo, manuscritos cursivos) o ruido de escaneo distinto.
+- Modelo de un solo idioma (`bo`): no reconoce texto en otros idiomas ni mezcla con alfabetos latinos, y no genera traduccion.
+- Sin modelo de lenguaje ni correccion posterior: la decodificacion es voraz CTC, por lo que los errores localizados no se corrigen con contexto.
+- Longitud de linea fijada por la redimensionada a 64x2048 px: lineas mucho mas largas o de aspecto muy distinto pueden verse comprimidas.
+- Riesgo de alucinacion estructural: como cualquier OCR, puede insertar o eliminar silabas en zonas de baja calidad o manchas; los intervalos bootstrap del CER (0.0074-0.0126) indican variabilidad no trivial entre subconjuntos.
+- Restriccion de licencia de datos: los pesos son Apache 2.0, pero KhyentseWangpo se distribuye bajo ODC-By v1.0 (requiere atribucion) y la pagina de Karmapa8 no declara licencia, lo que conviene verificar antes de un uso comercial de los datos derivados.
+- Los resultados de benchmark estan marcados como no verificados (`verified: false`) en el model-index.
+- Requisito practico: `crnn.py` importa `src.config` del codigo del estudio para fijar la altura de entrada por defecto de 64 px, por lo que hay que disponer del bundle de codigo para cargar el modelo correctamente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/billingsmoore/tibetan-ocr-khyentsewangpo-karmapa8-crnn
-- Artículo: https://arxiv.org/abs/2611.21303
-- Colección Tibetan OCR: https://huggingface.co/collections/billingsmoore/tibetan-ocr-6b297ea7e97adc100710d74d
-- Código de entrenamiento e inferencia: https://huggingface.co/billingsmoore/tibetan-ocr-khyentsewangpo
-- Dataset KhyentseWangpo: https://huggingface.co/datasets/BDRC/KhyentseWangpo
-- Dataset Karmapa8: https://huggingface.co/datasets/BDRC/Karmapa8
+- Articulo: J. Moore y P. Lauren, "Syllable- and Word-Level Evaluation of Tibetan OCR", arXiv:2611.21303 — https://arxiv.org/abs/2611.21303
+- Salidas de evaluacion: https://huggingface.co/datasets/billingsmoore/tibetan-ocr-eval-outputs
+- Coleccion completa de checkpoints: https://huggingface.co/collections/billingsmoore/tibetan-ocr-6b297ea7e97adc100710d74d
+- Codigo de entrenamiento e inferencia: https://huggingface.co/billingsmoore/tibetan-ocr-khyentsewangpo-bundle
+- Dataset KhyentseWangpo (BDRC): https://huggingface.co/datasets/BDRC/KhyentseWangpo
+- Dataset Karmapa8 (BDRC): https://huggingface.co/datasets/BDRC/Karmapa8
 - Paquete `tibetan-wer`: https://pypi.org/project/tibetan-wer/
+- Segmentador BERT tibetano: https://huggingface.co/KoichiYasuoka/tibetan-bert-base-upos

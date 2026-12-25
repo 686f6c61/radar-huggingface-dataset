@@ -2,108 +2,109 @@
 
 ## Resumen
 
-Kora v2 es un modelo de clasificación de audio especializado en la detección de voz sintética y deepfakes de audio en ruso. Lo desarrolla Muhammad Temirbolatov (@thetemirbolatov) como evolución de su predecesor Kora v1, y resuelve un problema concreto de seguridad: distinguir una voz humana auténtica de una voz clonada o generada por síntesis neuronal en canales de telecomunicaciones. Se apoya en el backbone WavLM (`microsoft/wavlm-base`) adaptado a clasificación de secuencias, con 94,7 millones de parámetros y una ventana de entrada de 4 segundos (64.000 muestras a 16 kHz).
+Kora v2 es un modelo de clasificación de audio especializado en detección de voz sintética (anti-spoofing) en ruso, desarrollado por Muhammad Temirbolatov (@thetemirbolatov). Su tarea es binaria: distinguir locución humana auténtica (clase 0) de voz generada o clonada por IA (clase 1). Es la segunda generación de la familia Kora y parte del fine-tuning de `thetemirbolatov/kora-v1`.
 
-La relevancia de esta versión está en la generalización frente a generadores que no vio durante el entrenamiento: cubre clonación de voz zero-shot con Coqui XTTS-v2, sintetizadores ultracompactos tipo KittenTTS-2 y habla humana emocional del corpus RESD. El entrenamiento aplica degradaciones realistas de canal (Opus a 8-16 kbps, filtrado GSM de banda estrecha, ruido de micrófono), lo que lo orienta a despliegue en llamadas telefónicas y entornos de baja latencia.
+El modelo emplea un backbone WavLM (`WavLMForSequenceClassification`, linaje `microsoft/wavlm-base`) con 94,7 millones de parámetros y procesa audio mono a 16 kHz en ventanas de 4,0 segundos (64.000 muestras). Está pensado para despliegue en dispositivo y entornos de baja latencia, sin enviar flujos de voz a APIs en la nube.
 
-El modelo se distribuye con licencia Apache 2.0, en formato safetensors (unos 378 MB de pesos, 6,8 GB de repositorio completo) y es compatible con la librería `transformers`. Está pensado para inferencia en dispositivo, sin enviar flujos de voz a APIs externas.
+Su relevancia radica en la generalización frente a generadores nuevos: incorpora ataques de clonación zero-shot con Coqui XTTS-v2, síntesis ultraligera con KittenTTS-2 y prosodia emocional real (Aniemore RESD), además de degradaciones de canal telefónico (Opus 8-16 kbps, GSM de banda estrecha y ruido de micrófono). En su conjunto de evaluación propio declara un 99,17 % de exactitud y un F1 de 0,9924.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | WavLMForSequenceClassification (linaje `microsoft/wavlm-base`) |
-| Parametros totales | 94.579.314 (~94,7 M) |
+| Arquitectura | WavLM (`WavLMForSequenceClassification`, linaje `microsoft/wavlm-base`) |
+| Parametros totales | 94.579.314 (94,7 M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 4,0 segundos de audio (64.000 muestras a 16 kHz) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en FP16/FP32; no se documentan GGUF ni otras) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card no documenta cuantizaciones GGUF/INT8) |
 | Idiomas soportados | ruso (`ru`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 6,8 GB, pesos declarados ~378 MB); config y preprocessor_config en formato `transformers` |
+
+Otros datos de la model card: entrada en PCM mono a 16.000 Hz, tarea de clasificación binaria de audio, pipeline `audio-classification`, librería `transformers`.
 
 ## Arquitectura y entrenamiento
 
-Kora v2 es un clasificador binario de audio construido sobre WavLM, un transformer preentrenado para representaciones de habla que opera directamente sobre la forma de onda. La cabeza de clasificación produce dos clases: `0` para humano auténtico y `1` para sintético o clonado. La entrada es PCM mono a 16 kHz con truncado y padding a 4 segundos.
+Kora v2 es un clasificador de secuencia basado en WavLM, el modelo preentrenado de Microsoft orientado a tareas de habla con representaciones robustas a ruido y reverberación. Sobre el backbone se añade una cabeza de clasificación para dos clases (humano auténtico frente a sintético/clonado). No es un modelo generativo ni un MoE: se trata de un encoder acústico de ~95 M de parámetros que emite logits por ventana de 4 segundos.
 
-El ajuste fino se hizo de forma continua sobre Kora v1 con un corpus balanceado de 12.000 muestras: 8.000 nuevas de la generación v2 y 4.000 de replay del dataset de Kora v1 para evitar olvido catastrófico. Las muestras nuevas incluyen 2.000 utterances clonadas en ruso con Coqui XTTS-v2 condicionadas a referencias de hablantes reales, 2.000 generadas por KittenTTS-2 (sintetizadores ONNX de menos de 25 M de parámetros) y habla humana expresiva del corpus `Aniemore/resd`. Todas las señales se degradaron con Opus (8-16 kbps), filtrado GSM de banda estrecha (300-3.400 Hz) y ruido aditivo de micrófono. El entrenamiento duró 2 épocas (1.350 pasos) con AdamW, `lr=1e-5`, batch size 16 y precisión mixta FP16.
+El fine-tuning se realizó de forma continua sobre 12.000 muestras equilibradas: 8.000 muestras nuevas de la v2 (incluidas 2.000 locuciones clonadas en ruso con Coqui XTTS-v2 condicionadas a referencias de hablantes reales, 2.000 generadas con KittenTTS-2, un motor ONNX de menos de 25 M de parámetros, y datos de habla emocional de `Aniemore/resd`) más 4.000 muestras de replay de `kora-v1-dataset` para mitigar olvido catastrófico. Todo el corpus fue degradado con Opus a 8-16 kbps, filtrado GSM de banda estrecha (300-3.400 Hz) y ruido de micrófono añadido, de modo que el modelo aprende patrones de artefacto que sobreviven a canales telefónicos. Se entrenó 2 épocas (1.350 pasos) con AdamW, learning rate 1e-5, batch 16 y precisión mixta FP16. No se documenta uso de RLHF ni DPO, al no ser un modelo de lenguaje.
 
 ## Capacidades
 
-- Clasificación binaria de audio: distingue voz humana auténtica de voz sintética o clonada.
-- Detección de clonación de voz zero-shot (Coqui XTTS-v2) en ruso.
-- Detección de sintetizadores neuronales ultracompactos (KittenTTS-2).
-- Robustez ante códecs de telefonía: Opus a 8-16 kbps y filtrado GSM de banda estrecha.
-- Tolerancia a prosodia emocional y conversacional humana (corpus RESD) para reducir falsos positivos.
-- Inferencia en dispositivo sin dependencia de APIs externas.
-- No soporta tool calling, agentes, visión, audio generativo ni razonamiento multi-paso: es un clasificador, no un modelo generativo.
+- Clasificación binaria de audio: salida de probabilidad para "humano auténtico" y "voz sintética/clonada".
+- Detección de deepfakes de voz y de clonación zero-shot (Coqui XTTS-v2).
+- Detección de sintetizadores ultraligeros (KittenTTS-2, motores ONNX de menos de 25 M de parámetros).
+- Robustez a canal telefónico: Opus 8-16 kbps, GSM 300-3.400 Hz y ruido de micrófono.
+- Tolerancia a prosodia emocional y conversacional real (datos RESD) para reducir falsos positivos en habla no neutra.
+- Ejecución local en dispositivo, sin dependencia de APIs externas de voz.
+- No soporta tool calling, agentes, visión, generación de texto ni razonamiento multilingüe: es un modelo puramente discriminativo de audio en ruso.
 
 ## Casos de uso
 
-- Filtrado antifraude en centralitas telefónicas: el modelo analiza ventanas de 4 segundos de audio telefónico degradado con Opus o GSM y devuelve una probabilidad de voz sintética, adecuado para bloquear intentos de suplantación en tiempo real.
-- Verificación en atención al cliente bancaria: antes de validar una operación por voz, se ejecuta Kora v2 sobre el audio del cliente para detectar clonación zero-shot, un vector habitual de fraude con XTTS-v2.
-- Moderación de contenido en plataformas de audio en ruso: clasificación por lotes de clips subidos para marcar voces generadas por sintetizadores ligeros, donde v1 fallaba con frecuencia.
-- Protección de verificaciones KYC por voz: integración como capa previa a la biometría de hablante, con inferencia local para no transmitir muestras sensibles a la nube.
-- Monitorización de medios y desinformación: análisis de fragmentos de audio de boletines o redes sociales para señalar posibles deepfakes de voz en ruso, con preprocesado VAD recomendado.
-- Investigación en seguridad del habla: evaluación comparativa de nuevos generadores TTS o de técnicas de clonación contra un detector entrenado con degradaciones de canal realistas.
-- Despliegue en dispositivos de borde: con 94,7 M de parámetros y pesos de ~378 MB, puede ejecutarse en equipos sin GPU dedicada dentro de flujos de telefonía IP.
+- Antifraude en telefonía: verificación de llamadas entrantes sospechosas en centros de atención o líneas bancarias; al estar entrenado con degradaciones Opus y GSM, mantiene precisión en audio de calidad telefónica real.
+- Protección de identidad en banca y telecomunicaciones: detección de intentos de clonación de la voz de clientes o empleados antes de autorizar operaciones sensibles.
+- Moderación de contenido en plataformas de audio en ruso: filtrado de audios, notas de voz y podcasts generados sintéticamente para etiquetado o bloqueo.
+- Verificación de autenticidad en medios: análisis de entrevistas, declaraciones o grabaciones periodísticas para señalar posibles montajes de voz.
+- Seguridad en sistemas de autenticación biométrica por voz: capa anti-spoofing previa a un sistema de verificación de hablante, ya que detecta clonación personalizada.
+- Auditoría de pipelines de TTS internos: control de calidad para comprobar que las voces generadas por los propios sistemas de síntesis son detectadas correctamente.
+- Investigación en forense de audio: generación de etiquetas automáticas a gran escala sobre archivos de audio en ruso antes de revisión humana.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Datos declarados por el autor en el model-index de la model card (no verificados de forma independiente, `verified: false`):
 
-| Modelo | Tarea / dataset | Métrica | Valor |
-|---|---|---|---|
-| Kora v2 | Multi-Generator Audio Anti-Spoofing (Russian), Kora-v2-MultiGenerator-Eval | Validation Accuracy | 0,9917 |
-| Kora v2 | Multi-Generator Audio Anti-Spoofing (Russian), Kora-v2-MultiGenerator-Eval | Validation F1 | 0,9924 |
-| Kora v1 | Blind test sobre KittenTTS-2 | Accuracy | 75,0% |
-| Kora v2 | Blind test sobre KittenTTS-2 | Accuracy | 100,0% |
+| Modelo | Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|---|
+| Kora v2 | Audio anti-spoofing multigenerador (ruso) | Kora-v2-MultiGenerator-Eval (custom) | Validation Accuracy | 0,9917 (99,17 %) |
+| Kora v2 | Audio anti-spoofing multigenerador (ruso) | Kora-v2-MultiGenerator-Eval (custom) | Validation F1 | 0,9924 |
 
-Evolución de la validación durante el ajuste (extracto de la model card):
+Evolución del entrenamiento declarada en la model card:
 
-| Paso | Época | Training loss | Validation loss | Validation accuracy | Validation F1 |
+| Paso | Epoca | Training Loss | Validation Loss | Validation Accuracy | Validation F1 |
 |---|---|---|---|---|---|
-| 250 | 0,37 | 0,121798 | 0,172174 | 96,08% | 0,9652 |
-| 500 | 0,74 | 0,052085 | 0,102731 | 98,08% | 0,9827 |
-| 750 | 1,11 | 0,021344 | 0,052427 | 99,00% | 0,9909 |
-| 1000 | 1,48 | 0,022522 | 0,050182 | 99,17% | 0,9924 |
-| 1250 | 1,85 | 0,053970 | 0,050306 | 99,17% | 0,9924 |
+| 250 | 0,37 | 0,121798 | 0,172174 | 96,08 % | 0,9652 |
+| 500 | 0,74 | 0,052085 | 0,102731 | 98,08 % | 0,9827 |
+| 750 | 1,11 | 0,021344 | 0,052427 | 99,00 % | 0,9909 |
+| 1000 | 1,48 | 0,022522 | 0,050182 | 99,17 % | 0,9924 |
+| 1250 | 1,85 | 0,053970 | 0,050306 | 99,17 % | 0,9924 |
+
+Dato adicional declarado: la exactitud en prueba ciega sobre KittenTTS-2 pasó del 75,0 % en Kora v1 al 100,0 % en Kora v2. No se han publicado resultados de benchmarks sobre conjuntos estándar (por ejemplo ASVspoof) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en FP16 (94,7 M de parámetros, ~378 MB de pesos); en FP32, alrededor de 400-500 MB adicionales por el feature extractor y buffers.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en A100, H100, RTX 4090, RTX 3090, RTX 3060 y GPUs integradas modestas.
-- Cabe en GPU de consumo: sí, en cualquier RTX o GTX moderna con 2 GB o más; también en CPU para lotes pequeños.
-- Opciones de despliegue: `transformers` con PyTorch (uso documentado), exportación a ONNX (no documentada por el autor), TorchScript o integración en servicios propios. No se documentan soportes específicos de vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos generativos.
-- Latencia y throughput: no disponibles en la información proporcionada; el autor solo indica que está diseñado para despliegue de baja latencia en dispositivo.
+- Memoria en inferencia: con pesos FP32 (~378 MB) el modelo ocupa alrededor de 0,4-0,6 GB de VRAM o RAM; en FP16 se reduce aproximadamente a la mitad (~190 MB).
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de memoria es suficiente (GTX 1650, RTX 3060, RTX 4090, A100, H100); el modelo es sobrado para hardware consumer.
+- Cabe en CPU: sí, con latencia mayor; también en GPU integrada o en dispositivos embebidos.
+- Opciones de despliegue: `transformers` (AutoFeatureExtractor + AutoModelForAudioClassification), inferencia PyTorch; existe soporte de exportación a ONNX implícito en la línea de trabajo del autor, aunque no documentado en la model card; vLLM, llama.cpp, Ollama y TGI no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible de forma medida; el autor lo describe como de baja latencia y apto para ejecución en dispositivo, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto de entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kora v2 | 94,7 M | 4 s de audio a 16 kHz | Detección de voz sintética en ruso | Apache 2.0 | Hugging Face |
-| Kora v1 | no disponible | no disponible | Detección de voz sintética en ruso | no disponible | Hugging Face |
-| AASIST (referencia académica) | no disponible | no disponible | Anti-spoofing de habla | no disponible | Repositorios académicos |
-| WavLM-base (backbone) | ~94,7 M | no disponible | Representaciones de habla (preentrenamiento) | no disponible | Hugging Face (Microsoft) |
+| Modelo | Tipo | Parametros | Entrada | Idioma | Licencia | Nota |
+|---|---|---|---|---|---|---|
+| Kora v2 | WavLM + cabeza binaria | 94,7 M | 4,0 s, 16 kHz mono | ruso | Apache-2.0 | Exactitud declarada 99,17 % en su eval propio |
+| Kora v1 (thetemirbolatov) | Predecesor WavLM | no disponible | no disponible | ruso | Apache-2.0 | 75,0 % en prueba ciega con KittenTTS-2 frente al 100,0 % de la v2 |
+| WavLM base (microsoft) | Backbone preentrenado | ~94 M | variable | multilingüe/inglés | MIT | No es anti-spoofing; requiere fine-tuning |
+| Modelos ASVspoof de la comunidad | Varios (AASIST, RawNet2, etc.) | 1-100 M | segmentos cortos | mayoritariamente inglés | varias | No se dispone de comparación directa en la informacion proporcionada |
 
-La comparación con AASIST y otros detectores académicos no puede cuantificarse porque la información proporcionada no incluye sus resultados sobre el mismo dataset. Kora v1 es el único comparable directo con datos: mejora del 75,0% al 100,0% de accuracy en el test ciego de KittenTTS-2, según el autor.
+No disponible comparativa pública con modelos anti-spoofing rusos adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ruso: no se ha entrenado ni evaluado en otros idiomas.
-- Sensibilidad a música de fondo y bandas sonoras: al entrenarse con habla aislada, los vídeos con música y efectos Foley pueden reducir la confianza de detección; se recomienda aplicar un VAD o separador de fuente vocal antes de clasificar.
-- Ventana fija de 4 segundos: clips más largos se truncan; no hay mecanismo documentado de agregación por segmentos.
-- Riesgo de falsos positivos con habla emocional no vista o con acentos y condiciones de canal no representados en el corpus de entrenamiento.
-- Métricas declaradas por el autor y no verificadas de forma independiente; el dataset de evaluación es propio (Kora-v2-MultiGenerator-Eval).
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios no cubiertos.
-- Al ser un clasificador binario, no genera explicaciones ni probabilidades calibradas más allá del softmax de las dos clases.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de clasificaciones erróneas con alta confianza en dominios fuera de distribución.
+- Sesgo de dominio: entrenado solo con habla aislada en ruso; no se ha validado en otros idiomas.
+- Música y banda sonora: la model card advierte de que los vídeos con música de fondo o efectos Foley pueden reducir la confianza de detección; recomienda aplicar VAD o separación de voz antes de clasificar.
+- Ventana fija de 4 segundos: los audios más largos deben segmentarse; la decisión se toma por ventana y no se documenta agregación global.
+- Evaluación propia: las métricas (99,17 % de exactitud, F1 0,9924) provienen de un conjunto custom declarado por el autor y marcado como no verificado; no hay evaluación independiente sobre ASVspoof u otros benchmarks estándar.
+- Riesgo de falsos positivos en habla muy procesada, susurrada o con efectos vocales no presentes en el corpus de entrenamiento.
+- Contexto de detección adversarial: como todo detector anti-spoofing, es sensible a ataques adaptativos (voces sintéticas ajustadas para evadir al detector) y a nuevos generadores no vistos.
+- Licencia Apache-2.0: permite uso comercial con atribución y sin garantías; no hay cláusulas de uso restringido adicionales documentadas.
+- No es un modelo generativo: no admite prompt, tool calling ni razonamiento; solo devuelve dos probabilidades por ventana.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thetemirbolatov/kora-v2
 - Modelo predecesor: https://huggingface.co/thetemirbolatov/kora-v1
 - Perfil del autor: https://huggingface.co/thetemirbolatov
-- Backbone de referencia: https://huggingface.co/microsoft/wavlm-base
-- Corpus de habla emocional: https://huggingface.co/datasets/Aniemore/resd
-- Coqui XTTS-v2 (generador de clonación usado en entrenamiento): https://huggingface.co/coqui/XTTS-v2
-- Repositorio de KittenTTS: https://github.com/KittenML/KittenTTS
+- Backbone: `microsoft/wavlm-base` (https://huggingface.co/microsoft/wavlm-base)
+- Dataset de emociones citado: `Aniemore/resd` (https://huggingface.co/datasets/Aniemore/resd)
+- No se han encontrado en la informacion proporcionada papers, blogs, demos ni repositorios adicionales.

@@ -2,91 +2,90 @@
 
 ## Resumen
 
-`anatolicvs/qwen2.5-gsm8k-grpo-verl` es un ajuste fino de Qwen2.5-1.5B-Instruct realizado mediante aprendizaje por refuerzo con el algoritmo GRPO (Group Relative Policy Optimization) sobre el conjunto de datos GSM8K de problemas matemáticos de primaria. El modelo lo publica el usuario anatolicvs y se distribuye en Hugging Face con licencia Apache-2.0, en formato safetensors y con el tokenizador incluido.
+`anatolicvs/qwen2.5-gsm8k-grpo-verl` es un ajuste fino por refuerzo del modelo Qwen2.5-1.5B-Instruct publicado por el usuario anatolicvs en Hugging Face. Se trata de un experimento de posentrenamiento con GRPO (Group Relative Policy Optimization) sobre las 7.473 preguntas de entrenamiento del conjunto GSM8K, ejecutado con la librería verl. El resultado es un checkpoint fusionado de aproximadamente 1.543 millones de parámetros, con licencia Apache-2.0 y pesos en formato safetensors.
 
-El objetivo del ajuste es mejorar la capacidad de razonamiento matemático del modelo base mediante una recompensa basada en reglas, sin necesidad de un modelo de recompensa entrenado aparte. El entrenamiento se llevó a cabo con verl (un framework de aprendizaje por refuerzo para modelos de lenguaje) sobre las 7.473 preguntas de entrenamiento de GSM8K, generando 8 respuestas por pregunta y aplicando pérdida PPO con clip y una penalización KL frente al modelo inicial.
+El interés del modelo no radica en una arquitectura novedosa, sino en su valor como referencia reproducible: documenta el pipeline completo (código, configuración de Slurm, número de job, versión de verl) para aplicar RL a un modelo instruct de 1.5B y medir tanto la precisión matemática como la eficiencia del proceso de entrenamiento. Es relevante ahora porque las técnicas de RL ligero sobre modelos pequeños permiten mejorar razonamiento aritmético sin acceso a clústeres masivos, y este checkpoint sirve como caso práctico verificable.
 
-Se trata de un modelo pequeño (aproximadamente 1.540 millones de parámetros) orientado a generación de texto conversacional, útil como caso de estudio reproducible de RL aplicado a matemáticas, aunque con un alcance limitado al dominio de GSM8K y sin datos publicados de evaluación comparativa.
+Al ser un modelo de 1.5B parámetros, cabe en GPU de consumo y puede desplegarse con transformers o con servidores compatibles con text-generation-inference, lo que facilita su evaluación inmediata por parte de desarrolladores e investigadores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 (aprox. 1,54 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) con posentrenamiento GRPO |
+| Parametros totales | 1.543.714.304 (~1.5B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
 | Tipos de cuantizacion | No disponible en la informacion proporcionada |
 | Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors, 3.1 GB) |
+| Formato de pesos | safetensors (tambien tokenizer.json, chat_template.jinja, config.json) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de la familia Qwen2.5, y se somete a un post-entrenamiento con GRPO usando verl (commit `da2978e`). El proceso utiliza las 7.473 preguntas de entrenamiento de GSM8K, generando 8 respuestas por pregunta con una recompensa basada en reglas (verificación del resultado numérico), pérdida PPO con recorte (clip) y una pérdida KL frente al modelo de partida para evitar derivas excesivas. Los pesos resultantes se fusionan y se publican junto con el tokenizador, la plantilla de chat (`chat_template.jinja`) y los ficheros de configuración.
+La base es Qwen2.5-1.5B-Instruct, un transformer decoder-only denso de la familia Qwen2.5. Sobre él se aplicó GRPO mediante verl (commit `da2978e`), generando 8 respuestas por pregunta sobre las 7.473 preguntas de entrenamiento de GSM8K. La función de recompensa es basada en reglas, y la pérdida combina PPO clip loss con una pérdida KL respecto al modelo de partida para evitar deriva excesiva. El proceso es un RL ligero: no se reentrena desde cero, sino que se optimiza la política del modelo instruct preexistente.
 
-El repositorio incluye un fichero `SOURCE_STEP` que indica el paso de entrenamiento del que proceden los pesos, y un `backup.json` con los hashes SHA-256 de cada fichero. El trabajo se lanzó mediante un job de Slurm (ID 26185145) con el script `slurms/verl_gsm8k.sh`, y el estado de la ejecución figura como finalizado. No se detallan en la información disponible innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+Los artefactos publicados incluyen el checkpoint fusionado, plantilla de chat, configuración de generación y el archivo `SOURCE_STEP` que identifica el paso de entrenamiento del que provienen los pesos. El modelo card no detalla número de tokens vistos, tamaño de lote ni hiperparámetros concretos más allá de las 8 respuestas por pregunta y el job Slurm 26185145. Tampoco se indica el uso de SFT adicional, DPO ni RLHF alternativo.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, heredada de Qwen2.5-1.5B-Instruct.
-- Razonamiento matemático de problemas de primaria (GSM8K), reforzado mediante GRPO.
-- Resolución de problemas aritméticos paso a paso con recompensa basada en reglas.
-- Soporte de conversaciones multi-turno mediante plantilla de chat Jinja.
-- Capacidades multilingües: no confirmadas en la información disponible (los idiomas no están listados).
-- Tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado específicamente; el ajuste se centra en matemáticas.
-- Capacidades especiales (visión, audio, modo pensamiento): no disponibles.
+- Generacion de texto conversacional y de razonamiento aritmetico, heredada de la base Qwen2.5-1.5B-Instruct y reforzada con GRPO sobre problemas de matematicas escolares.
+- Razonamiento paso a paso en problemas de aritmetica de primaria (estilo GSM8K).
+- Soporte de plantilla de chat (chat_template.jinja), adecuada para conversaciones multi-turno.
+- Compatible con endpoints de text-generation-inference, segun los tags del Hub.
+- Capacidades de tool calling y function calling: no disponibles en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso general: no disponibles en la informacion proporcionada; el RL se ha orientado especificamente a GSM8K.
+- Capacidades multilingues: no disponibles; el modelo card no declara idiomas.
+- Capacidades de vision, audio o modo thinking explicito: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluación reproducible de GRPO: el modelo sirve como referencia para comparar configuraciones de GRPO con verl sobre GSM8K, ya que se publican el script de entrenamiento, el job de Slurm y el paso de origen de los pesos.
-- Investigación en RL para modelos pequeños: permite estudiar cómo el ajuste por refuerzo con recompensa basada en reglas afecta a un modelo de 1,5B parámetros sin necesidad de grandes recursos de cómputo.
-- Docencia y formación: útil para explicar el flujo completo de GRPO (generación de múltiples respuestas, recompensa por reglas, pérdida PPO con clip y penalización KL) con un caso real y reproducible.
-- Asistente matemático de ámbito escolar: puede resolver problemas aritméticos de primaria en conversaciones cortas, siempre que se valide el resultado antes de usarlo en producción.
-- Punto de partida para ajustes adicionales: al estar en formato transformers con safetensors, se puede continuar el ajuste con SFT o más RL sobre otros dominios matemáticos.
-- Integración en pipelines de generación de texto: compatible con text-generation-inference y endpoints, lo que permite desplegarlo como servicio de generación para pruebas internas.
-- Comparación de técnicas de RL: sirve como línea base frente a ajustes con DPO, PPO clásico u otras variantes sobre el mismo modelo base.
+- Evaluacion de tecnicas de RL post-entrenamiento: el checkpoint sirve como referencia reproducible para comparar la ganancia en precision sobre GSM8K frente al Qwen2.5-1.5B-Instruct original, reutilizando el pipeline verl documentado.
+- Investigacion sobre recompensas basadas en reglas: permite estudiar cómo el reward rule-based y la pérdida KL afectan al comportamiento del modelo en aritmética elemental.
+- Prototipado de tutores de matemáticas escolares: el modelo puede generar explicaciones paso a paso en problemas de primaria, con la ventaja de caber en una GPU de consumo.
+- Pruebas de ingeniería de sistemas de entrenamiento: el modelo card documenta los tiempos por paso y la reanudación tras fallos, útil como benchmark de infraestructura.
+- Generacion de datos sinteticos de problemas aritmeticos: el modelo puede utilizarse como generador de soluciones paso a paso para ampliar conjuntos de entrenamiento matemático.
+- Evaluacion comparativa con la variante gdpo del mismo autor (`anatolicvs/qwen2.5-1.5b-gsm8k-grpo-gdpo`), para analizar el efecto de distintas configuraciones GRPO sobre un modelo base común.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El model card describe la metodología (GRPO sobre GSM8K con verl, 8 respuestas por pregunta, recompensa basada en reglas) pero no incluye una tabla de precisión en test ni comparación numérica con modelos alternativos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 3,1 GB solo para los pesos, más overhead de activaciones y KV cache; en la práctica, entre 4 y 6 GB según longitud de contexto y batch.
-- VRAM estimada en cuantización de 8 bits: alrededor de 2 GB de pesos; en 4 bits, alrededor de 1 GB (cuantizaciones no publicadas por el autor, pero aplicables con herramientas estándar).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para fp16; RTX 3060/4060, RTX 4090, A10, A100 o H100 son adecuadas.
-- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB o más en fp16, y en tarjetas con 4 GB si se cuantiza.
-- Opciones de despliegue: transformers (soporte nativo), text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles; también es convertible a GGUF para llama.cpp u Ollama, aunque no se distribuye en ese formato.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada en fp16/bf16: aproximadamente 3.1 GB solo de pesos; con activaciones y KV cache, la cifra práctica se sitúa alrededor de 4-6 GB según la arquitectura Qwen2.5-1.5B.
+- Cuantización: no se ha publicado información sobre versiones GGUF o cuantizadas; el repo solo contiene safetensors. Sería necesario cuantizar por cuenta propia para uso en VRAM reducida.
+- GPU recomendadas: cualquier GPU con al menos 6 GB en fp16 (RTX 3060, RTX 4070, etc.). Para entrenamiento GRPO se requieren GPU de datacenter (el modelo card menciona un Slurm job, típico de A100 o H100 en clústeres, pero no se detalla el hardware exacto).
+- Despliegue: compatible con transformers, text-generation-inference (endpoints_compatible en el Hub), y técnicamente convertible a llama.cpp/Ollama mediante cuantización GGUF, aunque no se distribuye en ese formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el model card menciona que el pipeline mide la velocidad por paso, pero no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Ajuste | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| anatolicvs/qwen2.5-gsm8k-grpo-verl | 1,54B | No disponible | GRPO sobre GSM8K | Apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 tokens (según model card original de Qwen) | SFT + RLHF (modelo base) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-Math-1.5B-Instruct | 1,54B | 4.096 tokens (según model card original de Qwen) | Ajuste específico en matemáticas | Apache-2.0 | Hugging Face |
+| anatolicvs/qwen2.5-gsm8k-grpo-verl | ~1.5B | no disponible | no publicado | Apache-2.0 | Hugging Face y Kaggle |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | ~1.5B | no disponible | no disponible en esta ficha | Apache-2.0 | Hugging Face |
+| anatolicvs/qwen2.5-1.5b-gsm8k-grpo-gdpo | ~1.5B (según origen) | no disponible | no publicado | Apache-2.0 (asumida por origen) | Hugging Face |
+| Modelos aritméticos específicos de similar tamaño | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo aquí descrito es un ajuste derivado de Qwen2.5-1.5B-Instruct; frente a Qwen2.5-Math-1.5B-Instruct, que es un modelo entrenado específicamente para matemáticas por el equipo de Qwen, este ajuste es mucho más acotado (solo GSM8K) y no publica métricas comparativas. No se dispone de datos de rendimiento para comparar directamente.
+La comparación se limita a la familia indicada en el propio model card; no se dispone de datos numéricos de rendimiento para establecer una tabla cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Alcance limitado: el ajuste se realizó únicamente sobre GSM8K (problemas de primaria); el rendimiento fuera de ese dominio no está garantizado y puede degradarse respecto al modelo base.
-- Sin benchmarks publicados: no hay métricas de evaluación que confirmen la mejora obtenida con GRPO.
-- Riesgo de alucinación: como cualquier modelo de 1,5B, puede producir razonamientos plausibles pero incorrectos; conviene validar los resultados numéricos.
-- Idiomas no confirmados: la model card no lista los idiomas soportados; no se garantiza un buen rendimiento multilingüe.
-- Longitud de contexto no especificada en la información proporcionada.
-- Sesgos conocidos: no documentados en la información disponible, pero heredados del modelo base y del corpus de GSM8K.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y sin garantías; el dataset GSM8K es MIT y verl es Apache-2.0.
-- Repositorio con muy pocas descargas (17) y sin likes: no hay evidencia de uso en producción ni de validación por la comunidad.
-- El modelo está pensado como ejercicio de investigación; no se recomienda su uso en producción sin una evaluación exhaustiva previa.
+- Sesgos: heredados de Qwen2.5-1.5B-Instruct; no se documenta análisis de sesgos tras el ajuste GRPO.
+- Riesgo de alucinación: el modelo está especializado en aritmética escolar; fuera de ese dominio puede responder con seguridad aparente pero sin garantías. No hay evaluación de generalización publicada.
+- Limitaciones de contexto e idioma: no se documentan ni la ventana de contexto efectiva ni los idiomas soportados tras el ajuste; el entrenamiento GRPO se realizó solo sobre GSM8K (inglés, aritmética elemental).
+- Sobreajuste al dominio: 8 muestras por pregunta sobre 7.473 preguntas de GSM8K puede provocar especialización excesiva y degradar otras capacidades del instruct base; no se proporcionan pruebas de regresión.
+- Licencia: Apache-2.0 en el modelo y sus insumos (Qwen2.5-1.5B-Instruct, verl), mientras que openai/gsm8k es MIT; el uso comercial está permitido, pero conviene revisar las obligaciones de atribución de cada licencia.
+- Reproducibilidad: se documentan el commit de verl, el job Slurm y el paso del checkpoint (`SOURCE_STEP`), pero faltan hiperparámetros completos (tasa de aprendizaje, KL coef, número de épocas), lo que limita la reproducción exacta.
+- Madurez: el modelo tiene 150 descargas y 0 likes en el momento de la consulta; es un artefacto de investigación, no un modelo validado para producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anatolicvs/qwen2.5-gsm8k-grpo-verl
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Framework verl: https://github.com/verl-project/verl
-- Código de entrenamiento: https://github.com/anatolicvs/intelligentmachinevision/tree/main/reinforcement_learning/verl
+- Modelo en Hugging Face: <https://huggingface.co/anatolicvs/qwen2.5-gsm8k-grpo-verl>
+- Código de entrenamiento (verl): <https://github.com/anatolicvs/intelligentmachinevision/tree/main/reinforcement_learning/verl>
+- Modelo base: <https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct>
+- Dataset GSM8K: <https://huggingface.co/datasets/openai/gsm8k>
+- Librería verl: <https://github.com/verl-project/verl>
+- Réplica en Kaggle: <https://www.kaggle.com/models/aytacozkan/qwen2-5-gsm8k-grpo-verl>
+- Variante gdpo comparable: <https://huggingface.co/anatolicvs/qwen2.5-1.5b-gsm8k-grpo-gdpo>

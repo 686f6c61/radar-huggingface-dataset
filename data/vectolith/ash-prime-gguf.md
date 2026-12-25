@@ -2,95 +2,92 @@
 
 ## Resumen
 
-ASH PRIME v0.1.0 GGUF es la distribucion cuantizada en formato GGUF del modelo vectolith/ash-prime, un ajuste fino de Qwen3-8B (revision Qwen3-8B-Instruct-2507) al que se le ha fusionado un adaptador LoRA de rango 16. El objetivo declarado por el autor es dotar al modelo base de una voz de asistente directa y orientada a la evidencia: responde primero, razona despues, anade una unica advertencia relevante y evita inventar cifras. El repositorio contiene cinco cuantizaciones (f16, Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas a partir de los pesos bf16 fusionados del repositorio padre.
+ASH PRIME GGUF es la distribucion cuantizada en formato GGUF del modelo ASH PRIME, publicado por vectolith el 11 de diciembre de 2026. Se trata de un fine-tuning de Qwen3-8B (revision b968826, licencia Apache 2.0) mediante un adaptador LoRA de rango 16 fusionado en los pesos, orientado a generacion de texto conversacional en ingles con una voz directa y basada en evidencia. La identidad declarada del asistente es "Ash Prime".
 
-El modelo conserva la arquitectura Qwen3 causal LM de 8.190.735.360 parametros (36 capas, hidden 4096, 32 cabezas de atencion y 8 cabezas KV, vocabulario de 151936 tokens y hasta 40960 posiciones de contexto). Se distribuye bajo licencia Apache 2.0 y esta pensado para su uso inmediato en llama.cpp, Ollama y servidores compatibles con la API de OpenAI, con la plantilla de chat incluida en los metadatos del GGUF.
+El modelo esta pensado para ejecucion local con llama.cpp y Ollama, e incluye quants desde f16 hasta Q4_K_M, lo que permite desde aproximadamente 5,6 GB de RAM hasta unos 17 GB. Con 8.190.735.360 parametros totales, es una opcion accesible para GPUs de consumo y despliegues en CPU, con la plantilla de chat integrada en los metadatos del GGUF y la arquitectura `qwen3`.
 
-Su relevancia practica radica en que ofrece un asistente conversacional en ingles de 8B con huella de memoria modesta (desde ~5,6 GB de RAM en Q4_K_M) y despliegue en una sola linea, sin necesidad de infraestructura GPU dedicada. No obstante, el propio autor advierte de que se trata de un adaptador de identidad y estilo, no de conocimiento: los errores factuales y de razonamiento del modelo base se mantienen.
+Su relevancia actual radica en que democratiza un ajuste conversacional especifico sobre una base solida Qwen3-8B, con licencia permisiva (Apache 2.0) y una evaluacion interna documentada (20/30) publicada en el repositorio padre. No obstante, la informacion disponible es limitada: no se detallan composicion del dataset, procesos de RLHF o resultados de benchmarks estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 causal LM (transformer denso): 36 capas, hidden 4096, 32 cabezas / 8 cabezas KV, vocabulario 151936 |
-| Parametros totales | 8.190.735.360 (8,2B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 40960 posiciones maximas |
+| Arquitectura | Transformer `qwen3` (base Qwen3-8B con LoRA de rango 16 fusionada) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0, Copyright (c) 2026 vectolith |
-| Formato de pesos | GGUF (arquitectura `qwen3`), plantilla de chat en metadatos |
-
-Tabla de ficheros del repositorio:
-
-| Fichero | Cuantizacion | Bytes | RAM aproximada (carga + contexto) |
-|---|---|---|---|
-| ash-prime-f16.gguf | f16 | 16.388.043.776 | ~17 GB |
-| ash-prime-Q8_0.gguf | Q8_0 | 8.709.518.336 | ~10 GB |
-| ash-prime-Q6_K.gguf | Q6_K | 6.725.899.264 | ~7,5 GB |
-| ash-prime-Q5_K_M.gguf | Q5_K_M | 5.851.112.448 | ~6,5 GB |
-| ash-prime-Q4_K_M.gguf | Q4_K_M | 5.027.783.680 | ~5,6 GB |
+| Idiomas soportados | Ingles (segun metadatos del Hub y model card) |
+| Licencia | Apache 2.0 (Copyright 2026 vectolith; derivado de Qwen/Qwen3-8B, Apache 2.0) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de la familia Qwen3, con 36 capas, dimension oculta de 4096, 32 cabezas de atencion con 8 cabezas KV (GQA) y un vocabulario de 151936 tokens. El modelo base es Qwen/Qwen3-8B en su revision `b968826d9c46dd6066d109eabc6255188de91218` (Qwen3-8B-Instruct-2507), bajo licencia Apache 2.0.
+ASH PRIME parte de Qwen3-8B (revision b968826) y aplica un adaptador LoRA de rango 16 que se fusiona en los pesos base. La arquitectura subyacente es la de Qwen3, un transformer denso de aproximadamente 8.000 millones de parametros. Los archivos GGUF se generan con llama.cpp, con la plantilla de chat embebida en los metadatos y la recomendacion de pasar `--jinja` al servidor para que el template se aplique correctamente.
 
-Sobre ese base se entreno un adaptador LoRA con rango 16, alpha 32, dropout 0.05 y 7 modulos de proyeccion, que posteriormente se fusiono en los pesos bf16. El ajuste se realizo sobre secuencias de 1024 tokens y exclusivamente con registros en ingles. El autor no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. No se menciona ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.) mas alla de la fusion del adaptador en los pesos y la inclusion de la plantilla de chat en los metadatos del GGUF.
+No se publican detalles sobre el corpus de entrenamiento en la model card del repositorio GGUF; se enlaza un dataset denominado `vectolith/distillation-lab` (carpeta `ash-prime/corpus`), pero no se especifica su tamano, composicion, numero de tokens ni si hubo fases de RLHF, DPO o etapas de destilacion adicionales. Tampoco se documentan innovaciones tecnicas propias mas alla del ajuste LoRA, ni si la ventana de contexto se ha ampliado respecto al modelo base. La evaluacion se limita a una puntuacion interna de 20/30 recogida en `eval/v2-grades.json` del repositorio padre.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con un estilo directo: responde primero y razona despues.
-- Identidad propia: responde a preguntas de identidad como "Ash Prime".
-- Razonamiento y respuestas factuales heredados de Qwen3-8B, sin conocimiento anadido por el adaptador.
-- Soporte de conversacion multi-turno mediante la plantilla de chat incluida en los metadatos del GGUF.
-- Compatibilidad con llama.cpp, Ollama y cualquier servidor compatible con la API de OpenAI (endpoints `/v1/chat/completions`).
-- Capacidad de ejecucion con contexto de hasta 40960 posiciones, aunque el autor senala que el entrenamiento se hizo con secuencias de 1024 tokens.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- Generacion de texto en ingles con un estilo directo y orientado a evidencia.
+- Conversacion multi-turno con identidad de asistente definida ("Ash Prime").
+- Razonamiento y respuesta conversacional generica propia de Qwen3-8B.
+- Ejecucion local mediante llama.cpp, llama-server y Ollama.
+- Integracion en entornos compatibles con la API de endpoints (tag `endpoints_compatible`).
+- Plantilla de chat embebida en los metadatos del GGUF, con soporte de `--jinja`.
+- No se documenta soporte explicito de tool calling, agentes, vision, audio ni modo de razonamiento en la informacion disponible.
+- No se documentan capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles: el modelo puede desplegarse con Ollama en una linea (`ollama run hf.co/vectolith/ash-prime-GGUF:Q4_K_M`) en portatiles de 8 GB de RAM, ofreciendo respuestas directas con una advertencia relevante por consulta.
-- Servidor OpenAI-compatible para integracion en aplicaciones existentes: mediante `llama-server --jinja` se expone un endpoint `/v1/chat/completions` que permite sustituir llamadas a APIs de terceros sin cambiar el codigo cliente.
-- Prototipado rapido de chatbots de soporte en ingles: la plantilla de chat embebida y la temperatura recomendada (0 para respuestas reproducibles, 0,6-0,7 para conversacion) facilitan iterar sobre prompts sin gestionar tokens especiales manualmente.
-- Evaluacion comparativa de cuantizaciones: el repositorio publica cinco cuantizaciones con hashes sha256 verificados, lo que permite medir el drift de calidad entre Q4_K_M y f16 en cadenas de razonamiento largas.
-- Generacion de texto con baja latencia en CPU: las cuantizaciones Q4_K_M y Q5_K_M caben en equipos sin GPU, lo que las hace adecuadas para entornos de desarrollo, demos y pruebas offline.
-- Base para ajustes posteriores: los pesos f16 se pueden usar como punto de partida para nuevas conversiones o adaptadores, segun indica el autor en la seccion de cuantizaciones.
+- Asistente conversacional local en ingles: el modelo puede desplegarse con Ollama o llama-server para gestionar conversaciones con una voz directa y consistente, sin depender de APIs externas.
+- Prototipado de chatbots en entornos con GPU de consumo: con el quant Q4_K_M (~5,6 GB de RAM) se puede ejecutar en una RTX 4090 o incluso en portatiles con GPU de gama media para iterar rapidamente.
+- Evaluacion academica de fine-tuning con LoRA: el repositorio padre documenta adaptador, corpus y evaluacion interna, lo que lo convierte en un caso practico para estudiar el flujo completo de ajuste y cuantizacion GGUF.
+- Inferencia en CPU para servidores sin GPU: los quants Q4_K_M y Q5_K_M permiten ejecucion en maquinas con 6-8 GB de RAM usando llama.cpp, adecuado para demos o entornos de desarrollo.
+- Integracion en pipelines con API compatible: gracias al tag `endpoints_compatible`, puede montarse tras un servidor llama-server con interfaz HTTP para pruebas de integracion en aplicaciones.
+- Base para ajustes adicionales: al ser un GGUF derivado de Qwen3-8B con licencia Apache 2.0, puede servir como punto de partida para experimentos de cuantizacion o evaluacion comparativa frente al Qwen3-8B original.
+- Comparativa de cuantizaciones: los cinco niveles publicados (f16 a Q4_K_M) permiten medir degradacion de calidad frente a huella de memoria en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no reclama ninguna puntuacion de benchmark ni cifra de perplejidad para los ficheros GGUF. La evaluacion del modelo padre consta de 30 items con decodificacion greedy, de los cuales 20 pasaron y 10 fallaron, con una tabla por item en `eval/v2-grades.json` del repositorio vectolith/ash-prime.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia cuantitativa es una evaluacion interna de 20/30 en `eval/v2-grades.json` del repositorio padre, sin detalle sobre las tareas, el protocolo ni la comparacion contra el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (carga + contexto, segun el autor): ~5,6 GB en Q4_K_M, ~6,5 GB en Q5_K_M, ~7,5 GB en Q6_K, ~10 GB en Q8_0 y ~17 GB en f16.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; el autor organiza la eleccion por cantidad de RAM (8 GB para Q4_K_M, 8-10 GB para Q5_K_M, 10 GB para Q6_K, 12 GB para Q8_0, 24 GB+ para f16).
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM para Q4_K_M; para f16 se requiere una GPU de 24 GB o superior.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli` con `--jinja`), Ollama y cualquier servidor compatible con la API de OpenAI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- RAM/VRAM estimada segun la model card: ~17 GB (f16), ~10 GB (Q8_0), ~7,5 GB (Q6_K), ~6,5 GB (Q5_K_M) y ~5,6 GB (Q4_K_M).
+- GPU recomendadas: no se especifican; por tamano, el quant Q4_K_M cabe en GPUs de consumo con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 3080, RTX 4090) y los quants mayores encajan en GPUs de 12-24 GB (RTX 4080, RTX 4090, A10, L4, A100).
+- Cabe en GPU de consumo: si, con Q4_K_M y Q5_K_M en tarjetas de 8-12 GB de VRAM; Q8_0 y f16 requieren 12-24 GB o ejecucion parcial en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server -hf vectolith/ash-prime-GGUF:Q4_K_M --host 127.0.0.1 --port 8080 --jinja`) y Ollama (`ollama run hf.co/vectolith/ash-prime-GGUF:Q4_K_M`). No se documentan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad local |
 |---|---|---|---|---|---|
-| ASH PRIME v0.1.0 GGUF | 8,2B | 40960 | Apache 2.0 | GGUF | Ajuste LoRA de Qwen3-8B, solo ingles |
-| Qwen3-8B (base) | ~8B | 40960 | Apache 2.0 | safetensors, GGUF | Modelo fundacional; no se dispone de datos comparativos de rendimiento en la informacion proporcionada |
-| Alternativas de 8B | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion sobre modelos comparables en la busqueda |
+| vectolith/ash-prime-GGUF | 8,19 B (Qwen3-8B + LoRA r16) | No disponible | GGUF | Apache 2.0 | Si (Ollama, llama.cpp) |
+| Qwen/Qwen3-8B (base) | ~8 B | No disponible en la informacion proporcionada | safetensors / GGUF oficiales | Apache 2.0 | Si |
+| Qwen3-4B (variante menor) | ~4 B | No disponible en la informacion proporcionada | safetensors / GGUF | Apache 2.0 | Si |
+| Llama-3.1-8B (referencia de tamano similar) | ~8 B | 128K (segun datos publicos del modelo, no verificado en esta ficha) | safetensors / GGUF | Llama 3.1 Community License | Si |
 
-No se dispone de datos de rendimiento comparativo entre ASH PRIME y otros modelos de la misma categoria en la informacion proporcionada.
+Esta comparativa se limita a modelos de tamano equivalente; no se han encontrado en la informacion proporcionada benchmarks que permitan comparar rendimiento de ASH PRIME frente a sus alternativas. Las cifras de contexto de los modelos comparados no se han verificado en las fuentes de esta ficha y se indican solo como referencia estructural.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion es con perdida: Q4_K_M y cuantizaciones inferiores divergen de f16 en cadenas de razonamiento largas antes de hacerlo en respuestas factuales cortas.
-- Se trata de un adaptador de identidad y estilo: no anade conocimiento y los errores de razonamiento y factuales del modelo base se mantienen.
-- Entrenado unicamente con secuencias de 1024 tokens y registros en ingles; el soporte multilingue no esta garantizado.
-- El comportamiento de seguridad se hereda sin cambios del modelo base.
-- Comportamiento conocido: ante preguntas poco especificadas puede comprometerse con una respuesta en lugar de pedir aclaraciones, y en algunos prompts de estilo rechazo rechaza cuando una respuesta directa era posible.
-- La licencia Apache 2.0 permite uso comercial, pero los ficheros son obras derivadas de Qwen/Qwen3-8B (Copyright Alibaba Group Holding Limited) y su redistribucion debe mantener los avisos correspondientes.
-- No se han publicado benchmarks ni cifras de perplejidad para estos ficheros GGUF.
+- El modelo solo declara soporte de ingles; no se documenta comportamiento multilingue.
+- No se ha publicado evaluacion de sesgos, toxicidad ni robustez frente a alucinaciones.
+- Riesgo de alucinacion inherente a un modelo de 8 B ajustado con LoRA, sin datos de veracidad publicados.
+- La evaluacion publicada (20/30) es interna y carece de protocolo detallado, por lo que no debe tomarse como garantia de calidad en produccion.
+- La longitud de contexto no esta documentada en la ficha; conviene verificar la configuracion real de la arquitectura Qwen3 antes de desplegar casos con ventanas largas.
+- No se documenta soporte de tool calling ni de agentes; no asumirlo en produccion sin pruebas.
+- Aunque la licencia es Apache 2.0, los archivos derivan de Qwen/Qwen3-8B y del trabajo de vectolith; conservar las atribuciones y el aviso de copyright original.
+- El tamano del repositorio (42,7 GB) incluye varias cuantizaciones; descargar solo el archivo GGUF necesario.
+- Las cuantizaciones Q4_K_M y Q5_K_M introducen degradacion de calidad frente a f16; no se han publicado metricas de la perdida.
+- La model card recomienda `temperature 0` y `--jinja`; no usarlos puede alterar el formato de la conversacion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/vectolith/ash-prime-GGUF
-- Repositorio del modelo padre (pesos bf16, adaptador LoRA, tokenizer, plantilla de chat y evaluacion): https://huggingface.co/vectolith/ash-prime
-- Modelo fundacional: https://huggingface.co/Qwen/Qwen3-8B (revision `b968826d9c46dd6066d109eabc6255188de91218`)
-- Licencia Apache 2.0: fichero `LICENSE` en el repositorio
+- Hugging Face del repo GGUF: https://huggingface.co/vectolith/ash-prime-GGUF
+- Modelo y adaptador base: https://huggingface.co/vectolith/ash-prime
+- Dataset del corpus: https://huggingface.co/datasets/vectolith/distillation-lab
+- Codigo: https://github.com/vectolith/ash-prime
+- Evaluacion (en el repositorio padre): `eval/v2-grades.json`

@@ -1,92 +1,82 @@
 # WaveCut/Qwen4-35B-A3B-OpenUncensored-LoRA-NInfer-all
 
 ## Resumen
+OpenUncensored LoRA para Qwen4-35B-A3B es un adaptador de direcciones (no un modelo completo) publicado por WaveCut para el motor de inferencia NInfer-all. Su función es aplicar, con escala configurable y sin recargar el modelo base, una edición que elimina dos direcciones de activación en las capas 8 a 33 de un Qwen4-35B-A3B cuantizado en IQ4_XS. Se distribuye como un GGUF de aproximadamente 0,86 MB que contiene las columnas de base en FP32 y los factores de intensidad, sin pesos del modelo base.
 
-El repositorio `WaveCut/Qwen4-35B-A3B-OpenUncensored-LoRA-NInfer-all` contiene un adaptador LoRA en formato GGUF de pequeño tamaño (0,86 MB) que aplica una edición de direcciones ("direction edit") sobre el modelo base `WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all`, una variante cuantizada en IQ4_XS del modelo Qwen4-35B-A3B. El adaptador elimina dos direcciones de activación en las capas 8 a 33 con una intensidad de 1,5, actuando tanto sobre la salida de DeltaNet o atención como sobre la suma de expertos compartidos y enrutados.
+El adaptador se deriva del archivo `edit.safetensors` del proyecto OpenUncensored, convertido con el conversor propio de NInfer-all (`openuncensored_lora.py`). La edición actúa sobre la salida de DeltaNet o atención y sobre la suma de expertos compartidos y enrutados, con una intensidad de 1,5 por dirección. El nombre del repositorio apunta a una arquitectura MoE de 35.000 millones de parámetros totales con 3.000 millones activos, aunque los datos de arquitectura provienen del nombre y no están verificados en la ficha.
 
-Su relevancia radica en que la edición se puede activar o desactivar por petición sin recargar el modelo, mediante el campo `lora` en el cuerpo de la petición HTTP. Está pensado para utilizarse con el motor de inferencia NInfer-all, que soporta la propiedad `ninfer.direction` para Qwen4-35B-A3B. El adaptador no contiene pesos base: requiere el cargador `--lora` específico de NInfer-all, y no es compatible con cargadores PEFT genéricos ni con llama.cpp estándar.
-
-El autor es WaveCut, que convirtió el archivo `edit.safetensors` del proyecto OpenUncensored (`OpenUncensored/Qwen4-35B-A3B-Uncensored`) mediante su herramienta de conversión `openuncensored_lora.py`. El repositorio se publica bajo licencia Apache 2.0.
+Es relevante porque propone un mecanismo de edición por solicitud (con campo `lora`, escalas arbitrarias y cabecera HTTP `X-NInfer-LoRA`) que otros motores como llama.cpp o PEFT no pueden cargar tal cual: el GGUF exige el cargador `--lora` de NInfer-all.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA de direcciones (direction adapter) sobre modelo base Qwen4-35B-A3B (arquitectura híbrida con DeltaNet/atención y MoE, según referencias del autor) |
-| Parametros totales | No disponible para el adaptador; el modelo base se denomina 35B-A3B (35B totales, 3B activos) según el nombre, sin verificar |
-| Parametros activos | No disponible (el nombre del base sugiere ~3B activos, sin verificar) |
-| Longitud de contexto | No disponible en el adaptador; el ejemplo de la model card usa 2.048 tokens sobre el modelo base |
-| Tipos de cuantizacion | Adaptador en GGUF con columnas de base en FP32 y factores de intensidad; el modelo base está en IQ4_XS |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Adaptador de direcciones (LoRA direccional) sobre un modelo base Qwen4-35B-A3B; la arquitectura del base no se detalla (nombre sugiere transformer MoE; no confirmado) |
+| Parametros totales | No disponible para el adaptador (tamaño del archivo: ~0,86 MB). Base: ~35B segun el nombre del repositorio (sin verificar) |
+| Parametros activos | No disponible (nombre sugiere ~3B en el base, sin verificar) |
+| Longitud de contexto | No disponible para el adaptador; el ejemplo de la model card usa el base con 65.536 tokens |
+| Tipos de cuantizacion | Adaptador en GGUF con columnas de base FP32 y factores de intensidad; modelo base asociado en IQ4_XS (también se menciona tabla n-gram IQ4_NL y BF16) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador de direcciones, 0,86 MB); requiere el cargador `--lora` de NInfer-all |
+| Formato de pesos | GGUF (adaptador, ~0,86 MB) + archivo de configuración `.ini`; origen en `edit.safetensors` |
 
 ## Arquitectura y entrenamiento
+El adaptador es una edición direccional: para una salida del escritor `y`, cada columna `b` resta `scale × strength × b × (bᵀ y)` usando la `y` original. En concreto, elimina dos direcciones con intensidad 1,5 en las capas 8 a 33, aplicadas tanto a la salida de DeltaNet o atención como a la suma de los expertos compartidos y enrutados. El conversor comprueba que ambas ramas usen la misma base y la misma intensidad.
 
-El adaptador no es un LoRA clásico de pares de matrices A/B, sino un "direction adapter" en formato GGUF que almacena columnas de base en FP32 y factores de intensidad. Para una salida `y` del escritor, cada columna `b` contribuye con una resta de `scale × strength × b × (bᵀ y)` calculada sobre la `y` original. La edición elimina dos direcciones con intensidad 1,5 en las capas 8 a 33, aplicándose sobre la salida de DeltaNet o atención y sobre la suma de expertos compartidos y enrutados. El conversor verifica que ambas ramas usen la misma base e intensidad.
-
-El adaptador se obtuvo convirtiendo el archivo `edit.safetensors` de OpenUncensored con la herramienta `openuncensored_lora.py` de NInfer-all. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO. El autor advierte que el redondeo puede diferir respecto a fusionar la edición antes de la cuantización, y que el efecto puede variar entre fine-tunes compatibles, que no han sido evaluados individualmente.
+Los pesos derivan de `edit.safetensors` de OpenUncensored, convertido con el script `tools/convert/openuncensored_lora.py` del repositorio NInfer-all. El GGUF no contiene pesos del base y solo funciona con el cargador `--lora` de NInfer-all (versión 2026-12-21.6 o superior). No se publica información sobre datos de entrenamiento, tokens, RLHF/DPO ni proceso de obtención de las direcciones.
 
 ## Capacidades
-
-- Edición de comportamiento "uncensored": elimina dos direcciones de activación en las capas 8 a 33 con intensidad 1,5, orientada a reducir rechazos o censura en las respuestas del modelo base.
-- Activación y desactivación por petición: el campo `lora` del cuerpo de la petición permite aplicar la edición por defecto, desactivarla (`"lora": []`) o escalarla (`"lora": [{"id": 0, "scale": 0.5}]`) sin recargar el modelo.
-- Compatibilidad con múltiples fine-tunes y cuantizaciones del mismo modelo base: el motor aplica la proyección sobre las salidas del modelo actual, por lo que el adaptador no necesita conversión para otra cuantización o fine-tune con la misma geometría de capas y proyecciones.
-- Inspección del estado de los adaptadores mediante `GET /lora-adapters` y la cabecera HTTP `X-NInfer-LoRA`, incluida en respuestas en streaming.
-- El resto de capacidades (generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multilingüismo) dependen del modelo base Qwen4-35B-A3B y no están documentadas en la información disponible para este adaptador.
+- Eliminación de dos direcciones de activación en capas seleccionadas para reducir rechazos o sesgos de censura del modelo base (edición «uncensored»).
+- Activación y desactivación por solicitud sin recargar el modelo: omitir `lora` aplica las intensidades de origen, `"lora": []` desactiva todos los adaptadores externos y `"lora": [{"id": 0, "scale": 0.5}]` aplica la mitad de la intensidad.
+- Consulta del estado de los adaptadores mediante `GET /lora-adapters` y cabecera de respuesta `X-NInfer-LoRA` (también en streaming).
+- Compatibilidad en tiempo de ejecución con cualquier fine-tune de Qwen4-35B-A3B que NInfer-all pueda cargar y que comparta geometría de capas y proyecciones, sin reconversión.
+- Reutilización del mismo GGUF para distintas cuantizaciones o fine-tunes compatibles (la calidad del efecto puede variar).
+- No se documentan otras capacidades (tool calling, visión, audio, multilingüismo) en la ficha; dependen del modelo base.
 
 ## Casos de uso
-
-- Despliegue de un modelo base con edición de comportamiento conmutable: un operador puede servir un único GGUF de Qwen4-35B-A3B y decidir por petición si aplica la edición "uncensored", útil para entornos donde ciertas rutas requieren el modelo sin editar y otras la versión editada.
-- Evaluación A/B de la edición: comparar respuestas con `"lora": []` frente a la configuración por defecto permite medir el efecto de la edición sobre la calidad y el comportamiento sin cambiar de modelo ni reiniciar el servidor.
-- Ajuste fino de la intensidad por caso de uso: escalar la edición a 0,5 con `"lora": [{"id": 0, "scale": 0.5}]` permite aplicar una versión atenuada cuando la intensidad completa (1,5) produce respuestas no deseadas.
-- Integración en pipelines con NInfer-all: el adaptador se carga mediante la línea `lora = models/Qwen4-35B-A3B-OpenUncensored.gguf` en el INI o la opción `--lora`, encajando en despliegues existentes del motor NInfer-all con soporte de `ninfer.direction`.
-- Reutilización sobre fine-tunes compatibles: al no requerir conversión para otra cuantización o fine-tune con la misma geometría, permite aplicar la edición sobre variantes del mismo Qwen4-35B-A3B sin generar adaptadores nuevos.
-- Monitorización y trazabilidad en producción: la cabecera `X-NInfer-LoRA` y el endpoint `GET /lora-adapters` permiten registrar en logs qué adaptadores y escalas estuvieron activos en cada petición, incluido en streaming.
-- Investigación sobre edición de direcciones en modelos MoE híbridos: el adaptador sirve como caso práctico para estudiar cómo la eliminación de direcciones en capas concretas (8 a 33) afecta a ramas de atención/DeltaNet y a la suma de expertos.
+- Experimentación en investigación sobre edición de modelos: aplicar y desactivar la eliminación de direcciones por solicitud permite comparar el comportamiento del base con y sin la edición en una misma sesión de `ninfer-serve`, sin reiniciar el proceso ni recargar pesos.
+- Evaluación A/B controlada de sesgos y rechazos: enviar un mismo prompt con `"lora": []` y con `"lora": [{"id": 0, "scale": 1.0}]` y medir diferencias de respuesta; útil para estudios de calibración de ediciones.
+- Servicio con política configurable por usuario: un proxy delante de `ninfer-serve` que inyecte el campo `lora` según la ruta o el perfil de cliente, activando la edición solo para casos que la requieran.
+- Despliegue sobre fine-tunes existentes: al actuar sobre la salida de DeltaNet/atención y de los expertos, el mismo adaptador puede aplicarse a distintos fine-tunes del mismo esqueleto sin conversión, lo que simplifica el mantenimiento de una flota de variantes.
+- Investigación sobre comportamiento de MoE: la edición actúa sobre la suma de expertos compartidos y enrutados en capas 8–33; útil para analizar cómo esas direcciones afectan el enrutamiento y el estilo del decodificado.
+- Entornos con GPU limitada: el adaptador ocupa ~0,86 MB y no aumenta de forma apreciable los requisitos de memoria, por lo que se puede añadir a despliegues de un base IQ4_XS en hardware ajustado.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- El adaptador ocupa 0,86 MB en disco y no añade requisitos de VRAM significativos por sí mismo; los requisitos vienen determinados por el modelo base Qwen4-35B-A3B.
-- No se dispone de datos verificados de VRAM para el modelo base en la información proporcionada; el nombre del base indica cuantización IQ4_XS, pero no se debe inferir el tamaño de pesos a partir del recuento de parámetros sin verificar.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
-- Opciones de despliegue: exclusivamente NInfer-all con soporte de `ninfer.direction` para Qwen4-35B-A3B y cargador `--lora`; no es compatible con cargadores PEFT genéricos ni con llama.cpp estándar.
-- Latencia y throughput: no disponibles. El ejemplo de la model card usa contexto de 2.048 tokens y drafting desactivado, pero no se reportan cifras de rendimiento.
+- Memoria del adaptador: ~0,86 MB; el coste de memoria adicional frente al base es despreciable.
+- Requisitos reales determinados por el modelo base: Qwen4-35B-A3B en IQ4_XS (según el nombre del repositorio asociado), con ventana de ejemplo de 65.536 tokens. No se ha publicado VRAM estimada.
+- GPU recomendadas para el base: no disponibles en la información proporcionada; el motor distribuye imagen Docker `cuda13.4` y `cuda12.9` (esta última para Pascal y Volta).
+- Cabe en GPU de consumo: no disponible para el base.
+- Opciones de despliegue: exclusivamente NInfer-all 2026-12-21.6 o posterior (`ninfer-serve --config` con `lora = models/...gguf` o `--lora`), o la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4`. No es compatible con cargadores PEFT o llama.cpp estándar.
+- Latencia y throughput: no disponibles. La model card indica que, por defecto, se decodifican de una en una las solicitudes y que la salida de texto es idéntica a la del decodificado plano (con la tabla n-gram configurada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WaveCut/Qwen4-35B-A3B-OpenUncensored-LoRA-NInfer-all | Adaptador de direcciones GGUF (0,86 MB) | No disponible (base 35B-A3B sin verificar) | No disponible (ejemplo con 2.048 tokens) | Apache 2.0 | Hugging Face, requiere NInfer-all |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | Edición en safetensors (`edit.safetensors`) | No disponible | No disponible | No disponible | Hugging Face |
-| WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all | Modelo base cuantizado IQ4_XS | No disponible (nombre 35B-A3B sin verificar) | No disponible | No disponible | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Modelo | Tipo | Tamaño | Contexto | Licencia | Motor | Notas |
+|---|---|---|---|---|---|---|
+| WaveCut OpenUncensored LoRA (este) | Adaptador direccional GGUF | ~0,86 MB | Heredado del base | Apache 2.0 | NInfer-all | Activar/desactivar por solicitud; puede aplicarse a varios fine-tunes con la misma geometría |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | Edición origen (`edit.safetensors`) | No disponible | No disponible | No disponible | No disponible | Fuente de la conversión; el formato no se carga en NInfer-all sin convertir |
+| Modelo base Qwen4-35B-A3B (WaveCut, IQ4_XS) | Modelo completo cuantizado | Nombre sugiere ~35B totales / ~3B activos (sin verificar) | 65.536 tokens (ejemplo) | Apache 2.0 | NInfer-all | Destino recomendado; empezar por una versión sin edición para no aplicar la edición dos veces |
 
 ## Limitaciones y advertencias
-
-- El adaptador solo funciona con NInfer-all y su cargador `--lora`; los cargadores PEFT genéricos y llama.cpp esperan pares de tensores distintos y no son compatibles.
-- No contiene pesos base: requiere cargar el modelo base `WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all` (o un fine-tune compatible con la misma geometría de capas y proyecciones).
-- El efecto de la edición puede variar entre fine-tunes compatibles, que no han sido evaluados individualmente según el autor.
-- El redondeo puede diferir respecto a fusionar la edición antes de la cuantización.
-- Se recomienda partir de un modelo base sin una edición existente para evitar aplicar la edición dos veces.
-- La naturaleza "uncensored" de la edición implica que el modelo puede producir contenido que el modelo base rechazaría; no se documentan salvaguardas ni evaluaciones de seguridad.
-- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto específicas del adaptador.
-- La licencia Apache 2.0 se declara en el repositorio, pero no se detallan restricciones adicionales de uso comercial más allá de las de dicha licencia.
-- El repositorio tiene un tamaño de 0,0 GB y 67 descargas en el momento de la consulta; no hay evidencia de validación comunitaria extensa.
+- El adaptador solo carga en NInfer-all; los cargadores PEFT y llama.cpp estándar no lo admiten.
+- No se han evaluado los fine-tunes individuales: la model card advierte de que el efecto puede variar según el modelo sobre el que se aplique.
+- Riesgo de aplicar la edición dos veces si el base ya llevaba una edición similar; se recomienda partir de un modelo sin edición previa.
+- Es un adaptador pequeño derivado de una edición «uncensored»: puede incrementar la probabilidad de respuestas a solicitudes que el base rechazaría, con el riesgo asociado de contenido dañino o impreciso.
+- Sesgos y alucinación: no hay datos publicados; proceden del modelo base y no están caracterizados en esta ficha.
+- Idiomas soportados no documentados.
+- Licencia Apache 2.0 en el adaptador; los términos del modelo base y de la edición origen deben comprobarse por separado.
+- El proyecto backend declara depender de fondos y alquiler de GPU del autor; existe riesgo de discontinuidad del soporte del motor.
+- Repositorio con 153 descargas y 1 like en el momento de la consulta: poca validación comunitaria.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-OpenUncensored-LoRA-NInfer-all
+- Hugging Face: https://huggingface.co/WaveCut/Qwen4-35B-A3B-OpenUncensored-LoRA-NInfer-all
 - Modelo base: https://huggingface.co/WaveCut/Qwen4-35B-A3B-UD-IQ4_XS-NInfer-all
-- Tabla n-gram del ejemplo: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all
-- Edición original de OpenUncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored/blob/0b86787a3396095bc19ab2746ac58040ee53cc01/edit.safetensors
-- Motor NInfer-all: https://github.com/iamwavecut/ninfer-all
-- Conversor utilizado: https://github.com/iamwavecut/ninfer-all/blob/master/tools/convert/openuncensored_lora.py
-- Guía de adaptadores de NInfer-all: https://iamwavecut.github.io/ninfer-all/docs/adapters.html#openuncensored-direction-adapters
-- Licencia: https://huggingface.co/WaveCut/Qwen4-35B-A3B-OpenUncensored-LoRA-NInfer-all/blob/main/LICENSE
+- Tabla n-gram: https://huggingface.co/WaveCut/Qwen4-35B-A3B-ngram-table-NInfer-all
+- Edición origen: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored/blob/0b86787a3396095bc19ab2746ac58040ee53cc01/edit.safetensors
+- Repositorio NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Conversor: https://github.com/iamwavecut/ninfer-all/blob/master/tools/convert/openuncensored_lora.py
+- Release requerida: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-21.6
+- Contacto del autor: https://selit.ski/#contact

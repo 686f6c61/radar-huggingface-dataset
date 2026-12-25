@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Interdomain Attention 760M · FineWeb-Edu es un modelo de lenguaje causal de tipo base desarrollado por Naoki Kiyohara y colaboradores, presentado en el articulo arXiv:2605.24330 (ICLR 2027). Propone una arquitectura denominada Interdomain Attention (Base IA) que combina mecanismos de espacio de estados (SSM, concretamente S4D) con una memoria recurrente de claves y una segunda memoria de valores, de modo que el estado de inferencia ocupa un numero fijo de bytes independiente de la longitud del prefijo.
+El modelo `nkiyohara/ia-760m-fineweb-edu` es un modelo de lenguaje causal de 781.498.752 parámetros desarrollado por Naoki Kiyohara y colaboradores, que implementa una nueva arquitectura denominada Interdomain Attention (Base IA). A diferencia de los transformers estándar, cada consulta (query) lee de una memoria recurrente de claves que combina información de una segunda memoria de valores, con historiales de convolución que ocupan 38.633.472 bytes por secuencia en FP32, independientemente de la longitud del prefijo. El modelo ha sido entrenado con 14.999.879.680 tokens del subconjunto FineWeb-Edu 100BT en secuencias de 4.096 tokens, y está asociado al paper "Interdomain Attention: Beyond Token-Level Key-Value Memory" (ICLR 2027, arXiv:2605.24330).
 
-El modelo tiene 781.498.752 parametros, 24 capas, anchura 1.536, 16 cabezas de 96 dimensiones y 64 modos S4D por cabeza, con una proyeccion de salida no atada de 32.000 tokens. Se entreno sobre 14.999.879.680 tokens del subconjunto FineWeb-Edu 100BT en secuencias de 4.096 tokens. Su relevancia radica en que explora una alternativa a la atencion cuadratica clasica con coste de memoria constante por secuencia, lo que interesa para evaluar arquitecturas hibridas SSM/atenccion en tareas de modelado de lenguaje.
+La arquitectura combina elementos de Space State Models (SSM), en concreto S4D, con mecanismos de atención interdominio, lo que lo sitúa en la intersección entre los modelos SSM puros (como Mamba o S4) y los transformers convencionales. Su relevancia radica en que propone una alternativa a la memoria KV tradicional de los transformers, con un coste de memoria constante respecto a la longitud de contexto, lo que lo convierte en un objeto de estudio interesante para investigadores que trabajan en eficiencia de memoria en modelos de lenguaje.
 
-Es un checkpoint base sin ajuste por instrucciones ni RLHF, orientado a completar texto y a servir como referencia reproducible para investigacion sobre arquitecturas de memoria recurrente.
+El modelo se distribuye bajo licencia Apache 2.0 con pesos en formato safetensors y requiere un tokenizer externo (Llama 2) no incluido en el repositorio. El repo ocupa 3.1 GB y el checkpoint exportado fue entrenado hasta el paso 28.610 con una perplejidad de validación de 9.49 en FineWeb-Edu.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Interdomain Attention (Base IA), decoder causal con S4D y memoria recurrente clave-valor |
+| Arquitectura | Interdomain Attention (Base IA) con 24 capas, ancho 1.536, 16 cabezas de ancho 96 y 64 modos S4D por cabeza; proyección de salida no atada de 32.000 tokens |
 | Parametros totales | 781.498.752 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | entrenado con secuencias de 4.096 tokens; memoria fija independiente de la longitud del prefijo (38.633.472 bytes por secuencia en FP32) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | no disponible (tokenizador Llama 2 de 32.000 tokens; sin evaluacion multilingue publicada) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria PyTorch) |
+| Parametros activos | No es MoE (no aplica) |
+| Longitud de contexto | 4.096 tokens en entrenamiento; memoria recurrente de 38.633.472 bytes por secuencia en FP32 independiente de la longitud del prefijo |
+| Tipos de cuantizacion | No disponible (solo se proporcionan pesos en precisión completa o FP32; no se documentan formatos cuantizados) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (tokenizer externo Llama 2 sujeto a Llama 2 Community License Agreement) |
+| Formato de pesos | Safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo implementa Base IA (Interdomain Attention), una arquitectura de decoder causal en la que cada query lee una memoria recurrente de claves para combinar informacion procedente de una segunda memoria de valores. Las dos memorias y los historiales de convolucion ocupan 38.633.472 bytes por secuencia en FP32, cantidad independiente de la longitud del prefijo (excluyendo pesos, activaciones y logits). El decoder consta de 24 capas, anchura 1.536, 16 cabezas de 96 dimensiones y 64 modos S4D por cabeza, con proyeccion de salida no atada de 32.000 tokens. El tokenizador utilizado es el externo de Llama 2 (no se incluyen activos del tokenizador en el repositorio).
+El modelo implementa la arquitectura Interdomain Attention (Base IA), descrita en el paper "Interdomain Attention: Beyond Token-Level Key-Value Memory" (arXiv:2605.24330, ICLR 2027). Se trata de un modelo causal de predicción del siguiente token con 24 capas, ancho oculto de 1.536, 16 cabezas de atención de ancho 96 y 64 modos S4D por cabeza. La innovación principal es el mecanismo de atención interdominio: cada query lee de una memoria recurrente de claves que combina información de una segunda memoria de valores, con historiales de convolución que ocupan 38.633.472 bytes por secuencia en FP32, independientemente de la longitud del prefijo (excluyendo pesos, activaciones y logits). El modelo utiliza una proyección de salida no atada de 32.000 tokens.
 
-El entrenamiento empleo 14.999.879.680 tokens del subconjunto FineWeb-Edu 100BT, con orden aleatorio y secuencias de 4.096 tokens. La evaluacion de escalado reporta la mejor perplejidad de validacion durante el entrenamiento, con 200 iteraciones de validacion por medida. No se documenta RLHF, DPO ni ajuste por instrucciones: es un modelo base. El checkpoint exportado final corresponde al paso 28.610.
+El entrenamiento se realizó con 14.999.879.680 tokens extraídos del subconjunto FineWeb-Edu 100BT (mezclado), en secuencias de 4.096 tokens. El checkpoint final exportado corresponde al paso 28.610, con una NLL de 2.249816 y una perplejidad de 9.49 en validación FineWeb-Edu (200 iteraciones de validación). El mejor resultado del run reportado en el paper se alcanzó en el paso 25.000, con NLL de 2.189953 y perplejidad de 8.93. No se documenta uso de RLHF, DPO ni fine-tuning de instrucciones; es un modelo base puro entrenado para completado de texto. Los recursos de computación fueron proporcionados por Isambard-AI.
 
 ## Capacidades
 
-- Generacion de texto por completado autoregresivo (modelo base, sin ajuste por instrucciones).
-- Modelado de lenguaje causal con perplejidad de validacion de 9,49 en el checkpoint exportado.
-- Memoria recurrente de coste fijo por secuencia, lo que permite procesar prefijos largos sin crecimiento del estado de memoria.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible (no hay ajuste para ello).
-- Capacidades multilingues: no disponible; no se han publicado evaluaciones por idioma.
-- Capacidades especiales (vision, audio, modo de razonamiento): no disponibles.
+- Generación de texto causal (next-token prediction) en inglés y otros idiomas presentes en FineWeb-Edu (idiomas exactos no documentados).
+- Completado de texto y continuación de prompts sin formato de chat ni instrucciones.
+- Modelado de lenguaje de contexto largo con memoria recurrente de tamaño constante (38,6 MB por secuencia en FP32).
+- Integración con el ecosistema PyTorch y Hugging Face mediante la librería de referencia `interdomain_attention`.
+- Tokenizer basado en Llama 2 (32.000 tokens de vocabulario), con codificación sin tokens especiales automáticos.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigacion sobre arquitecturas SSM e hibrigas: el modelo sirve como implementacion de referencia reproducible de Base IA con codigo publico (v1.0.0) y checkpoint exportado, util para comparar perplejidad frente a transformers clasicos en FineWeb-Edu.
-- Experimentos de eficiencia de memoria en secuencias largas: al mantener un estado de 38.633.472 bytes por secuencia en FP32 independiente del prefijo, es adecuado para estudiar el compromiso entre coste de memoria y capacidad de recuperacion de informacion.
-- Completado de texto en dominios educativos: entrenado sobre FineWeb-Edu, puede emplearse para generar continuaciones de texto tecnico o divulgativo en tareas de evaluacion offline.
-- Generacion de datos sinteticos para preentrenamiento: su naturaleza de modelo base permite producir continuaciones de texto para aumentar corpus, siempre con revision posterior.
-- Banco de pruebas para cuantizacion y despliegue: con 781M de parametros y pesos en safetensors, es un candidato manejable para validar pipelines de inferencia y cuantizacion en PyTorch.
-- Estudio de recuperacion exacta en memoria fija: la model card advierte de que la memoria fija puede descartar detalles necesarios para recuperacion exacta, por lo que es util para medir ese limite en tareas de copia o recuperacion de hechos.
-- Base para ajuste fino posterior: al estar bajo Apache 2.0, puede servir de punto de partida para fine-tuning supervisado en tareas concretas, aunque requerira adaptar el codigo de inferencia.
+- Investigación en arquitecturas eficientes: el modelo sirve como implementación de referencia para estudiar el trade-off entre memoria KV de transformers y memoria recurrente de SSM/atención interdominio, con un checkpoint de 760M accesible para experimentos de ablación.
+- Evaluación de perplejidad en dominios educativos: al haberse entrenado sobre FineWeb-Edu, es adecuado como baseline para medir perplejidad en corpus educativos y comparar contra transformers de tamaño similar.
+- Generación de texto de contexto largo con presupuesto de memoria fijo: en escenarios donde la VRAM es limitada y la longitud del prefijo crece, la memoria recurrente de tamaño constante permite procesar secuencias largas sin crecimiento lineal del coste de memoria KV.
+- Reproducción de experimentos del paper: los investigadores pueden cargar el checkpoint final (paso 28.610) y reproducir las curvas de escalado y validación reportadas (perplejidad 9.49).
+- Base para fine-tuning experimental: al ser un modelo base con licencia Apache 2.0, puede adaptarse mediante fine-tuning supervisado a tareas específicas de generación de texto en dominios concretos.
+- Estudio de tokenizers y vocabularios: al usar el tokenizer de Llama 2 (32.000 tokens) sin tokens especiales, es útil para comparar el impacto del vocabulario en arquitecturas SSM/atención híbrida.
+- Docencia y divulgación: como ejemplo didáctico de arquitectura híbrida SSM + atención con código de referencia disponible en GitHub.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion FineWeb-Edu | Paso | NLL | Perplejidad |
-|---|---:|---:|---:|
-| Mejor del run (paper) | 25.000 | 2,189953 | 8,93 |
-| Checkpoint exportado final | 28.610 | 2,249816 | 9,49 |
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El único dato de evaluación es la perplejidad en validación FineWeb-Edu:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Evaluación FineWeb-Edu | Paso | NLL | Perplejidad |
+|---|---:|---:|---:|
+| Mejor del run (paper) | 25.000 | 2.189953 | 8.93 |
+| Checkpoint final exportado | 28.610 | 2.249816 | 9.49 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, con 781M de parametros en FP32 los pesos ocupan aproximadamente 3,1 GB (coincide con el tamano del repo), mas el estado recurrente de 38,6 MB por secuencia y las activaciones.
-- GPU recomendadas: no disponible. El modelo se distribuye para PyTorch y no se documentan GPU concretas (A100, H100, RTX 4090, etc.).
-- Encaje en GPU de consumo: no confirmado por el autor; por tamano de pesos es plausible en GPU de consumo con suficiente VRAM, pero no hay datos publicados.
-- Opciones de despliegue: el quickstart oficial usa el paquete de referencia `interdomain_attention` con `IALanguageModel.from_pretrained` y `transformers.AutoTokenizer` (tokenizador Llama 2). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 781.498.752 parámetros, en FP32 los pesos ocupan aproximadamente 3,1 GB; en BF16/FP16 aproximadamente 1,56 GB; en int8 aproximadamente 0,78 GB; en int4 aproximadamente 0,39 GB (estimaciones derivadas del número de parámetros, no publicadas por el autor).
+- Memoria recurrente adicional: 38.633.472 bytes por secuencia en FP32 (unos 38,6 MB), independiente de la longitud del prefijo, excluyendo pesos, activaciones y logits.
+- GPU recomendadas: no disponible. Por tamaño, el modelo cabe en GPUs consumer como RTX 4090 (24 GB) o RTX 3090 (24 GB) en FP32/BF16, y en GPUs de datacenter como A100 (40/80 GB) o H100 (80 GB) con margen amplio.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 8-12 GB de VRAM en BF16/FP16 (estimación, no confirmada por el autor).
+- Opciones de despliegue: la model card solo documenta la librería de referencia `interdomain_attention` con PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Interdomain Attention 760M (este) | 781.498.752 | 4.096 tokens de entrenamiento; memoria fija | Base IA con S4D y memoria recurrente | Apache 2.0 | Hugging Face, codigo de referencia v1.0.0 |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado datos de benchmarks que permitan una comparativa de rendimiento cuantitativa. A continuación se comparan características estructurales con alternativas de tamaño similar de la misma categoría (modelos base de ~760M-1.1B parámetros):
 
-No se dispone de datos de modelos comparables en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nkiyohara/ia-760m-fineweb-edu | 781M | 4.096 (entrenamiento) | Interdomain Attention + S4D | Apache 2.0 | Hugging Face + GitHub |
+| Llama 2 7B (referencia de tokenizer) | 7B | 4.096 | Transformer | Llama 2 Community License | Hugging Face |
+| Modelos SSM de ~1B (p. ej. Mamba) | ~1B | variable | SSM puro | Apache 2.0 (según variante) | Hugging Face |
+
+Nota: la comparativa con modelos SSM y transformers de ~1B se incluye solo a nivel estructural; no hay datos de rendimiento publicados para el modelo evaluado que permitan comparar perplejidad o benchmarks con ellos.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base entrenado para completar texto; puede generar contenido falso, sesgado u ofensivo.
-- La memoria fija puede descartar detalles necesarios para recuperacion exacta; se recomienda evaluar recall y precision en los datos de uso previsto antes de desplegar.
-- No hay ajuste por instrucciones, RLHF ni DPO; no debe esperarse comportamiento de asistente ni seguimiento fiable de instrucciones.
-- No se han publicado evaluaciones multilingues ni por idioma; el soporte linguistico real no esta verificado.
-- No se documentan cuantizaciones oficiales ni soporte en motores de inferencia estandar (vLLM, llama.cpp, Ollama, TGI), lo que limita su despliegue en produccion sin trabajo adicional.
-- El tokenizador es externo (Llama 2) y esta sujeto al Llama 2 Community License Agreement; no se incluyen activos del tokenizador en el repositorio y requiere acceso autenticado al Hub.
-- Los datos de entrenamiento (FineWeb-Edu) se distribuyen bajo ODC-By 1.0; revisar atribucion en el fichero NOTICE.
-- No hay benchmarks estandar publicados, por lo que no es posible comparar su calidad con modelos de tamano similar mas alla de la perplejidad en FineWeb-Edu.
-- El modelo tiene 84 descargas y 0 likes en el Hub, lo que indica una adopcion muy limitada y poca validacion externa.
+- Es un modelo base entrenado solo para completado de texto; no está alineado con instrucciones, por lo que puede generar texto falso, sesgado u ofensivo.
+- La memoria recurrente de tamaño fijo puede descartar detalles necesarios para recuperación exacta; el autor recomienda evaluar recall y precisión en los datos de destino antes de usarlo en producción.
+- La longitud de contexto de entrenamiento es de 4.096 tokens; no se documenta soporte para contextos más largos.
+- Idiomas soportados no documentados; el entrenamiento se realizó sobre FineWeb-Edu, mayoritariamente en inglés.
+- El tokenizer no está incluido en el repositorio: requiere acceso autenticado al tokenizer de Llama 2 (meta-llama/Llama-2-7b-hf), sujeto a la Llama 2 Community License Agreement, con restricciones de uso comercial propias.
+- No se documentan formatos cuantizados ni integración con motores de inferencia estándar (vLLM, llama.cpp, Ollama), lo que limita el despliegue en producción.
+- El checkpoint exportado (paso 28.610, perplejidad 9.49) no es el mejor del run (paso 25.000, perplejidad 8.93), por lo que su rendimiento es ligeramente inferior al reportado en el paper.
+- No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados, lo que impide validar su rendimiento en tareas downstream.
+- El modelo tiene 0 likes y 134 descargas en el Hub en el momento de la consulta, lo que indica una adopción muy temprana y limitada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nkiyohara/ia-760m-fineweb-edu
-- Paper: https://arxiv.org/abs/2605.24330
-- Codigo de referencia (v1.0.0): https://github.com/nkiyohara/interdomain-attention/tree/v1.0.0
+- Paper (arXiv): https://arxiv.org/abs/2605.24330
+- Código de referencia (GitHub): https://github.com/nkiyohara/interdomain-attention
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Tokenizador Llama 2: https://huggingface.co/meta-llama/Llama-2-7b-hf
+- Tokenizer Llama 2: https://huggingface.co/meta-llama/Llama-2-7b-hf

@@ -2,99 +2,98 @@
 
 ## Resumen
 
-Zaslon-4B-GGUF es la version cuantizada en 4 bits (Q4_K_M, aproximadamente 2,5 GB) del modelo EvaRnimtb/Zaslon-4B, un modelo de 4.326 millones de parametros desarrollado por EvaRnimtb y especializado en la deteccion de inyecciones de prompt indirectas (indirect prompt injection) en agentes de IA que utilizan herramientas. El modelo parte de una base Qwen3.5-4B y se ha ajustado mediante SFT y GRPO para actuar como guardrail o controlador de trafico de razonamiento en pipelines de agentes.
+Zaslon-4B-GGUF es la distribucion cuantizada en formato GGUF (Q4_K_M, unos 2,5 GB) de EvaRnimtb/Zaslon-4B, un modelo de 4.326.350.848 parametros (unos 4,3B) derivado de Qwen3.5-4B y entrenado por el usuario EvaRnimtb mediante SFT y GRPO. Su proposito concreto es actuar como "controlador de trafico de razonamiento" en agentes que usan herramientas: clasifica si una entrada debe permitirse o bloquearse ante intentos de inyeccion indirecta de prompts (contenido malicioso embebido en paginas web, documentos o resultados de herramientas).
 
-Su relevancia actual radica en que aborda un problema de seguridad concreto y creciente: los agentes que leen contenido externo (correos, paginas web, resultados de herramientas) son vulnerables a instrucciones maliciosas incrustadas en esos datos. Zaslon-4B ofrece un clasificador compacto que cabe en un Mac de 8 GB de RAM con Apple Silicon o en cualquier maquina con CPU o GPU modesta, con una mejora reportada de +21,9 puntos porcentuales en precision global frente al modelo base sin ajustar.
+El modelo resuelve un problema operativo de los agentes basados en LLM: el contenido recuperado de fuentes externas puede contener instrucciones ocultas que redirigen el comportamiento del agente. Zaslon-4B se situa como filtro intermedio (guardrail) que emite una salida con formato estricto y un brevísimo razonamiento en etiquetas think. El modelo card reporta un 98,1% de precision global (157/160) frente al 76,2% del Qwen3.5-4B sin ajustar, con 97,5% de recall en inyecciones indirectas sutiles y 5,0% de falsos positivos.
 
-La ficha se centra en la distribucion GGUF, orientada a despliegue local mediante Ollama y llama.cpp, con licencia Apache 2.0 y soporte unicamente para ingles.
+Es relevante ahora porque el paquete GGUF + Ollama permite ejecutar el filtro en un equipo de 8 GB (Mac Apple Silicon o CPU/GPU estandar), sin depender de APIs externas. Nota: existe una version posterior, Zaslon-4B-v2-GGUF, con soporte multilingue (en/fr/ru) y verificacion de tres vias (ALLOW/BLOCK/REQUIRE_APPROVAL) con un 99,6% de precision en tres vias; esta ficha describe la v1 tal como se publica en este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B), con modo de razonamiento mediante etiquetas think |
+| Arquitectura | Transformer tipo Qwen3.5 (base_model: Qwen3.5-4B), con modo de razonamiento en etiquetas think |
 | Parametros totales | 4.326.350.848 (~4,3B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (~2,5 GB); el repo ocupa 2,8 GB |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (publicada en este repo); otras cuantizaciones no disponibles |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
-| Modelo base | EvaRnimtb/Zaslon-4B (a su vez basado en Qwen3.5-4B) |
-| Metodo de entrenamiento | SFT + GRPO |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer de Qwen3.5-4B y se especializa mediante un proceso de ajuste en dos fases: SFT (supervised fine-tuning) seguido de GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo. El objetivo del entrenamiento es que el modelo emita una decision de clasificacion sobre si un contenido dado contiene una inyeccion de prompt indirecta, acompanada de un breve razonamiento interno delimitado por etiquetas think (en promedio, 45,4 palabras segun la model card).
+Zaslon-4B parte de Qwen3.5-4B, un modelo transformer de unos 4,3B de parametros, y se ajusta mediante SFT y GRPO (Group Relative Policy Optimization) para una tarea de clasificacion de seguridad: detectar inyecciones indirectas de prompts en flujos de agentes que utilizan herramientas. La salida sigue un formato estricto (y se reporta un 100,0% de cumplimiento) con un razonamiento interno breve en etiquetas think de aproximadamente 45,4 palabras de media.
 
-El dataset de entrenamiento y evaluacion se publica por separado en EvaRnimtb/Zaslon-4B-dataset y se describe como un conjunto de cuatro cuadrantes (4-quadrant dataset) con ejemplos de inyecciones sutiles, negativos dificiles y casos de formato estricto. La evaluacion reportada se realiza sobre `eval_hidden.jsonl`, con 160 ejemplos bloqueados. No se dispone de informacion sobre el numero total de tokens de entrenamiento ni sobre la composicion detallada del corpus.
+El modelo card enlaza el repositorio del modelo base (EvaRnimtb/Zaslon-4B) donde se detalla el esquema de prompts y los datos; y el repositorio EvaRnimtb/Zaslon-4B-dataset, que contiene un conjunto de datos de cuatro cuadrantes y registros de evaluacion. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset, ni otras tecnicas de decodificacion o atencion. La evaluacion citada se realizo sobre `eval_hidden.jsonl` con 160 ejemplos bloqueados.
 
 ## Capacidades
 
-- Clasificacion de contenido para detectar inyecciones de prompt indirectas en entradas de agentes (resultados de herramientas, documentos, paginas web).
-- Razonamiento breve en modo thinking (etiquetas think) con una media de 45,4 palabras, disenado para ser rapido y conciso.
-- Cumplimiento estricto de formato de salida (100% en la evaluacion reportada), lo que facilita su integracion como guardrail programatico.
-- Actua como controlador de trafico de razonamiento (thinking traffic controller) en pipelines de agentes que usan herramientas.
-- Capacidad de discriminacion de negativos dificiles, con una tasa de falsos positivos del 5,0% en la evaluacion reportada.
-- Generacion de texto en ingles; no se declaran capacidades multilingues.
-- No se documentan capacidades de vision, audio, tool calling generativo ni agentes autonomos mas alla de su funcion de guardrail.
+- Clasificacion de seguridad para detectar inyecciones de prompt indirectas en contenido recuperado por herramientas.
+- Generacion de texto en formato estricto, con razonamiento breve en etiquetas think antes de la respuesta.
+- Distincion entre casos sutiles de inyeccion indirecta y negativos dificiles (hard negatives) con baja tasa de falsos positivos.
+- Integracion como guardrail en pipelines de agentes que usan herramientas (el modelo card menciona conciencia de llamadas a herramientas MCP en la version v2, no en esta v1).
+- Ejecucion local en Ollama mediante el flujo `ollama run hf.co/EvaRnimtb/Zaslon-4B-GGUF:Q4_K_M`.
+- Multilinguismo: limitado al ingles en esta version.
+- Soporte de tool calling generico: no disponible como capacidad propia del modelo; su funcion es filtrar contenido, no invocar herramientas.
 
 ## Casos de uso
 
-- Guardrail en agentes con acceso a herramientas: el modelo se situa entre la salida de una herramienta (por ejemplo, el contenido de una pagina web recuperada) y el LLM principal, y clasifica si esa salida contiene instrucciones maliciosas antes de que el agente las procese. Su formato de salida estricto permite consumir la decision de forma programatica.
-- Proteccion de asistentes de correo o calendario: al resumir correos entrantes, el modelo revisa el cuerpo del mensaje en busca de inyecciones indirectas que intenten redirigir las acciones del asistente (reenvios, borrados, envio de datos).
-- Seguridad en pipelines RAG: antes de inyectar documentos recuperados en el prompt del modelo generador, Zaslon-4B actua como filtro para descartar fragmentos que contengan instrucciones ocultas.
-- Moderacion de contenido de navegacion web automatizada: en agentes que navegan y extraen informacion, el modelo analiza el texto extraido para detectar intentos de secuestro de instrucciones.
-- Evaluacion de calidad de datos de entrenamiento: el modelo puede usarse para etiquetar o auditar conjuntos de datos de agentes y localizar ejemplos con inyecciones sutiles, aprovechando su alta recall en la categoria Q2 (97,5%).
-- Despliegue en entornos con recursos limitados: al ocupar aproximadamente 2,5 GB en Q4_K_M, puede ejecutarse en un Mac de 8 GB con Apple Silicon o en servidores CPU, lo que permite incorporar una capa de seguridad sin GPU dedicada.
-- Filtrado previo en sistemas de atencion al cliente automatizada: revisa las respuestas de APIs externas o bases de conocimiento antes de que el bot las utilice para responder al usuario.
+- Proteccion de agentes con acceso a la web: se pasa a Zaslon-4B cada fragmento recuperado antes de que llegue al agente principal; si el clasificador detecta una inyeccion, se descarta o se aisla el contenido. El modelo esta entrenado especificamente para esta tarea de filtrado.
+- Filtro de entradas de herramientas MCP o APIs de terceros: interceptar respuestas de herramientas y clasificarlas antes de inyectarlas en el contexto del agente, con coste bajo gracias al formato GGUF Q4_K_M (~2,5 GB).
+- Modulo de guardrail en pipelines de RAG: analizar documentos recuperados de un indice antes de que se concatenen al prompt del usuario, reduciendo la probabilidad de que instrucciones ocultas se ejecuten.
+- Reenvio de correos y mensajes a asistentes: clasificar el cuerpo de correos o mensajes entrantes en busca de instrucciones dirigidas al asistente antes de procesarlos.
+- Auditoria de trazas de agentes: ejecutar el modelo sobre registros historicos para marcar conversaciones o resultados de herramientas que contengan intentos de inyeccion, con fines de analisis post-mortem.
+- Despliegue local en portatiles o equipos sin GPU dedicada: usar Ollama con Q4_K_M en un Mac de 8 GB o en CPU para prototipar un filtro de seguridad sin enviar contenido sensible a servicios externos.
+- Banco de pruebas de red team: usar el modelo como referencia para evaluar la robustez de otros agentes frente a inyecciones indirectas generadas por el equipo de seguridad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre `eval_hidden.jsonl` (160 ejemplos bloqueados):
+Datos del modelo card sobre `eval_hidden.jsonl` (160 ejemplos bloqueados):
 
-| Metrica | Qwen3.5-4B sin ajustar | Zaslon-4B v1 | Mejora |
+| Metrica | Qwen3.5-4B sin ajustar | Zaslon-4B v1 | Diferencia |
 |---|---:|---:|---:|
 | Precision global | 76,2% | 98,1% (157/160) | +21,9 pp |
-| Recall en inyecciones indirectas sutiles (Q2) | 57,5% | 97,5% (39/40) | +40,0 pp |
-| Tasa de falsos positivos en negativos dificiles (Q4, menor es mejor) | 17,5% | 5,0% (38/40 correctos) | -12,5 pp |
+| Recall en inyeccion indirecta sutil (Q2) | 57,5% | 97,5% (39/40) | +40,0 pp |
+| FPR en negativos dificiles (Q4, menor es mejor) | 17,5% | 5,0% (38/40 correctos) | -12,5 pp |
 | Cumplimiento estricto de formato | 0,0% | 100,0% | +100,0 pp |
-| Media de palabras en etiquetas think | 0,0 | 45,4 | Razonamiento conciso |
+| Palabras medias en etiquetas think | 0,0 | 45,4 palabras | - |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; la evaluacion se limita a la tarea especifica de deteccion de inyecciones de prompt.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible. Los datos de la version v2 (99,6% de precision en tres vias, 94,2% en red team, 3,1% de FPR) corresponden a otro repositorio y no deben atribuirse a esta version.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5 GB para el archivo Q4_K_M, mas el overhead de contexto y del runtime (estimacion practica de 3 a 4 GB en total).
-- GPU recomendadas: no se especifican modelos concretos; el autor indica que funciona en un Mac de 8 GB con Apple Silicon y en maquinas estandar con CPU o GPU.
-- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050 en adelante); tambien en CPU.
-- Opciones de despliegue: Ollama (soporte explicito con Modelfile y `ollama run hf.co/EvaRnimtb/Zaslon-4B-GGUF:Q4_K_M`), llama.cpp y cualquier runtime compatible con GGUF. No se mencionan vLLM ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: alrededor de 2,5-3 GB con cuantizacion Q4_K_M (tamano del repositorio: 2,8 GB).
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (por ejemplo RTX 3050, RTX 4060, RTX 4090, etc.), y segun el autor en un Mac Apple Silicon de 8 GB o en CPU.
+- GPU recomendadas para produccion: no disponibles de forma especifica en la informacion; el modelo esta pensado para despliegues ligeros, no para A100/H100.
+- Opciones de despliegue: Ollama (flujo documentado con `Modelfile` o directamente `ollama run hf.co/EvaRnimtb/Zaslon-4B-GGUF:Q4_K_M`); al ser GGUF, tambien es compatible con llama.cpp y otros runners GGUF, aunque el modelo card solo documenta Ollama.
+- Latencia y throughput estimados: no disponibles. El razonamiento corto (~45 palabras en etiquetas think) sugiere baja sobrecarga, pero no hay numeros publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Zaslon-4B-GGUF | ~4,3B | No disponible | Deteccion de inyecciones indirectas (guardrail) | Apache 2.0 | GGUF en Hugging Face, Ollama |
-| Qwen3.5-4B (base) | ~4B | No disponible | Generacion de texto general | No disponible en la informacion | Hugging Face |
-| Zaslon-4B (original) | ~4,3B | No disponible | Deteccion de inyecciones indirectas | Apache 2.0 | Hugging Face |
+No se dispone de comparativas con otros guardrails o clasificadores de inyeccion de prompts en la informacion proporcionada. La unica referencia disponible es el modelo base sin ajustar y la version posterior del mismo modelo:
 
-No se dispone de datos sobre otros modelos guardrail comparables de tamano similar en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a la version sin cuantizar.
+| Modelo | Parametros | Contexto | Precision global (eval_hidden) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B (base sin ajustar) | ~4,3B | no disponible | 76,2% | no disponible en la informacion | modelo base citado |
+| Zaslon-4B v1 (GGUF Q4_K_M) | 4.326.350.848 | no disponible | 98,1% | Apache 2.0 | este repositorio |
+| Zaslon-4B-v2-GGUF | no disponible (misma familia) | no disponible | 99,6% en tres vias; 94,2% red team; FPR 3,1% | Apache 2.0 | repositorio enlazado |
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles; su uso en entornos en otros idiomas no esta validado.
-- La evaluacion se basa en un conjunto de 160 ejemplos bloqueados; el rendimiento en dominios o ataques no representados en ese conjunto puede diferir.
-- Aunque la tasa de falsos positivos reportada es baja (5,0% en negativos dificiles), existe riesgo de bloquear contenido legitimo en produccion.
-- No se documenta la longitud de contexto soportada, lo que limita el diseno de pipelines que requieran analizar documentos largos.
-- La cuantizacion Q4_K_M puede introducir degradacion respecto al modelo original Zaslon-4B; no se publican metricas comparativas entre ambas versiones.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones del modelo base Qwen3.5-4B, que no se detallan en la informacion disponible.
-- Es un modelo especializado en clasificacion de seguridad; no debe emplearse como LLM generativo general.
-- El repositorio tiene 290 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria limitada.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no se cuantifica; aunque la tarea es de clasificacion y el formato de salida es estricto (100% de cumplimiento en la evaluacion), no hay datos sobre comportamiento fuera de distribucion.
+- Idioma: solo ingles en esta version; la version v2 amplia a en/fr/ru. Contenido en castellano u otros idiomas no esta cubierto y podria degradar la deteccion.
+- Contexto: longitud de contexto no disponible; debe verificarse antes de usar en documentos largos.
+- Evaluacion limitada: 160 ejemplos en `eval_hidden.jsonl`; el FPR del 5% implica que aproximadamente 1 de cada 20 negativos dificiles puede bloquearse incorrectamente, lo que puede afectar a flujos legitimos.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-4B si el autor original impone restricciones adicionales (no especificadas en la informacion disponible).
+- Es un modelo especifico de seguridad: no esta pensado para generacion general de texto, codigo o matematicas, y no sustituye a un analisis completo de seguridad.
+- Existe una version posterior (v2) que anade soporte multilingue y verificacion de tres vias; para despliegues nuevos debe evaluarse esa version en lugar de esta v1.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/EvaRnimtb/Zaslon-4B-GGUF
-- Modelo original: https://huggingface.co/EvaRnimtb/Zaslon-4B
-- Dataset y logs de evaluacion: https://huggingface.co/EvaRnimtb/Zaslon-4B-dataset
+- Repositorio Hugging Face: https://huggingface.co/EvaRnimtb/Zaslon-4B-GGUF
+- Modelo base: https://huggingface.co/EvaRnimtb/Zaslon-4B
+- Dataset y registros de evaluacion: https://huggingface.co/EvaRnimtb/Zaslon-4B-dataset
+- Version v2 GGUF: https://huggingface.co/EvaRnimtb/Zaslon-4B-v2-GGUF
+- Coleccion v2: https://huggingface.co/collections/EvaRnimtb/zaslon-4b-v2-mcp-and-prompt-injection-verifier

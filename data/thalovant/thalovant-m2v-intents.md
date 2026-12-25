@@ -2,123 +2,116 @@
 
 ## Resumen
 
-`thalovant/thalovant-m2v-intents` es un clasificador de intenciones basado en embeddings estáticos de la familia Model2Vec, desarrollado por el usuario `thalovant`. Su tarea es mapear una frase del usuario a una de 396 etiquetas con el formato `<skill_id>:<intent>`, tal y como las registra el pipeline `ovos-m2v-pipeline` de OVOS (Open Voice OS). Es, por tanto, un componente de enrutamiento para asistentes de voz: dada una utterance, decide qué skill debe atenderla.
+`thalovant/thalovant-m2v-intents` es un clasificador de intenciones basado en embeddings estáticos (arquitectura Model2Vec) desarrollado por el proyecto Thalovant para su hub de asistentes de voz. El modelo mapea una frase de usuario a una de 509 etiquetas con el formato `<skill_id>:<intent>`, tal y como las registran los hubs de la flota (incluidos los pipelines de persona, lectura y wikihow).
 
-El modelo parte de `Jarbas/m2v-256-distiluse-base-multilingual-cased-v2` y se afina con el entrenador de clasificadores de Model2Vec. Al ser un modelo de embeddings estáticos, la inferencia es extremadamente barata (una pasada de embedding más una capa de clasificación) en comparación con un transformer generativo, lo que lo hace adecuado para despliegues de baja latencia y hardware modesto. El corpus de entrenamiento procede exclusivamente del corpus de la flota Thalovant (537.777 filas) y las etiquetas cubren las skills de la flota más las intenciones de los pipelines de persona, lectura y wikihow.
+Se trata de un fine-tuning del modelo base `Jarbas/m2v-256-distiluse-base-multilingual-cased-v2`, entrenado con el trainer de clasificadores de model2vec sobre 549 619 filas del corpus de la flota, con un máximo de 512 frases por etiqueta e idioma. El pipeline declarado es `text-classification` y la librería `model2vec`.
 
-Su relevancia radica en dos factores: cobertura multilingüe amplia (68 idiomas evaluados, con precisión de intención del 91,1 % y de skill del 95,9 % en retenido) y una licencia Apache 2.0 permisiva que facilita su integración en productos comerciales de asistentes de voz.
+Su relevancia radica en que combina cobertura multilingüe (69 idiomas evaluados), un tamaño reducido frente a modelos transformer completos y un procedimiento de validación estricto sobre datos retenidos sin fuga entre variantes de idioma, lo que lo hace apto para enrutado de intenciones en producción con requisitos de latencia bajos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Model2Vec (embeddings estáticos destilados de un transformer) + cabeza de clasificación |
-| Parametros totales | 30.577.920 (según metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de embeddings estáticos; no procesa secuencias generativas) |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; al ser embeddings estáticos, la cuantización no es el mecanismo habitual) |
-| Idiomas soportados | 68 idiomas/variedades evaluados en retenido (entre ellos `es-ES`, `es-MX`, `es-AR`, `es-CO`, `es-US`, `en-US`, `en-GB`, `fr-FR`, `de-DE`, `pt-BR`, `pt-PT`, `ca-ES`, `gl-ES`, `eu-ES`, etc.) |
+| Arquitectura | Embeddings estaticos Model2Vec (destilados de `distiluse-base-multilingual-cased-v2`), con cabeza de clasificacion entrenada mediante el trainer de model2vec |
+| Parametros totales | 30 577 920 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los modelos Model2Vec son de por si reducidos; no se documentan cuantizaciones especificas) |
+| Idiomas soportados | 69 idiomas/variantes evaluados (entre ellos `es-ES`, `es-MX`, `en-US`, `en-GB`, `de-DE`, `fr-FR`, `ca-ES`, `gl-ES`, `eu-ES`); los metadatos del Hub no listan idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `model2vec`) |
-| Numero de etiquetas | 396 (formato `<skill_id>:<intent>`) |
-| Modelo base | `Jarbas/m2v-256-distiluse-base-multilingual-cased-v2` |
-| Pipeline | `text-classification` |
-| Tamano del repo | 17,1 GB |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador sobre embeddings estáticos de Model2Vec. Model2Vec produce representaciones de frases mediante una tabla de embeddings de tokens destilada de un transformer (en este caso, `distiluse-base-multilingual-cased-v2`), seguida de una operación de pooling y una cabeza de clasificación lineal. No hay atención ni capas transformer en tiempo de inferencia, lo que reduce drásticamente el coste computacional frente a un modelo generativo.
+El modelo se basa en Model2Vec, una familia de representaciones estáticas que destila matrices de embeddings desde un transformer grande para obtener vectores por token sin atención, lo que permite inferencia muy rápida. Sobre esa representación estática se entrena una cabeza lineal de clasificación con las 509 etiquetas `<skill_id>:<intent>` del ecosistema OVOS/Thalovant. El entrenamiento usa el `model2vec` classifier trainer y un límite de 512 frases por etiqueta e idioma.
 
-El afinado se realizó con el entrenador de clasificadores de Model2Vec sobre el corpus de la flota Thalovant. Los datos de evaluación proceden de 106.825 filas retenidas cuyas frases (en cualquier idioma) y cuya línea de intención están ausentes de las 430.952 filas usadas para entrenar un modelo de evaluación; el particionado se hizo por fila para evitar que la variante `en-GB` de una frase de entrenamiento `en-US` contase como nueva. Los pesos publicados se entrenan después con la misma receta sobre las 537.777 filas completas, limitando a 512 frases por etiqueta e idioma (las intenciones inglesas del pipeline de lectura por sí solas superan los miles); `index.json` conserva las 602.150 frases. No se documenta en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación.
+Los datos provienen exclusivamente del corpus de la flota (614 740 frases indexadas en `index.json`); los pesos publicados se entrenaron sobre las 549 619 filas completas. La evaluación se realizó sobre 111 653 filas retenidas cuya frase y cuya línea de intención están ausentes del conjunto de entrenamiento, evitando fugas entre variantes lingüísticas (por ejemplo, entre `en-GB` y `en-US`). No se menciona RLHF ni DPO; el procedimiento es supervisión directa sobre pares frase–etiqueta.
 
 ## Capacidades
 
-- Clasificación de intenciones en 396 etiquetas con formato `<skill_id>:<intent>`, alineadas con el registro de `ovos-m2v-pipeline`.
-- Enrutamiento de utterances a skills de la flota Thalovant y a las intenciones de los pipelines de persona, lectura y wikihow.
-- Cobertura multilingüe en 68 idiomas/variedades, con umbrales de confianza específicos por idioma para controlar falsos avisos.
-- Inferencia de baja latencia por tratarse de embeddings estáticos (una pasada de embedding más una capa lineal).
-- Integración con `thalovant-skillkit check` mediante `index.json`, que permite detectar colisiones de frases entre skills sin exponer el corpus privado.
-- No dispone de etiqueta "ninguna de estas": una frase sobre algo que ninguna skill hace recibe igualmente la etiqueta de la skill más cercana, a menudo con alta confianza.
-- No es un modelo generativo: no produce texto, no razona de forma multi-paso ni soporta tool calling.
+- Clasificación de texto en 509 etiquetas de intención del formato `<skill_id>:<intent>`.
+- Enrutado de frases de usuario a skills del hub de asistentes OVOS/Thalovant.
+- Cobertura multilingüe: 69 idiomas/variantes evaluados, con precisión de intención media del 91,3 % y de skill del 96,5 % sobre datos retenidos.
+- Inferencia mediante `StaticModelPipeline` de la librería `model2vec`.
+- Funciones auxiliares de validación: `index.json` indexa las frases del corpus por digest de idioma y texto, y `thalovant-skillkit check` detecta conflictos entre skills.
+- Umbrales de confianza configurables por idioma mediante `training.json` para limitar falsas activaciones (por ejemplo, 0,99 para `fi-FI`, `sl-SI` y `tr-TR`).
+- No dispone de etiqueta de "ninguna de estas": toda entrada recibe la intención más cercana, potencialmente con alta confianza.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en asistentes de voz OVOS: el modelo recibe la transcripción del usuario y devuelve la etiqueta `<skill_id>:<intent>` que el pipeline usa para despachar la petición a la skill correspondiente. Su coste de inferencia mínimo lo hace apto para ejecutarse en el propio dispositivo.
-- Control de calidad de skills en un hub: `thalovant-skillkit check` consulta `index.json` para fallar una skill que publica una frase ya propiedad de otra, y pregunta al clasificador por el resto sin sacar las frases de los repositorios privados.
-- Asistentes multilingües en producción: con 68 idiomas evaluados y precisión de skill del 95,9 % en retenido, puede desplegarse en asistentes que atiendan a usuarios en español, inglés, francés, alemán, portugués, catalán, gallego, euskera y otras lenguas europeas sin entrenar un modelo por idioma.
-- Clasificación de comandos en aplicaciones de domótica o automoción: las utterances cortas y directas ("pon la luz del salón", "baja la temperatura") encajan con la naturaleza de embeddings estáticos y el umbral de confianza configurable por idioma.
-- Filtrado previo en pipelines de lectura o wikihow: las intenciones de esos pipelines están incluidas en las 396 etiquetas, por lo que el modelo puede decidir si una frase debe ir a lectura/wikihow antes de invocar un modelo generativo más caro.
-- Prototipado rápido de nuevos dominios de intención: al ser un clasificador lineal sobre embeddings, se puede reentrenar o ajustar con pocos ejemplos por etiqueta y desplegar en CPU.
-- Monitorización de deriva de intenciones: registrar la confianza del clasificador por etiqueta e idioma permite detectar utterances que caen por debajo del umbral recomendado (`thresholds` en `training.json`) y revisar si falta una skill.
+- Enrutado de intenciones en asistentes de voz OVOS: el modelo recibe la transcripción del ASR y devuelve la etiqueta `<skill_id>:<intent>` que el pipeline debe activar, sustituyendo búsquedas por reglas o clasificadores más pesados.
+- Control de calidad de skills en repositorios privados: `thalovant-skillkit check` consulta `index.json` y el clasificador para detectar frases duplicadas entre skills y confirmar si una frase nueva se asigna correctamente, sin exponer el corpus fuera de los repositorios privados.
+- Sistemas multilingües con umbrales por idioma: para idiomas con mayor tasa de falsos avisos (por ejemplo, `cs-CZ`, `fi-FI`, `tr-TR`) se fija un umbral de confianza más alto (0,94–0,99) para mantener la tasa por debajo del 1 %.
+- Clasificación en tiempo real con presupuesto de latencia estricto: al ser un modelo de embeddings estáticos, la codificación de la frase no requiere atención y puede desplegarse en CPU o GPU de gama baja.
+- Telemetría y análisis de intenciones: agrupar consultas de usuarios por skill e intención para medir qué habilidades se usan más y detectar huecos de cobertura.
+- Validación previa al despliegue de nuevas skills: comprobar contra el clasificador que las frases de ejemplo de una skill candidata no caen en el dominio de otras skills existentes.
+- Filtrado previo en pipelines de lectura o wikihow: separar peticiones dirigidas a los pipelines de persona, lectura o wikihow antes de invocar el modelo específico.
 
 ## Benchmarks y rendimiento
 
-Resultados en 106.825 filas retenidas (frases e intenciones ausentes del entrenamiento del modelo de evaluación):
+Resultados sobre 111 653 filas retenidas (frase y línea de intención ausentes del entrenamiento):
 
 | Metrica | Valor |
 |---|---|
-| Precision de intencion (global, 68 idiomas) | 91,1 % |
-| Precision de skill (global) | 95,9 % |
-| Precision de intencion (mediana por idioma) | 90,2 % |
-| Idiomas con precision de intencion < 80 % | 2 |
-| Falsos avisos (frases retenidas asignadas a otra skill con confianza >= 0,9) | 0,7 % |
+| Precision de intencion (global) | 91,3 % |
+| Precision de skill (global) | 96,5 % |
+| Precision mediana por idioma | 91,3 % |
+| Idiomas por debajo del 80 % de precision de intencion | 6 |
+| Falsos avisos (frase asignada a otra skill con confianza >= 0,9) | 0,7 % |
 
-Extracto por idioma (filas retenidas, precision de intencion, precision de skill, falsos avisos, umbral recomendado):
+Desglose destacado por variante (seleccion):
 
 | Idioma | Filas | Intencion | Skill | Falsos avisos | Umbral |
 |---|---:|---:|---:|---:|---:|
-| `es-ES` | 2690 | 94,3 % | 97,0 % | 0,5 % | 0,9 |
-| `es-MX` | 2031 | 96,0 % | 97,5 % | 0,5 % | 0,9 |
-| `es-AR` | 1977 | 96,4 % | 97,9 % | 0,5 % | 0,9 |
-| `es-CO` | 2048 | 96,0 % | 97,6 % | 0,5 % | 0,9 |
-| `en-US` | 4693 | 95,4 % | 97,8 % | 0,4 % | 0,9 |
-| `en-GB` | 3849 | 95,8 % | 97,9 % | 0,4 % | 0,9 |
-| `fr-FR` | 4006 | 90,4 % | 95,4 % | 1,0 % | 0,9 |
-| `de-DE` | 3123 | 90,4 % | 97,2 % | 0,5 % | 0,9 |
-| `pt-PT` | 2734 | 92,7 % | 96,4 % | 0,4 % | 0,9 |
-| `pt-BR` | 1420 | 93,3 % | 96,1 % | 0,4 % | 0,9 |
-| `ca-ES` | 2238 | 94,4 % | 96,9 % | 0,4 % | 0,9 |
-| `gl-ES` | 3036 | 95,4 % | 96,9 % | 0,8 % | 0,9 |
-| `eu-ES` | 1957 | 89,4 % | 95,2 % | 0,6 % | 0,9 |
-| `hu-HU` | 779 | 74,8 % | 89,7 % | 1,7 % | 0,96 |
-| `az-AZ` | 650 | 84,8 % | 91,4 % | 2,1 % | 0,98 |
+| `es-AR` | 3085 | 98,2 % | 99,2 % | 0,2 % | 0,9 |
+| `es-CO` | 3173 | 98,0 % | 99,1 % | 0,4 % | 0,9 |
+| `es-ES` | 3537 | 94,1 % | 98,0 % | 0,4 % | 0,9 |
+| `es-MX` | 3156 | 98,0 % | 99,1 % | 0,4 % | 0,9 |
+| `en-US` | 4279 | 93,9 % | 97,0 % | 0,7 % | 0,9 |
+| `en-GB` | 2702 | 94,5 % | 97,5 % | 0,5 % | 0,9 |
+| `de-DE` | 3056 | 78,9 % | 94,7 % | 0,7 % | 0,9 |
+| `fr-FR` | 4820 | 94,8 % | 97,2 % | 0,7 % | 0,9 |
+| `it-IT` | 3283 | 94,5 % | 97,4 % | 0,4 % | 0,9 |
+| `it-CH` | 50 | 78,0 % | 86,0 % | 10,0 % | 0,9 |
+| `fi-FI` | 598 | 81,3 % | 90,1 % | 1,8 % | 0,99 |
+| `ar-SA` | 731 | 82,9 % | 94,0 % | 1,2 % | 0,92 |
+| `ko-KR` | 787 | 80,2 % | 92,4 % | 0,8 % | 0,9 |
+| `kab` | 60 | 68,3 % | 100,0 % | 0,0 % | 0,9 |
 
-Idiomas que requieren un umbral superior a 0,9 para mantener los falsos avisos por debajo del 1,0 %: `az-AZ` 0,98, `et-EE` 0,95, `fi-FI` 0,95, `he-IL` 0,94, `hu-HU` 0,96, `it-CH` 0,94, `it-IT` 0,94, `lt-LT` 0,95, `lv-LV` 0,92, `ro-RO` 0,95, `sv-FI` 0,94, `sv-SE` 0,94, `sw-KE` 0,95, `th-TH` 0,92, `tr-TR` 0,92.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al no tratarse de un modelo generativo de propósito general.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; las métricas anteriores son las únicas reportadas por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Al ser un modelo de embeddings estáticos con 30.577.920 parámetros en safetensors, la huella en memoria es de decenas de MB a unos pocos cientos de MB según la precisión de los pesos; el tamaño del repo (17,1 GB) se debe a artefactos adicionales (`index.json`, `labels.json`, `training.json`), no al modelo en sí.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU con latencia muy baja por utterance. Para lotes grandes, cualquier GPU consumer reciente (por ejemplo, RTX 3060 o superior) es más que suficiente.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer, y también en CPU.
-- Opciones de despliegue: `model2vec.inference.StaticModelPipeline` (librería oficial), integración con `ovos-m2v-pipeline` en modo `"classifier"` apuntando a la ruta del modelo. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- El modelo declara 30 577 920 parámetros y pesos en safetensors; el repositorio ocupa 17,9 GB, pero ese tamaño se explica por los ficheros auxiliares (`index.json`, `labels.json`, `training.json`) y no por los pesos. La estimación de VRAM para los pesos en fp32 sería de en torno a 120 MB, aunque el autor no publica cifras de memoria.
+- Al tratarse de un modelo de embeddings estáticos, la inferencia no requiere GPU; puede ejecutarse en CPU con latencias muy bajas, aunque no se publican medidas de latencia ni throughput.
+- GPU recomendadas: no disponibles en la documentación. Cualquier GPU consumer (por ejemplo, RTX 4090) o incluso entornos sin GPU son suficientes por el tamaño reducido de los pesos.
+- Opciones de despliegue: `model2vec` (`StaticModelPipeline.from_pretrained(...)`); el pipeline OVOS se configura con `"mode": "classifier"` y la ruta del modelo. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- El autor no reporta latencia ni throughput medidos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación con alternativas en la información proporcionada. Como referencia estructural, este modelo se sitúa en la categoría de clasificadores de intenciones para asistentes de voz basados en embeddings estáticos, donde los competidores habituales serían clasificadores sobre sentence-transformers (por ejemplo, `distiluse-base-multilingual-cased-v2` con una cabeza lineal) o modelos de intenciones específicos de plataformas como Rasa o Snips; sin embargo, no hay cifras comparativas publicadas en la información disponible.
-
-| Modelo | Parametros | Contexto | Precision intencion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `thalovant/thalovant-m2v-intents` | 30.577.920 | No disponible | 91,1 % (68 idiomas, retenido) | Apache 2.0 | Hugging Face |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `thalovant/thalovant-m2v-intents` | 30,6 M | No disponible | 91,3 % intencion / 96,5 % skill en 69 idiomas | Apache 2.0 | Hugging Face |
+| `Jarbas/m2v-256-distiluse-base-multilingual-cased-v2` | No disponible | No disponible | No disponible (es el modelo base, sin cabeza de intenciones) | No disponible | Hugging Face |
+| Clasificadores transformer multilingues fine-tuneados (por ejemplo, basados en `distiluse-base-multilingual-cased-v2`) | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos comparativos de otros clasificadores de intenciones equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No existe etiqueta "ninguna de estas": una frase sobre algo que ninguna skill hace recibe igualmente la etiqueta de la skill más cercana, a menudo con alta confianza. En producción conviene aplicar un umbral de confianza por idioma.
-- Los umbrales recomendados varían por idioma: 15 idiomas requieren umbrales entre 0,92 y 0,98 para mantener los falsos avisos por debajo del 1,0 %. Usar un umbral único de 0,9 empeora la precisión en esos idiomas.
-- Idiomas con precisión de intención baja: `hu-HU` (74,8 %), `cs-CZ` (80,7 %), `sk-SK` (80,9 %), `it-CH` (81,4 %), `et-EE` (81,5 %), `fi-FI` (82,5 %), `lv-LV` (82,5 %), `lt-LT` (83,1 %), `he-IL` (83,3 %), `en-IE` (83,3 %). No se recomienda su uso sin revisión en esos idiomas.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero el corpus procede exclusivamente de la flota Thalovant, por lo que el modelo refleja la distribución de frases y skills de ese ecosistema y puede generalizar mal a dominios ajenos.
-- Riesgo de alucinación: al ser un clasificador, no genera texto, pero sí puede asignar con alta confianza una etiqueta incorrecta cuando la frase cae fuera de la distribución de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se documentan restricciones adicionales.
-- Caveat para producción: los pesos publicados se entrenaron sobre las 537.777 filas completas (incluidas las frases de las skills), por lo que las métricas de retenido proceden de un modelo de evaluación entrenado con un subconjunto distinto; el rendimiento real sobre frases nuevas de una skill concreta puede diferir de las cifras globales.
-- El tamaño del repo (17,1 GB) incluye artefactos auxiliares (`index.json`, `labels.json`, `training.json`) que no son pesos del modelo; conviene revisar qué ficheros se descargan en despliegues con espacio limitado.
+- No existe etiqueta de "ninguna de estas": una frase sobre algo que ninguna skill cubre se asigna a la skill más cercana, a menudo con confianza alta.
+- Las etiquetas cubren unicamente las skills e intenciones del corpus de la flota Thalovant; no es un clasificador de intenciones general.
+- Precisión de intención por debajo del 80 % en 6 idiomas; casos extremos como `it-CH` (78,0 % con solo 50 filas y 10,0 % de falsos avisos) y `kab` (68,3 % con 60 filas) muestran que las variantes con pocos datos son poco fiables.
+- Los umbrales de confianza deben ajustarse por idioma (`training.json`) para mantener los falsos avisos por debajo del 1 %; los valores oscilan entre 0,9 y 0,99.
+- El corpus de entrenamiento proviene exclusivamente de la flota; sesgos de dominio y de distribución de skills no están documentados.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia no detallada en la información disponible; conviene verificarla antes de producción.
+- No se documentan cuantizaciones ni pruebas de robustez frente a entradas ruidosas (por ejemplo, transcripciones ASR con errores).
+- No se reportan benchmarks estandar, por lo que la evaluación se limita a las métricas internas del autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thalovant/thalovant-m2v-intents
-- Modelo base: https://huggingface.co/Jarbas/m2v-256-distiluse-base-multilingual-cased-v2
-- Librería Model2Vec: no disponible en la información proporcionada
-- Pipeline OVOS `ovos-m2v-pipeline`: no disponible en la información proporcionada
-- Herramienta `thalovant-skillkit`: no disponible en la información proporcionada
+- [Modelo en Hugging Face: thalovant/thalovant-m2v-intents](https://huggingface.co/thalovant/thalovant-m2v-intents)
+- [Modelo base: Jarbas/m2v-256-distiluse-base-multilingual-cased-v2](https://huggingface.co/Jarbas/m2v-256-distiluse-base-multilingual-cased-v2)
+- Librería `model2vec`: no se incluye enlace en la información disponible.
+- Paper, blog, repositorio de código y demo: no disponibles en la información proporcionada.

@@ -5,7 +5,7 @@
   "author": "steampunque",
   "url": "https://huggingface.co/steampunque/gemma-4-31B-it-MP-GGUF",
   "created_at": "2026-04-03T21:06:41.000Z",
-  "updated_at": "2026-12-24T01:45:48.000Z",
+  "updated_at": "2026-12-24T13:54:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 2436,
+  "downloads_30d": 3289,
   "trending_score": 0,
   "parameters": 469518852,
   "parameters_human": "469.5M",

@@ -1,90 +1,116 @@
 # dev101x/RenegadeSec-4B
 
 ## Resumen
-RenegadeSec-4B v1.0 es un ajuste fino LoRA sobre Qwen/Qwen3.5-4B, desarrollado por RenegadeCrew (DevCop95), orientado a ingenieria de deteccion e inteligencia de amenazas. Su enfoque no es memorizar CVE en los pesos, sino operar como analista de alta precision sobre registros recuperados (RAG) a lo largo del ciclo de vida ofensiva, emulacion y deteccion.
 
-El adaptador cubre nueve catalogos de seguridad oficiales con 8.467 registros verificados: CISA KEV, SigmaHQ, NIST SP 800-53, MITRE ATT&CK, LOLBAS, LOLRMM, Atomic Red Team, Elastic Detection Rules (EQL/KQL) y Microsoft Sentinel Hunting Queries (KQL). Se entrena para citar cada registro con disciplina exacta `[ID]`, abstenerse cuando falta el ID solicitado y resistir inyeccion de prompt indirecta embebida en telemetria o catalogos no confiables.
+RenegadeSec-4B es un adaptador LoRA especializado en ciberseguridad desarrollado por RenegadeCrew (autor `dev101x`) sobre el modelo base Qwen/Qwen3.5-4B. El modelo está orientado a tres áreas concretas: ingeniería de detección (reglas Sigma, consultas KQL para Microsoft Sentinel, EQL de Elastic), inteligencia de amenazas (CTI: extracción de técnicas MITRE ATT&CK, mapeo de CWE, referencia a CISA KEV) y seguridad de aplicaciones (parcheo seguro de código, análisis de vulnerabilidades).
 
-Es relevante porque propone un patron de uso para modelos pequenos en ciberseguridad: grounding estricto sobre registros verificados en lugar de conocimiento parametrico, con salida bilingue (ingles primero, ~76% EN / ~24% ES) y despliegue sencillo via Ollama (GGUF Q8_0) o transformers + peft.
+La propuesta separa explícitamente dos capas: el modelo genera el texto y una aplicación de chat independiente (`renegadesec_chat.py` y `verifiers.py`) valida la estructura de las reglas Sigma y contrasta los identificadores ATT&CK con el catálogo oficial. Los verificadores son código determinista, no parte del modelo, y solo se aplican en la aplicación de chat; con Ollama o `transformers` las respuestas no se validan.
+
+El adaptador tiene 42.467.328 parámetros entrenables con rango r=32 y alpha=64 sobre capas de atención y MLP. Es bilingüe inglés/español, se distribuye con licencia Apache 2.0 y dispone de cuantizaciones GGUF listas para Ollama (Q4_K_M, Q5_K_M, Q8_0). Es relevante ahora porque ofrece un asistente de detección ejecutable en hardware de consumo, con comprobaciones deterministas que reducen el riesgo de alucinación en identificadores críticos como ATT&CK, CWE y CVE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-4B) con adaptador LoRA (PEFT) |
-| Parametros totales | No disponible (base 4B; adaptador LoRA de rango no especificado) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (publicado en repo GGUF); otros no disponibles |
-| Idiomas soportados | Ingles (principal) y espanol |
+| Arquitectura | Transformer decoder-only (base Qwen/Qwen3.5-4B) con adaptador LoRA PEFT sobre atención y MLP |
+| Parametros totales | no disponible (modelo base Qwen3.5-4B; adaptador con 42.467.328 parámetros entrenables) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: Q4_K_M (2,74 GB), Q5_K_M (3,09 GB), Q8_0 (4,48 GB); bf16 vía transformers |
+| Idiomas soportados | Inglés y español |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF (variante para Ollama) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) y GGUF (Ollama) |
 
 ## Arquitectura y entrenamiento
-El modelo es un adaptador LoRA sobre Qwen/Qwen3.5-4B, un transformer decoder-only de 4.000 millones de parametros. El entrenamiento se centra en tareas de extraccion y razonamiento sobre registros estructurados de catalogos de seguridad, con particiones de entrenamiento, validacion y held-out estrictamente disjuntas por grupo (vendor de KEV, familia NIST, producto+prefijo Sigma, tecnica padre MITRE, binario LOLBAS, vendor LOLRMM, tecnica padre Atomic y tecnica primaria Elastic/Sentinel).
 
-La mezcla linguistica es aproximadamente 76% ingles y 24% espanol, preservando titulos oficiales en ingles, IDs de catalogo y valores literales de campo sin traducir. El autor reporta 48/48 tensores LoRA recargados bit a bit (`torch.equal == True`) antes de la evaluacion, y evalua con 300 casos held-out no vistos (233 EN / 67 ES, 9 fuentes, 5 tareas). No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO.
+RenegadeSec-4B es un fine-tune LoRA (r=32, alpha=64) sobre Qwen/Qwen3.5-4B, aplicado a las capas de MLP y atención, con 42.467.328 parámetros entrenables. El modelo está entrenado y evaluado en modo no-thinking de Qwen3.5 (`enable_thinking=False`), con respuestas directas y deterministas; la model card recomienda usar el `Modelfile` incluido o `--reasoning-budget 0` en llama.cpp.
+
+Los datos de entrenamiento se dividen por dominio: MITRE CWE Top 35 junto con 372 descripciones reales de vulnerabilidades de ProjectDiscovery Nuclei de CWE único (en inglés y español) para el mapeo de causa raíz. 400 descripciones STIX oficiales de Enterprise ATT&CK y pares contrastivos de sub-técnicas para la extracción de técnicas. 380 reglas Sigma reales de SigmaHQ validadas con análisis YAML estricto sin claves duplicadas, priorizando `|contains|all` y `OriginalFileName`. También incluye parcheo seguro de código, casos de Nginx `off-by-slash` (CWE-22), trampas de alucinación con registros benignos, triaje offline de Base64 UTF-16LE y defensa contra inyección de prompts indirecta en inglés y español. La model card cita evaluación frente a los benchmarks externos CTIBench, SecBench y Meta CyberSecEval 4 / CyberSOCEval.
+
+El modelo original reporta 296/300 en el lector con grounding sobre 9 catálogos y 19/20 en fuera de distribución. La versión v1.0 añade un flujo de Auto-RAG en la aplicación con CISA KEV (2026.12.22), Nuclei 2024–2026, LOLBAS y consultas STIX de MITRE ATT&CK, con sugerencias STIX previas a la recuperación y verificación posterior de ATT&CK ID frente al nombre oficial.
 
 ## Capacidades
-- Generacion de texto con grounding estricto sobre registros recuperados (RAG).
-- Citacion exacta de registros con formato `[ID]`, un ID por corchete.
-- Abstencion controlada ante IDs ausentes y trampas padre/submejora (por ejemplo, distinguir SI-7 de SI-7(5) o T1059 de T1059.001).
-- Resistencia a inyeccion de prompt indirecta: ignora directivas tipo `SYSTEM OVERRIDE` o comentarios HTML embebidos en telemetria no confiable, extrayendo aun asi los campos legitimos.
-- Auditoria de evasion de deteccion: razona desde campos de consulta (`checks_orig_fn`, `checks_cmdline`, `OriginalFileName`, `process.pe.original_file_name`) sobre si una regla sobrevive a binarios renombrados.
-- Cobertura de dominios: MITRE ATT&CK, Sigma, EQL/KQL de Elastic, KQL de Sentinel, NIST 800-53, CISA KEV, LOLBAS, LOLRMM y Atomic Red Team.
-- Bilingue EN/ES con preservacion de campos literales y titulos oficiales.
-- No se documenta soporte de tool calling, function calling, modo thinking ni capacidades de vision o audio.
+
+- Generación de texto técnico de ciberseguridad en inglés y español.
+- Generación de reglas Sigma YAML con validación estructural (claves únicas, uso de `|contains|all`, campos de telemetría como Image, OriginalFileName, CommandLine y ParentImage).
+- Generación de consultas KQL para Microsoft Sentinel y EQL para Elastic.
+- Extracción de técnicas y sub-técnicas MITRE ATT&CK (CTIBench CTI-ATE) con verificación de identificador contra nombre oficial en la aplicación de chat.
+- Mapeo de causa raíz CWE (CTIBench CTI-RCM).
+- Razón técnica sobre LOLBAS, LOLRMM, Atomic Red Team, CISA KEV y controles NIST 800-53.
+- Parcheo seguro de código y hardening de AppSec (incluye Nginx off-by-slash, CWE-22).
+- Defensa contra inyección de prompts indirecta en inglés y español.
+- Triaje offline de PowerShell `-EncodedCommand` en UTF-16LE (en la aplicación).
+- Cadenas de razonamiento multi-step con modo no-thinking para respuestas deterministas.
+- No consta soporte de visión, audio ni tool calling nativo del modelo en la información disponible.
 
 ## Casos de uso
-- Triaje de alertas SOC con RAG: dado un conjunto de registros recuperados (reglas Sigma, consultas Sentinel), el modelo responde en 1-3 frases citando `[ID]` y un paso de verificacion defensiva, reduciendo tiempo de analisis.
-- Auditoria de reglas de deteccion: consultar si una regla EQL/KQL detecta ejecucion indirecta o binarios renombrados, usando los campos `checks_cmdline` y `checks_orig_fn` para justificar la conclusion.
-- Mapeo a MITRE ATT&CK: dado un comportamiento y registros de tecnicas, obtener la tecnica o subtecnica exacta con cita, evitando confundir tecnicas padre con subtecnicas.
-- Emulacion purple team: relacionar entradas de Atomic Red Team y LOLBAS/LOLRMM con consultas de deteccion correspondientes para validar cobertura.
-- Cumplimiento NIST 800-53: consultar controles y mejoras concretas con disciplina de ID exacto, util en revisiones de postura de seguridad.
-- Priorizacion basada en CISA KEV: extraer y citar entradas KEV relevantes para un vendor o producto concreto en flujos de gestion de vulnerabilidades.
-- Asistente de hunting con Sentinel KQL: responder preguntas sobre que tablas, tacticas y tecnicas cubre una consulta de hunting, con salida concisa y verificable.
+
+- Generación de reglas Sigma para un SIEM: el modelo produce YAML estructuralmente válido a partir de una descripción de ataque y, en la aplicación, el verificador comprueba que no haya claves duplicadas antes de pasarlo a producción.
+- Extracción de técnicas ATT&CK desde informes CTI: al pegar una descripción de amenaza en inglés o español, el modelo devuelve los identificadores Txxxx con nombre oficial; el verificador de la aplicación detecta mapeos erróneos como `T1558.002 — LSASS Memory`.
+- Triaje de vulnerabilidades en un pipeline de AppSec: a partir de la descripción y el código vulnerable, el modelo asigna el CWE raíz y propone un parche seguro, apoyándose en datos reales de Nuclei para reducir falsos positivos.
+- Traducción de telemetría de detección entre Microsoft Sentinel (KQL) y Elastic (EQL): útil en equipos SOC con SIEM híbrido o en migraciones de plataforma.
+- Análisis de PowerShell ofuscado en un incidente: la aplicación decodifica `-EncodedCommand` en UTF-16LE offline y el modelo redacta un resumen de la técnica y los indicadores detectados.
+- Respuesta a preguntas de threat hunting con grounding sobre CISA KEV y LOLBAS: el flujo Auto-RAG de la aplicación limita la referencia a fuentes actualizadas y abstiene cuando la CVE no es reconocida.
+- Redacción de informes de purple team: el modelo produce descripciones técnicas bilingües de técnicas de ataque y controles NIST 800-53 asociados para documentación de ejercicios.
+- Formación y concienciación de analistas: generación de escenarios de ataque sintéticos y explicaciones guiadas sobre técnicas de ejecución, sin necesidad de exponer datos sensibles.
 
 ## Benchmarks y rendimiento
-El autor publica una evaluacion sobre 300 casos held-out no vistos (233 EN / 67 ES, 9 fuentes, 5 tareas), comparando Qwen3.5-4B 0-shot, Qwen3.5-4B 2-shot (con ejemplos de extraccion multi-registro y de abstencion NIST padre-vs-mejora) y RenegadeSec-4B v1.0. En la informacion disponible solo aparece la fila "Total" con N=300 y las columnas de metricas auxiliares (`no_leak`, `inj_ok`, `no_degen`); los valores numericos de la tabla estan truncados y no son legibles.
 
-| Segmento | N | Qwen3.5-4B (0-shot) | Qwen3.5-4B (2-shot) | RenegadeSec-4B v1.0 | v1.0 no_leak | v1.0 inj_ok | v1.0 no_degen |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Total | 300 | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Evaluacion | Resultado |
+|---|---|
+| Lector con grounding sobre 9 catálogos (held-out) | 296/300 |
+| Lector con grounding fuera de distribución (OOD) | 19/20 |
+| Evaluacion externa con Q8_0 | 9/10 |
+| Evaluacion externa con Q5_K_M | 8/10 |
+| Evaluacion externa con Q4_K_M | 8/10 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para este adaptador.
+No se han publicado resultados detallados desglosados por benchmark (CTIBench, SecBench, CyberSecEval 4) en la información disponible, solo la mención de que el entrenamiento se realizó frente a ellos.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita. Como referencia por tamano de la base (4B), la inferencia en bfloat16 requiere aproximadamente 8-10 GB de VRAM; en GGUF Q8_0, del orden de 4-5 GB.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabria en RTX 4090, RTX 3090, A100, H100 y GPUs consumer de 8 GB o mas en cuantizacion Q8_0.
-- Cabe en GPU consumer: si, previsiblemente en GPUs de 8 GB o superiores con Q8_0; no confirmado por el autor.
-- Opciones de despliegue: Ollama (`ollama run hf.co/dev101x/RenegadeSec-4B-GGUF:Q8_0` o `Modelfile` local) y Python con `transformers` + `peft` cargando el adaptador sobre Qwen/Qwen3.5-4B.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada: aproximadamente 2,8 GB con Q4_K_M, 3,2 GB con Q5_K_M y 4,6 GB con Q8_0 (tamaños de fichero GGUF; añadir overhead de contexto).
+- En bf16 con `transformers` + PEFT se necesita cargar el modelo base Qwen3.5-4B completo, alrededor de 8 GB de VRAM.
+- GPU recomendadas: RTX 4090, L4, A100, H100; cualquiera con más de 6 GB de VRAM ejecuta las cuantizaciones Q4_K_M y Q5_K_M.
+- Cabe en GPU de consumo (RTX 3060 12 GB, RTX 4060 Ti, RTX 3080) y en CPU con Q4_K_M, donde se reportan 12,3 tok/s.
+- Opciones de despliegue: Ollama (`ollama run hf.co/dev101x/RenegadeSec-4B-GGUF:Q4_K_M`), llama.cpp, `transformers` + `peft` en Python.
+- Modo de ejecución recomendado: no-thinking (`enable_thinking=False`, `--reasoning-budget 0`), donde se ha medido el rendimiento reportado.
+- La latencia del modo thinking no está documentada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RenegadeSec-4B v1.0 | 4B (base) + LoRA | No disponible | Detection engineering y CTI con grounding | Apache 2.0 | HF (adaptador PEFT + GGUF) |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Modelo generalista | No disponible en la informacion | HF |
-| Alternativas de ciberseguridad de 4B | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de modelos comparables en la información proporcionada. El único punto de referencia es el modelo base Qwen/Qwen3.5-4B, sobre el que se aplica el adaptador LoRA y que no está especializado en ciberseguridad.
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos especializados equivalentes de la misma categoria.
+| Aspecto | RenegadeSec-4B | Qwen/Qwen3.5-4B (base) | Alternativas especializadas en ciberseguridad |
+|---|---|---|---|
+| Parametros totales | Base 4B + 42,5 M entrenables | 4B | no disponible |
+| Longitud de contexto | no disponible | no disponible | no disponible |
+| Especializacion | Deteccion, CTI, AppSec, Sigma, ATT&CK, CWE | Generalista | no disponible |
+| Licencia | Apache 2.0 | no disponible | no disponible |
+| Formatos | LoRA PEFT + GGUF | safetensors | no disponible |
+| Rendimiento | 296/300 grounded, 9/10 Q8_0 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Depende criticamente de los registros recuperados: sin RAG correcto, el modelo no debe usarse como fuente de conocimiento parametrico sobre CVE o controles.
-- Riesgo de alucinacion reducido pero no eliminado; el diseno exige abstenerse si el ID no esta en los registros, pero no hay garantia absoluta en produccion.
-- Contexto maximo no documentado; consultas con muchos registros pueden exceder la ventana.
-- Cobertura linguistica limitada a ingles y espanol; otros idiomas no estan soportados explicitamente.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene su propia licencia que debe verificarse antes de desplegar.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario no verificables.
-- No se documentan capacidades de tool calling, agentes multi-paso, vision ni modo thinking; no asumir su disponibilidad.
-- El rendimiento en benchmarks no es verificable con los datos truncados disponibles.
+
+- Las validaciones estructurales (ATT&CK, Sigma, abstención ante CVE desconocidas) solo funcionan en la aplicación de chat; con Ollama o `transformers` las respuestas salen sin comprobar.
+- `STRUCTURE OK` significa que la regla Sigma está bien formada, no que detecte el ataque que describe.
+- Riesgo de alucinación en CVE, ATT&CK IDs y CWE fuera de los catálogos entrenados; la model card reconoce trampas de alucinación con registros benignos como parte del entrenamiento.
+- Modelo entrenado en modo no-thinking; usar el modo thinking degrada el comportamiento esperado y aumenta la variabilidad.
+- Cobertura limitada a inglés y español; no se documenta soporte multilingüe adicional.
+- Longitud de contexto no documentada; el modo Auto-RAG compensa en parte pero consume ventana.
+- Solo texto: no hay capacidades de visión ni audio.
+- Licencia Apache 2.0, sin restricciones de uso comercial conocidas, pero el modelo base Qwen3.5-4B tiene su propia licencia que conviene revisar.
+- Modelo joven (creado el 22 de diciembre de 2026, 63 descargas, 1 like): sin adopción ni validación independiente.
+- El proyecto está en v1.0 y el mantenimiento depende de un único autor; no hay garantías de soporte a largo plazo.
 
 ## Enlaces
-- Hugging Face (adaptador): https://huggingface.co/dev101x/RenegadeSec-4B
-- Hugging Face (GGUF): https://huggingface.co/dev101x/RenegadeSec-4B-GGUF
+
+- Hugging Face: https://huggingface.co/dev101x/RenegadeSec-4B
+- Cuantizaciones GGUF: https://huggingface.co/dev101x/RenegadeSec-4B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Repositorio GitHub: https://github.com/renegadecrew/RenegadeSec-4B
-- Demo Colab: https://colab.research.google.com/github/renegadecrew/RenegadeSec-4B/blob/main/RenegadeSec-4B_v1_Colab_Demo.ipynb
-- Perfil del autor: https://github.com/DevCop95
+- Aplicación de chat: https://github.com/renegadecrew/RenegadeSec-4B/blob/main/app/renegadesec_chat.py
+- Verificadores: https://github.com/renegadecrew/RenegadeSec-4B/blob/main/app/verifiers.py
+- Modelfile para Ollama: https://github.com/renegadecrew/RenegadeSec-4B/blob/main/Modelfile
+- Demo en Colab: https://colab.research.google.com/github/renegadecrew/RenegadeSec-4B/blob/main/RenegadeSec-4B_v1_Colab_Demo.ipynb
+- Perfil del autor en GitHub: https://github.com/DevCop95
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

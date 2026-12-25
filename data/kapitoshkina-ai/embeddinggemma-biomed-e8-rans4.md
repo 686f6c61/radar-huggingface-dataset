@@ -2,50 +2,52 @@
 
 ## Resumen
 
-EmbeddingGemma-Biomed-E8-RANS4 es un checkpoint cuantizado derivado de google/embeddinggemma-biomed, publicado por el usuario kapitoshkina-ai en Hugging Face. Su proposito declarado es la extraccion de caracteristicas (feature-extraction), es decir, generar embeddings para texto de dominio biomedico, partiendo del modelo base de Google DeepMind orientado a salud. La model card lo presenta como una infraestructura de "computational metrology" en su fase Wave 12 / Stage H, con etiquetas que aluden a codificacion entropica rANS64, red de lattice E8 de Gosset, y ausencia de tablas de busqueda HLUT4 y WHT128.
+EmbeddingGemma-Biomed-E8-RANS4 es un modelo de extraccion de caracteristicas (feature-extraction) publicado por kapitoshkina-ai, presentado como un ajuste fino (finetune) del modelo google/embeddinggemma-biomed. El pipeline declarado es feature-extraction, es decir, genera embeddings vectoriales a partir de texto con dominio biomedico. El repositorio ocupa 1,2 GB y se distribuye bajo la licencia "health-ai-developer-foundations" (Google HAI-DEF).
 
-El checkpoint se anuncia como una cuantizacion sin perdida en BF16 de la atencion de texto de 24 capas y 49 matrices PLE del modelo base, con una condicionacion polar-Procrustes SO(512) sobre 8 secciones. La model card indica que el repositorio esta en fase de pre-creacion: el fichero safetensors definitivo de 8.192 bytes alineado a DMA se subira tras el bloqueo 0444, junto con recibos de concordancia y una firma post-cuantica NIST FIPS 205. No se aportan datos de rendimiento, benchmarks ni evaluaciones de calidad de los embeddings.
+La model card describe el proyecto como un "hub clinico de embeddings" con codificacion entropica rANS sobre la retícula E8 (variante E8-RANS4), libreria propia "bespoke-dsv41-cpp17" con C++17 sin Python, sellado criptografico NIST FIPS 205 (SLH-DSA-SHA2-256s) y una supuesta flota de repositorios GitHub sincronizada 1:1 con los hubs de Hugging Face. Se declara como finetune del modelo base de Google para embeddings biomedicos.
 
-La relevancia actual es limitada pero identificable: se trata de un experimento de compresion/cuantizacion sobre un modelo de embeddings biomedicos con licencia restringida HAI-DEF, que puede interesar a quienes investigan tecnicas de codificacion entropica aplicadas a pesos de transformers. No obstante, la ausencia de pesos verificados, de metricas y de documentacion tecnica estandar obliga a tratarlo como un artefacto en desarrollo y no como un modelo listo para produccion.
+La relevancia practica de esta ficha es limitada: la mayor parte de las afirmaciones de la model card (certificados ISO, verificaciones Lean 4, despliegue sobre AMD Instinct MI50 y Tenstorrent Blackhole, metricas de gates CA-01..CA-21E) no estan acompanadas de datos estandar de evaluacion, dimensiones del modelo, ni de documentacion verificable en el propio repositorio de Hugging Face. Se recomienda precaucion antes de cualquier uso en produccion sanitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 24 capas de atencion de texto con 49 matrices PLE (segun model card); detalles completos no disponibles |
+| Arquitectura | no disponible (modelo base: google/embeddinggemma-biomed; codificacion E8-RANS anunciada) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizacion propietaria E8 Gosset lattice + rANS64 (zero-HLUT4, zero-gaussian); sin perdida declarada en BF16 para atencion y PLE |
-| Idiomas soportados | no disponible |
-| Licencia | health-ai-developer-foundations (HAI-DEF); codigo original bajo Apache-2.0 |
-| Formato de pesos | safetensors (checkpoint de 8.192 B alineado a DMA, pendiente de subida) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card menciona 1.048.576 tokens para la gestion de paginas KVBLK, no confirmado como contexto efectivo del modelo) |
+| Tipos de cuantizacion | no disponible (se mencionan variantes E8-RANS3, E8-RANS4 y BF16 en PLE) |
+| Idiomas soportados | ingles (segun etiqueta language: en) |
+| Licencia | other: health-ai-developer-foundations (Google HAI-DEF) |
+| Formato de pesos | no disponible (libreria bespoke-dsv41-cpp17; el repo pesa 1,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como una cuantizacion del base google/embeddinggemma-biomed, que a su vez es un modelo de embeddings de Google DeepMind orientado a dominio biomedico. La arquitectura subyacente es un transformer con 24 capas de atencion de texto y 49 matrices PLE (Per-Layer Embeddings), segun la propia documentacion del autor. El proceso de cuantizacion emplea una lattice E8 de Gosset combinada con codificacion entropica rANS64, y se declara que no se cargan tensores HLUT4 ni WHT128 (hlut4_tensors_loaded = 0, wht128_tensors_loaded = 0), lo que sugiere una implementacion nativa sin tablas de busqueda.
+El modelo se presenta como un finetune de google/embeddinggemma-biomed con pipeline de extraccion de caracteristicas. La model card aporta el tag "e8-gosset-lattice" y "rans-entropy-coding", lo que sugiere una codificacion de pesos o de estados basada en la retícula E8 y en codificacion entropica rANS, pero no detalla la arquitectura interna (numero de capas, dimensiones, cabezales de atencion) ni la funcion de perdida empleada en el ajuste fino.
 
-Se menciona una condicionacion polar-Procrustes SO(512) de 8 secciones (P0-6) y un presupuesto de memoria activa de hasta 245,625 MiB en SRAM L1 de Tensix (3x Blackhole P150A). No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo tecnicas de alineacion como RLHF o DPO. Tampoco se documenta el procedimiento exacto de cuantizacion ni las metricas de error de reconstruccion. La model card incluye referencias a estandares de metrologia (ISO 5725-2), privacidad (California AB 2013) y firma post-cuantica (NIST FIPS 205 SLH-DSA-SHA2-256s), pero sin resultados verificables asociados.
+En cuanto a entrenamiento, la informacion disponible no incluye datos sobre el numero de tokens, la composicion del dataset, si se utilizaron tecnicas de RLHF/DPO ni los hiperparametros del ajuste. La model card menciona "49/49 lossless BF16 PLE matrices" y un "Engram-E8-HiFi8" de 103,26 GiB con 396.026.528 filas, asi como una supuesta verificacion formal en Lean 4 con 5 teoremas, pero estos datos corresponden a artefactos de la infraestructura declarada por el autor y no a evidencia estandar de calidad del modelo.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para dominio biomedico y clinico, heredada del modelo base google/embeddinggemma-biomed.
-- Extraccion de caracteristicas (pipeline feature-extraction) para tareas de recuperacion, similitud semantica y clasificacion.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision ni audio.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales: no disponibles; la model card no menciona etiquetas think ni modos de pensamiento.
+- Generacion de embeddings para extraccion de caracteristicas (pipeline feature-extraction).
+- Orientacion declarada al dominio biomedico/sanitario, heredada del modelo base.
+- Procesamiento de texto en ingles.
+- Idoneidad para tareas de similitud semantica, recuperacion aumentada (RAG) y clasificacion sobre dominio clinico/biomedico, segun el uso tipico de un modelo de embeddings.
+- Capacidad de tool calling: no disponible.
+- Capacidad de agentes y razonamiento multi-paso: no disponible (no es un modelo de chat/LLM generativo).
+- Vision, audio u otras modalidades: no disponibles.
+- Modo de razonamiento ("thinking mode"): no disponible.
+- Soporte multilingue: no disponible (solo ingles etiquetado).
 
 ## Casos de uso
 
-- Busqueda semantica en corpus biomedicos: el modelo puede generar embeddings de articulos, historiales o notas clinicas para indexacion vectorial y recuperacion por similitud, aprovechando su herencia del modelo base orientado a salud.
-- Agrupacion de documentos clinicos: los embeddings permiten clustering de informes o resumenes para descubrir patrones tematicos en grandes volumenes de texto medico.
-- Sistemas de recomendacion de literatura cientifica: al vectorizar titulos y abstracts, se pueden sugerir articulos relacionados a investigadores o profesionales sanitarios.
-- Clasificacion de textos regulatorios: los embeddings pueden alimentar clasificadores de documentos normativos o de farmacovigilancia, aunque requeririan validacion adicional por la falta de benchmarks.
-- Deduplicacion de registros clinicos: la similitud entre embeddings permite detectar duplicados o near-duplicates en bases de datos de pacientes o estudios.
-- Investigacion en compresion de modelos: el checkpoint sirve como caso de estudio para evaluar tecnicas de codificacion entropica rANS y lattice E8 aplicadas a pesos de transformers, en entornos de laboratorio.
-- Prototipado de pipelines RAG en salud: integrado como encoder en un sistema de recuperacion aumentada, siempre que se valide su calidad frente al modelo base sin cuantizar.
+- Recuperacion semantica en corpus biomedicos: usar el modelo para indexar articulos, guias clinicas y protocolos en ingles y recuperar pasajes relevantes frente a una consulta, aprovechando su especializacion declarada en dominio salud.
+- RAG para asistentes clinicos internos: generar embeddings de documentacion medica y alimentar un sistema de preguntas y respuestas con fuentes trazables, util si se requiere baja latencia en una infraestructura local.
+- Clasificacion y deduplicacion de registros clinicos: calcular similitud coseno entre informes o resumentes para agrupar casos, detectar duplicados o enrutar tickets en servicios sanitarios.
+- Busqueda semantica en historiales o notas medicas: embeddings sobre texto anonimizado de registros en ingles para facilitar la localizacion de antecedentes, siempre bajo politicas de minimizacion de datos.
+- Deteccion de similitud entre ensayos clínicos o literatura: agrupar abstracts y protocolos por cercania vectorial para apoyar revisiones sistematicas y deteccion de relacion con ensayos registrados.
+- Integracion en pipelines C++ de altas prestaciones: si se confirma la libreria bespoke-dsv41-cpp17, el modelo podria desplegarse como componente embebido en servicios sin dependencias Python, interesante en entornos con restricciones de stack.
+- Sistemas de recomendacion de contenido biomedico: recomendar articulos o guias similares a partir de los embeddings de historial del usuario o de temas de interes.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +55,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; la model card menciona un presupuesto de hasta 245,625 MiB de SRAM L1 en 3x Blackhole P150A Tensix, pero no se traduce a requisitos de GPU convencional.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el checkpoint safetensors esta pendiente de subida.
+- VRAM estimada: no disponible de forma fiable; el repo ocupa 1,2 GB, lo que sugiere un modelo pequeno (tipo embeddinggemma) que en BF16 podria caber en una GPU de 8-16 GB, pero el dato no esta confirmado en la model card.
+- GPU recomendadas: no disponibles; la model card menciona 5x AMD Instinct MI50 (gfx906, 128 GiB HBM2) y 3x Tenstorrent Blackhole P150A para "Track 1", pero sin vínculo verificable con este hub.
+- Compatibilidad con GPU de consumo: no disponible; si el modelo hereda el tamano del modelo base de embeddinggemma, es plausible su ejecucion en RTX 3060/4060 o superiores, pero no hay evidencia en el repositorio.
+- Opciones de despliegue: no disponibles; la libreria declarada es bespoke-dsv41-cpp17 (C++17), sin soporte anunciado de vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| EmbeddingGemma-Biomed-E8-RANS4 | no disponible | no disponible | no disponible | HAI-DEF | Pre-creacion, pesos pendientes |
-| google/embeddinggemma-biomed | no disponible | no disponible | no disponible | HAI-DEF | Publicado en Hugging Face |
-| Otros modelos de embeddings biomedicos | no disponible | no disponible | no disponible | variable | no disponible |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+| EmbeddingGemma-Biomed-E8-RANS4 | no disponible | no disponible | HAI-DEF (Google) | Hub HF, 0 descargas, 1 like | Finetune en E8-RANS4, C++17 propio |
+| google/embeddinggemma-biomed | no disponible | no disponible | HAI-DEF | Hub HF publico | Modelo base del que parte este finetune |
+| google/embeddinggemma | ~300M (modelo pequeno de embeddings) | no disponible | HAI-DEF | Hub HF publico | Referencia generica de Google para embeddings |
+| Otras alternativas biomedicas | no disponible | no disponible | variable | no disponible | No se aportan comparativas en la model card |
 
 ## Limitaciones y advertencias
 
-- El repositorio esta en fase de pre-creacion: el checkpoint safetensors definitivo no esta subido, por lo que el modelo no es descargable ni ejecutable en el momento de redactar esta ficha.
-- Ausencia total de benchmarks, metricas de calidad de embeddings y evaluaciones de reconstruccion tras la cuantizacion.
-- La licencia HAI-DEF impone restricciones especificas para uso comercial y clinico; es obligatorio revisar los terminos enlazados antes de cualquier despliegue.
-- No se documentan sesgos conocidos, pero al derivar de un modelo biomedico entrenado con datos clinicos, es esperable heredar sesgos de dichos corpus.
-- Riesgo de alucinacion no aplica directamente a un modelo de embeddings, pero si la posibilidad de recuperaciones erroneas por embeddings mal calibrados.
-- No se especifican idiomas soportados ni longitud de contexto, lo que impide planificar su uso en textos largos o multilingues.
-- La documentacion mezcla terminologia de metrologia, cumplimiento regulatorio y criptografia post-cuantica sin evidencia verificable; debe tratarse con cautela.
-- La autoria corresponde a un usuario individual (kapitoshkina-ai) con 0 descargas y 0 likes, sin historial publico que respalde las afirmaciones tecnicas.
+- Sesgos conocidos: no documentados en la model card. Hereda los posibles sesgos del modelo base de embeddinggemma-biomed.
+- Riesgo de alucinacion: bajo en un modelo de embeddings (no genera texto libre), pero puede producir similitudes enganosas si los vectores no estan bien calibrados.
+- Limitaciones de idioma: solo ingles etiquetado. No apto para corpus en castellano sin evaluacion previa.
+- Restricciones de licencia: HAI-DEF ("Health AI Developer Foundations") impone condiciones especificas de Google para uso en salud; revisar los terminos en develop.google/health-ai-developer-foundations/terms antes de uso comercial o clinico.
+- Afirmaciones no verificables: certificados ISO 13485, ISO 27001, ISO 42001 e ISO 5725-2, cumplimiento de California AB 2013 y SB 942, verificaciones Lean 4, sellado NIST FIPS 205 y metricas de gates (CA-01..CA-21E) se declaran en la model card pero no acompanan de resultados reproducibles ni artefactos verificables en el hub.
+- Divergencia entre la model card y el pipeline: el pipeline es feature-extraction y la libreria es C++ propia; no hay integracion estandar con herramientas como sentence-transformers o transformers.
+- Riesgo de no reproducibilidad: el repositorio tiene 0 descargas y 1 like en la fecha del registro, lo que indica ausencia de validacion comunitaria.
+- Riesgo de mal uso en salud: no debe usarse como unico componente en decisiones clinicas; el dominio biomedico exige evaluacion regulatoria adicional.
+- Terminologia y provinencia: la model card menciona "sole legal author" y "no affiliation with Google" lo que anade incertidumbre sobre la cadena de custodia y la validez del finetune.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-E8-RANS4
+- Hub cuantizado hermano: https://huggingface.co/kapitoshkina-ai/EmbeddingGemma-Biomed-E8-RANS3
 - Modelo base: https://huggingface.co/google/embeddinggemma-biomed
 - Terminos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Track 1 GitHub: https://github.com/bespokeontology/embeddinggemma-biomed-e8-rans
+- Track 2 TPU GitHub: https://github.com/bespokeontology/embeddinggemma-biomed-e8-rans-tpu
+- Track 3 CUDA GitHub: https://github.com/bespokeontology/embeddinggemma-biomed-e8-rans-cuda
+- Ancla de flota en GitHub: https://github.com/bespokeontology/dsv41-flash-1214-e8-rans
+- Sitio del autor: https://bespokeontology.com

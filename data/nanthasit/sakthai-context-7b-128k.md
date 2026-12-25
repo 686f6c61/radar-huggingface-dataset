@@ -1,105 +1,97 @@
 # Nanthasit/sakthai-context-7b-128k
 
 ## Resumen
+SakThai Context 7B 128K es un repositorio de adaptación de contexto largo (receta YaRN a 128K) y scripts de ajuste sobre el checkpoint fusionado `Nanthasit/sakthai-context-7b-merged`, un modelo de 7.6B parámetros derivado de Qwen2.5-7B-Instruct mediante QLoRA y posterior fusión a pesos completos. Lo publica el autor independiente Nanthasit dentro de la familia "SakThai" (House of Sak), orientada a tool calling y function calling con salida estructurada basada en etiquetas tools y etiquetas function_call.
 
-SakThai Context 7B 128K es un ajuste fino de Qwen2.5-7B-Instruct desarrollado por el usuario Nanthasit, orientado a generacion de texto conversacional, razonamiento y, sobre todo, tool calling y function calling en el contexto de agentes. El modelo se entrena con QLoRA y posteriormente se fusiona a pesos completos, y se distribuye bajo licencia Apache 2.0. La model card lo presenta como el miembro de mayor capacidad de la familia SakThai, con enfasis en calidad de razonamiento y uso de herramientas.
+El modelo resuelve el ajuste fino de un modelo conversacional de 7B para agentes con llamadas a herramientas, manteniendo la posibilidad de ejecutarse en una única GPU T4 de gama gratuita en la nube (el checkpoint base ocupa unos 5,6 GB de VRAM en BF16). Su relevancia es práctica: es un caso de especialización de bajo coste sobre Qwen2.5-Instruct, con licencia Apache 2.0 y datasets propios de instrucciones combinadas, y con una receta abierta para extender la ventana de contexto de 32K a 128K mediante YaRN.
 
-La ficha corresponde al repositorio `sakthai-context-7b-128k`, que la propia model card describe como un espacio de receta y scripts de adaptacion YaRN para extender el contexto a 128K, y no como un repositorio con pesos completos. Para ejecutar el modelo de 7B se remite al repositorio hermano `sakthai-context-7b-merged`. Esta distincion es importante: el nombre del repositorio sugiere 128K, pero la model card indica que la adaptacion a 128K esta en progreso y que el modelo operativo tiene 32K de contexto.
+Es importante la advertencia explícita de la model card: este repositorio concreto (con el sufijo 128k) no aloja shards de pesos completos, sino la configuración YaRN de 128K y el script de adaptación; para ejecutar el modelo en producción hay que usar el checkpoint fusionado `Nanthasit/sakthai-context-7b-merged`, que sí incluye safetensors y GGUF. Todos los números citados por el autor (7,62B parámetros, ~5,6 GB de VRAM, 8/8 checks en T4) corresponden a ese checkpoint fusionado.
 
-El modelo esta pensado para entornos con recursos limitados: la model card afirma que cabe en una unica GPU T4 de nivel gratuito con unos 5,6 GB de VRAM en BF16, lo que lo hace atractivo para prototipado de agentes y pipelines de tool calling en infraestructura modesta.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5), con adaptacion YaRN para contexto extendido |
-| Parametros totales | 7,6B (segun badge de la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K en el modelo operativo; 128K en receta YaRN en progreso |
-| Tipos de cuantizacion | BF16 en la model card; GGUF disponible en el repositorio hermano `sakthai-context-7b-merged` |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only denso (Qwen2 / Qwen2.5), extensión de contexto por YaRN |
+| Parámetros totales | 7,62B (~7.6B); el checkpoint base de Qwen2.5-7B-Instruct declara 7.6B |
+| Parámetros activos | No aplica: no es un modelo MoE (no disponible como dato específico) |
+| Longitud de contexto | 32K en el checkpoint fusionado; 128K declarado como objetivo de la receta YaRN de este repositorio |
+| Tipos de cuantización | No disponible explícitamente en la información; el ecosistema Qwen2.5 admite GGUF (4/5/6/8 bits) y BF16/FP16. El GGUF mencionado está en el checkpoint fusionado |
+| Idiomas soportados | `en` (inglés) según la metadata de Hugging Face |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio hermano); este repositorio contiene scripts de configuracion y adaptacion, no shards de pesos completos |
+| Formato de pesos | Safetensors y GGUF (en `sakthai-context-7b-merged`); este repositorio 128k contiene configuración YaRN y script `yarn-128k-adapt.py`, sin shards de pesos |
 
 ## Arquitectura y entrenamiento
+SakThai Context 7B parte de Qwen/Qwen2.5-7B-Instruct, un transformer decoder-only denso con atención completa (GQA) y un tokenizer de Qwen2.5. Sobre esa base se aplicó un ajuste fino con QLoRA y se fusionaron los adaptadores resultantes en pesos completos (`sakthai-context-7b-merged`). El entrenamiento usa tres conjuntos de datos propios listados en la card: `Nanthasit/sakthai-combined-v6`, `Nanthasit/sakthai-combined-v7` y `Nanthasit/sakthai-irrelevance-supplement`; no se detalla número de tokens, composición exacta ni si se empleó RLHF o DPO más allá del ajuste supervisado de instrucciones indicado por la licencia `nanthasit/sakthai-combined-*`.
 
-El modelo parte de Qwen2.5-7B-Instruct, un transformer decoder-only de 7,6B parametros. El ajuste se realiza con QLoRA sobre el modelo base y despues se fusiona a pesos completos, lo que permite inferencia estandar sin adaptadores. Los datasets declarados en la metadata son `Nanthasit/sakthai-combined-v6`, `Nanthasit/sakthai-combined-v7` y `Nanthasit/sakthai-irrelevance-supplement`; no se detalla el numero de tokens ni la composicion exacta de esos conjuntos.
-
-La innovacion tecnica declarada es la extension de contexto mediante YaRN hasta 128K, acompanada de configuraciones de tokenizer y benchmarks de evaluacion. Sin embargo, la model card indica explicitamente que esa receta esta en progreso y que el modelo actual opera con 32K. El entrenamiento se orienta a tool calling estructurado, con salidas delimitadas por etiquetas `tools` y `function_call`, y a la gestion de prompts irrelevantes o fuera de dominio mediante el dataset de suplemento de irrelevancia.
+La innovación técnica destacable del repositorio 128k es la receta de escalado de contexto mediante YaRN (`yarn-128k-adapt.py`), que ajusta los factores de interpolación rotacional para llevarlo de 32K a 128K. La card indica además que está en progreso y que sus mediciones (8/8 checks del workbench, 7,62B parámetros y ~5,6 GB de VRAM en BF16) se tomaron sobre el modelo fusionado. El formato de tool calling está integrado en el prompt de sistema: el modelo recibe las firmas de las herramientas en el bloque etiquetas tools y responde con llamadas en etiquetas function_call.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles con plantilla de chat.
-- Razonamiento y respuesta a instrucciones en formato instruct.
-- Tool calling y function calling con salida estructurada mediante etiquetas `tools` y `function_call`.
-- Soporte de agentes y razonamiento multi-paso encadenado a llamadas a funciones.
-- Gestion de prompts irrelevantes o fuera de dominio (dataset de suplemento de irrelevancia).
-- Contexto largo: 32K operativo y receta YaRN para 128K en desarrollo.
-- Capacidades multilingues: solo ingles declarado; no disponible para otros idiomas.
-- No se declaran capacidades de vision, audio ni modo de razonamiento explicito con etiquetas think.
+- Generación de texto conversacional multi-turno en inglés, con instrucciones y rol de asistente.
+- Tool calling y function calling con formato estructurado mediante etiquetas tools y etiquetas function_call, tal y como se muestra en el widget de la model card.
+- Comportamiento de agente y razonamiento en varios pasos, orientado a pipelines de llamadas a funciones.
+- Ajuste específico para no invocar herramientas cuando no corresponde: el conjunto `sakthai-irrelevance-supplement` apunta a preguntas sin llamada, aunque no hay ejemplos numéricos verificados en esta ficha.
+- Capacidades de razonamiento y código heredadas de la base Qwen2.5-7B-Instruct, no verificadas de forma específica en este repositorio.
+- Modo de contexto largo hasta 128K con YaRN, sujeto a validación empírica en el checkpoint final.
+- Capacidades multilingües limitadas: la metadata declara únicamente inglés.
 
 ## Casos de uso
-
-- Agentes de tool calling en produccion: el modelo emite llamadas estructuradas con etiquetas `tools` y `function_call`, lo que facilita el parseo y la integracion en orquestadores de agentes que ejecutan funciones externas.
-- Atencion al cliente automatizada: con 32K de contexto operativo puede mantener conversaciones multi-turno con historial extenso y decidir cuando invocar herramientas como consulta de pedidos o estado de cuenta.
-- Asistentes con acceso a APIs: integrado en un pipeline que expone funciones de clima, calendario o busqueda, el modelo selecciona la herramienta adecuada y genera los argumentos.
-- Prototipado en infraestructura modesta: al caber en una T4 con unos 5,6 GB en BF16, es adecuado para pruebas y demos en entornos gratuitos o de bajo presupuesto.
-- Pipelines de evaluacion de agentes: util como modelo de referencia en bancos internos de seleccion de herramientas y comprobaciones funcionales, como el workbench declarado por el autor.
-- Generacion de codigo asistida por herramientas: puede combinarse con funciones de ejecucion o analisis estatico para tareas de desarrollo, aunque no se declaran benchmarks de codigo.
-- Clasificacion y filtrado de consultas: el entrenamiento con suplemento de irrelevancia permite descartar peticiones fuera de dominio antes de invocar herramientas.
+- Asistentes de agentes con llamadas a herramientas: uso directo mediante el formato de etiquetas tools/function_call para orquestar APIs (por ejemplo, consultar clima, bases de datos o sistemas de tickets) en aplicaciones donde una T4 o una RTX con 8-12 GB de VRAM sea suficiente.
+- Automatización de atención al cliente con flujo multi-turno: al soportar contexto de 32K en el modelo fusionado y 128K objetivo vía YaRN, puede manejar conversaciones largas e historiales extensos; el conjunto de no-llamada reduce el riesgo de invocar herramientas innecesarias.
+- Integración en pipelines de automatización de operaciones: se puede desplegar como microservicio de function calling en un endpoint compatible con la librería transformers y usar respuestas estructuradas con etiquetas function_call para ejecutar acciones.
+- Prototipado y evaluación en entornos de investigación con presupuesto de GPU muy reducido: el checkpoint fusionado cabe en una T4 (~5,6 GB en BF16) y existen pesos GGUF, lo que permite pruebas de calidad de tool calling en Hugging Face Spaces o notebooks gratuitas.
+- Generación y revisión de código asistida por generación de texto: aprovechando la base Qwen2.5-7B-Instruct en tareas de programación de propósito general (no hay benchmarks de HumanEval publicados para esta variante).
+- Extracción y normalización de datos estructurados desde texto: el patrón de llamada a funciones permite mapear texto a argumentos JSON siguiendo el esquema declarado en las herramientas.
+- Evaluación comparativa de recetas de contexto largo: el repositorio 128k sirve como caso reproducible de adaptación YaRN de 32K a 128K sobre un 7B, útil para investigadores que quieran replicar o auditar el proceso.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Resultado | Verificado |
+| Benchmark | Modelo/evaluación | Resultado | Notas |
 |---|---|---|---|
-| SakThai Bench v2 (Tool Calling) | Selection Accuracy (internal) | 57,0 | No |
-| Functional Workbench | Checks passed (8/8, Tesla T4, 2026-07-07) | 8,0 | Si |
+| Functional Workbench | SakThai Context 7B merged workbench (`eval/workbench-7b-2026-07-07.json`) | 8/8 checks passed | Ejecutado en Tesla T4 el 2026-07-07 sobre el checkpoint fusionado del que parte esta receta; verificado en la model card |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son declarados por el autor del modelo y no proceden de evaluaciones independientes.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, BFCL, etc.) en la información disponible. La model card menciona evaluaciones BFCL v3 Non-Live AST para otros modelos de la familia SakThai (3B, 1.5B, 0.5B), pero no para este 7B.
 
 ## Requisitos de hardware
-
-- VRAM estimada: unos 5,6 GB en BF16 segun la model card; con cuantizacion GGUF de 4 bits se reduciria a aproximadamente 4-5 GB, aunque no se publican cifras exactas.
-- GPU recomendadas: Tesla T4 (verificada por el autor), y por extension cualquier GPU con al menos 6-8 GB de VRAM.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090; en tarjetas de 8 GB requeriria cuantizacion.
-- Opciones de despliegue: transformers (ruta indicada en la model card); GGUF disponible en el repositorio hermano `sakthai-context-7b-merged`, lo que habilita llama.cpp y Ollama; no se declara soporte explicito de vLLM o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: ~5,6 GB en BF16 para el checkpoint fusionado de 7,62B, según el autor; el repositorio 128k no contiene pesos, por lo que la cifra aplica al checkpoint base.
+- GPU recomendadas: Tesla T4 (verificado con 8/8 checks), y cualquier GPU con al menos 8 GB de VRAM para BF16/FP16, o 4-6 GB con cuantización GGUF de 4 bits.
+- Cabe en GPU de consumo: sí, con cuantización (RTX 3060/4060 de 8-12 GB) o en BF16 en GPUs de 12 GB o más; para contexto largo a 128K harán falta más GB para la caché KV.
+- Opciones de despliegue: transformers (compatible con endpoints de Hugging Face), GGUF mediante llama.cpp u Ollama si se usan los pesos cuantizados del checkpoint fusionado; no se mencionan vLLM ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. El único dato de rendimiento es la ejecución de los 8 checks en T4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SakThai Context 7B | 7,6B | 32K (128K en receta) | Si, estructurado | Apache 2.0 | Pesos en repo hermano |
-| Qwen2.5-7B-Instruct | 7,6B | 128K | Si | Apache 2.0 | Pesos completos |
-| SakThai Context 3B Merged v6 | 3B | no disponible | Si (BFCL v3 AST 77,3%) | Apache 2.0 | Pesos completos y GGUF |
-| SakThai 1.5B Tools SFT v7 | 1,5B | no disponible | Si (BFCL v3 AST 65,6%) | Apache 2.0 | Adaptador LoRA |
+| SakThai Context 7B 128K (este) | 7,62B | 32K (fusionado) / 128K objetivo YaRN | 8/8 checks en workbench propio (T4) | Apache 2.0 | Hugging Face, pesos en el repo fusionado |
+| Qwen/Qwen2.5-7B-Instruct (base) | 7,6B | 32K nativo, con recetas de extensión | Benchmarks públicos extensos (no citados aquí) | Apache 2.0 | Hugging Face, safetensors y GGUF |
+| Nanthasit/sakthai-context-3b-merged-v8.1 | 3B | no disponible en la información | BFCL v3 Non-Live AST: 86,5%; 78,8% en preguntas sin llamada | Apache 2.0 | Hugging Face, pesos completos y GGUF |
+| Nanthasit/sakthai-context-1.5b-tools-sft-v7 | 1,5B | no disponible | BFCL v3 AST: 65,6%; 90,6% en selección bench-v2 | Apache 2.0 | Adaptador LoRA |
 
-El modelo base Qwen2.5-7B-Instruct ofrece 128K de contexto nativo y pesos completos, mientras que esta variante se centra en tool calling y en un contexto operativo de 32K. Los modelos 3B y 1,5B de la misma familia tienen mejores resultados declarados en BFCL v3 AST, aunque con menor capacidad de razonamiento.
+Dentro de la propia familia SakThai, el 3B fusionado v8.1 declara un 86,5% en BFCL v3 AST y es el "flagship" de tool calling según la card; el 7B es el modelo de mayor capacidad de razonamiento pero no tiene BFCL publicado en la información disponible. Para tareas de contexto largo, el 7B con la receta YaRN es la única variante de la familia con extensión a 128K anunciada.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene pesos completos: aloja configuracion YaRN y scripts de adaptacion; para inferencia hay que usar `sakthai-context-7b-merged`.
-- La extension a 128K esta en progreso; el contexto operativo real es de 32K.
-- Solo se declara soporte de ingles; el rendimiento en otros idiomas no esta evaluado.
-- Los benchmarks son internos y no verificados (57,0 de precision en seleccion de herramientas); no hay evaluaciones independientes.
-- Riesgo de alucinacion en llamadas a herramientas: una precision de seleccion del 57% implica errores frecuentes en la eleccion de funcion.
-- Sesgos: no se documentan analisis de sesgo; al derivar de Qwen2.5-7B-Instruct hereda los sesgos del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen2.5.
-- El formato de salida con etiquetas `tools` y `function_call` requiere un parser especifico en produccion.
-- No se declaran benchmarks de codigo, matematicas ni razonamiento general, por lo que su calidad en esas tareas no esta cuantificada.
+- Este repositorio concreto (7b-128k) no contiene shards de pesos completos; solo configuración YaRN y el script de adaptación. Para inferencia hay que usar `Nanthasit/sakthai-context-7b-merged`.
+- La extensión a 128K está marcada como "in progress" en la model card; no hay validación pública de calidad de atención o degradación de rendimiento a 128K.
+- Idioma: solo inglés declarado en la metadata; el uso en castellano u otros idiomas no está soportado oficialmente aunque la base Qwen2.5 tenga capacidades multilingües.
+- Riesgo de alucinación y de llamadas a herramientas incorrectas: es un ajuste de 7B sin benchmarks generales publicados; conviene validar el formato de tool calling con el prompt de sistema exacto de la card.
+- Sesgos: no hay análisis de sesgos publicado para esta variante.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en producción; los resultados del workbench (8/8) son de un benchmark propio, no estandarizado.
+- Los datos de cuantizaciones GGUF disponibles corresponden al repuesto fusionado, no a este repositorio.
+- El ecosistema SakThai es de un único autor y tiene pocos likes y descargas relativamente bajas, por lo que la madurez de mantenimiento es limitada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-7b-128k
-- Repositorio con pesos completos: https://huggingface.co/Nanthasit/sakthai-context-7b-merged
-- Perfil del autor: https://huggingface.co/Nanthasit
-- Coleccion de la familia SakThai: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
-- Leaderboard: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
-- GitHub: https://github.com/beer-sakthai
-- House of Sak: https://house-of-sak.vercel.app
+- Hugging Face (este repositorio): https://huggingface.co/Nanthasit/sakthai-context-7b-128k
+- Checkpoint fusionado que sí contiene los pesos: https://huggingface.co/Nanthasit/sakthai-context-7b-merged
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Paper de referencia (arXiv 2412.15115): https://arxiv.org/abs/2412.15115
+- Paper de referencia: arXiv:2412.15115 (Qwen2.5 Technical Report)
+- Perfil del autor en Hugging Face: https://huggingface.co/Nanthasit
+- GitHub del autor: https://github.com/beer-sakthai
+- Sitio House of Sak: https://house-of-sak.vercel.app
+- Colección de la familia SakThai: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
+- Leaderboard de la familia SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
 - Dataset combinado v6: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v6
 - Dataset combinado v7: https://huggingface.co/datasets/Nanthasit/sakthai-combined-v7
-- Dataset de suplemento de irrelevancia: https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement
-- Benchmark interno: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
+- Dataset de no-relevancia: https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement
+- Modelo 3B v8.1: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Modelo 1.5B v7: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
+- Modelo 0.5B v8: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8

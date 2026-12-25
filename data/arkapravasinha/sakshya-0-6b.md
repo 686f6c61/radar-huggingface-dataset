@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Sakshya 0.6B es un modelo abierto de clasificación de texto orientado a "decisiones tipadas" (typed decisions), desarrollado por arkapravasinha. Se construye sobre Qwen/Qwen3-0.6B mediante adaptadores LoRA (rango 16) más una pequeña cabeza transformer de decisión y una cabeza de conteo, sumando aproximadamente 45 millones de parámetros entrenados al modelo base. El modelo recibe un texto en inglés y una o varias preguntas con respuestas permitidas, y devuelve para cada pregunta una de las opciones válidas con su probabilidad, o un número entero para preguntas de conteo, sin generar texto libre en ningún caso.
+Sakshya 0.6B es un modelo abierto de clasificación de texto orientado a "decisiones tipadas" (typed decisions), desarrollado por arkapravasinha. Su función es recibir un texto en inglés y una o varias preguntas con opciones permitidas, y devolver siempre una de esas opciones con una probabilidad asociada (o un número entero para preguntas de conteo), sin generar texto libre en ningún caso.
 
-El modelo resuelve un problema concreto: sustituir la generación abierta por decisiones estructuradas y verificables (elección múltiple, booleano, puntuación e entero de 0 a 1000), con una bandera de escalado para preguntas que no puede resolver con confianza. Es relevante porque permite integrar clasificación zero-shot con múltiples preguntas simultáneas sobre el mismo texto en un modelo de 0,6B parámetros, desplegable en hardware modesto. Existe una variante especializada para triaje de agentes y operaciones, `sakshya-0.6b-td`.
+Técnicamente se construye sobre el modelo base Qwen3-0.6B, al que se añade un adaptador LoRA (rango 16), una pequeña cabeza de decisión tipo transformer y una cabeza de conteo, sumando aproximadamente 45M de parámetros entrenados. La ventana de entrada es de 2.048 tokens en inglés.
 
-## Especificaciones tecnicas
+Es relevante porque propone una alternativa determinista a la generación libre para tareas de enrutamiento, clasificación zero-shot y triaje, donde se necesita reproducibilidad y probabilidades calibradas en lugar de texto generativo. Además, incluye una variante especializada (`sakshya-0.6b-td`) pensada para triaje de agentes y operaciones. El modelo es muy reciente (publicado el 22 de diciembre de 2026) y tiene un uso todavía muy limitado (33 descargas, 0 likes).
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-0.6B) con adaptadores LoRA (rango 16), cabeza de decisión y cabeza de conteo |
-| Parametros totales | Qwen3-0.6B más 45M parámetros entrenados (el recuento de parámetros del repo no está verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 2.048 tokens de entrada |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Modelo base Qwen3-0.6B con adaptador LoRA (rango 16), cabeza de decisión transformer y cabeza de conteo |
+| Parametros totales | Qwen3-0.6B más 45M de parámetros entrenados (el recuento de parámetros del repo no está verificado) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B y añade adaptadores LoRA de rango 16, una pequeña cabeza transformer de decisión y una cabeza de conteo. El entrenamiento se realizó en un Apple M4 Max. El modelo está diseñado para acumular evidencia en varios pasos internos, aunque según la model card, en pruebas de versiones anteriores los pasos adicionales apenas cambiaron las respuestas.
+El modelo parte de Qwen3-0.6B y añade un adaptador LoRA de rango 16 junto con dos cabezas específicas: una cabeza de decisión de tipo transformer y una cabeza de conteo. El entrenamiento se realizó en un Apple M4 Max. La tarea está restringida a cuatro tipos de pregunta: `choice`, `boolean`, `score` e `integer` (rango 0 a 1000), pudiendo plantear varias preguntas simultáneas sobre el mismo texto y devolviendo una bandera `escalate` cuando el modelo no puede resolver la cuestión con confianza suficiente.
 
-Los datos de entrenamiento incluyen boolq, mnli, paws, arc_challenge, commonsense_qa, hellaswag, clinc150, banking77, massive, civil_comments, tres datasets de sentimiento y spam, y datos sintéticos de conteo y paráfrasis. Algunas fuentes son CC BY o CC BY-SA; los datasets con licencias no comerciales o poco claras se usaron solo para evaluación. Las etiquetas de tipo typed-decisions provienen de modelos profesor, no de anotadores humanos.
+Los datos de entrenamiento incluyen `boolq`, `mnli`, `paws`, `arc_challenge`, `commonsense_qa`, `hellaswag`, `clinc150`, `banking77`, `massive`, `civil_comments`, tres conjuntos de sentimiento y dos de spam, además de datos sintéticos de conteo y paráfrasis. Algunas fuentes tienen licencia CC BY o CC BY-SA; los datasets con licencias no comerciales o poco claras se usaron solo para evaluación. No se documenta el uso de RLHF/DPO ni el número total de tokens de entrenamiento.
 
 ## Capacidades
 
-- Clasificación zero-shot con respuestas tipadas: elección múltiple (choice), booleano, puntuación (score) e entero de 0 a 1000.
-- Múltiples preguntas simultáneas sobre el mismo texto de entrada.
-- Bandera de escalado (escalate) para preguntas que el modelo no puede resolver con confianza.
-- Conteo de eventos descritos en prosa (con menor fiabilidad en conteos grandes, que son estimaciones).
-- Procesamiento de entradas en inglés de hasta 2.048 tokens.
-- No genera texto libre: siempre devuelve una opción permitida con probabilidad o un entero.
-- No dispone de tool calling, capacidades de agente, visión ni audio según la información disponible.
+- Clasificación zero-shot con restricción de salida: devuelve únicamente una opción entre las permitidas, con probabilidad asociada.
+- Tipos de pregunta soportados: `choice`, `boolean`, `score` e `integer` (0 a 1000).
+- Soporte de varias preguntas simultáneas sobre un mismo texto.
+- Bandera de escalado (`escalate`) para preguntas que el modelo no puede resolver.
+- Capacidad de conteo de eventos (con limitaciones en conteo sobre prosa).
+- Procesamiento en inglés con entrada de hasta 2.048 tokens.
+- No genera texto libre en ningún caso.
+- No se documenta soporte de tool calling, agentes de forma nativa, ni uso en contexto de chat multi-turno fuera del formato de preguntas tipadas.
 
 ## Casos de uso
 
-- Triaje de tickets de soporte: el modelo clasifica cada ticket en categorías predefinidas (account_access, billing, shipping, other) y responde preguntas booleanas asociadas (por ejemplo, si el usuario está bloqueado), con probabilidad y bandera de escalado para derivar casos dudosos a un humano.
-- Enrutamiento de correo y mensajes: clasificación de intención en conjuntos cerrados como clinc150 o banking77, útil para dirigir conversaciones a departamentos o flujos automáticos.
-- Moderación de contenido: uso de civil_comments y datasets de spam para etiquetar toxicidad o spam con respuestas booleanas o de puntuación, aprovechando la probabilidad devuelta para fijar umbrales.
-- Análisis de sentimiento por lotes: clasificación de reseñas o comentarios en categorías de sentimiento con la cabeza de decisión, adecuado para pipelines de análisis a gran escala por el tamaño reducido del modelo.
-- Extracción de señales estructuradas en formularios: preguntas booleanas y de elección sobre texto libre para poblar campos de un registro (por ejemplo, detección de urgencia o tipo de incidencia).
-- Evaluación de consistencia de clasificadores: uso del modo de preguntas con definiciones intercambiadas para comprobar la robustez de un clasificador propio frente a cambios en la formulación de las etiquetas.
-- Conteo aproximado en documentos: preguntas de tipo entero (0 a 1000) para estimar recuentos de eventos mencionados en texto, con la advertencia de que los conteos grandes son estimaciones.
+- Triaje de tickets de soporte: el modelo recibe el texto de un ticket y preguntas de tipo `choice` (por ejemplo, tema: `account_access`, `billing`, `shipping`, `other`) y `boolean` (por ejemplo, ¿está bloqueado el usuario?), devolviendo probabilidades y un flag de escalado para los casos dudosos.
+- Enrutamiento de correos o mensajes: clasificación de entrada en categorías predefinidas con probabilidad por opción, útil para pipelines de derivación a equipos concretos.
+- Moderación de comentarios (`civil_comments` en el entrenamiento): detección de toxicidad o categorías de riesgo mediante preguntas booleanas y de score.
+- Detección de spam y análisis de sentimiento: el modelo se entrenó en datasets de spam y sentimiento, por lo que puede usarse como clasificador binario o de score en correos, reseñas o publicaciones.
+- Clasificación de intenciones en asistentes conversacionales: mapeo de la frase del usuario a una intención permitida (por ejemplo, con `clinc150` o `banking77` como referencia) para activar la acción correspondiente en Helpdesk/chatbots.
+- Conteo estructurado: preguntas `integer` para extraer cuentas aproximadas (número de incidencias, menciones a un producto, etc.) en textos donde se necesita un valor numérico en lugar de texto libre.
+- Evaluación de instrucciones y subtareas en pipelines deterministas: al no generar texto libre, su salida es verificable y reproducible, lo que simplifica el testeo en CI/CD.
+- Triaje de agentes y operaciones: para este escenario el autor recomienda la variante específica `sakshya-0.6b-td`.
 
 ## Benchmarks y rendimiento
 
-Resultados de precisión (accuracy) publicados en la model card, con Laya 0.5.12 evaluado sobre las mismas preguntas:
+Resultados publicados en la model card (accuracy). Laya 0.5.12 se usa como comparativa. Negrita en los casos que el autor marca como ventaja estadísticamente significativa sobre Laya en benchmarks donde Sakshya también supera la predicción de "respuesta más común".
 
 | Benchmark | Sakshya | Laya | Sakshya-td | Laya-td |
 |---|---|---|---|---|
-| General tasks | 0.823 | 0.736 | 0.815 | – |
-| Held-out datasets | 0.800 | 0.764 | 0.800 | – |
+| Tareas generales | 0.823 | 0.736 | 0.815 | – |
+| Datasets held-out | 0.800 | 0.764 | 0.800 | – |
 | typed-decisions | 0.436 | 0.363 | 0.757 | 0.766 |
-| typed-decisions, long inputs | 0.376 | 0.253 | 0.508 | 0.473 |
-| typed-decisions, swapped definitions | 0.353 | 0.341 | 0.746 | 0.567 |
+| typed-decisions, entradas largas | 0.376 | 0.253 | 0.508 | 0.473 |
+| typed-decisions, definiciones intercambiadas | 0.353 | 0.341 | 0.746 | 0.567 |
 
-Advertencias del propio autor: las puntuaciones pueden ser optimistas porque los datos de entrenamiento se eligieron tras ver resultados previos en estos benchmarks y no se han confirmado en conjuntos de test nuevos; todos los resultados provienen de una única ejecución de entrenamiento. En typed-decisions, elegir siempre la respuesta más común obtiene 0,461, por encima del modelo general, por lo que se recomienda la variante `-td` para ese tipo de tareas. Dos diferencias no son estadísticamente significativas: Sakshya-td frente a Laya-td en typed-decisions, y Sakshya frente a Laya en swapped definitions.
+Notas del autor: los resultados pueden ser optimistas porque el conjunto de entrenamiento se eligió tras ver resultados previos en estos benchmarks y no se ha confirmado sobre conjuntos de test nuevos; todas las cifras proceden de un único entrenamiento. En typed-decisions, la predicción trivial de "respuesta más común" alcanza 0.461, superior al modelo general. Las diferencias Sakshya-td vs Laya-td en typed-decisions y Sakshya vs Laya en definiciones intercambiadas no son estadísticamente significativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base es Qwen3-0.6B más 45M parámetros entrenados, y el tamaño del repositorio es de 0,2 GB.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: el código de ejemplo indica que usa MPS, CUDA o CPU; el entrenamiento se realizó en un Apple M4 Max, lo que sugiere viabilidad en hardware de consumo, aunque no se publican requisitos concretos.
-- Opciones de despliegue: la librería propia `sakshya` (instalable desde GitHub) con `Sakshya.load`, que selecciona MPS, CUDA o CPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card; el modelo base Qwen3-0.6B pesa aproximadamente 1.5 GB en precisión original según el texto de instalación.
+- La librería `sakshya` indica que selecciona automáticamente MPS, CUDA o CPU, por lo que el modelo puede ejecutarse en portátiles Mac con Apple Silicon, GPUs NVIDIA o en CPU.
+- Cabe en GPUs de consumo: dado el tamaño del modelo base (0.6B) más las cabezas añadidas (45M), es compatible con GPUs con 4 GB o más de VRAM según el formato de carga, aunque esta estimación no está verificada en la model card.
+- Opciones de despliegue: la librería `sakshya` propia (instalable vía `pip install git+https://github.com/arkapravasinha/sakshya`) con autodetección de MPS/CUDA/CPU. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (general tasks) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sakshya 0.6B | Qwen3-0.6B + 45M entrenados | 2.048 tokens | 0.823 | Apache 2.0 | Hugging Face (arkapravasinha/sakshya-0.6b) |
-| Sakshya 0.6B-td | Qwen3-0.6B + 45M entrenados | 2.048 tokens | 0.815 | Apache 2.0 | Hugging Face (arkapravasinha/sakshya-0.6b-td) |
-| Laya 0.5.12 | No disponible | No disponible | 0.736 | No disponible | No disponible |
+| Sakshya 0.6B | Qwen3-0.6B + 45M entrenados | 2.048 tokens | Clasificación de decisiones tipadas | Apache 2.0 | Hugging Face |
+| Sakshya 0.6B-td | Qwen3-0.6B + 45M entrenados | no disponible | Decisiones tipadas para agentes y operaciones | Apache 2.0 | Hugging Face |
+| Laya 0.5.12 | no disponible | no disponible | Sistema comparativo de clasificación/decisiones | no disponible | no disponible como enlace directo en la info |
+| Qwen3-0.6B (base) | 0.6B | 32.768 tokens (según familia Qwen3) | LLM generativo | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a los datos publicados en la model card; no se dispone de información sobre otros modelos comparables de la misma categoría.
+Otras alternativas zero-shot de clasificación de texto como los modelos de la familia DeBERTa o clasificadores de NLI no aparecen en la información proporcionada; se indica como "no disponible" su comparación cuantitativa con Sakshya.
 
 ## Limitaciones y advertencias
 
-- La precisión varía según la tarea; el autor recomienda probar el modelo con ejemplos propios antes de confiar en él.
-- Los conteos grandes son estimaciones y el conteo de eventos descritos en prosa es menos fiable.
-- El modelo se diseñó para acumular evidencia en varios pasos internos, pero en pruebas de versiones anteriores los pasos extra apenas cambiaron las respuestas.
-- Las etiquetas de typed-decisions provienen de modelos profesor, no de anotadores humanos.
-- No debe usarse para decisiones sobre salud, crédito, seguridad o derechos legales sin revisión humana.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: el modelo no genera texto libre, pero puede asignar probabilidades altas a respuestas incorrectas; se recomienda usar la bandera de escalado.
-- Restricción de idioma: solo inglés.
-- Restricción de contexto: entradas de hasta 2.048 tokens.
-- Licencia Apache 2.0, igual que el modelo base, sin restricciones comerciales conocidas.
-- Los resultados de benchmarks pueden ser optimistas y provienen de una única ejecución de entrenamiento.
+- La precisión varía según la tarea; el autor recomienda probar con ejemplos propios antes de confiar en el modelo.
+- Los conteos grandes son estimaciones, y el conteo de eventos descritos en prosa es menos fiable.
+- El modelo se diseñó para acumular evidencia en varios pasos internos, pero en versiones anteriores los pasos extra apenas cambiaron las respuestas; no hay garantía de que la versión 0.6B solucione ese problema.
+- Las etiquetas de typed-decisions provienen de modelos docentes, no de anotadores humanos.
+- No usar para decisiones sobre salud, crédito, seguridad o derechos legales sin revisión humana.
+- Los puntajes son de un único entrenamiento y pueden ser optimistas, ya que el conjunto de entrenamiento se seleccionó tras observar resultados previos.
+- En varias tareas, la heurística de "respuesta más común" supera al modelo (typed-decisions: 0.461 vs 0.436).
+- Solo idioma inglés; no hay soporte multilingüe documentado.
+- La licencia Apache 2.0 permite uso comercial, pero los datos preentrenados incluyen fuentes CC BY/CC BY-SA cuya atribución podría ser relevante en algunos contextos; el autor indica que las fuentes con licencia no comercial o poco clara se usaron únicamente para evaluación.
+- La model card avisa explícitamente de que no se debe esperar salida de texto libre: cualquier uso fuera del esquema de preguntas tipadas no está soportado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/arkapravasinha/sakshya-0.6b
-- Variante especializada: https://huggingface.co/arkapravasinha/sakshya-0.6b-td
-- Repositorio de la librería: https://github.com/arkapravasinha/sakshya
+- Variante especializada `sakshya-0.6b-td`: https://huggingface.co/arkapravasinha/sakshya-0.6b-td
+- Repositorio de la librería `sakshya`: https://github.com/arkapravasinha/sakshya
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B

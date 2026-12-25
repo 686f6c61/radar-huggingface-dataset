@@ -2,11 +2,11 @@
 
 ## Resumen
 
-DASD-4B-Thinking-GGUF es la version cuantizada en formato GGUF del modelo Alibaba-Apsara/DASD-4B-Thinking, publicada por el usuario ggufvault. Se trata de un modelo de lenguaje de 4.022 millones de parametros orientado al razonamiento (modo thinking) y disenado para ejecutarse en local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI. La cuantizacion emplea el metodo estatico K-Quant de llama.cpp (Q8_0, Q6_K, Q5_K_M y Q4_K_M), con un corpus de calibracion hibrido que combina chat multi-turno, tool calling, codigo y chain-of-thought.
+DASD-4B-Thinking-GGUF es la version cuantizada en formato GGUF del modelo Alibaba-Apsara/DASD-4B-Thinking, un modelo de lenguaje de 4.022 millones de parametros orientado a razonamiento y generacion de codigo. La cuantizacion ha sido realizada por el usuario ggufvault mediante llama.cpp, con el objetivo de facilitar el despliegue local en herramientas como Ollama, LM Studio, llama.cpp, Jan y Open WebUI sin necesidad de GPUs de datacenter.
 
-El modelo base pertenece a la familia Qwen3 (arquitectura Qwen3ForCausalLM) y soporta una ventana de contexto de hasta 262.144 tokens. Su relevancia radica en que ofrece capacidades de razonamiento de nivel competitivo con modelos mucho mayores —segun los datos publicados por el autor del modelo base, supera a Qwen3-32B, DeepSeek-R1-0528-Qwen3-8B y NVIDIA-Nemotron-Ultra-253B en AIME24, AIME25 y LiveCodeBench— mientras cabe en hardware de consumo gracias a sus 4B de parametros y a las cuantizaciones de 4 y 5 bits.
+El modelo base emplea la arquitectura Qwen3ForCausalLM con una ventana de contexto de 262.144 tokens y un template de chat ChatML preparado para modo thinking con etiquetas think. Se ha entrenado sobre los datasets Alibaba-Apsara/Superior-Reasoning-SFT-gpt-oss-120b y su variante con logprob, lo que lo posiciona como una alternativa compacta para tareas de razonamiento matematico, resolucion de problemas y programacion competitiva.
 
-La licencia es Apache 2.0, lo que permite uso comercial sin restricciones significativas. El repositorio ocupa 5,6 GB e incluye plantilla de chat ChatML compatible con modo thinking y tool calling.
+Su relevancia actual radica en que ofrece resultados competitivos frente a modelos notablemente mas grandes en benchmarks como AIME24, AIME25, LiveCodeBench y GPQA-D: el modelo base reporta 88.5 en AIME24 y 83.3 en AIME25, superando a propuestas de 7B, 8B, 14B y hasta 32B en varias de estas metricas. Esta version GGUF permite acceder a esas capacidades con requisitos de hardware reducidos.
 
 ## Especificaciones tecnicas
 
@@ -16,45 +16,44 @@ La licencia es Apache 2.0, lo que permite uso comercial sin restricciones signif
 | Parametros totales | 4.022.468.096 (4,02B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); iQuants IQ4_NL, IQ4_XS, IQ3_M en repo separado |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Alibaba-Apsara/DASD-4B-Thinking emplea la arquitectura Qwen3ForCausalLM, un transformer decoder-only con atencion causal estandar y soporte de contexto largo de hasta 262.144 tokens. Los datos de entrenamiento del modelo base provienen de los datasets Alibaba-Apsara/Superior-Reasoning-SFT-gpt-oss-120b y Alibaba-Apsara/Superior-Reasoning-SFT-gpt-oss-120b-Logprob, orientados a SFT de razonamiento; no se ha detallado en la informacion disponible el numero exacto de tokens, la composicion completa del dataset ni si hubo etapas de RLHF o DPO.
+El modelo base es un transformer decoder-only de la familia Qwen3 (Qwen3ForCausalLM) con 4.022 millones de parametros. El modelo esta disenado para razonamiento explicito mediante modo thinking, con etiquetas think gestionadas a traves del template ChatML. La ventana de contexto alcanza 262.144 tokens, lo que permite procesar documentos extensos y conversaciones multi-turno de gran longitud. El template de chat (4.040 caracteres) se ha copiado del modelo original y es compatible con la opcion --jinja de llama.cpp, incluyendo soporte de llamadas a herramientas mediante etiquetas XML `<tools>` y `<tool_call>`.
 
-La cuantizacion GGUF se realizo con llama.cpp mediante K-Quants estaticos. El corpus de calibracion es bartowski_v6 (GGUFVault v6 Hybrid), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con el objetivo de equilibrar chat multi-turno, function calling, matematicas con chain-of-thought y fragmentos de codigo. La plantilla de chat ChatML (Qwen / Thinking-Ready) esta embebida en el GGUF y es compatible con `--jinja` en llama.cpp.
+El entrenamiento del modelo base se ha realizado sobre los datasets Alibaba-Apsara/Superior-Reasoning-SFT-gpt-oss-120b y Alibaba-Apsara/Superior-Reasoning-SFT-gpt-oss-120b-Logprob, orientados a Supervised Fine-Tuning de razonamiento. No se dispone de informacion sobre el numero total de tokens de entrenamiento, la composicion completa del dataset ni sobre el uso de tecnicas de RLHF o DPO. La cuantizacion GGUF se ha generado con llama.cpp mediante K-Quants estaticos, usando como corpus de calibracion bartowski_v6 (mezcla de chat multi-turno, llamadas a herramientas, cadenas de pensamiento matematicas y codigo), combinando Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Los parametros de muestreo por defecto del modelo original son temperature=1.0 y top_p=1.0.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla ChatML.
-- Razonamiento explicito en modo thinking, con etiquetas think en la plantilla.
-- Razonamiento matematico competitivo (AIME24, AIME25) y resolucion de problemas cientificos (GPQA-D).
-- Generacion y comprension de codigo, evaluada en LiveCodeBench v5 y v6.
-- Soporte de tool calling / function calling mediante bloques `<tool_call>` con JSON de argumentos.
-- Compatibilidad con flujos agente y razonamiento multi-paso derivados del modo thinking.
-- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y conversaciones largas.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto conversacional en formato ChatML.
+- Razonamiento explicito en modo thinking mediante etiquetas think.
+- Razonamiento matematico avanzado y resolucion de problemas de competicion (AIME, GPQA).
+- Generacion y resolucion de codigo, incluyendo tareas de programacion competitiva (LiveCodeBench).
+- Soporte de llamadas a herramientas y function calling mediante etiquetas XML `<tools>` y `<tool_call>`.
+- Gestion de conversaciones multi-turno con contexto largo (hasta 262.144 tokens).
+- Compatibilidad con runtimes locales de inferencia: llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Compatibilidad con la API de endpoints de Hugging Face (tag endpoints_compatible).
+- Capacidades multilingues: no disponibles (no se especifican idiomas soportados).
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo puede resolver problemas de competicion y demostraciones paso a paso gracias a su modo thinking y a los resultados en AIME24/AIME25, util en herramientas educativas o de tutoria.
-- Generacion de codigo en local: soporta tool calling y puede integrarse en pipelines de CI/CD o asistentes de IDE que necesiten ejecutarse sin conexion a la nube, con cuantizaciones Q4_K_M o Q5_K_M para caber en GPU de consumo.
-- Agentes autonomos de un solo equipo: su ventana de 262.144 tokens permite mantener el historial completo de una tarea agente con muchas iteraciones y llamadas a herramientas sin truncar el contexto.
-- Analisis de documentos extensos: contratos, informes o articulos cientificos de decenas de miles de tokens pueden procesarse en una sola pasada gracias al contexto largo y al modo thinking para extraer conclusiones razonadas.
-- Asistente de investigacion cientifica: los resultados en GPQA-D (68,4) lo hacen adecuado para preguntas de nivel posgrado en fisica, quimica y biologia, con la ventaja de ejecutarse en local para datos sensibles.
-- Chatbot de atencion al cliente con herramientas: la plantilla ChatML con soporte de `<tool_call>` permite conectar el modelo a APIs de consulta de pedidos, tickets o bases de conocimiento internas.
-- Prototipado rapido en Ollama o LM Studio: al estar disponible en GGUF con Q4_K_M y Q5_K_M, se puede desplegar en portatiles o estaciones de trabajo sin GPU dedicada para pruebas de concepto de razonamiento.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio ofrece tanto K-Quants estaticos como iQuants en un repo hermano, lo que facilita medir el impacto de la cuantizacion en tareas de razonamiento.
+- Asistencia en programacion competitiva: el modelo puede resolver problemas de algoritmos y matematicas discretas con razonamiento paso a paso gracias a su modo thinking y a su rendimiento en LiveCodeBench (69.3 en v5 y 67.5 en v6), lo que lo hace util en plataformas de entrenamiento o generacion de soluciones de referencia.
+- Generacion de codigo en pipelines de CI/CD: al soportar tool calling y ejecutarse en llama.cpp u Ollama, puede integrarse en flujos de revision automatica, generacion de tests o sugerencias de parches dentro de entornos de desarrollo locales o contenedores ligeros.
+- Tutoria matematica interactiva: con 262.144 tokens de contexto, puede mantener sesiones largas resolviendo problemas de algebra, calculo o probabilidad con cadenas de razonamiento explicitas, utiles en aplicaciones educativas con historial extenso.
+- Agente local con function calling: el template ChatML con soporte de `<tools>` y `<tool_call>` permite construir agentes que invocan APIs locales o scripts en entornos de escritorio sin depender de servicios en la nube, aprovechando la ejecucion en Ollama o LM Studio.
+- Analisis de documentos largos con razonamiento: la ventana de 262.144 tokens permite ingerir informes, articulos o bases de codigo completas y realizar preguntas de sintesis con razonamiento intermedio, en despliegues donde no se quiere enviar datos a terceros.
+- Prototipado rapido de asistentes conversacionales: el formato ChatML y la compatibilidad con Open WebUI o Jan permiten montar un chatbot local en cuestion de minutos para pruebas internas, evaluacion de prompts o demos, con un modelo de 4B que cabe en GPU de consumo.
+- Generacion de datos sinteticos de razonamiento: el modelo puede utilizarse para producir cadenas de pensamiento y soluciones etiquetadas en tareas de matematicas o programacion dentro de procesos de destilacion o ampliacion de datasets.
 
 ## Benchmarks y rendimiento
 
-Los siguientes datos corresponden al modelo base sin cuantizar, copiados por el autor del repositorio GGUF desde la model card de Alibaba-Apsara/DASD-4B-Thinking. No se han publicado resultados especificos de las versiones cuantizadas.
+Los siguientes datos corresponden al modelo base Alibaba-Apsara/DASD-4B-Thinking antes de la cuantizacion, copiados de su model card:
 
-| Modelo | Datos | AIME24 | AIME25 | LiveCodeBench v5 | LiveCodeBench v6 | GPQA-D |
+| Modelo | Data | AIME24 | AIME25 | LiveCodeBench v5 | LiveCodeBench v6 | GPQA-D |
 |---|---|---|---|---|---|---|
 | Qwen3-4B-Thinking-2507 | No | - | 81,3 | - | 55,2 | 65,8 |
 | Qwen3-14B | No | 79,3 | 70,4 | 63,5 | - | 64,0 |
@@ -71,42 +70,46 @@ Los siguientes datos corresponden al modelo base sin cuantizar, copiados por el 
 | Pai-DistillQwen-ThoughtY-8B | Si | 76,7 | - | - | - | 62,1 |
 | NVIDIA-OpenReasoning-Nemotron-7B | Si | 84,7 | 78,2 | 63,9 | - | 61,4 |
 | NVIDIA-Nemotron-Ultra-253B | Si | 80,8 | 72,5 | 68,1 | - | 76,0 |
-| DASD-4B-Thinking (modelo base) | Si | 88,5 | 83,3 | 69,3 | 67,5 | 68,4 |
+| DASD-4B-Thinking (original) | Si | 88,5 | 83,3 | 69,3 | 67,5 | 68,4 |
+
+No se han publicado resultados de benchmarks específicos para las versiones cuantizadas GGUF en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 2,5-3 GB con Q4_K_M, 3-3,5 GB con Q5_K_M, 3,5-4 GB con Q6_K y 4,5-5 GB con Q8_0, incluyendo overhead de contexto KV (que crece con la longitud de contexto utilizada).
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090) puede ejecutar las cuantizaciones Q4_K_M y Q5_K_M con contexto moderado. Para contexto cercano a los 262.144 tokens se necesita una GPU profesional (A100, H100, L40S) o configuraciones multi-GPU por el coste del KV cache.
-- Cabe en consumer GPU: si, en RTX 3060 6 GB o superiores con cuantizaciones de 4 y 5 bits. Tambien puede ejecutarse en CPU con llama.cpp, aunque con latencia mayor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, y servidores compatibles con la API de OpenAI mediante llama.cpp server. No se menciona soporte de vLLM ni TGI para estos ficheros GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: un modelo de 4,02B en K-Quants ocupa aproximadamente 4,5 GB en Q8_0, 3,5 GB en Q6_K, 3,0 GB en Q5_K_M y 2,5 GB en Q4_K_M (estimaciones por regla general; el tamano total del repo GGUF es de 9,0 GB con todas las variantes).
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM puede ejecutar las variantes Q4_K_M y Q5_K_M con margen para la ventana de contexto; con 12-16 GB se puede usar Q6_K o Q8_0 y contextos mas largos.
+- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 y GPUs integradas con 8 GB compartidos para cuantizaciones bajas. En GPUs de 6 GB puede funcionar con Q4_K_M si se limita el contexto.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; tambien compatible con endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponibles (no se han publicado mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AIME25 | GPQA-D | Licencia | Formato GGUF |
-|---|---|---|---|---|---|---|
-| DASD-4B-Thinking (base) | 4,02B | 262.144 | 83,3 | 68,4 | Apache 2.0 | Si (este repo) |
-| Qwen3-4B-Thinking-2507 | 4B | no disponible | 81,3 | 65,8 | Apache 2.0 | Si (comunidad) |
-| DeepSeek-R1-0528-Qwen3-8B | 8B | no disponible | 76,3 | 61,1 | MIT (segun fuente original) | Si (comunidad) |
-| GLM-Z1-9B-0414 | 9B | no disponible | 56,6 | 58,5 | no disponible | Si (comunidad) |
-| POLARIS-4B-Preview | 4B | no disponible | 79,4 | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | AIME24 | AIME25 | LiveCodeBench v5 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| DASD-4B-Thinking (base) | 4,02B | 262.144 | 88,5 | 83,3 | 69,3 | Apache 2.0 | HF (original + GGUF) |
+| Qwen3-4B-Thinking-2507 | 4B (aprox.) | no disponible | - | 81,3 | - | Apache 2.0 | HF |
+| POLARIS-4B-Preview | 4B (aprox.) | no disponible | 81,2 | 79,4 | - | no disponible | HF |
+| DeepSeek-R1-0528-Qwen3-8B | 8B (aprox.) | no disponible | 86,0 | 76,3 | 60,5 | no disponible | HF |
+| NVIDIA-OpenReasoning-Nemotron-7B | 7B (aprox.) | no disponible | 84,7 | 78,2 | 63,9 | no disponible | HF |
 
-La comparativa se limita a los datos publicados en la model card del modelo base; no se dispone de informacion sobre contextos o licencias de todos los modelos alternativos en la informacion proporcionada.
+El modelo destaca por superar a alternativas de mayor tamano en AIME24, AIME25 y LiveCodeBench v5, manteniendo el requisito de hardware en el rango de 4B y una licencia permisiva Apache 2.0. La principal ventaja practica de esta version GGUF es la disponibilidad en formatos optimizados para inferencia local en un solo archivo y con herramientas ampliamente extendidas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado sesgos especificos en la informacion disponible; al derivar de Qwen3 y de datasets SFT de razonamiento, es esperable heredar sesgos de esos corpus.
-- Riesgo de alucinacion: como todo modelo de 4B en modo thinking, puede generar cadenas de razonamiento plausibles pero incorrectas; conviene validar en dominios criticos.
-- Limitaciones de contexto o idioma: el contexto maximo es de 262.144 tokens, pero el rendimiento practico con cuantizaciones de 4 bits y contextos muy largos puede degradarse; no se especifican los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no hay restricciones adicionales conocidas.
-- Caveats para produccion: los benchmarks publicados son del modelo base sin cuantizar; las cuantizaciones Q4_K_M y Q5_K_M pueden degradar el rendimiento en tareas de razonamiento. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria extensa. La plantilla de chat incluye etiquetas think, por lo que el pipeline debe gestionarlas correctamente si se quiere ocultar el razonamiento al usuario final.
+- Sesgos conocidos: no se ha documentado informacion sobre sesgos especificos en la model card ni en los metadatos disponibles.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje de 4B con modo thinking, puede producir razonamientos plausibles pero incorrectos; no se ha evaluado la tasa de alucinacion en la informacion proporcionada.
+- Limitaciones de contexto o idioma: aunque la ventana es de 262.144 tokens, los modelos de 4B suelen degradar su calidad en rangos muy altos de contexto; los idiomas soportados no estan documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Alibaba-Apsara/DASD-4B-Thinking al redistribuir.
+- Caveats para produccion: las cuantizaciones Q4_K_M y Q5_K_M introducen perdida de precision que puede afectar a tareas de razonamiento matematico de alta exigencia; se recomienda validar tareas criticas con Q6_K o Q8_0. El modelo requiere el template ChatML con modo thinking correctamente configurado (etiquetas think); una configuracion incorrecta puede degradar significativamente la calidad de las respuestas. Los resultados de benchmarks son del modelo base sin cuantizar y no se han medido para las variantes GGUF.
+- Idiomas no disponibles en los metadatos: puede no estar optimizado para castellano u otros idiomas distintos del ingles.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/DASD-4B-Thinking-GGUF
+- Repositorio de iQuants (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/DASD-4B-Thinking-i1-GGUF
 - Modelo base: https://huggingface.co/Alibaba-Apsara/DASD-4B-Thinking
-- Repositorio iQuants (repo hermano): https://huggingface.co/ggufvault/DASD-4B-Thinking-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
+- Dataset Superior-Reasoning-SFT-gpt-oss-120b: https://huggingface.co/datasets/Alibaba-Apsara/Superior-Reasoning-SFT-gpt-oss-120b
+- Dataset Superior-Reasoning-SFT-gpt-oss-120b-Logprob: https://huggingface.co/datasets/Alibaba-Apsara/Superior-Reasoning-SFT-gpt-oss-120b-Logprob
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de SFT: https://huggingface.co/datasets/Alibaba-Apsara/Superior-Reasoning-SFT-gpt-oss-120b
-- Dataset de SFT con logprob: https://huggingface.co/datasets/Alibaba-Apsara/Superior-Reasoning-SFT-gpt-oss-120b-Logprob
+- Imagen de benchmarks del modelo base: https://huggingface.co/Alibaba-Apsara/DASD-4B-Thinking/resolve/main/assets/size_4b-performance-img.jpg

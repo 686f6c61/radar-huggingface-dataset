@@ -2,112 +2,109 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B es un modelo de lenguaje de tipo mezcla de expertos (MoE) con arquitectura hibrida Mamba-2, desarrollado por NVIDIA Labs, orientado a programacion agentica y uso de herramientas. El modelo base cuenta con 31.577.940.288 parametros totales y una ventana de contexto que, segun la model card, alcanza hasta 1.048.576 tokens, lo que lo situa en la categoria de contexto ultralargo.
+Nemotron-Labs-Cascade-3-30B-A3B-llama_cpp-GGUF es un repositorio de builds cuantizados en formato GGUF del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B, un modelo Mixture-of-Experts de 30B de parametros totales y 3B activos con arquitectura hibrida Mamba-2/MoE/atencion, orientado a codigo agentico y uso de herramientas. El autor de la cuantizacion es omko-ai, que publica tres builds propios (Q2_0 de 9,7 GB y 12,8 GB, y Q4_0 de 19,2 GB) y las compara frente a siete builds publicos de terceros (netprojects, bartowski, 0xref, Jpluethe).
 
-La ficha corresponde a una cuantizacion GGUF publicada por el usuario omko-ai (Omko), disenada para ejecutarse en llama.cpp. El repositorio ofrece tres variantes cuantizadas (Q2_0 de 9,7 GB, Q2_0 de 12,8 GB y Q4_0 de 19,2 GB) que permiten ejecutar el modelo en GPUs de consumo de 12, 16 y 24 GB respectivamente, manteniendo el contexto completo de 131.072 o 262.144 tokens segun la variante.
+La relevancia de esta publicacion reside en que hace viable ejecutar un modelo MoE de 30B con ventanas de contexto de hasta 262.144 tokens en GPUs de consumo: el build Q2_0 de 12,8 GB cabe en una GPU de 16 GB con ese contexto completo, el Q2_0 de 9,7 GB cabe en 12 GB con 131.072 tokens y el Q4_0 de 19,2 GB cabe en 24 GB con 262.144 tokens. Ademas, el autor publica metricas de fidelidad respecto al original BF16 (mismo token top y KLD medio) sobre 316.291 tokens, lo que permite evaluar la perdida de calidad de forma cuantitativa antes de adoptar un build.
 
-La relevancia de esta publicacion radica en que demuestra que un modelo MoE de 30B con arquitectura hibrida Mamba-2 puede desplegarse en hardware de consumo con cuantizacion agresiva de 2 bits, conservando una fidelidad alta respecto al modelo original en BF16 (89,4% de coincidencia en el siguiente token para la variante de 12,8 GB).
+El modelo es solo de texto, no incluye vision ni MTP (prediccion del siguiente token en multiples pasos) en estos builds, y requiere llama.cpp build b13489 o superior. La licencia declarada es OOML (`license: other`, `license_name: ooml`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-2 / MoE / atencion (mixture-of-experts) |
-| Parametros totales | 31.577.940.288 (aproximadamente 31,6B) |
-| Parametros activos | No disponible (denominacion A3B sugiere aproximadamente 3B activos, sin confirmar en la informacion) |
-| Longitud de contexto | Hasta 1.048.576 tokens (segun la model card); configuraciones practicas de 131.072 y 262.144 tokens |
-| Tipos de cuantizacion | Q2_0 (9,7 GB y 12,8 GB), Q4_0 (19,2 GB) |
-| Idiomas soportados | No disponible |
-| Licencia | OOML (Other Open Model License) |
-| Formato de pesos | GGUF |
-| Runtime | llama.cpp build b13489 o superior |
-| Entrada | Solo texto |
-| Modelo base | nvidia/Nemotron-Labs-Cascade-3-30B-A3B |
+| Arquitectura | Hibrida Mamba-2 / MoE / atencion (Mixture-of-Experts) |
+| Parametros totales | 31.577.940.288 (~31,6 B) |
+| Parametros activos | 3 B (30B-A3B) |
+| Longitud de contexto | Hasta 262.144 tokens (131.072 en el build Q2_0 de 9,7 GB) |
+| Tipos de cuantizacion | GGUF Q2_0 (9,7 GB y 12,8 GB) y Q4_0 (19,2 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | OOML (`license: other`, `license_name: ooml`) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura hibrida que combina capas Mamba-2 (modelos de espacio de estados) con capas de atencion y una estructura de mezcla de expertos (MoE). La denominacion "Cascade-3" y el sufijo "A3B" indican que se trata de un MoE con aproximadamente 3.000 millones de parametros activos por token sobre un total de 31,6B. La combinacion de Mamba-2 con atencion busca reducir el coste computacional del contexto largo, permitiendo ventanas de hasta 1.048.576 tokens sin el crecimiento cuadratico tipico de la atencion completa.
+El modelo base es una arquitectura hibrida que combina capas Mamba-2 (modelo de espacio de estados), capas de atencion y un bloque Mixture-of-Experts, con 30 mil millones de parametros totales de los que solo 3 mil millones se activan por token. Esta configuracion persigue un coste de inferencia propio de un modelo de 3B activos manteniendo la capacidad de un modelo de 30B. El repositorio no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; todos esos datos figuran como no disponibles.
 
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que el modelo esta orientado a "agentic coding and tool use", lo que sugiere un ajuste especifico para tareas de programacion y llamada a herramientas. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o MTP (multi-token prediction); de hecho, la model card indica explicitamente "no MTP" y "no vision" en las configuraciones soportadas.
+En lo relativo a la cuantizacion, los builds aplican la receta propia del autor, Omko Fit v1 (documentada en el Space `omko-ai/README`, con changelog). La evaluacion de fidelidad se realizo comparando cada build con el modelo original en BF16 sobre 316.291 tokens generados por el propio original ante 200 prompts de datasets publicos de chat, codigo, uso de herramientas, matematicas y multilingue; los prompts no se emplearon para construir los builds. Las metricas son "same top token" (frecuencia con la que el build elige el mismo token siguiente que el original) y KLD medio sobre los 1.024 tokens mas probables del original, ambas medidas con el mismo build de llama.cpp y los mismos ajustes para todos los builds comparados. Ademas, el autor indica que estos builds corren sin MTP y sin vision, por lo que la decodificacion especulativa nativa y el soporte multimodal del modelo base no estan disponibles en esta distribucion.
 
 ## Capacidades
 
-- Generacion de texto en modalidad conversacional (pipeline text-generation, etiqueta conversational).
-- Razonamiento y resolucion de problemas, segun los datasets de evaluacion citados (chat, coding, tool-use, math y multilingual).
-- Generacion de codigo y asistencia a la programacion en contexto agentico.
-- Soporte de tool calling / function calling, segun la orientacion declarada del modelo.
-- Razonamiento multi-paso y uso en agentes, segun la model card.
-- Capacidades multilingues, inferidas de la presencia de datasets multilingues en la evaluacion de cuantizacion.
-- Contexto ultralargo de hasta 1.048.576 tokens, adecuado para repositorios completos o documentos extensos.
-- Entrada solo texto: no soporta vision ni audio en estas builds.
-- No incluye MTP (multi-token prediction) en las configuraciones soportadas.
+- Generacion de texto en conversaciones de un solo turno y multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y codigo orientado a tareas agenticas, segun la descripcion del modelo base ("agentic coding and tool use").
+- Uso de herramientas y function calling en el marco del modelo base.
+- Mantenimiento de contexto muy largo: hasta 262.144 tokens en los builds Q2_0 de 12,8 GB y Q4_0, y 131.072 tokens en el Q2_0 de 9,7 GB.
+- Capacidad multilingue del modelo base no especificada en la ficha; los prompts de evaluacion incluyen datos multilingues, pero no se publica lista de idiomas.
+- Entrada exclusivamente de texto: no hay soporte de vision en estos builds.
+- Sin MTP (multi-token prediction) en estos builds.
 
 ## Casos de uso
 
-- Asistente de programacion en IDE: el modelo puede mantener conversaciones multi-turno con contexto de 131.072 o 262.144 tokens, lo que permite cargar archivos completos o varios modulos de un repositorio y responder consultas de refactorizacion o depuracion sin perder el hilo.
-- Agentes autonomos de uso de herramientas: gracias al soporte de tool calling y razonamiento multi-paso, puede integrarse en flujos donde el modelo decide que funcion invocar, interpreta el resultado y continua la tarea, con la ventaja de ejecutarse en una GPU de 16 GB.
-- Generacion de codigo en pipelines de CI/CD: la variante Q4_0 de 19,2 GB cabe en una GPU de 24 GB y puede servir como servicio local OpenAI-compatible (llama-server) para generar parches, tests o revisiones de codigo en entornos con requisitos de privacidad.
-- Analisis de documentacion tecnica extensa: con 262.144 tokens de contexto en 16 GB, el modelo puede procesar manuales, especificaciones o bases de codigo completas y responder preguntas sobre ellas sin fragmentacion.
-- Atencion al cliente tecnica automatizada: el contexto largo permite arrastrar el historial completo de una incidencia, tickets previos y documentacion asociada en una sola conversacion multi-turno.
-- Evaluacion y prototipado en investigacion: la disponibilidad de cuantizaciones Q2_0 y Q4_0 con metricas de fidelidad (same top token y mean KLD) permite a investigadores comparar el impacto de la cuantizacion en tareas reales sin necesidad de GPUs de datacenter.
-- Despliegue en entornos con GPU de consumo: la variante Q2_0 de 9,7 GB cabe en una GPU de 12 GB con 131.072 tokens de contexto, habilitando inferencia local de un MoE de 31,6B en estaciones de trabajo modestas.
-- Servicio local compatible con OpenAI: llama-server expone una API en `http://localhost:8080/v1`, lo que facilita sustituir llamadas a APIs externas por inferencia local en aplicaciones existentes.
+- Agentes de codigo en local sobre GPU de consumo: con el build Q2_0 de 12,8 GB en una GPU de 16 GB se puede ejecutar el modelo completo con 262.144 tokens de contexto, suficiente para cargar un repositorio mediano y sostener sesiones de edicion con uso de herramientas.
+- Asistentes de terminal o IDE en equipos de trabajo sin acceso a la nube: el build Q2_0 de 9,7 GB cabe en 12 GB de VRAM con 131.072 tokens, lo que permite integrar llamadas a herramientas (ejecucion de comandos, lectura de ficheros) mediante `llama-server` con la API compatible de OpenAI (`endpoints_compatible`).
+- Analisis de documentos largos o codigo extenso en un solo paso: los 262.144 tokens de contexto permiten pasar ficheros de especificaciones, logs o modulos completos sin troceado ni recuperacion, lo que reduce errores de correlacion entre fragmentos.
+- Despliegue en servidor modesto con llama.cpp: el Q4_0 de 19,2 GB entra en una GPU de 24 GB y ofrece la mayor fidelidad al original (95,8 % de mismo token top, KLD 0,020), adecuado para entornos de produccion donde prima la calidad sobre el ahorro de memoria.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica tablas de mismo token top y KLD frente a siete builds alternativos, lo que permite elegir un build segun el presupuesto de memoria y la perdida de calidad tolerada, por ejemplo IQ4_NL de netprojects o Q4_0 de bartowski.
+- Pipelines de generacion de codigo en CI/CD con tool calling: al ser un MoE de 3B activos, la latencia por token es inferior a la de un modelo denso de 30B del mismo build, lo que lo hace apto para tareas de generacion de parches o resumen de cambios donde el coste por token importa.
+- Prototipado de asistentes conversacionales: la etiqueta `conversational` y el soporte de contexto largo permiten construir chatbots con memoria de conversacion extensa usando llama.cpp como unico runtime.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card proporciona metricas de fidelidad de cuantizacion frente al modelo original en BF16, medidas sobre 316.291 tokens procedentes de 200 prompts de datasets publicos de chat, codigo, tool-use, matematicas y multilingue:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El repositorio si publica metricas de fidelidad de cuantizacion frente al original BF16, medidas sobre 316.291 tokens:
 
 | Build | Tamano (GB) | Same top token | Mean KLD |
 |---|---|---|---|
-| Omko Q2_0 9.7GB | 9,70 | 87,7% | 0,162 |
-| netprojects LayerFit-Q2_0 | 9,72 | 82,7% | 0,301 |
-| Omko Q2_0 12.8GB | 12,80 | 89,4% | 0,123 |
-| netprojects LayerFit-Q2_0_M | 13,85 | 87,6% | 0,160 |
-| Omko Q4_0 | 19,20 | 95,8% | 0,020 |
-| netprojects LayerFit-IQ4_NL | 17,98 | 93,8% | 0,042 |
-| 0xref FiskQ-IQ4_NL | 18,53 | 94,2% | 0,037 |
-| Jpluethe cascade-3-Q4_0-experts-Q8_0 | 18,90 | 95,4% | 0,024 |
+| Omko Q2_0 9.7GB | 9,70 | 87,7 % | 0,162 |
+| netprojects LayerFit-Q2_0 | 9,72 | 82,7 % | 0,301 |
+| Omko Q2_0 12.8GB | 12,80 | 89,4 % | 0,123 |
+| netprojects LayerFit-Q2_0_M | 13,85 | 87,6 % | 0,160 |
+| Omko Q4_0 | 19,20 | 95,8 % | 0,020 |
+| netprojects LayerFit-IQ4_NL | 17,98 | 93,8 % | 0,042 |
+| bartowski Q4_0 | 18,27 | 85,9 % | 0,194 |
+| 0xref FiskQ-IQ4_NL | 18,53 | 94,2 % | 0,037 |
+| Jpluethe cascade-3-Q4_0-experts-Q8_0 | 18,90 | 95,4 % | 0,024 |
+| bartowski IQ3_XS | 19,05 | 92,8 % | 0,055 |
 
-Segun la model card, "same top token" mide la frecuencia con la que la build elige el mismo siguiente token que el modelo original, y "mean KLD" mide la divergencia de las probabilidades del siguiente token respecto al original sobre los 1.024 tokens mas probables (menor es mejor). Todas las builds se ejecutaron con el mismo texto, la misma version de llama.cpp y los mismos ajustes.
+Menor KLD es mejor. El autor advierte que el KLD depende del texto de evaluacion y debe compararse dentro de la misma tabla, no con mediciones hechas sobre otro corpus.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 9,7 GB (Q2_0 9.7GB), 12,8 GB (Q2_0 12.8GB) y 19,2 GB (Q4_0), segun la model card.
-- GPU recomendadas: cualquier GPU o CPU soportada por llama.cpp; la model card cita explicitamente configuraciones con GPU de 12 GB, 16 GB y 24 GB.
-- Cabe en GPU de consumo: si. Q2_0 9.7GB en 12 GB con 131.072 tokens de contexto; Q2_0 12.8GB en 16 GB con 262.144 tokens; Q4_0 en 24 GB con 262.144 tokens.
-- Opciones de despliegue: llama.cpp (build b13489 o superior) mediante `llama-server`, con API compatible con OpenAI en `http://localhost:8080/v1`. La model card menciona builds para Linux y Windows con Vulkan (`ubuntu-vulkan-x64`, `win-vulkan-x64`).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
-- Parametros de muestreo recomendados por la model card: `--temp 1.0 --top-p 0.95 --top-k 0`.
+- VRAM estimada: 9,7 GB (Q2_0 9.7GB), 12,8 GB (Q2_0 12.8GB) y 19,2 GB (Q4_0), sin contar el margen para KV cache segun contexto.
+- GPU recomendadas segun el autor: 12 GB para el Q2_0 de 9,7 GB con 131.072 tokens de contexto; 16 GB para el Q2_0 de 12,8 GB con 262.144 tokens; 24 GB para el Q4_0 con 262.144 tokens.
+- Cabe en GPU de consumo: si, en tarjetas de 12, 16 y 24 GB con los builds indicados.
+- Opciones de despliegue: llama.cpp build b13489 o superior, con `llama-server` (comando de ejemplo con `-ngl 99 -c 262144 --temp 1.0 --top-p 0.95 --top-k 0`). No se documentan otros runtimes.
+- Tambien ejecutable sobre CPU o cualquier GPU soportada por llama.cpp, segun el autor.
+- Latencia y throughput estimados: no disponibles.
+- Notas: los builds no incluyen MTP ni vision; los releases binarios recomendados incluyen `ubuntu-vulkan-x64` (Linux con GPU Intel o AMD) y `win-vulkan-x64` (Windows).
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite comparar las builds cuantizadas entre si frente al modelo original en BF16, no frente a otros modelos de la misma categoria. La model card indica que las builds se compararon con "cinco otras builds publicas" de similar tamano, pero no se identifican modelos alternativos de otros autores.
+| Build / modelo | Tamano | Same top token | Mean KLD | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Omko Q4_0 (este repo) | 19,20 GB | 95,8 % | 0,020 | 262.144 | OOML | Hugging Face |
+| netprojects LayerFit-IQ4_NL | 17,98 GB | 93,8 % | 0,042 | no disponible | no disponible | Hugging Face |
+| bartowski Q4_0 | 18,27 GB | 85,9 % | 0,194 | no disponible | no disponible | Hugging Face |
+| 0xref FiskQ-IQ4_NL | 18,53 GB | 94,2 % | 0,037 | no disponible | no disponible | Hugging Face |
+| Jpluethe Q4_0-experts-Q8_0 | 18,90 GB | 95,4 % | 0,024 | no disponible | no disponible | Hugging Face |
 
-| Aspecto | Omko Q2_0 12.8GB | netprojects LayerFit-Q2_0_M | Omko Q4_0 | netprojects LayerFit-IQ4_NL |
-|---|---|---|---|---|
-| Tamano (GB) | 12,80 | 13,85 | 19,20 | 17,98 |
-| Same top token | 89,4% | 87,6% | 95,8% | 93,8% |
-| Mean KLD | 0,123 | 0,160 | 0,020 | 0,042 |
-| Contexto practico | 262.144 tokens en 16 GB | No disponible | 262.144 tokens en 24 GB | No disponible |
-
-No se dispone de comparativa con modelos de otros autores (por ejemplo, otros MoE de 30B) en la informacion proporcionada.
+Frente al base original en BF16 (`nvidia/Nemotron-Labs-Cascade-3-30B-A3B`), los builds cuantizados reducen drasticamente el peso en memoria (de un modelo de 31,6 B parametros a entre 9,7 y 19,2 GB) a cambio de una deriva medible en las probabilidades del siguiente token. No se dispone de comparativas frente a modelos de otra familia o tamanos distintos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrada solo texto: estas builds no soportan vision ni audio.
-- No incluye MTP (multi-token prediction) en las configuraciones soportadas, lo que puede limitar el throughput frente a variantes con decodificacion especulativa.
-- La cuantizacion Q2_0 introduce una divergencia medible respecto al original (mean KLD de 0,123 en la variante de 12,8 GB y 0,162 en la de 9,7 GB); para tareas sensibles a la precision conviene usar Q4_0 (mean KLD de 0,020).
-- La model card no documenta sesgos conocidos ni tasas de alucinacion.
-- No se especifican los idiomas soportados; la evaluacion incluye datasets multilingues, pero no hay lista oficial de idiomas.
-- Licencia OOML (Other Open Model License): es necesario revisar el archivo LICENSE del repositorio antes de uso comercial, ya que las condiciones no se detallan en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una publicacion reciente y sin validacion comunitaria amplia.
-- Requiere llama.cpp build b13489 o superior; versiones anteriores pueden no soportar la arquitectura hibrida Mamba-2/MoE.
-- El contexto maximo de 1.048.576 tokens es una capacidad declarada del modelo base; las configuraciones practicas documentadas en GPU de consumo se limitan a 131.072 o 262.144 tokens.
+- Solo texto: sin capacidad de vision ni multimodalidad en estos builds.
+- Sin MTP: no se puede aprovechar la prediccion multi-token del modelo base; la velocidad de generacion puede ser inferior a la del original en configuraciones con decodificacion especulativa.
+- Riesgo de alucinacion y sesgos: no hay informacion sobre alineamiento, filtros o evaluaciones de seguridad en la ficha.
+- Idiomas: no se publica la lista de idiomas soportados; la evaluacion incluyo datos multilingues pero sin detalle por lengua.
+- Licencia: OOML (`license: other`), con enlace al fichero LICENSE del repositorio. Es responsabilidad del usuario verificar las condiciones de uso comercial antes de desplegarlo en produccion.
+- Calidad de cuantizaciones: los builds Q2_0 pierden alrededor del 10 % de coincidencia con el token top del original (87,7 % y 89,4 %), y su KLD es entre 6 y 8 veces mayor que el del Q4_0; para tareas sensibles conviene el Q4_0.
+- Requiere llama.cpp build b13489 o superior; versiones anteriores pueden no cargar correctamente la arquitectura hibrida Mamba-2/MoE.
+- La comparativa de KLD solo es valida dentro del corpus de evaluacion del autor; no debe extrapolarse a otros textos.
+- Los datos de entrenamiento, seguridad y evaluaciones de sesgo del modelo base no se detallan en la ficha, por lo que no pueden auditarse a partir de esta informacion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/omko-ai/Nemotron-Labs-Cascade-3-30B-A3B-llama_cpp-GGUF
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Receta y changelog Omko Fit v1: https://huggingface.co/spaces/omko-ai/README/blob/main/README.md#changelog
+- Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
 - Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Pagina de releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
-- Receta de cuantizacion (Omko Fit v1): https://huggingface.co/spaces/omko-ai/README/blob/main/README.md#changelog
+- Licencia OOML: https://huggingface.co/omko-ai/Nemotron-Labs-Cascade-3-30B-A3B-llama_cpp-GGUF/blob/main/LICENSE

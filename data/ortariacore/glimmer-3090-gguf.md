@@ -2,110 +2,117 @@
 
 ## Resumen
 
-Glimmer-3090-GGUF es un repositorio de cuantizaciones GGUF del modelo Muse-Glimmer-1.5-30B de Meta, publicado por OrtariaCore para ejecutar un modelo de 30.000 millones de parametros en una unica RTX 3090. El repositorio no contiene cuantizaciones propias: aloja copias sin modificar de los ficheros GGUF de unsloth/Muse-Glimmer-1.5-30B-GGUF para garantizar la disponibilidad de los ficheros empleados en sus mediciones.
+Glimmer-3090-GGUF es un repositorio de cuantizaciones GGUF del modelo Muse-Glimmer-1.5-30B (desarrollado por Meta) preparado por OrtariaCore para ejecutarse en una única GPU RTX 3090. No se trata de un modelo nuevo ni de una cuantización propia: los archivos GGUF son copias sin modificar de las versiones publicadas por Unsloth (modelo y drafter) y por Meta (proyector de visión), alojadas aquí para garantizar la disponibilidad de los archivos exactos utilizados en las pruebas del motor Glimmer-3090.
 
-El valor anadido reside en el motor de inferencia asociado, Glimmer-3090 (repositorio GitHub de OrtariaCore), que combina decodificacion especulativa con un drafter DFlash2, una cache KV cuantizada a Q4_1 en las capas globales y kernels de atencion INT8 aproximada. Segun las mediciones del autor en una sola RTX 3090 bajo Linux, este stack mejora entre un 14 % y un 26 % la generacion y entre un 41 % y un 69 % el prefill frente a llama.cpp estandar, manteniendo contexto de hasta 1M tokens con ligeras perdidas de recuperacion.
+El valor diferencial del repositorio es el motor de inferencia asociado, disponible en GitHub, que combina decodificación especulativa con DFlash2, una caché KV cuantizada a Q4_1 en las capas globales y un micro-batch de 2048, logrando incrementos de velocidad de generación del 14-26 % y de prefill del 41-69 % frente a llama.cpp estándar sobre el mismo hardware.
 
-La relevancia actual es practica: demuestra que un modelo de 30B en Q4_K_XL (15,7 GB) cabe en los 24 GB de una GPU de consumo y que la decodificacion especulativa con un drafter de 1,9 GB permite ganancias de velocidad sustanciales sin cambiar los pesos.
+El modelo base tiene 27.854.794.240 parámetros (aproximadamente 30B), soporta visión mediante un proyector multimodal y alcanza contextos de hasta 1M de tokens, lo que lo sitúa como una opción interesante para despliegues locales de largo contexto en GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla en la informacion disponible) |
-| Parametros totales | 27.854.794.240 (metadatos del Hub; el nombre del modelo indica 30B) |
+| Arquitectura | no disponible (modelo base Muse-Glimmer-1.5-30B) |
+| Parametros totales | 27.854.794.240 (~30B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1M tokens (segun las pruebas del autor; no se especifica el maximo nativo del modelo base) |
-| Tipos de cuantizacion | Q4_K_XL (UD-Q4_K_XL) para el modelo principal; Q4_K_M para el drafter DFlash2 |
+| Longitud de contexto | hasta 1M de tokens (probado hasta 128K en el motor) |
+| Tipos de cuantizacion | UD-Q4_K_XL (modelo), Q4_K_M (drafter DFlash2), INT4 (proyector de vision) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (con politica de uso adicional de Meta) |
+| Licencia | Apache 2.0 (con politica de uso de Meta) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Muse-Glimmer-1.5-30B (tipo de atencion, capas, composicion del dataset o fases de entrenamiento como RLHF o DPO). El repositorio se limita a distribuir dos ficheros GGUF: el modelo principal en cuantizacion UD-Q4_K_XL (15.686.273.120 bytes) y un drafter DFlash2 en Q4_K_M (1.883.987.232 bytes) empleado para decodificacion especulativa.
+La información disponible no detalla la arquitectura interna del modelo base Muse-Glimmer-1.5-30B (transformer, MoE, híbrida, etc.), ni los datos de entrenamiento, número de tokens, composición del dataset o si hubo RLHF/DPO. El repositorio se centra exclusivamente en el despliegue optimizado del modelo ya entrenado.
 
-La innovacion tecnica documentada corresponde al motor Glimmer-3090, no a los pesos: decodificacion especulativa con el drafter DFlash2, cache KV cuantizada a Q4_1 en las capas globales, kernels de atencion INT8 aproximada para contextos largos, micro-batch de prefill de 2048 tokens y un cargador con hasta 4 hilos lectores que reduce el tiempo de arranque de 25,4 s a 12,3 s en frio. El autor advierte que la comparativa frente a llama.cpp no usa los mismos ajustes (el baseline emplea cache KV F16 y micro-batch de 512), por lo que parte de la ganancia de prefill procede del micro-batch mayor.
+La innovación técnica destacable está en el motor Glimmer-3090, que aplica decodificación especulativa con un drafter DFlash2 de 1,88 GB (Q4_K_M), caché KV cuantizada a Q4_1 en las capas globales, atención INT8 aproximada y un micro-batch de 2048 tokens. El cargador usa hasta 4 hilos lectores (nunca más de la mitad de los núcleos lógicos), reduciendo el tiempo de carga en frío de 25,4 s a 12,3 s. El modelo soporta entrada de imagen mediante un proyector de visión INT4 de 1,66 GB.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Razonamiento, codigo, prosa, JSON y matematicas: el autor evaluo 12 textos de estas categorias en sus pruebas de rendimiento.
-- Contexto largo: recuperacion de codigos en ventanas de hasta 1M tokens (14/16 y 5/6 o 6/6 segun configuracion en las pruebas descritas).
-- Decodificacion especulativa mediante drafter DFlash2, con parametros de muestreo recomendados por Meta: temperature 1, top_p 0.95, top_k 64.
-- Compatible con endpoints (etiqueta endpoints_compatible) y con llama.cpp.
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada; el autor indica explicitamente que vision y peticiones paralelas no han sido probadas.
+- Generación de texto conversacional multi-turno con ventanas de contexto muy largas (hasta 1M de tokens).
+- Capacidad multimodal de visión: procesa imágenes mediante el proyector `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf` (probado con tablas, gráficos, logos y múltiples imágenes simultáneas).
+- Decodificación especulativa integrada mediante DFlash2, acelerando la generación sin cambiar los pesos del modelo.
+- Generación de código, prosa, JSON y matemáticas (evaluado en las pruebas de rendimiento del motor).
+- Endpoints compatibles (`endpoints_compatible`) para integración con servidores de inferencia.
+- Capacidades de agente, tool calling y modo thinking: no disponible en la información proporcionada.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo local en una RTX 3090: el modelo en Q4_K_XL ocupa 15,7 GB y deja margen para la cache KV; con el drafter DFlash2 se obtienen 111-124 tok/s de generacion y 1.982-2.408 tok/s de prefill, adecuado para autocompletado y edicion interactiva en estaciones de trabajo con una sola GPU de consumo.
-- Analisis de documentos extensos: el soporte de hasta 1M tokens con recuperacion de codigos verificada (14/16 en un test) permite procesar contratos, informes o bases de codigo completas en una unica pasada, aunque con divergencia KL de 0,0553 frente a atencion exacta a 128K.
-- Generacion de JSON estructurado en pipelines de datos: el modelo produce JSON (aunque la ganancia del motor es menor, entre -1 % y +12 %), util para extraccion de campos en procesos batch donde el throughput de prefill de 2.321 tok/s a 32K reduce el coste por documento.
-- Prototipado de agentes conversacionales multietapa: la etiqueta conversational y la ventana larga permiten mantener historiales extensos de interaccion; el autor no ha probado tool calling ni peticiones paralelas, por lo que requiere validacion propia.
-- Evaluacion e investigacion de decodificacion especulativa: el repositorio incluye hashes SHA-256 de ambos GGUF y un benchmark reproducible (12 textos, 2 muestreos, 384 tokens generados) que sirve como referencia para comparar drafter y configuraciones de cache KV.
-- Despliegue de inferencia en servidor con llama.cpp: el motor expone un servidor compatible con endpoints; el arranque en caliente es de 3,9 s con 4 hilos lectores, lo que facilita reinicios frecuentes en entornos de desarrollo.
-- Razonamiento y matematicas en local sin conexion: al ser pesos abiertos bajo Apache 2.0 y caber en 24 GB, es viable en entornos con requisitos de privacidad donde no se permite enviar datos a APIs externas.
+- Análisis de documentos extensos en local: con hasta 1M de tokens de contexto y ~22,3 GB de VRAM a 128K, el modelo puede procesar contratos, informes o bases de código completas en una sola pasada sobre una RTX 3090.
+- Generación de código asistida con contexto de repositorio: la ventana de 128K permite incluir múltiples archivos y dependencias, manteniendo una velocidad de generación de ~108-124 tok/s.
+- Procesamiento de capturas y gráficos: el proyector de visión permite extraer datos de tablas, gráficos y logos, útil para digitalización de documentos o automatización de informes.
+- Servidor de inferencia personal de bajo coste: el motor Glimmer-3090 ofrece prefill de ~2.000-2.400 tok/s, adecuado para uso interactivo individual o pequeños equipos sobre hardware de consumo.
+- Generación de JSON estructurado en pipelines: aunque la ganancia en JSON es menor (-1 % a +8 % según contexto), el modelo mantiene la funcionalidad para salidas estructuradas en integraciones de API.
+- Investigación y evaluación de decodificación especulativa: el repositorio incluye resultados reproducibles (16 ejecuciones de páginas web, benchmarks de generación y prefill) útiles para estudiar el impacto de DFlash2 y la cuantización de KV.
+- Despliegue en entornos con restricciones de memoria: las cuantizaciones Q4_K_XL (15,7 GB) y Q4_K_M del drafter (1,9 GB) permiten ejecutar un modelo de 30B en 24 GB de VRAM.
 
 ## Benchmarks y rendimiento
 
-| Generacion (tok/s) | llama.cpp baseline | Glimmer-3090 | Ganancia mediana por ejecucion |
+Rendimiento del motor Glimmer-3090 frente a llama.cpp baseline sobre una RTX 3090, con los mismos archivos GGUF y DFlash2 en ambos lados (temperatura 1, top_p 0.95, top_k 64):
+
+| Generacion (tok/s) | llama.cpp baseline | Glimmer-3090 | Ganancia mediana |
 |---|---:|---:|---:|
-| 512 tokens | 96,7 | 111,3 | +26 % |
+| 512 | 96,7 | 111,3 | +26 % |
 | 8K | 86,7 | 107,9 | +26 % |
 | 32K | 79,5 | 112,4 | +21 % |
-| 128K (un texto, 2 muestreos) | 108,7 | 124,4 | +14 % |
+| 128K (un texto, 2 muestras) | 108,7 | 124,4 | +14 % |
 
 | Prefill (tok/s) | llama.cpp baseline | Glimmer-3090 | Ganancia |
 |---|---:|---:|---:|
-| 512 tokens | 1.407 | 1.988 | +41 % |
+| 512 | 1.407 | 1.988 | +41 % |
 | 8K | 1.537 | 2.408 | +57 % |
 | 32K | 1.458 | 2.321 | +59 % |
 | 128K | 1.176 | 1.982 | +69 % |
 
-| Arranque hasta servidor listo | Memoria mapeada (anterior) | 4 hilos lectores |
-|---|---:|---:|
-| Fichero fuera de la cache de paginas (2 ejecuciones) | 25,4 s | 12,3 s |
-| Fichero en cache de paginas (3 ejecuciones, mediana) | 4,6 s | 3,9 s |
+Notas metodológicas: hasta 32K se usaron 12 textos (código, prosa, JSON, matemáticas), 2 muestras cada uno, 384 tokens generados; Glimmer-3090 fue más rápido en 68 de 72 ejecuciones. La configuración no es idéntica: el baseline usa caché KV F16 y `-ub 512`, mientras Glimmer-3090 usa KV Q4_1 en capas globales y `-ub 2048`, por lo que parte de la ganancia de prefill proviene del micro-batch mayor.
 
-Condiciones: mismos GGUF y misma sesion en una RTX 3090; DFlash2 en ambos lados; hasta 32K con 12 textos (codigo, prosa, JSON, matematicas), 2 muestreos de 384 tokens, con Glimmer-3090 mas rapido en 68 de 72 ejecuciones. El baseline usa llama.cpp `79513e8`, cache KV F16 y `-ub 512`; Glimmer-3090 usa cache KV Q4_1 en capas globales y `-ub 2048`. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Tiempos de carga:
+
+| Arranque hasta servidor listo | Memory-mapped | 4 hilos lectores |
+|---|---:|---:|
+| Archivo fuera de caché de página (2 ejecuciones) | 25,4 s | 12,3 s |
+| Archivo ya en caché (3 ejecuciones, mediana) | 4,6 s | 3,9 s |
+
+En generación de páginas web (4 prompts, 2 semillas), Glimmer-3090 obtuvo mayor tok/s en las 8 páginas y un 12 % menos de tiempo por cada 1.000 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF principal Q4_K_XL ocupa 15,7 GB; el drafter DFlash2, 1,9 GB; con cache KV cuantizada Q4_1 el conjunto cabe en los 24 GB de una RTX 3090 segun las pruebas del autor.
-- GPU recomendadas: RTX 3090 (unica GPU probada). Otras GPU, Windows, vision y peticiones paralelas no han sido probadas.
-- Cabe en GPU de consumo: si, en RTX 3090 de 24 GB; no hay datos para tarjetas con menos VRAM.
-- Despliegue: llama.cpp con el motor Glimmer-3090 (repositorio GitHub); el repositorio declara compatibilidad con endpoints.
-- Latencia y throughput: 111,3-124,4 tok/s de generacion y 1.988-2.408 tok/s de prefill segun longitud de contexto; arranque en frio de 12,3 s y en caliente de 3,9 s con 4 hilos lectores.
-- Ajustes relevantes: `LLAMA_LOAD_THREADS` para limitar hilos de carga; `GGML_CUDA_G256_MAX_KV=262144` y `GGML_CUDA_FATTN_INT8_MAX_KV=262144` para usar kernels antiguos por encima de 262.144 tokens; `--spec-draft-n-max 15` en el script de lanzamiento para recuperacion a 1M.
+- VRAM estimada: ~22,3 GB con contexto de 128K y proyector de visión activo; el modelo Q4_K_XL ocupa 15,7 GB, el drafter 1,9 GB y el proyector de visión 1,66 GB.
+- GPU recomendada: RTX 3090 (24 GB), único hardware probado según el autor.
+- Cabe en GPU de consumo: sí, en RTX 3090; otras GPUs no han sido probadas.
+- Opciones de despliegue: llama.cpp (base de las pruebas, commit `79513e8`), motor Glimmer-3090 (script `glimmer/serve.sh`), endpoints compatibles. vLLM, Ollama y TGI no están documentados en la información disponible.
+- Latencia y throughput: generación de 108-124 tok/s y prefill de ~2.000-2.400 tok/s según longitud de contexto, en una RTX 3090.
+- Carga: 3,9-12,3 s según caché de página, con hasta 4 hilos lectores configurables mediante `LLAMA_LOAD_THREADS`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Glimmer-3090-GGUF (copia de Muse-Glimmer-1.5-30B) | 27,85B (metadatos) | Hasta 1M (probado) | 111-124 tok/s gen; 1.988-2.408 tok/s prefill en RTX 3090 | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| unsloth/Muse-Glimmer-1.5-30B-GGUF | Mismo modelo base | No disponible | No disponible | Apache 2.0 (heredada) | Hugging Face; origen de los GGUF |
-| meta-models/Muse-Glimmer-1.5-30B | 30B (segun nombre) | No disponible | No disponible | Apache 2.0 + politica de uso | Hugging Face (modelo base) |
+| Muse-Glimmer-1.5-30B (GGUF Unsloth) | ~30B | hasta 1M | Apache 2.0 | Hugging Face | Mismos pesos sin modificar; baseline de referencia |
+| Muse-Glimmer-1.5-30B (GGUF Meta) | ~30B | hasta 1M | Apache 2.0 | Hugging Face | Incluye proyector de visión |
+| Glimmer-3090-GGUF (este repo) | ~30B | hasta 1M | Apache 2.0 | Hugging Face | Copias de los anteriores + motor optimizado |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos comparativos con otros modelos de la misma categoría (por ejemplo, otros 30B cuantizados) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es sin perdidas: la cache KV esta cuantizada y la atencion INT8 es aproximada; a 128K la divergencia KL frente a atencion exacta fue de 0,0553 (0,0715 con los kernels nuevos desactivados).
-- Contexto de 1M con recuperacion imperfecta: 14/16 codigos frente a 15/16 con ajustes anteriores en un test; 5/6 con `--spec-draft-n-max 7` y 6/6 con 15 en otro.
+- Contexto de 1M: en una prueba se recuperaron 14/16 códigos frente a 15/16 con ajustes anteriores; en otra, 5/6 con `--spec-draft-n-max 7` y 6/6 con 15. Para usar kernels antiguos por encima de 262.144 tokens hay que definir `GGML_CUDA_G256_MAX_KV=262144` y `GGML_CUDA_FATTN_INT8_MAX_KV=262144`.
+- No es sin pérdidas: la caché KV está cuantizada y la atención INT8 es aproximada. A 128K, la divergencia KL respecto a atención exacta pasó de 0,0715 a 0,0553 en un documento.
 - La ganancia en JSON es escasa: -1 % a 512, +8 % a 8K y +12 % a 32K.
-- La comparativa con llama.cpp no usa ajustes identicos (cache KV F16 y `-ub 512` en el baseline frente a Q4_1 y `-ub 2048`), por lo que las ganancias de prefill no son atribuibles solo a los kernels.
-- Solo probado en una RTX 3090 bajo Linux; otras GPU, Windows, vision y peticiones paralelas no estan validadas.
-- Los tiempos de arranque en frio se midieron en una VM con disco virtual y dependen del almacenamiento.
-- Riesgo de alucinacion y sesgos: no hay informacion disponible; al ser un modelo de 30B en cuantizacion de 4 bits, conviene validar salidas en produccion.
-- Licencia: Apache 2.0, pero el modelo base remite a la politica de uso de Meta, que debe revisarse antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de adopcion ni mantenimiento continuado por parte de la comunidad.
+- Solo probado en una RTX 3090 bajo Linux; otras GPUs, Windows, vídeo y peticiones en paralelo no han sido evaluadas.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; deben evaluarse por separado en el modelo base.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingüe sin verificar el modelo base.
+- Licencia Apache 2.0 heredada del modelo original, sujeta además a la política de uso de Meta; revisar antes de uso comercial.
+- Los archivos GGUF no son cuantizaciones propias del autor del repositorio: cualquier problema de calidad de los pesos debe reportarse a Unsloth o Meta.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/OrtariaCore/Glimmer-3090-GGUF
-- Motor de inferencia (GitHub): https://github.com/OrtariaCore/Glimmer-3090
-- Instrucciones de compilacion y lanzamiento: https://github.com/OrtariaCore/Glimmer-3090#quick-start
-- GGUF de origen (unsloth): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Modelo base (Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Politica de uso de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md
+- Motor Glimmer-3090 (GitHub): https://github.com/OrtariaCore/Glimmer-3090
+- Instrucciones de compilación y arranque: https://github.com/OrtariaCore/Glimmer-3090#quick-start
+- Resultados de páginas web (16 ejecuciones): https://github.com/OrtariaCore/Glimmer-3090/blob/main/glimmer/results/pages.jsonl
+- GGUF de Unsloth (modelo y drafter): https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- GGUF de Meta (proyector de visión): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
+- Política de uso de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md
 - Proyecto Strata: https://github.com/Niko1221/Strata

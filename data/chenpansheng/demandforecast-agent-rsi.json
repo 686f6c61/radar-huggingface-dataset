@@ -46,13 +46,13 @@
       "task": null,
       "dataset": "TIME (98 tasks)",
       "metric": "MASE (norm., geometric mean relative to seasonal naive)",
-      "value": 0.6138
+      "value": 0.6096
     },
     {
       "task": null,
       "dataset": "TIME (98 tasks)",
       "metric": "CRPS (norm., geometric mean relative to seasonal naive)",
-      "value": 0.5129
+      "value": 0.5101
     }
   ],
   "sources": []

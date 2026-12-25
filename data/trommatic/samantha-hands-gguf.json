@@ -5,7 +5,7 @@
   "author": "trommatic",
   "url": "https://huggingface.co/trommatic/samantha-hands-gguf",
   "created_at": "2026-10-04T04:46:09.000Z",
-  "updated_at": "2026-12-24T08:08:06.000Z",
+  "updated_at": "2026-12-25T13:27:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 154,
+  "downloads_30d": 741,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",

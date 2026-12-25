@@ -2,112 +2,124 @@
 
 ## Resumen
 
-`LeonardoP/e5-small-ptbr-qa` es un modelo de embeddings de frases en portugués de Brasil, obtenido por destilación a partir de `intfloat/multilingual-e5-small` (117,65 millones de parámetros, 384 dimensiones, ventana de hasta 512 tokens). El autor lo entrenó para que ordene respuestas relevantes con la precisión de un reranker de mayor tamaño, manteniendo el coste computacional y el tamaño del modelo base: es un reemplazo directo en pipelines de recuperación, aunque obliga a recalcular los embeddings de los documentos.
+e5-small-ptbr-qa es un modelo de embeddings de frases (sentence-transformers) derivado de intfloat/multilingual-e5-small, afinado por el usuario LeonardoP para recuperacion de respuestas a preguntas en portugues de Brasil. Su proposito es ordenar pasajes candidatos en pipelines de RAG, FAQ y atencion al cliente con la velocidad de un modelo small (41,2 millones de parametros) pero con un vocabulario reducido especificamente al portugues.
 
-La motivación es el hueco de modelos ligeros de recuperación específicos para portugués: el e5-small multilingüe funciona de forma aceptable, pero el autor muestra mejoras notables en preguntas formuladas con palabras propias (FAQ, atención al cliente, bases de conocimiento). El entrenamiento se hizo sobre 60.000 pares pregunta-respuesta del subconjunto portugués del dataset `clips/mqa`, con etiquetas de relevancia generadas por `bge-reranker-v2-m3`.
+La version 1.1 reduce el repositorio a unos 82 MB (frente a los 470 MB de la version 1.0) recortando el vocabulario de 250.002 a 50.996 piezas y almacenando los pesos en media precision. El modelo mantiene 384 dimensiones de embedding y una longitud maxima de 512 tokens, y se distribuye bajo licencia MIT.
 
-Es relevante porque demuestra que un ajuste fino barato (unos 75 minutos en una RTX 3060) puede mejorar sustancialmente la recuperación en un idioma concreto sin aumentar parámetros ni latencia, lo que lo hace útil para sistemas RAG en producción con presupuesto de GPU reducido.
+Su relevancia actual radica en que ofrece una alternativa ligera y economicamente eficiente para RAG en portugues, con mejoras medibles en dominios conversacionales (FAQ, atencion al cliente) respecto al modelo base, aunque sin ganancias en colecciones traducidas del ingles como mMARCO.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer), base de `intfloat/multilingual-e5-small` |
-| Parametros totales | 117.653.760 |
+| Arquitectura | BERT (encoder transformer, base de multilingual-e5-small) |
+| Parametros totales | 41.222.016 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (pesos safetensors; admite cuantización estándar de sentence-transformers/ONNX si se convierte) |
-| Idiomas soportados | portugués (pt); solo entrenado y evaluado en portugués |
+| Tipos de cuantizacion | pesos en media precision (fp16/bf16); compatible con cuantizacion posterior via librerias estandar |
+| Idiomas soportados | portugues (pt); en v1.1 el vocabulario esta recortado al portugues |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tamaño del repo: 0,5 GB) |
-| Dimension de embedding | 384 |
+| Formato de pesos | safetensors |
+| Dimensiones de embedding | 384 |
+| Tamano del repositorio | 0,6 GB (descarga v1.1: ~82 MB) |
 | Libreria | sentence-transformers |
-| Pipeline | sentence-similarity / feature-extraction / retrieval |
+| Modelo base | intfloat/multilingual-e5-small |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder BERT de 117,65 millones de parámetros heredado de `intfloat/multilingual-e5-small`, con vectores de 384 dimensiones y contexto máximo de 512 tokens. La inferencia sigue el esquema E5: se antepone `query: ` a las preguntas y `passage: ` a los documentos, se promedia la salida de tokens y se normaliza el vector. La librería `sentence-transformers` expone `encode_query` y `encode_document` para aplicar esos prefijos automáticamente.
+El modelo es un encoder BERT de 41,2 millones de parametros heredado de multilingual-e5-small, con embeddings de 384 dimensiones y ventana de 512 tokens. Se entrena con 60.000 pares pregunta-respuesta extraidos de la parte en portugues del dataset MQA (paginas de FAQ y question answering comunitario). Para cada pregunta se anaden siete respuestas adicionales recuperadas por similitud con e5-small, y bge-reranker-v2-m3 puntua las ocho candidatas. El modelo aprende a reproducir ese orden mediante divergencia KL y a discriminar respuestas dentro de un batch mediante entropia cruzada, durante dos epocas con batches de 32 preguntas (~75 minutos en una RTX 3060).
 
-El entrenamiento parte de 60.000 preguntas con respuesta del subconjunto portugués del dataset `clips/mqa` (páginas de FAQ y de preguntas y respuestas comunitarias). Para cada pregunta se añadieron siete respuestas adicionales recuperadas por e5-small como negativos duros, y `bge-reranker-v2-m3` puntuó las ocho candidatas. El modelo se entrenó para reproducir ese orden mediante divergencia KL y para distinguir las respuestas de un lote mediante entropía cruzada, durante dos épocas con lotes de 32 preguntas, aproximadamente 75 minutos en una RTX 3060. El autor indica que se desarrolló con Claude Code y que la licencia del modelo base es MIT y la del profesor (reranker) Apache 2.0.
+La innovacion principal de la version 1.1 es el recorte de vocabulario: se conservan 50.996 de las 250.002 piezas (las que aparecen en respuestas web en portugues y Wikipedia) y se almacenan los pesos en media precision, manteniendo el calculo en precision completa. Esto reduce el tamano de 470 MB a 82 MB sin degradacion apreciable (nDCG@10 medio en desarrollo: 0,6333 en v1.0 frente a 0,6336 en v1.1). El autor indica que el modelo se creo con Claude Code.
 
 ## Capacidades
 
-- Generación de embeddings de frases y pasajes para similitud semántica y recuperación densa.
-- Recuperación de respuestas en portugués para preguntas formuladas con vocabulario propio del usuario (FAQ, atención al cliente, bases de conocimiento).
-- Integración con `sentence-transformers` mediante `encode_query` / `encode_document` y prefijos `query: ` / `passage: `.
-- Compatibilidad con `text-embeddings-inference` y endpoints compatibles según los metadatos del Hub.
-- Puntuación de pasajes largos: el autor recomienda trocear documentos en pasajes de unas 200 palabras y asignar al documento la puntuación de su mejor pasaje.
-- Combinación opcional con búsqueda léxica BM25 en portugués (`brseek`) para mejorar la recuperación en dominios con términos exactos.
-- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
+- Generacion de embeddings de frases para similitud semantica y recuperacion (retrieval).
+- Soporte de prefijos `query: ` y `passage: ` mediante `encode_query` y `encode_document` de sentence-transformers; en otras librerias deben anadirse manualmente, promediar los vectores de tokens y normalizar.
+- Recuperacion orientada a RAG, FAQ y bases de conocimiento en portugues.
+- Optimizado para preguntas formuladas con palabras propias del usuario (lenguaje conversacional).
+- Capacidad de combinarse con busqueda por palabras clave (BM25 en portugues, p. ej. brseek) para dominios legales, fiscales o con terminos exactos.
+- Solo portugues: en v1.1 la mayoria de palabras de otros idiomas y todos los demas alfabetos se fragmentan en piezas pequenas o desconocidas.
+- No dispone de tool calling, agentes, vision, audio ni modo de razonamiento; es un modelo puramente de embeddings.
 
 ## Casos de uso
 
-- Búsqueda en FAQ de atención al cliente: el modelo está entrenado con preguntas reales de FAQ y mejora el e5-small base en ese tipo de consultas (0,882 frente a 0,798 de nDCG@10 en WebFAQ portugués), por lo que es adecuado para enrutar preguntas de usuarios a respuestas canónicas.
-- Sistemas RAG sobre documentación interna: al mantener 384 dimensiones y 117 millones de parámetros, se puede desplegar en el mismo pipeline que el e5-small y recalcular los embeddings de la base documental para ganar precisión sin cambiar la infraestructura.
-- Búsqueda en bases de conocimiento médicas: en la colección de desarrollo de preguntas médicas el modelo sube de 0,492 a 0,687 de nDCG@10 frente al base, lo que lo hace útil para recuperar pasajes clínicos a partir de preguntas coloquiales.
-- Recuperación en normativa y jurisprudencia: en decisiones del Tribunal de Cuentas de la Unión el modelo pasa de 0,491 a 0,624, y combinado con palabras clave alcanza 0,665; sirve para localizar resoluciones y artículos concretos.
-- Asistentes de soporte de banca central y consultas tributarias: en las colecciones de desarrollo de FAQ del banco central y de preguntas fiscales el modelo mejora al base (0,660 frente a 0,587 y 0,377 frente a 0,330), aunque en fiscal conviene añadir búsqueda léxica.
-- Primer nivel de un pipeline de recuperación con reranker: el modelo reduce el número de candidatos que pasa a un reranker más caro, ya que el autor señala que un reranker sobre los primeros resultados sigue siendo más preciso pero más lento.
-- Búsqueda semántica en portugués dentro de aplicaciones con GPU modesta: el entrenamiento completo cupo en una RTX 3060, y la inferencia con 117 millones de parámetros y 384 dimensiones es viable en GPUs de consumo.
+- Atencion al cliente automatizada: indexar pasajes de ~200 palabras de la base de conocimiento y recuperar la respuesta mas relevante para cada consulta del usuario, puntuando cada documento por su mejor pasaje. El modelo rinde especialmente bien en este escenario por su entrenamiento con datos de FAQ conversacional.
+- RAG sobre documentacion interna: generar embeddings de manuales y politicas en portugues y usar el modelo como recuperador inicial antes de pasar los candidatos a un LLM generador. Su tamano de 82 MB permite desplegarlo en cualquier servidor.
+- Busqueda en FAQs corporativas: sustituir e5-small por este modelo para mejorar el nDCG@10 en colecciones de preguntas frecuentes (0,882 frente a 0,798 en WebFAQ portugues).
+- Recuperacion en ambito legal o fiscal: combinar el modelo con busqueda por palabras clave (BM25) para consultas con terminologia exacta, donde la combinacion mejora el nDCG@10 (0,665 en decisiones del Tribunal de Cuentas frente a 0,624 del modelo solo).
+- Sistemas de soporte medico en portugues: recuperar pasajes relevantes de guias y protocolos para preguntas de pacientes (nDCG@10 de 0,687 en la coleccion de desarrollo medica frente a 0,492 de e5-small).
+- Motores de busqueda semantica ligeros: desplegar en entornos con recursos limitados (contenedores, edge) gracias a los 41,2 millones de parametros y 82 MB de descarga, usando text-embeddings-inference o sentence-transformers.
+- Deduplicacion y agrupacion de preguntas: calcular embeddings de consultas recibidas para detectar duplicados o agrupar temas en un centro de ayuda.
 
 ## Benchmarks y rendimiento
 
-Métricas de nDCG@10 (más alto es mejor). La columna "+ keywords" añade la puntuación de `brseek`, un BM25 para portugués. Los documentos se trocearon en pasajes de unas 200 palabras y se puntuó cada documento con su mejor pasaje.
+Resultados en nDCG@10 (mayor es mejor), medidos con pasajes de ~200 palabras y puntuacion por mejor pasaje. "+ keywords" anade la puntuacion de brseek (BM25 para portugues).
 
-Conjunto de test final, ejecutado una vez con pesos congelados, 1.000 preguntas por colección:
+**Conjunto de test final (1.000 preguntas cada uno, pesos congelados):**
 
-| Coleccion | e5-small | Este modelo | e5-small + keywords | Este modelo + keywords |
+| Coleccion | e5-small | e5-small-ptbr-qa | e5-small + keywords | e5-small-ptbr-qa + keywords |
 |---|---|---|---|---|
-| WebFAQ, portugues (30.000 respuestas) | 0,798 | 0,882 | 0,820 | 0,853 |
-| mMARCO, portugues (51.023 pasajes) | 0,857 | 0,856 | 0,811 | 0,836 |
+| WebFAQ portugues (30.000 respuestas) | 0,798 | **0,882** | 0,820 | 0,853 |
+| mMARCO portugues (51.023 pasajes) | **0,857** | 0,856 | 0,811 | 0,836 |
 
-Colecciones de desarrollo, usadas para elegir el entrenamiento (cifras optimistas):
+**Colecciones de desarrollo (numeros optimistas, usadas para elegir el entrenamiento):**
 
-| Coleccion | e5-small | Este modelo | e5-small + keywords | Este modelo + keywords |
+| Coleccion | e5-small | e5-small-ptbr-qa | e5-small + keywords | e5-small-ptbr-qa + keywords |
 |---|---|---|---|---|
-| Central Bank FAQ | 0,587 | 0,660 | 0,601 | 0,631 |
-| Medical questions | 0,492 | 0,687 | 0,640 | 0,684 |
-| Decisions of the Federal Court of Accounts | 0,491 | 0,624 | 0,618 | 0,665 |
-| Tax questions | 0,330 | 0,377 | 0,450 | 0,444 |
-| University FAQ (FaQuAD) | 0,827 | 0,818 | 0,927 | 0,925 |
+| FAQ del Banco Central | 0,587 | **0,660** | 0,601 | 0,631 |
+| Preguntas medicas | 0,492 | **0,687** | 0,640 | 0,684 |
+| Decisiones del Tribunal de Cuentas | 0,491 | 0,624 | 0,618 | **0,665** |
+| Preguntas fiscales | 0,330 | 0,377 | **0,450** | 0,444 |
+| FAQ universitaria (FaQuAD) | 0,827 | 0,818 | **0,927** | 0,925 |
+
+**Comparativa de versiones (nDCG@10, modelo solo):**
+
+| Metrica | v1.0 (470 MB) | v1.1 (82 MB) |
+|---|---|---|
+| Media de cinco colecciones de desarrollo | 0,6333 | 0,6336 |
+| WebFAQ portugues | 0,8824 | 0,8824 |
+| mMARCO portugues | 0,8559 | 0,8555 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 0,5 GB en fp32 para los pesos (117,65 millones de parámetros) más el coste de activaciones y del lote; en la práctica cabe en cualquier GPU con 2 GB o más.
-- GPU recomendadas: el autor entrenó en una RTX 3060; para inferencia son suficientes GPUs de consumo como RTX 3060, RTX 4060 o superiores. En entornos de servidor, A100, H100 o L4 no son necesarias pero funcionan.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2 GB de VRAM; también puede ejecutarse en CPU con latencia mayor.
-- Opciones de despliegue: `sentence-transformers`, `text-embeddings-inference` (los metadatos del Hub marcan compatibilidad con endpoints), exportación a ONNX y cuantización estándar en caso de necesitar menor huella.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el autor solo indica que el tamaño y la velocidad son los mismos que los de `multilingual-e5-small`.
+- Inferencia en CPU es viable: 41,2 millones de parametros y ~82 MB de pesos permiten ejecutar el modelo en portatiles sin GPU.
+- VRAM estimada en GPU: menos de 1 GB para inferencia con batches moderados en fp16/bf16.
+- Cabe en cualquier GPU de consumo: RTX 3060, RTX 4090, GTX 1660, etc. El autor lo entreno en una RTX 3060.
+- GPU de datacenter (A100, H100) solo justificadas para indexacion masiva a gran escala.
+- Opciones de despliegue: sentence-transformers (referencia), text-embeddings-inference (el repo es compatible con endpoints), y cualquier runtime que cargue safetensors (ONNX, etc.).
+- Latencia y throughput: no se han publicado mediciones explicitas; el autor indica que el entrenamiento (dos epocas sobre 60.000 preguntas) tardo ~75 minutos en una RTX 3060, lo que da una idea del coste de computo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Rendimiento en portugues | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dimensiones | Rendimiento (nDCG@10, WebFAQ pt) | Licencia | Tamano de descarga |
 |---|---|---|---|---|---|---|
-| `LeonardoP/e5-small-ptbr-qa` | 117,65 M | 512 tokens | 384 | WebFAQ pt: 0,882 nDCG@10; mMARCO pt: 0,856 | MIT | Hugging Face, sentence-transformers |
-| `intfloat/multilingual-e5-small` | 117,65 M | 512 tokens | 384 | WebFAQ pt: 0,798; mMARCO pt: 0,857 | MIT | Hugging Face, sentence-transformers |
-| `BAAI/bge-reranker-v2-m3` (profesor, reranker) | no disponible | no disponible | no disponible | usado para etiquetar relevancia; el autor indica que es más preciso pero más lento | Apache 2.0 | Hugging Face |
-| Modelos de embeddings más grandes | no disponible | no disponible | no disponible | el autor indica que no se comparó con modelos más grandes | no disponible | no disponible |
+| e5-small-ptbr-qa | 41,2 M | 512 tokens | 384 | 0,882 | MIT | ~82 MB (v1.1) |
+| intfloat/multilingual-e5-small | 41,2 M | 512 tokens | 384 | 0,798 | MIT | ~470 MB |
+| e5-small-ptbr-qa v1.0 | 41,2 M | 512 tokens | 384 | 0,882 | MIT | ~470 MB |
+| bge-reranker-v2-m3 (usado como profesor) | no disponible | no disponible | no disponible | no disponible (es reranker, no embedding) | Apache 2.0 | no disponible |
 
-La comparación directa con el modelo base muestra una mejora de 0,084 puntos de nDCG@10 en WebFAQ portugués y de 0,073 en la colección médica de desarrollo, sin mejora en mMARCO portugués (0,856 frente a 0,857).
+El modelo no se ha comparado con modelos de embedding mas grandes segun la documentacion disponible. Frente a e5-small, la mejora se concentra en WebFAQ portugues (+0,084 nDCG@10) y en colecciones de desarrollo conversacionales, mientras que en mMARCO el rendimiento es practicamente identico.
 
 ## Limitaciones y advertencias
 
-- Solo se entrenó y evaluó en portugués; el autor advierte de que el rendimiento en otros idiomas puede haberse degradado respecto al modelo base multilingüe.
-- No hay ganancia en mMARCO portugués, que procede de búsqueda web traducida del inglés; si los datos se parecen a mMARCO, no hay motivo para cambiar de modelo.
-- WebFAQ favorece a este modelo porque su estilo se parece al de los datos de entrenamiento; el autor indica que se eliminaron del entrenamiento los pares que compartían ocho palabras seguidas con las colecciones de test, pero el estilo sigue siendo similar.
-- Añadir palabras clave (BM25) no siempre mejora: ayudó en leyes, impuestos y términos exactos, y perjudicó en las dos colecciones del test final. Conviene probar ambas variantes con las preguntas propias.
-- Al reemplazar el modelo hay que regenerar los embeddings de todos los documentos; los vectores del e5-small base no son compatibles.
-- Un reranker sobre los primeros resultados sigue siendo más preciso, aunque más lento; este modelo no sustituye a un reranker en escenarios de alta exigencia.
-- Riesgo de alucinación: no aplica directamente porque el modelo no genera texto; el riesgo se traslada al sistema RAG que use los pasajes recuperados.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Restricciones de licencia: licencia MIT, sin restricción conocida para uso comercial; el modelo base es MIT y el profesor (reranker) Apache 2.0.
-- El modelo se creó con Claude Code según la model card; no se documentan otros detalles del proceso de anotación más allá del etiquetado automático con el reranker.
+- Solo portugues: en v1.1 la mayoria de palabras de otros idiomas y todos los demas alfabetos se fragmentan en piezas pequenas o desconocidas.
+- No mezclar vectores de v1.0 y v1.1 en el mismo indice: los textos con piezas raras o extranjeras se dividen de forma distinta. Para usar la version antigua, cargar con `revision="v1.0"`.
+- Al cambiar de e5-small a este modelo hay que regenerar los embeddings de todos los documentos.
+- Debilidad frente a pasajes parecidos: en 31 preguntas informales disenadas con un pasaje incorrecto que repite las palabras del usuario, el modelo eligio el pasaje correcto solo en 3 casos (e5-small en 2, e5-base en 3).
+- Sin ganancia en mMARCO (traducido del ingles): si los datos se parecen a busqueda web traducida, no hay motivo para cambiar.
+- WebFAQ favorece al modelo porque se parece al estilo de los datos de entrenamiento.
+- Anadir palabras clave no siempre mejora: ayuda en leyes, impuestos y terminos exactos, pero perjudica en ambas colecciones finales.
+- Un reranker sobre los primeros resultados sigue siendo mas preciso, aunque mas lento.
+- No comparado con modelos de embedding mas grandes.
+- Riesgo de alucinacion no aplica directamente (es un modelo de embeddings, no generativo), pero la recuperacion puede devolver pasajes incorrectos ante preguntas ambiguas o pasajes con solapamiento lexico.
+- Sesgos conocidos: no se han documentado sesgos especificos en la informacion disponible.
+- Licencia MIT: permite uso comercial sin restricciones relevantes; el modelo base tambien es MIT y el profesor Apache 2.0.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/LeonardoP/e5-small-ptbr-qa
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/clips/mqa
+- Dataset de entrenamiento (MQA): https://huggingface.co/datasets/clips/mqa
 - Reranker profesor: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- BM25 para portugués (brseek): https://github.com/LeonardoPizzoquero/brseek
-- Paper del modelo base: https://arxiv.org/abs/2402.05672
+- BM25 para portugues (brseek): https://github.com/LeonardoPizzoquero/brseek
+- Paper del modelo base (Multilingual E5 Text Embeddings): https://arxiv.org/abs/2402.05672

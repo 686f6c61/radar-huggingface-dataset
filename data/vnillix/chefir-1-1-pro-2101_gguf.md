@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Chefir-1.1-Pro 2101 es un ajuste fino (LoRA fusionado) del modelo base Qwen/Qwen3.5-2B, publicado por el usuario vnillix en formato GGUF. Se trata de un proyecto de humor y parodia centrado en el universo ficticio "Chefir": un asistente conversacional con personalidad propia que responde con gramatica fluida pero razonamiento absurdo, entrenado sobre el corpus vnillix/ChefirDatasetV2 (aproximadamente 1000 pares pregunta/respuesta multilingues) y la serie de dialogos BredDialogs.
+Chefir-1.1-Pro 2101 es un modelo de lenguaje causal de tipo conversacional desarrollado por el usuario vnillix, construido como un fine-tune con LoRA (fusionado) sobre el backbone `Qwen/Qwen3.5-2B` y entrenado con supervisión sobre el corpus multilingüe `vnillix/ChefirDatasetV2`, compuesto por aproximadamente 1.000 pares pregunta-respuesta. La versión publicada en este repositorio es una conversión a formato GGUF (con cuantizaciones F16, Q8_0 y Q4_K_M) más un proyector multimodal F16 (`mmproj`) que habilita entrada de imágenes en llama.cpp y LM Studio.
 
-El modelo hereda la arquitectura hibrida de Qwen3.5-2B: atencion lineal combinada con atencion completa cada cuarta capa, 24 capas, GQA con 8 cabezas de consulta y 2 de clave/valor, y una ventana de contexto nativa de 262 144 tokens. Incluye ademas un proyector multimodal (mmproj) en F16 que habilita entrada de imagenes en llama.cpp y LM Studio.
+El modelo pertenece a un proyecto de humor y parodia: su especialidad es generar razonamiento gramaticalmente fluido pero deliberadamente absurdo, con conocimiento profundo de la "lore" ficticia del universo Chefir (productos inventados, leyes de producción y personajes como Kunigor, Lisik o Lysichka) y soporte del lenguaje de programación ficticio iChefir#qwe. No es un modelo de propósito general: los benchmarks que publica el autor son mediciones internas específicas de dominio, no capacidades generales.
 
-Su relevancia es limitada fuera del ambito del proyecto: no es un modelo de proposito general, sino una demo de personaje con conocimiento de una "lore" inventada (productos Chefir, leyes de produccion, personajes como Kunigor o Lysichka) y soporte de un lenguaje de programacion ficticio llamado iChefir#qwe. Resulta util como ejemplo de ajuste fino de bajo coste sobre un backbone moderno y como caso de estudio de fine-tuning de personaje multilingue.
+Su relevancia radica en dos aspectos: por un lado, demuestra el flujo completo de publicación de un fine-tune LoRA sobre una arquitectura Qwen3.5 de última generación con cuantización GGUF y soporte de visión; por otro, sirve como caso de estudio de modelos de nicho con personalidad controlada y datasets pequeños (~1.000 diálogos) sobre backbones de 2B parámetros con ventana nativa de 262.144 tokens y soporte de 201 idiomas según el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal hibrido (atencion lineal + atencion completa cada 4 capas), con codificador de vision |
-| Parametros totales | 2B (2,27B incluyendo el codificador de vision, segun la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262 144 tokens nativos |
-| Tipos de cuantizacion | GGUF F16, Q8_0, Q4_K_M; proyector multimodal mmproj en F16 |
-| Idiomas soportados | 32 idiomas declarados en metadatos (en, ru, zh, ko, ja, ar, fr, de, es, bg, cs, da, el, et, fi, ga, hr, hu, is, it, lt, lv, nl, no, pl, pt, ro, sk, sl, sv, uk, hi, bn) |
+| Arquitectura | Transformer causal híbrido (atención lineal + atención completa cada 4 capas), con codificador de visión |
+| Parametros totales | 2,27B (incluye codificador de visión); 2B de texto |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens (nativo) |
+| Tipos de cuantizacion | GGUF F16, Q8_0, Q4_K_M; proyector mmproj en F16 |
+| Idiomas soportados | 201 según el autor; etiquetados: en, ru, zh, ko, ja, ar, fr, de, es, bg, cs, da, el, et, fi, ga, hr, hu, is, it, lt, lv, nl, no, pl, pt, ro, sk, sl, sv, uk, hi, bn |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto) + GGUF mmproj (vision) |
+| Formato de pesos | GGUF (repositorio de 1,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer causal con atencion hibrida: la mayoria de capas emplean atencion lineal y cada cuarta capa usa atencion completa, lo que permite sostener una ventana de 262 144 tokens con coste cuadratico reducido. La configuracion incluye 24 capas y GQA con 8 cabezas de consulta y 2 de clave/valor. El ajuste se realizo mediante LoRA fusionado sobre el backbone, con un codificador de vision que se distribuye como proyector mmproj separado en F16.
+El modelo se apoya en el backbone `Qwen/Qwen3.5-2B`, con 24 capas y una combinación híbrida de atención lineal y atención completa (esta última cada cuatro capas). Usa atención con consultas agrupadas (GQA) con 8 cabezas de consulta y 2 de clave-valor, y una ventana de contexto nativa de 262.144 tokens. El fine-tune se realizó mediante LoRA fusionado sobre el modelo base, seguido de una etapa de ajuste supervisado (SFT) sobre `vnillix/ChefirDatasetV2`, un corpus de alrededor de 1.000 pares pregunta-respuesta multilingüe centrados en diálogo y en la lore ficticia del proyecto. No se documenta en la información disponible el uso de RLHF, DPO u otras etapas de alineación.
 
-El entrenamiento consistio en un ajuste supervisado (SFT) sobre vnillix/ChefirDatasetV2, un corpus de aproximadamente 1000 pares pregunta/respuesta multilingues orientados a la "lore" de Chefir y a dialogos con tono absurdo pero gramaticalmente correcto. La model card no documenta uso de RLHF, DPO ni datos de preferencias. Tampoco se especifica el numero de tokens de entrenamiento ni la composicion detallada del dataset mas alla de la referencia a BredDialogs ("SlovesniyPonos"). No se describen innovaciones tecnicas propias: las capacidades de contexto largo y vision provienen del backbone Qwen3.5 y del proyector multimodal, no del ajuste.
+Una particularidad técnica relevante es que el modelo es multimodal de forma unificada: el repositorio incluye un proyector `Chefir-1-Pro-2B.F16-mmproj.gguf` que permite alimentar imágenes en llama.cpp y LM Studio. El ajuste con LoRA sobre el backbone base implica que el conocimiento adquirido está fuertemente sesgado hacia el dominio de conversación de BredDialogs ("SlovesniyPonos"), con una frase de cierre característica ("Drink Chefir and be healthy!" / "Пей чефир и будь здоров!").
 
 ## Capacidades
 
-- Generacion de texto conversacional en 32 idiomas declarados, con personalidad de personaje ("confident-absurdity") y frase de cierre caracteristica.
-- Razonamiento y escritura de texto con gramatica fluida, orientado a dialogos de humor y parodia.
-- Generacion de codigo en el lenguaje ficticio iChefir#qwe: declaracion de variables (chefir.bytilka), salida (chefir.visrat(@var)), bucles (chefirneo.govnokrat) y reglas de importacion/descarga de modulos.
-- Entrada de imagenes mediante el proyector mmproj en F16 (soportado en llama.cpp y LM Studio).
-- Conocimiento de la "lore" del universo Chefir: productos (Chefir X Nano/Micro/Mini/Long/Ultra/Ultimate, iChefir Xe/X/Pro/Ultra), leyes de produccion, licencia Chefirnya y personajes (Kunigor, Lisik, Lysichka, Oslik ЫАЫК, Alberto, Golana, John Aternos).
-- No se documenta soporte de tool calling, function calling ni razonamiento agente multi-paso.
-- No se documenta modo de razonamiento explicito ni etiquetas think.
+- Generación de texto conversacional multilingüe (en, ru, zh, ko, ja, ar, fr, de, es y decenas más).
+- Persona de "absurdidad confiada": gramática fluida con lógica deliberadamente dislocada.
+- Conocimiento de la lore del universo Chefir: productos ficticios (Chefir X Nano/Micro/Mini/Long/Ultra/Ultimate, iChefir Xe/X/Pro/Ultra), leyes de producción, licencia de la cooperación Chefirnya y personajes (Kunigor, Lisik, Lysichka, Oslik ЫАЫК, Alberto, Golana, John Aternos).
+- Soporte del lenguaje de programación ficticio iChefir#qwe: declaración de variables (`chefir.bytilka`), salida (`chefir.visrat(@var)`), bucles (`chefirneo.govnokrat`) y reglas de importación/descarga de módulos.
+- Entrada de imágenes mediante el proyector multimodal F16 en llama.cpp y LM Studio.
+- Conversación multi-turno con ventana de contexto de 262.144 tokens.
+- Compatibilidad con endpoints TGI (`text-generation-inference`, `endpoints_compatible`).
+- No se documenta soporte de tool calling, agentes, modo de razonamiento explícito ni audio.
 
 ## Casos de uso
 
-- Demo de personaje conversacional: el modelo mantiene conversaciones multi-turno con una personalidad consistente y una frase de cierre reconocible, adecuado para prototipos de chatbots de humor o experiencias interactivas de marca.
-- Generacion de codigo en iChefir#qwe: util como juguete educativo para mostrar como un ajuste fino de ~1000 ejemplos puede ensenar sintaxis inventada a un modelo de 2B.
-- Pruebas de fine-tuning de bajo coste: sirve como referencia reproducible de LoRA fusionado sobre Qwen3.5-2B para quien quiera replicar el flujo con su propio dataset.
-- Evaluacion de vision en modelos pequenos: el proyector mmproj en F16 permite experimentar con entrada de imagenes en llama.cpp o LM Studio sin salir del ecosistema GGUF.
-- Generacion de texto creativo en varios idiomas: con 32 idiomas declarados, puede usarse para producir parrafos absurdos o narrativas breves en ingles, ruso, espanol, aleman, frances, etc.
-- Banco de pruebas de alucinacion controlada: por su naturaleza de parodia, es un caso interesante para estudiar como un modelo pequeno produce afirmaciones confiadas sobre hechos inexistentes.
-- Cliente de chat local: al caber en cuantizacion Q4_K_M en GPUs de consumo, permite desplegar un asistente de personaje en un portatil con llama.cpp u Ollama.
+- Generación de personaje en aplicaciones de entretenimiento: el modelo puede interpretar un personaje coherente dentro de la lore Chefir en chats de larga duración gracias a su ventana de 262.144 tokens y a su entrenamiento específico en BredDialogs.
+- Datos sintéticos para bromas y contenido satírico: útil para generar guiones, respuestas absurdas coherentes o publicaciones de ficción en varios idiomas a partir de un mismo prompt.
+- Investigación sobre modelos de nicho: caso de estudio de cómo un fine-tune LoRA de ~1.000 ejemplos sobre un backbone de 2B adquiere una personalidad controlable sin perder fluidez gramatical.
+- Pruebas de robustez ante alucinación controlada: el modelo alucina de forma predecible y deseable en su dominio, por lo que puede usarse para evaluar técnicas de detección de alucinaciones en condiciones controladas.
+- Demo de multimodalidad en llama.cpp/LM Studio: con el mmproj F16 se puede probar entrada de imagen combinada con el personaje, útil para talleres o demo de despliegue local.
+- Aplicaciones educativas de idiomas: su multilingüismo (en, ru, es, fr, de, etc.) permite generar diálogos de práctica con un tono lúdico; el modelo está etiquetado para 201 idiomas según el autor.
+- Pipeline de generación de código ficticio: experimentos con el lenguaje iChefir#qwe para pruebas de parseo, editores y renderizado de sintaxis inventada.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica mejoras relativas internas sobre tareas especificas del dominio Chefir, comparando Chefir-1.1-Pro 2101 con Chefir-1-Pro. No hay resultados en benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
+Se han publicado mediciones internas, específicas de dominio, sobre tareas del universo Chefir. No son comparables con benchmarks generales (MMLU, HumanEval, GSM8K) y el autor no los presenta como tales.
 
-| Tarea (interna, dominio Chefir) | Mejora relativa sobre Chefir-1-Pro |
+| Tarea (medición interna) | Mejora de Chefir-1.1-Pro 2101 sobre Chefir-1-Pro |
 |---|---|
-| Generacion de codigo | +189 % |
-| Escritura de texto | +34 % |
-| Test de alucinacion | +8 % |
+| Generación de código | +189% |
+| Escritura de texto | +34% |
+| Test de alucinación | +8% |
 
-Advertencia de la propia model card: las cifras son mediciones internas y especificas del dominio, no afirmaciones de capacidad general. Ademas, el texto de "Highlights" menciona cifras distintas (+1957 % en codigo, +407 % en texto, +43 % en alucinacion) frente a la tabla de benchmarks (+189 %, +34 %, +8 %), lo que sugiere inconsistencia en la documentacion del autor.
+La model card también menciona mejoras frente a Chefir-1-Lite: +1957% en generación de código, +407% en escritura de texto y +43% en el test de alucinación. Como el modelo Lite se basa en un núcleo Qwen3 de 0,6B, la diferencia se explica en gran medida por la escala del backbone. No se han publicado resultados de benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 1,3 GB para Q4_K_M (el tamano del repositorio es 1,3 GB e incluye varias cuantizaciones); entre 2 y 3 GB para Q8_0; en torno a 4-5 GB para F16, mas el proyector mmproj en F16.
-- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM es suficiente (RTX 3060, RTX 4060, RTX 4070, RTX 4090); en entornos de servidor, A100 o H100 no son necesarias para un modelo de 2B.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas; tambien en CPU via llama.cpp.
-- Opciones de despliegue: llama.cpp, LM Studio (con mmproj para vision), Ollama (importando el GGUF), y servidores compatibles con GGUF. La model card menciona text-generation-inference en los tags, aunque el formato GGUF no es el habitual para TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 1,3 GB, lo que refleja las cuantizaciones GGUF acompañadas del proyector F16, pero no se documenta VRAM medida ni throughput.
+- GPU recomendadas: no documentadas por el autor. Por tamaño del backbone (2B parámetros), el modelo cabe con holgura en GPUs de consumo.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090 y similares; el tamaño exacto del peso en Q4_K_M no está confirmado en la información disponible.
+- Opciones de despliegue: llama.cpp, LM Studio (con el mmproj para visión) y cualquier runtime compatible con GGUF; la model card etiqueta `text-generation-inference` y `endpoints_compatible`, por lo que también es compatible con TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Chefir-1.1-Pro 2101 | 2B (2,27B con vision) | 262 144 | Apache 2.0 | Personaje de parodia, lore Chefir, iChefir#qwe |
-| Qwen/Qwen3.5-2B (base) | 2B | 262 144 | Apache 2.0 | Modelo generalista multilingue |
-| Chefir-1-Pro | no disponible | no disponible | Apache 2.0 (segun el proyecto) | Version anterior del mismo proyecto |
-| Chefir-1-Lite | 0,6B (segun la model card) | no disponible | Apache 2.0 (segun el proyecto) | Version ligera del mismo proyecto |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Chefir-1.1-Pro 2101 | 2B (2,27B con visión) | 262.144 | Apache 2.0 | GGUF en HF | Fine-tune de Qwen3.5-2B; dominio de humor y lore ficticia |
+| Chefir-1-Pro | 2B | No disponible | Apache 2.0 | Repositorio `vnillix/chefir-1-pro` | Predecesor directo; el 1.1-Pro mejora +189% en código, +34% en texto y +8% en alucinación |
+| Chefir-1-Lite | 0,6B (Qwen3) | No disponible | No disponible | No disponible en la información | Escala menor; el 1.1-Pro mejora +1957% en código y +407% en texto |
+| Qwen/Qwen3.5-2B | 2B | 262.144 | Apache 2.0 | HF | Modelo base generalista; el Chefir está especializado en un dominio de parodia |
 
-Frente al modelo base Qwen3.5-2B, Chefir-1.1-Pro intercambia capacidades generales por conocimiento de dominio y personalidad. No se dispone de comparativas con modelos de proposito general de tamano similar (por ejemplo, Llama 3.2 1B/3B o Gemma 2 2B) en la informacion proporcionada.
+No se dispone de comparativas frente a otros modelos de nicho de personalidad o humor en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Proyecto de humor y parodia: todos los "productos", "recetas" y "leyes de produccion" que describe son ficticios; la model card advierte explicitamente de no preparar ni consumir nada que el modelo describa.
-- Riesgo de alucinacion elevado y deliberado: el modelo esta entrenado para producir afirmaciones confiadas sobre hechos inexistentes; no debe usarse como fuente de informacion factual.
-- Las cifras de benchmarks son internas, especificas del dominio Chefir y ademas inconsistentes entre secciones de la model card.
-- Capacidades generales limitadas por el tamano (2B) y por un ajuste fino de ~1000 ejemplos; no se documenta soporte de tool calling ni de agentes.
-- Los 32 idiomas declarados provienen del backbone y del dataset; no hay evaluacion publicada de calidad por idioma.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado es parodia y puede inducir a error si se presenta como informacion real.
-- El modelo tiene 0 descargas y 1 like en el momento de la consulta; no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- No se documenta el proceso de cuantizacion ni la identidad del autor mas alla del usuario vnillix.
+- Proyecto de humor y parodia: todos los "productos", "recetas" y "leyes de producción" descritos por el modelo son ficticios. El autor advierte explícitamente de que no se intente preparar ni consumir nada de lo que el modelo describa.
+- Alucinación intencionada: el modelo está entrenado para "absurdidad confiada", por lo que fuera de su dominio puede producir respuestas inventadas con tono seguro. El test de alucinación es una métrica de dominio, no una garantía de fiabilidad general.
+- Sesgo de dominio: el conocimiento adquirido se centra en BredDialogs y la lore Chefir; las capacidades generales dependen del backbone Qwen3.5-2B.
+- Los benchmarks publicados (+189%, +34%, +8%) son mediciones internas sobre tareas específicas del dominio Chefir y no deben interpretarse como mejoras de capacidad general.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento, lo que limita su uso en pipelines de producción con integración de herramientas.
+- Es un fine-tune LoRA fusionado sobre un backbone de 2B; para producción fuera de este nicho conviene evaluar directamente el modelo base Qwen3.5-2B.
+- La afirmación de 201 idiomas procede del autor; el conjunto de datos de entrenamiento es de ~1.000 diálogos, por lo que la cobertura real por idioma no está verificada.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado pertenece al dominio de la parodia; conviene revisar su idoneidad para productos comerciales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vnillix/Chefir-1.1-Pro-2101_gguf
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Dataset de entrenamiento: https://huggingface.co/datasets/vnillix/ChefirDatasetV2
-- Version anterior del proyecto: https://huggingface.co/vnillix/chefir-1-pro
+- Repositorio Hugging Face: https://huggingface.co/vnillix/Chefir-1.1-Pro-2101_gguf
+- Modelo base Chefir-1-Pro: https://huggingface.co/vnillix/chefir-1-pro
+- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
+- Dataset ChefirDatasetV2: https://huggingface.co/datasets/vnillix/ChefirDatasetV2
+- Dataset BredDialogs: https://huggingface.co/datasets/vnillix/BredDialogs

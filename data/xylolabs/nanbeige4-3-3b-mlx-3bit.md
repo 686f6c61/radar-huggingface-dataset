@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-MLX-3bit es una cuantizacion de 3 bits en formato MLX del modelo Nanbeige4.3-3B, publicada por Xylolabs para su uso con la libreria `mlx-lm` en hardware Apple Silicon. El modelo base lo desarrolla Nanbeige y tiene 3.000 millones de parametros; esta variante reduce el peso del repositorio a 2,36 GB, lo que permite ejecutar un modelo de 3B en equipos con memoria unificada limitada.
+Nanbeige4.3-3B-MLX-3bit es una version cuantizada a 3 bits del modelo Nanbeige4.3-3B, publicada por Xylolabs, que la distribuye en formato MLX para su uso con `mlx-lm`, la libreria de inferencia de MLX, el framework de computacion tensorial de Apple para Apple Silicon y otros backends. El modelo original lo desarrolla Nanbeige y este repositorio aplica una cuantizacion de 3 bits mediante OBS (optimal brain surgeon) de dos bucles sobre los pesos convertidos al formato MLX.
 
-La cuantizacion se ha realizado con OBS (Optimal Brain Surgeon) de dos bucles conjuntos, segun indica el autor en la model card. Es relevante porque demuestra que la cuantizacion a 3 bits con tecnicas de segundo orden mantiene una fidelidad razonable frente a BF16: el acuerdo top-1 medio ronda el 80 % y la KL media es de 0,252, aunque con una perdida notable respecto a las variantes de 4, 6 y 8 bits del mismo catalogo.
+El modelo resuelve el problema de desplegar un modelo de 3.000 millones de parametros en equipos con memoria limitada: el build de 3 bits ocupa 2,36 GB frente a los 4,40 GB del build de 8 bits, lo que lo hace apto para portatiles con Apple Silicon. Su relevancia ahora es que la cuantizacion extrema a 3 bits reduce el tamano del checkpoint a algo menos de 2,4 GB de peso en disco, manteniendo una fidelidad frente al modelo BF16 superior al 78 % en coincidencia top-1 en WikiText-2.
 
-El modelo esta pensado para generacion de texto conversacional en local, con licencia Apache 2.0 y soporte de `trust_remote_code` por requerir codigo personalizado.
+El pipeline es `text-generation` y el modelo tiene soporte de conversacion, con una licencia Apache 2.0 derivada del modelo base. El repo tiene 429 descargas y 0 likes en el momento de la consulta, y fue actualizado el 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Nanbeige4.3-3B, codigo personalizado) |
-| Parametros totales | 3B (segun denominacion del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | transformer (arquitectura exacta del modelo base no disponible) |
+| Parametros totales | no disponible (el alcance del recuento de parametros del repo no esta verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits (OBS, 2-loop joint OBS); existen variantes 4, 6 y 8 bits y GGUF/NVFP4 del mismo autor |
+| Tipos de cuantizacion | 3 bits (este repo); variantes de 8, 6 y 4 bits en otros repos de Xylolabs |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), libreria `mlx` / `mlx-lm` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Nanbeige4.3-3B en la informacion proporcionada: no se detalla si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones o mecanismo de atencion. La model card de esta variante solo indica que se trata de una conversion a MLX del modelo base y que la cuantizacion se ha aplicado con OBS (Optimal Brain Surgeon) de dos bucles conjuntos, una tecnica de cuantizacion post-entrenamiento basada en correccion de segundo orden.
+La arquitectura del modelo base Nanbeige4.3-3B no se detalla en la informacion proporcionada; el repo indica que el modelo original pertenece a Nanbeige y que esta version es una cuantizacion de 3 bits realizada por Xylolabs. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. La unica innovacion tecnica documentada es el metodo de cuantizacion: OBS (optimal brain surgeon) de dos bucles con reajuste conjunto de pesos (joint OBS), aplicado tras convertir el modelo base a MLX.
 
-Tampoco se informa del numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La evaluacion publicada se ha realizado en una NVIDIA H200 con MLX CUDA (`mlx 0.32.5`, `mlx-lm`) comparando frente a BF16 en WikiText-2, conversacion y texto reservado.
+El repo incluye el aviso de que el modelo base tiene `custom_code`, por lo que la carga requiere `trust_remote_code=True`. Los pesos se distribuyen en safetensors y se cargan con `mlx_lm.load`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, etiqueta `conversational`).
-- Plantilla de chat aplicable mediante `tokenizer.apply_chat_template`.
-- Razonamiento y codigo: no disponible de forma explicita en la informacion proporcionada.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas figura como no disponible).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Requiere `trust_remote_code=True` por el uso de codigo personalizado (`custom_code`).
+- Generacion de texto apta para conversacion (`pipeline_tag: text-generation`, tag `conversational`).
+- Soporte de chat template del tokenizer via `apply_chat_template`.
+- Capacidad multilingue: no disponible en la informacion.
+- Generacion de codigo, matematicas, tool calling, agentes o modo de razonamiento: no disponible en la informacion.
+- Capacidad de vision o audio: no disponible en la informacion.
+- Etiquetas think: no se mencionan en la model card.
 
 ## Casos de uso
 
-- Asistente conversacional local en macOS: el modelo puede cargarse con `mlx-lm` en un Mac con Apple Silicon y gestionar conversaciones de chat mediante la plantilla de chat incluida, con un peso en disco de 2,36 GB.
-- Prototipado rapido de aplicaciones de texto en portatiles: al caber en memoria unificada de equipos consumer, permite iterar sobre prompts y plantillas sin GPU dedicada.
-- Evaluacion de cuantizacion en pipelines de investigacion: sirve como punto de comparacion a 3 bits frente a las variantes 4, 6 y 8 bits del mismo autor, con metricas KL y top-1 publicadas.
-- Generacion de texto offline en entornos sin conexion: al ser un modelo local sin dependencia de API, es adecuado para demos y pruebas de concepto en dispositivos Apple.
-- Clasificacion y resumen de texto corto: con 3B de parametros y cuantizacion agresiva, es util para tareas de baja exigencia donde prima el consumo de memoria sobre la precision.
-- Integracion en aplicaciones Swift/Python sobre MLX: el formato MLX permite cargar el modelo directamente desde `mlx-lm` o desde el ecosistema MLX en apps nativas de Apple.
+- Generacion de texto en portatiles Apple Silicon: el build de 3 bits ocupa 2,36 GB, de modo que un Mac con 16 GB de memoria unificada puede cargar el modelo y la app de chat simultaneamente sin swap, a costa de una fidelidad top-1 de entorno al 78 % frente al BF16.
+- Prototipado con `mlx-lm`: el codigo de inicio rapido permite cargar el modelo en quince lineas de Python, útil para probar prompts, chat templates y evaluar respuestas del modelo antes de pasar a un build de mayor precision.
+- Chat local con un unico modelo: gracias al soporte de chat template, el modelo se puede integrar en una interfaz de conversacion multi-turno con el formato prompt de sistema, usuario y asistente; el limite de longitud de contexto no esta documentado.
+- Evaluacion comparativa de cuantizaciones: el repo publica un benchmark de KL y top-1 frente a BF16 para los builds de 8, 6, 4 y 3 bits sobre WikiText-2, chat y texto reservado, lo que permite elegir la cuantizacion segun la memoria disponible y la calidad requerida.
+- Inferencia en entornos con GPU NVIDIA: el benchmark se midio en una H200 con MLX CUDA, de modo que el modelo puede ejecutarse tambien en CUDA cuando la app use MLX con backend CUDA y no solo en Apple Silicon.
+- Uso como modelo base para ajuste fino o destilado: la licencia Apache 2.0 y los pesos en safetensors permiten modificar y redistribuir derivados, siempre que se respete el aviso de `NOTICE` de Xylolabs.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad frente a BF16 (KL y acuerdo top-1) para las cuatro variantes MLX del mismo autor, medidas en NVIDIA H200 con MLX CUDA:
+Medido en NVIDIA H200 con MLX CUDA (`mlx 0.32.5`, `mlx-lm`) frente a BF16 sobre WikiText-2, chat y texto reservado:
 
-| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Answers |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Build | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Mean KL | Respuestas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | MLX 8-bit | 4,40 GB | 0,008645 | 97,07 % | 0,002017 | 97,74 % | 0,006929 | 97,12 % | 0,005864 | 25/33 + 6/7 |
 | MLX 6-bit | 3,39 GB | 0,027166 | 94,32 % | 0,012319 | 96,18 % | 0,030699 | 93,68 % | 0,023394 | 24/33 + 5/7 |
 | MLX 4-bit | 2,49 GB | 0,178019 | 84,17 % | 0,106447 | 87,32 % | 0,204412 | 82,04 % | 0,162959 | 26/33 + 6/7 |
-| MLX 3-bit | 2,36 GB | 0,299767 | 78,58 % | 0,166858 | 83,90 % | 0,289334 | 78,40 % | 0,251986 | 24/33 + 6/7 |
+| **MLX 3-bit** | 2,36 GB | 0,299767 | 78,58 % | 0,166858 | 83,90 % | 0,289334 | 78,40 % | 0,251986 | 24/33 + 6/7 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores miden fidelidad de la cuantizacion, no calidad absoluta del modelo.
+La reduccion de precision penaliza la KL de 0,0059 en 8 bits a 0,2520 en 3 bits, es decir, aproximadamente 43 veces mas divergencia respecto a BF16, con un top-1 de 78,58 % en WikiText-2. El benchmark compara solo builds cuantizados de Xylolabs, no con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el repositorio ocupa 2,36 GB en disco; en inferencia se necesita aproximadamente esa cantidad mas la cache KV y overhead de runtime, por lo que encaja en equipos con 8 GB o mas de memoria unificada.
-- GPU recomendadas: el formato MLX esta orientado a Apple Silicon (series M1, M2, M3, M4). El autor ha medido en NVIDIA H200 con MLX CUDA, pero el caso de uso principal es Mac.
-- Cabe en GPU consumer: si, en Mac con Apple Silicon y memoria unificada de 8 GB o superior; en GPU NVIDIA consumer no es el formato nativo (habria que usar la variante GGUF o NVFP4 del mismo autor).
-- Opciones de despliegue: `mlx-lm` (libreria principal), y para otros entornos las variantes GGUF (llama.cpp/Ollama) y NVFP4 publicadas por Xylolabs.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en 3 bits: el repo contiene 2,36 GB de pesos; a ello hay que sumar el coste de la cache KV, que depende del contexto, no documentado.
+- Recomendacion para Apple Silicon: Mac con al menos 8-16 GB de memoria unificada; el modelo cabe holgadamente en el rango de 16 GB.
+- GPU NVIDIA: el benchmark se ejecuto en H200 con MLX CUDA; no se publican requisitos minimos para CUDA.
+- Consumer GPU: no hay datos publicados; por tamano de pesos, un unico modelo de 2,4 GB en 3 bits cabria en GPUs de 8 GB, pero el formato es MLX y no llama.cpp, por lo que el soporte depende del backend MLX CUDA.
+- Opciones de despliegue: `mlx-lm` con backend Apple Silicon o MLX CUDA. No hay builds GGUF, Ollama, vLLM ni TGI en este repo; Xylolabs publica un GGUF equivalente separado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nanbeige4.3-3B-MLX-3bit (este) | 3B | no disponible | 3 bits MLX | Apache 2.0 | Hugging Face, `mlx-lm` |
-| Nanbeige4.3-3B-MLX-4bit | 3B | no disponible | 4 bits MLX | Apache 2.0 | Hugging Face, `mlx-lm` |
-| Nanbeige4.3-3B-MLX-8bit | 3B | no disponible | 8 bits MLX | Apache 2.0 | Hugging Face, `mlx-lm` |
-| Nanbeige/Nanbeige4.3-3B (base) | 3B | no disponible | BF16 | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Precision | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Nanbeige4.3-3B-MLX-3bit | 3B (segun nombre; no verificado) | no disponible | 3 bits | 2,36 GB | Apache 2.0 | MLX safetensors |
+| Nanbeige4.3-3B-MLX-4bit | 3B (segun nombre) | no disponible | 4 bits | 2,49 GB | Apache 2.0 | MLX safetensors |
+| Nanbeige4.3-3B-GGUF | 3B (segun nombre) | no disponible | no disponible | no disponible | Apache 2.0 | GGUF |
+| Nanbeige/Nanbeige4.3-3B | 3B (segun nombre) | no disponible | BF16 (base) | no disponible | Apache 2.0 | safetensors |
 
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
+No se dispone de comparativas con modelos de otras familias (por ejemplo, Llama o Qwen de 3B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 3 bits introduce una perdida significativa de fidelidad: KL media de 0,252 y acuerdo top-1 del 78-84 %, muy por debajo de las variantes de 4, 6 y 8 bits.
-- Requiere `trust_remote_code=True` por el uso de codigo personalizado, lo que implica ejecutar codigo del repositorio y revisar su procedencia antes de usarlo en produccion.
-- El formato MLX esta orientado a Apple Silicon; en otros entornos hay que recurrir a las variantes GGUF o NVFP4 del mismo autor.
-- No se detallan sesgos conocidos, idiomas soportados ni longitud de contexto en la informacion disponible, por lo que no pueden evaluarse riesgos de alucinacion ni cobertura linguistica.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los archivos LICENSE y NOTICE del repositorio por las modificaciones introducidas por Xylolabs.
-- El modelo base es de 3B parametros: no es adecuado para tareas que requieran razonamiento complejo o contextos muy largos sin validacion previa.
+- La cuantizacion a 3 bits introduce una perdida considerable de fidelidad: top-1 del 78,58 % en WikiText-2 y KL media de 0,2520 frente a BF16. No es recomendable para tareas sensibles a errores precisos (codigo, matematicas) sin validacion; el repo no documenta resultados en esas tareas.
+- La arquitectura, el contexto y los idiomas del modelo base no estan documentados en esta ficha; conviene consultar la model card de Nanbeige/Nanbeige4.3-3B antes de fijar expectativas.
+- Requiere `trust_remote_code=True`, con el riesgo de seguridad que implica ejecutar codigo del repositorio.
+- El formato es MLX y depende de `mlx-lm`; no es directamente compatible con llama.cpp, Ollama, vLLM ni TGI. Para esos entornos debe usarse el build GGUF de Xylolabs.
+- El repo tiene 429 descargas y 0 likes: comunidad pequena, sin validacion externa.
+- Licencia Apache 2.0 con avisos `LICENSE` y `NOTICE` de Xylolabs que deben conservarse al redistribuir.
+- Sesgos conocidos y riesgo de alucinacion: no documentados en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-3bit
+- Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-3bit
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
 - Revision upstream: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/tree/2840e39d4ab71e0b7fc34c9ee2b3acfcae134a12
-- Variante GGUF: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-GGUF
-- Variante NVFP4: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-NVFP4
-- Variante MLX 8-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-8bit
-- Variante MLX 6-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-6bit
-- Variante MLX 4-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-4bit
-- Guia de ejecucion de Xylolabs Model Zoo: https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-mlx-3bit/
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Build GGUF: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-GGUF
+- Build NVFP4: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-NVFP4
+- Build MLX 8-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-8bit
+- Build MLX 6-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-6bit
+- Build MLX 4-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-3B-MLX-4bit
+- Guia de uso: https://modelzoo.xylolabs.com/m/nanbeige4.3-3b-mlx-3bit/
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,117 +2,91 @@
 
 ## Resumen
 
-CosyVoice-OpenBible-Yoruba es una variante del sistema de síntesis de voz (text-to-speech) CosyVoice, publicada por el usuario `multilingual-tts` en Hugging Face con una licencia Apache 2.0. Se trata de un modelo de TTS basado en un LLM de audio (arquitectura de lenguaje aplicada a la generación de tokens de habla) que sintetiza voz a partir de texto y permite clonación de voz zero-shot, control de emociones, dialectos y velocidad mediante instrucciones en lenguaje natural. El repositorio ocupa 13,7 GB e incluye pesos en safetensors y exportaciones ONNX.
+CosyVoice-OpenBible-Yoruba es un ajuste fino (fine-tuning) del modelo de sintesis de voz Fun-CosyVoice3-0.5B-2512, desarrollado por el usuario multilingual-tts y publicado en Hugging Face el 22 de diciembre de 2026. El modelo adapta un sistema TTS basado en LLM de 0.5B de parametros al idioma yoruba, entrenandose sobre el subconjunto yoruba del dataset OpenBibleTTS. Resuelve la necesidad de sintesis de voz de calidad para un idioma de bajos recursos como el yoruba, que habitualmente queda fuera de los modelos TTS multilingues generalistas.
 
-La model card del repositorio reproduce la documentación oficial de la familia CosyVoice (CosyVoice 1.0, 2.0 y Fun-CosyVoice 3.0), desarrollada por FunAudioLLM. La versión de referencia de la familia es Fun-CosyVoice3-0.5B-2512, con 0,5B parámetros, soporte para 9 idiomas, más de 18 dialectos chinos, streaming bidireccional con latencia de hasta 150 ms e inpainting de pronunciación. El nombre del repositorio sugiere un ajuste o adaptación orientada a yoruba y a contenido bíblico (OpenBible), aunque la model card no documenta ese ajuste específico. Es relevante ahora porque la familia CosyVoice 3.0 ha publicado recientemente modelos base y modelos con RL, scripts de entrenamiento e inferencia, y soporte de runtimes como vLLM y TRT-LLM.
+El modelo parte de la arquitectura y pesos de Fun-CosyVoice3-0.5B-2512, un TTS basado en un modelo de lenguaje, y anade la capacidad de generar habla en yoruba manteniendo la infraestructura de inferencia del modelo base. El autor reporta un WER medio del 19.2% y una puntuacion UTMOSv2 de 2.78 sobre el conjunto de evaluacion, cifras que sirven como referencia objetiva de la calidad del ajuste. Es relevante ahora porque demuestra que un ajuste fino con una sola GPU L40S y tres epocas es suficiente para cubrir un idioma de bajos recursos con un modelo TTS moderno.
+
+El repositorio ocupa 13.7 GB e incluye pesos en safetensors y ONNX, ademas de artefactos de TensorBoard. La licencia Apache 2.0 facilita su uso en investigacion y en productos comerciales, aunque el modelo base tiene su propia licencia que conviene verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LLM de audio para TTS (familia CosyVoice, basada en modelo de lenguaje para generacion de tokens de habla y flow matching) |
-| Parametros totales | 0,5B (modelo de referencia Fun-CosyVoice3-0.5B-2512); no disponible para este repositorio concreto |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | TTS basado en LLM (modelo base Fun-CosyVoice3-0.5B-2512) |
+| Parametros totales | 0.5B (modelo base) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen safetensors y ONNX; no se detallan cuantizaciones) |
-| Idiomas soportados | zh, en, fr, es, ja, ko, it, ru, de (segun tags y model card); yoruba no aparece listado en los tags |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, ONNX (tag tensorboard en el repo) |
+| Tipos de cuantizacion | no disponible (el repo incluye pesos ONNX y safetensors; el tag base_model:quantized apunta a una version cuantizada del modelo base) |
+| Idiomas soportados | yoruba (yo); el modelo base declara zh, en, fr, es, ja, ko, it, ru, de |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-La familia CosyVoice emplea un modelo de lenguaje de audio que genera tokens discretos de habla a partir de texto, combinado con un módulo de flow matching para la síntesis de la forma de onda. La versión 3.0 introduce mejoras en consistencia de contenido, similitud de hablante y naturalidad prosódica respecto a CosyVoice 2.0, y está diseñada para síntesis multilingüe zero-shot en condiciones reales. Incluye normalización de texto sin frontend tradicional, inpainting de pronunciación (pinyin chino y fonemas CMU ingleses) y streaming bidireccional texto-entrada/audio-salida con latencia de hasta 150 ms.
+El modelo es un ajuste fino de Fun-CosyVoice3-0.5B-2512, un sistema de sintesis de voz basado en un modelo de lenguaje de 0.5B de parametros. Segun la model card, el entrenamiento se realizo sobre el subconjunto yoruba del dataset OpenBibleTTS, utilizando una sola GPU NVIDIA L40S, con una tasa de aprendizaje de 1e-5, weight decay de 0.01, 2500 pasos de warmup, 3 epocas y 8192 tokens por batch. El proceso de adaptacion se documenta en el repositorio del proyecto adapting-llm-based-tts de McGill-NLP.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de los datos ni si hubo etapas de RLHF o DPO para este repositorio concreto. La familia oficial menciona en su hoja de ruta la publicación de un modelo RL (Fun-CosyVoice3-0.5B-2512_RL) y soporte de entrenamiento GRPO para CosyVoice2, pero la model card de este repositorio no detalla el proceso de ajuste para yoruba ni para el corpus OpenBible.
+No se dispone de informacion detallada sobre la composicion exacta del dataset (numero de horas de audio, horas de hablantes, proceso de limpieza) ni sobre si se aplico RLHF, DPO u otras tecnicas de alineacion. El modelo base Fun-CosyVoice3-0.5B-2512 incorpora tecnicas propias de CosyVoice para generacion de voz condicionada por texto y control de estilo, pero la informacion proporcionada no detalla cuales se conservan tras el ajuste fino.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe zero-shot en 9 idiomas (chino, inglés, francés, español, japonés, coreano, italiano, ruso y alemán) y más de 18 dialectos o acentos chinos.
-- Clonación de voz zero-shot multilingüe y cross-lingual a partir de audio de referencia.
-- Control mediante instrucciones en lenguaje natural: idioma, dialecto, emoción, velocidad y volumen.
-- Streaming bidireccional con latencia de hasta 150 ms.
-- Inpainting de pronunciación para pinyin chino y fonemas CMU ingleses.
-- Normalización de texto integrada (números, símbolos y formatos especiales) sin frontend tradicional.
-- Conversión de voz (voice conversion) en la línea 25 Hz de CosyVoice-300M.
-- No se documenta soporte de tool calling, agentes ni visión; es un modelo exclusivamente de texto a voz.
+- Sintesis de voz (text-to-speech) en yoruba a partir de texto escrito.
+- Hereda las capacidades del modelo base Fun-CosyVoice3-0.5B-2512: generacion de habla condicionada por texto y, presumiblemente, control de estilo y clonacion de voz, aunque la model card no las documenta explicitamente para este ajuste.
+- Soporte de inferencia en formato ONNX, lo que facilita el despliegue en entornos con optimizadores de runtime.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso: es un modelo TTS, no un asistente conversacional.
+- Capacidades multilingues: el modelo base declara 9 idiomas (chino, ingles, frances, espanol, japones, coreano, italiano, ruso y aleman), pero el ajuste fines se centra en yoruba; no se garantiza el rendimiento en el resto.
 
 ## Casos de uso
 
-- Audiolibros y lectura de textos largos: el modelo puede narrar capítulos completos con control de velocidad y entonación mediante instrucciones, y su normalización de texto integrada evita errores en números y abreviaturas.
-- Doblaje multilingüe: con clonación de voz zero-shot y soporte de 9 idiomas, permite generar versiones dobladas de un mismo contenido manteniendo la voz del hablante original.
-- Asistentes de voz en tiempo real: el streaming bidireccional con latencia de hasta 150 ms lo hace adecuado para integraciones en agentes conversacionales donde la respuesta hablada debe llegar sin retardo perceptible.
-- Accesibilidad y lectura de pantalla: síntesis de voz natural para aplicaciones de accesibilidad, con control de volumen y velocidad para usuarios con necesidades específicas.
-- Generación de contenido para medios y publicidad: creación de locuciones con emociones y estilos controlados por instrucciones, reduciendo la dependencia de grabaciones humanas.
-- Contenido religioso o educativo en yoruba: por el nombre del repositorio (OpenBible-Yoruba), podría emplearse para narrar textos bíblicos o material educativo en yoruba, aunque la model card no confirma el soporte de ese idioma.
-- Integración en pipelines de producción con vLLM o TRT-LLM: la familia CosyVoice 3.0 incluye soporte de runtimes optimizados, lo que facilita el despliegue en servicios de TTS a escala.
+- Locucion de contenido religioso y biblico: el dataset de entrenamiento es OpenBibleTTS, por lo que el modelo esta especialmente indicado para narracion de textos biblicos y contenido devocional en yoruba, con calidad de voz adecuada para produccion de audiolibros.
+- Audiolibros y narracion articulos: permite convertir textos largos en yoruba en audio para consumo en formato podcast o audiolibro, aprovechando la inferencia ONNX para lotes masivos.
+- Accesibilidad para personas con discapacidad visual: lectura automatica de contenidos digitales (noticias, documentos, correos) en yoruba, un idioma con pocas opciones TTS de codigo abierto.
+- Educacion y aprendizaje de idiomas: generacion de locuciones en yoruba para materiales didacticos, ejercicios de escucha y contenido educativo para diaspora y estudiantes.
+- Interfaces de voz para servicios locales: integracion del modelo en asistentes de voz o sistemas de atencion al cliente en yoruba mediante despliegue ONNX en servidores modestos.
+- Investigacion en TTS de bajos recursos: sirve como punto de partida para experimentos de adaptacion a otros idiomas africanos o de comparacion de tecnicas de fine-tuning con una sola GPU.
+- Produccion de contenido multimedia para medios yoruba: doblaje de videos, anuncios y contenido para redes sociales en un idioma que habitualmente carece de buenas voces sinteticas.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card corresponden a la familia Fun-CosyVoice3-0.5B-2512 y a modelos comparables, no específicamente a este repositorio. Se reproducen a continuación.
+Los unicos datos publicados por el autor en la model card son:
 
-| Modelo | Open-Source | Tamano | test-zh CER (%) ↓ | test-zh Similitud (%) ↑ | test-en WER (%) ↓ | test-en Similitud (%) ↑ | test-hard CER (%) ↓ | test-hard Similitud (%) ↑ |
-|---|---|---|---|---|---|---|---|---|
-| Human | - | - | 1,26 | 75,5 | 2,14 | 73,4 | - | - |
-| Seed-TTS | No | - | 1,12 | 79,6 | 2,25 | 76,2 | 7,59 | 77,6 |
-| MiniMax-Speech | No | - | 0,83 | 78,3 | 1,65 | 69,2 | - | - |
-| F5-TTS | Si | 0,3B | 1,52 | 74,1 | 2,00 | 64,7 | 8,67 | 71,3 |
-| Spark TTS | Si | 0,5B | 1,2 | 66,0 | 1,98 | 57,3 | - | - |
-| CosyVoice2 | Si | 0,5B | 1,45 | 75,7 | 2,57 | 65,9 | 6,83 | 72,4 |
-| FireRedTTS2 | Si | 1,5B | 1,14 | 73,2 | 1,95 | 66,5 | - | - |
-| Index-TTS2 | Si | 1,5B | 1,03 | 76,5 | 2,23 | 70,6 | 7,12 | 75,5 |
-| VibeVoice-1.5B | Si | 1,5B | 1,16 | 74,4 | 3,04 | 68,9 | - | - |
-| VibeVoice-Realtime | Si | 0,5B | - | - | 2,05 | 63,3 | - | - |
-| HiggsAudio-v2 | Si | 3B | 1,50 | 74,0 | 2,44 | 67,7 | - | - |
-| VoxCPM | Si | 0,5B | 0,93 | 77,2 | 1,85 | 72,9 | 8,87 | 73,0 |
-| GLM-TTS | Si | 1,5B | 1,03 | 76,1 | - | - | - | - |
-| GLM-TTS RL | Si | 1,5B | 0,89 | 76,4 | - | - | - | - |
-| Fun-CosyVoice3-0.5B-2512 | Si | 0,5B | 1,21 | 78,0 | 2,24 | 71,8 | 6,71 | 75,8 |
-| Fun-CosyVoice3-0.5B-2512_RL | Si | 0,5B | 0,81 | 77,4 | 1,68 | 69,5 | 5,44 | 75,0 |
+| Metrica | Valor |
+|---|---|
+| WER medio | 19.2% |
+| UTMOSv2 | 2.78 |
 
-No hay benchmarks específicos del repositorio CosyVoice-OpenBible-Yoruba ni evaluaciones en yoruba.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. No hay comparacion publicada con otros modelos TTS en yoruba.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Para un modelo de 0,5B, la inferencia en fp16 requiere del orden de 1-2 GB de VRAM para los pesos, más el coste del módulo de flow matching y el códec de audio; el repositorio de 13,7 GB incluye múltiples artefactos y exportaciones.
-- GPU recomendadas: no se especifican en la model card. Por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4070 o RTX 4090; para producción se mencionan runtimes optimizados (vLLM, TRT-LLM con Triton) que suelen desplegarse en A100, H100 o L40S.
-- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño de 0,5B, aunque no se confirma con requisitos oficiales.
-- Opciones de despliegue: scripts oficiales de CosyVoice (Python), FastAPI server y client, soporte de vLLM para CosyVoice2-0.5B, soporte de Triton TRT-LLM, y exportaciones ONNX presentes en este repositorio.
-- Latencia y throughput: la familia declara latencia de hasta 150 ms en streaming bidireccional; no se publican cifras de throughput para este repositorio.
+- El modelo base tiene 0.5B de parametros; no se detalla la VRAM exacta necesaria para este ajuste, pero un modelo de ese tamano en precision completa puede ejecutarse en GPUs de gama media. El autor lo entreno con una sola NVIDIA L40S (48 GB), aunque no se especifica si fue requisito de VRAM o solo de disponibilidad.
+- Cabria esperar que quepa en GPUs de consumo como la RTX 3090 o RTX 4090 en cuantizaciones (ONNX o FP16); el dato de VRAM exacto no esta disponible.
+- Opciones de despliegue: la presencia de pesos ONNX facilita la ejecucion con ONNX Runtime; no se documenta integracion nativa con vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a LLMs y no a TTS).
+- Latencia y throughput estimados: no disponibles.
+- Para inferencia en produccion se recomienda una GPU con al menos 16 GB de VRAM por seguridad, aunque el dato no esta confirmado en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Streaming | Clonacion zero-shot | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CosyVoice-OpenBible-Yoruba (este repo) | 0,5B (referencia) | 9 segun tags; yoruba no listado | Apache 2.0 | Si (familia) | Si (familia) | Hugging Face |
-| Fun-CosyVoice3-0.5B-2512 | 0,5B | 9 + dialectos chinos | Apache 2.0 | Si, 150 ms | Si | Hugging Face, ModelScope |
-| CosyVoice2-0.5B | 0,5B | Multiples | Apache 2.0 | Si | Si | Hugging Face, ModelScope |
-| F5-TTS | 0,3B | Multiples | Abierta (no detallada aqui) | No disponible | Si | Hugging Face |
-| VoxCPM | 0,5B | No disponible | Abierta | No disponible | Si | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CosyVoice-OpenBible-Yoruba | 0.5B (base) | no disponible | WER 19.2%, UTMOSv2 2.78 en yoruba | Apache 2.0 | Hugging Face |
+| Fun-CosyVoice3-0.5B-2512 (base) | 0.5B | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| Otros TTS en yoruba | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente sobre modelos alternativos de TTS en yoruba para una comparativa numerica.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el ajuste específico para yoruba ni para el corpus OpenBible; el soporte real de yoruba no está confirmado y los tags de idioma no lo incluyen.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validación por la comunidad ni evaluación independiente.
-- Riesgo de alucinación y errores de pronunciación en idiomas o dominios poco representados en el entrenamiento; la familia declara inpainting de pronunciación solo para pinyin chino y fonemas CMU ingleses.
-- No se publican datos de sesgos, composición del dataset ni evaluaciones de robustez para este repositorio.
-- Aunque la licencia es Apache 2.0, el uso comercial de voces clonadas puede estar sujeto a derechos de imagen y voz de los hablantes de referencia; se recomienda revisar la normativa aplicable.
-- El tamaño del repositorio (13,7 GB) incluye artefactos adicionales (ONNX, tensorboard) que pueden no ser necesarios para inferencia; conviene seleccionar solo los pesos requeridos.
-- La model card reproduce documentación de la familia CosyVoice y no describe cambios concretos de esta variante, por lo que el comportamiento real puede diferir del modelo base.
+- La evaluacion se limita a un WER medio del 19.2% y UTMOSv2 de 2.78; no hay evaluacion por hablante, genero ni modalidad de texto que permita estimar la varianza del rendimiento.
+- Sesgos conocidos: no se documentan. Al entrenarse sobre un corpus biblico, el dominio del texto de entrenamiento es homogeneo y el modelo puede degradarse con texto fuera de ese dominio.
+- Riesgo de alucinacion fonetica en nombres propios, siglas o numeros no vistos en el corpus, algo habitual en TTS ajustados a un unico dominio; no hay resultados publicados que lo cuantifiquen.
+- El idioma de destino es el yoruba, aunque los metadatos declaran los 9 idiomas del modelo base; no hay evidencia de que el rendimiento en esos otros idiomas se conserve tras el ajuste fino.
+- Restricciones de licencia: el repositorio declara Apache 2.0, pero al ser un derivado de Fun-CosyVoice3-0.5B-2512 conviene verificar la licencia del modelo base y sus condiciones para uso comercial.
+- Para produccion: no hay informacion sobre latencia, throughput, requisitos exactos de VRAM ni estabilidad del modelo en textos largos, por lo que se recomienda realizar una evaluacion propia antes de integrarlo en un sistema en vivo.
+- El repositorio ocupa 13.7 GB e incluye artefactos de TensorBoard y ONNX que no son necesarios para la inferencia; conviene descargar solo los archivos requeridos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/multilingual-tts/CosyVoice-OpenBible-Yoruba
-- Fun-CosyVoice3-0.5B-2512 en Hugging Face: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
-- Fun-CosyVoice3-0.5B-2512 en ModelScope: https://www.modelscope.cn/models/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
-- CosyVoice2-0.5B en Hugging Face: https://huggingface.co/FunAudioLLM/CosyVoice2-0.5B
-- CosyVoice2-0.5B en ModelScope: https://www.modelscope.cn/models/iic/CosyVoice2-0.5B
-- CosyVoice-300M en Hugging Face: https://huggingface.co/FunAudioLLM/CosyVoice-300M
-- CosyVoice-300M en ModelScope: https://www.modelscope.cn/models/iic/CosyVoice-300M
-- Repositorio GitHub de CosyVoice: https://github.com/FunAudioLLM/CosyVoice
-- Demos de CosyVoice 3.0: https://funaudiollm.github.io/cosyvoice3/
-- Demos de CosyVoice 2.0: https://funaudiollm.github.io/cosyvoice2/
-- Demos de CosyVoice 1.0: https://fun-audio-llm.github.io
-- Paper de Fun-CosyVoice 3.0: https://arxiv.org/abs/2505.17589
-- Paper de CosyVoice 2.0: https://arxiv.org/abs/2412.10117
-- Paper de CosyVoice 1.0: https://funaudiollm.github.io/pdf/CosyVoice_v1.pdf
-- Conjunto de evaluación CV3-Eval: https://github.com/FunAudioLLM/CV3-Eval
+- Modelo en Hugging Face: https://huggingface.co/multilingual-tts/CosyVoice-OpenBible-Yoruba
+- Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
+- Dataset OpenBibleTTS: https://huggingface.co/datasets/davidguzmanr/open-bible-resources
+- Repositorio de adaptacion de TTS basado en LLM: https://github.com/McGill-NLP/adapting-llm-based-tts

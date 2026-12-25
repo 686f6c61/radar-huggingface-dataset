@@ -2,84 +2,83 @@
 
 ## Resumen
 
-Clinical-BR-Qwen3.5-9B es un modelo de lenguaje especializado en dominio clínico y portugués de Brasil, publicado por el grupo pucpr-br sobre la base de Qwen/Qwen3.5-9B-Base. Se distribuye como un adaptador LoRA resultante de un proceso de continued pretraining orientado a terminología médica y registros clínicos en portugués brasileño, con etiquetas que declaran los campos medical, clinical y brazilian-portuguese.
+Clinical-BR-Qwen3.5-9B es un modelo de lenguaje de 9.000 millones de parámetros especializado en texto clínico y médico en portugués de Brasil, desarrollado por pucpr-br (Pontifícia Universidade Católica do Paraná). Se construye sobre Qwen/Qwen3.5-9B-Base mediante un proceso de preentrenamiento continuado (*continued pretraining*) con adaptadores LoRA, con el objetivo de adaptar un modelo generalista a la terminología, el estilo y las necesidades del dominio sanitario brasileño.
 
-El modelo resuelve el problema de la baja cobertura del portugués clínico en los modelos generalistas: la mayor parte del corpus médico de alta calidad está en inglés, por lo que los modelos base rinden peor en tareas de codificación diagnóstica, resumen de historiales y extracción de entidades en portugués. Al partir de una base de 9B parámetros y aplicar adaptación de dominio, se busca mejorar la fidelidad terminológica sin perder las capacidades conversacionales del modelo original.
+El modelo se distribuye en formato safetensors para la librería transformers, bajo arquitectura qwen3_5_text y licencia Apache 2.0. Su relevancia radica en cubrir un nicho poco atendido: modelos abiertos con competencia específica en portugués clínico, un idioma y dominio donde la oferta de modelos ajustados es escasa en comparación con el inglés. El acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face.
 
-Es relevante ahora porque los despliegues clínicos en Brasil exigen modelos que manejen portugués técnico y que puedan alojarse en infraestructura propia bajo licencia Apache 2.0. El acceso está restringido (gated) en Hugging Face, por lo que requiere aceptar condiciones antes de la descarga.
+El repositorio ocupa 17,9 GB, lo que refleja los pesos del modelo base junto con los adaptadores y artefactos de entrenamiento. No se dispone de datos públicos sobre benchmarks ni sobre el volumen de tokens empleados en el preentrenamiento continuado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tipo qwen3_5_text) |
-| Parametros totales | Etiqueta de 9B en el nombre; recuento no verificado en la informacion disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (qwen3_5_text) |
+| Parametros totales | 9B (según el identificador del modelo; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no anunciadas) |
-| Idiomas soportados | Portugues (pt); portugues de Brasil |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Portugués (pt), con foco en portugués de Brasil |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la familia Qwen3.5 en su variante de texto (qwen3_5_text), es decir, un transformer decoder-only. El modelo se construye como adaptador LoRA sobre Qwen/Qwen3.5-9B-Base, según los metadatos de base_model y base_model:adapter, lo que indica que el ajuste se realizó mediante adaptación de bajo rango en lugar de un reentrenamiento completo de los pesos.
+El modelo emplea la arquitectura qwen3_5_text de la familia Qwen3.5, una arquitectura transformer densa de aproximadamente 9.000 millones de parámetros. Sobre el modelo base Qwen/Qwen3.5-9B-Base se aplicó un proceso de preentrenamiento continuado con adaptadores LoRA, orientado a corpus clínicos y médicos en portugués de Brasil. Los tags del repositorio confirman el uso de continued-pretraining y lora, así como la naturaleza conversacional del ajuste.
 
-El procedimiento declarado es continued pretraining con datos del dominio clínico en portugués brasileño. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas posteriores de ajuste supervisado, RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset clínico, ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones adicionales. Tampoco se documentan innovaciones técnicas específicas más allá del propio pipeline de adaptación LoRA sobre el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en portugués, con orientación al dominio clínico y médico.
-- Procesamiento de terminología médica y registros clínicos en portugués brasileño, según el propósito declarado del ajuste.
-- Conversación multi-turno (etiqueta conversational en los metadatos).
-- Capacidad de continuación y generación libre de texto en portugués.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al portugués según la etiqueta de idioma declarada; no se documenta cobertura de otros idiomas.
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponible en la información proporcionada.
+- Generación de texto conversacional en portugués de Brasil, orientada a dominio clínico y sanitario.
+- Comprensión y generación de contenido médico: terminología clínica, descripciones de casos, resúmenes de historiales.
+- Soporte de conversación multi-turno (tag conversational).
+- Capacidad multilingüe limitada al portugués según los metadatos del modelo.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue en infraestructuras de inferencia gestionadas.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Resumen de historiales clínicos: el modelo puede condensar notas de evolución, informes de alta y antecedentes escritos en portugués brasileño, aprovechando el continued pretraining sobre vocabulario médico para mantener la terminología correcta.
-- Extracción de entidades clínicas: integrado en un pipeline de NLP, permite identificar diagnósticos, fármacos, dosis y procedimientos en textos de prontuarios, como paso previo a la codificación en sistemas de facturación o registro hospitalario.
-- Asistencia a la codificación diagnóstica: ayuda a mapear descripciones libres en portugués a códigos de clasificación (CID/ICD), reduciendo el trabajo manual de codificadores clínicos.
-- Chatbot de orientación al paciente: con la etiqueta conversational, puede gestionar diálogos multi-turno en portugués para responder dudas frecuentes sobre preparación de exámenes o instrucciones postoperatorias, siempre con supervisión humana.
-- Redacción de informes y notas clínicas: generación de borradores estructurados a partir de datos introducidos por el profesional, con terminología consistente en portugués.
-- Búsqueda semántica sobre documentación médica: generación de representaciones o reformulaciones de consultas en portugués clínico para sistemas de recuperación sobre guías y protocolos.
-- Investigación en PLN clínico: como modelo base ajustado al dominio para experimentos de evaluación en portugués brasileño, dado que la licencia Apache 2.0 facilita su uso académico y comercial.
+- Resumen de historiales clínicos: el modelo puede condensar notas médicas extensas en portugués de Brasil, aprovechando su ajuste sobre corpus clínicos para respetar terminología y estructura.
+- Asistencia a la codificación diagnóstica: apoyo en la redacción de descripciones compatibles con sistemas de clasificación de enfermedades en portugués.
+- Generación de borradores de informes médicos: producción de textos estructurados (evolución, alta, interconsulta) que el profesional revisa y valida.
+- Educación médica y formación: respuesta a preguntas sobre conceptos clínicos y explicación de terminología en portugués brasileño.
+- Atención al paciente automatizada: gestión de conversaciones multi-turno con vocabulario accesible, siempre con supervisión humana y sin sustituir criterio clínico.
+- Extracción y normalización de información clínica: transformación de texto libre en campos estructurados para sistemas de historia clínica electrónica.
+- Traducción y adaptación de contenido sanitario: conversión de materiales médicos entre inglés y portugués de Brasil con terminología especializada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa para un modelo de la clase 9B en precisión de 16 bits, el orden de magnitud habitual ronda los 18-20 GB de VRAM, y en cuantización de 4 bits alrededor de 5-6 GB; estos valores son estimaciones genéricas de la clase de tamaño y no datos publicados para este modelo.
-- GPU recomendadas: no disponibles en la información proporcionada. Para la clase 9B en 16 bits serían necesarias GPU de 24 GB o superiores (A100, H100, L40S, RTX 4090); en cuantización de 4 bits cabría en GPU de consumo de 8-12 GB.
-- Cabe en GPU de consumo: no confirmado; depende de la cuantización, que no se distribuye en el repositorio según los metadatos.
-- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles (etiqueta endpoints_compatible). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- El repositorio de pesos ocupa 17,9 GB, lo que sugiere que la inferencia en precisión completa (BF16/FP16) requiere aproximadamente 18-20 GB de VRAM para los pesos, más memoria adicional para el contexto y el estado de la caché KV.
+- GPU recomendadas para precisión completa: NVIDIA A100 40GB, H100 80GB, L40S 48GB o RTX 4090 24GB (esta última con margen ajustado).
+- En GPU de consumo: cabe en RTX 4090 24GB en BF16 con contexto moderado; en GPUs de 16 GB sería necesario cuantizar.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles; vLLM, llama.cpp, Ollama o TGI son compatibles en principio con arquitecturas transformer estándar, aunque no se documentan conversiones GGUF oficiales.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idioma foco | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Clinical-BR-Qwen3.5-9B | Clase 9B (no verificado) | No disponible | Clínico, portugues BR | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen3.5-9B-Base | Clase 9B | No disponible | Generalista, multilingue | No disponible en la informacion | Publico |
-| Modelos clínicos en portugues de otros grupos | No disponible | No disponible | Clínico, portugues | No disponible | No disponible |
+| Clinical-BR-Qwen3.5-9B | 9B | No disponible | Portugués (BR) | Apache 2.0 | Gated |
+| Qwen/Qwen3.5-9B-Base | 9B | No disponible | Multilingüe | Apache 2.0 | Abierto |
+| Otros modelos clínicos en portugués | No disponible | No disponible | Portugués | No disponible | No disponible |
 
-La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada. El principal diferencial documentado frente al modelo base es la especialización en dominio clínico y portugués brasileño mediante LoRA y continued pretraining.
+El modelo base Qwen/Qwen3.5-9B-Base comparte tamaño y licencia, pero carece del ajuste de dominio clínico en portugués. No se dispone de datos de benchmarks que permitan comparar el rendimiento relativo frente al modelo base u otras alternativas clínicas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; los modelos clínicos ajustados con datos de una región concreta pueden heredar sesgos de la población representada en el corpus.
-- Riesgo de alucinación: no evaluado en la información disponible; en aplicaciones clínicas, cualquier salida debe ser revisada por un profesional sanitario.
-- Limitaciones de contexto e idioma: la ventana de contexto no está documentada; el soporte se declara únicamente para portugués, sin garantías en otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Caveats para producción: no hay benchmarks publicados, el recuento de parámetros no está verificado y no se anuncian cuantizaciones ni formatos de despliegue optimizados (GGUF, vLLM). El modelo no debe usarse como herramienta de diagnóstico autónoma sin validación clínica y supervisión humana.
-- El repositorio muestra 0 descargas y 0 likes, lo que indica ausencia de validación comunitaria hasta la fecha.
+- Riesgo de alucinación en contenido clínico: como todo modelo de lenguaje, puede generar afirmaciones médicas incorrectas o inventadas; no debe usarse sin supervisión de profesionales sanitarios.
+- Sesgos potenciales derivados de los datos clínicos de entrenamiento, que pueden no representar la diversidad regional de Brasil.
+- Cobertura lingüística restringida al portugués; el rendimiento en otros idiomas no está garantizado.
+- No se documentan la longitud de contexto ni los métodos de cuantización, lo que dificulta planificar despliegues en producción.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated requiere aceptar condiciones adicionales en Hugging Face que deben revisarse.
+- Ausencia de benchmarks publicados: no es posible validar empíricamente la calidad del ajuste clínico frente a alternativas.
+- No debe emplearse como dispositivo médico ni para diagnóstico o tratamiento autónomo sin validación regulatoria y clínica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pucpr-br/Clinical-BR-Qwen3.5-9B
+- Modelo en Hugging Face: https://huggingface.co/pucpr-br/Clinical-BR-Qwen3.5-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B-Base

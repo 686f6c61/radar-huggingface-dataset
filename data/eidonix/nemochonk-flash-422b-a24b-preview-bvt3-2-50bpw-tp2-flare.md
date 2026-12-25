@@ -2,97 +2,106 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE es una version cuantizada y empaquetada para produccion del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, un modelo de mezcla de expertos (MoE) de 422.000 millones de parametros totales y 24.000 millones de parametros activos. La publica el usuario eidonix bajo el formato FLARE y el esquema de compresion BVT v3.1 (Korobov-Weyl Circular Viterbi Trellis, tasa efectiva de 2,499997 bits por peso, 100% e2m1, sin QAD), pensado para ejecutarse en dos NVIDIA RTX PRO 6000 Blackwell (sm_120a, gb202) con tensor parallelism TP=2 y context parallelism DCP=2.
+NemoChonk-Flash-422B-A24B-Preview (BVT3, 2.50 bpw, TP=2, FLARE) es una versión comprimida y empaquetada para inferencia del modelo MoE `mistralai/NemoChonk-Flash-422B-A24B-Preview`, publicada por el usuario eidonix. Emplea el esquema de cuantización BVT v3.1 (Korobov-Weyl Circular Viterbi Trellis con pesos e2m1 a 1 bit, 2,50 bpw efectivos) y se distribuye como núcleos FLARE firmados, listos para ejecutarse con `flare 0.7.8+` sobre dos GPU Blackwell (RTX PRO 6000 / GB202 o DGX Spark GB10) con tensor parallelism de grado 2.
 
-El modelo combina un tronco MoE con un modulo de vision Pixtral (entrada de imagenes marcada como [IMG]) y una cabeza de borrador MTP-5 en NVFP4 para decodificacion especulativa. El payload total del nucleo ocupa 152,616 GiB, unos 76,3 GiB por GPU, sin extensiones externas. Su relevancia actual radica en que demuestra que un modelo MoE de 422B puede servirse en un nodo de dos GPU consumer/workstation Blackwell con >3 millones de tokens de cache KV en VRAM pura y mas de 1.000 tokens/s agregados en concurrencia 16.
+El modelo conserva la arquitectura MoE del original (422B parámetros totales, 24B activos) junto con la torre de visión Pixtral para entradas de imagen, capas GDP en MXFP8 y una cabeza draft MTP-5 en NVFP4 para decodificación especulativa. El foco de esta release es la fiabilidad en dos GPU consumer/workstation: se corrigieron dos bugs P0 de estabilidad (barrera PDL y rollback de estado especulativo) y se elevó la concurrencia máxima a 24 peticiones simultáneas manteniendo 2,70 millones de tokens de KV cache en VRAM pura.
 
-La ficha se basa unicamente en la informacion publicada en la model card y en los metadatos de Hugging Face; varios campos (idiomas, pipeline, parametros activos exactos) no estan disponibles.
+Es relevante porque permite servir un modelo de 422B parámetros en un espacio de 330 GB totales de repo sobre hardware de escritorio/workstation Blackwell, con benchmarks que igualan o superan a esquemas previos de ~2,55 bpw en matemáticas (MATH-500 99,80%, AIME 96,67%) y mantienen calidad cerca del profesor nativo MXFP4 TP4 (KLD 0,030841 nats). No obstante, la licencia "other" y la dependencia del runtime FLARE específico imponen restricciones y fricción de despliegue de las que conviene estar advertido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con modulo de vision Pixtral y cabeza de borrador MTP-5 |
-| Parametros totales | 422B (segun el identificador del modelo base) |
-| Parametros activos | 24B (segun el identificador A24B) |
-| Longitud de contexto | No disponible de forma explicita; la card reporta 3.063.808 tokens de cache KV en VRAM pura con MTP-5 y 3.096.576 con MTP-0, y pruebas de aguja en 32K |
-| Tipos de cuantizacion | BVT v3.1 (100% e2m1, 2,499997 bpw efectivos, mixed-rate all7 2,00-4,00 bpw); MXFP8 en GDP y capas densas compartidas; BF12+CSR en LM head; NVFP4 en cabeza MTP-5 |
-| Idiomas soportados | No disponibles |
-| Licencia | other (no se detallan terminos en la model card) |
-| Formato de pesos | safetensors firmados con Ed25519 (repo de 163,9 GB) |
+| Arquitectura | Transformer MoE con torre de visión Pixtral, capas GDP MXFP8 y cabeza MTP-5 |
+| Parametros totales | 422B (422.000 millones) |
+| Parametros activos | 24B |
+| Longitud de contexto | No disponible en la ficha (se han ejecutado pruebas con prompts de ~95,3K tokens; presupuesto de KV de 2,70M tokens en VRAM) |
+| Tipos de cuantizacion | BVT v3.1 (e2m1, 2,50 bpw efectivos), MXFP8, BF16, NVFP4 |
+| Idiomas soportados | No disponible |
+| Licencia | Other (sin más detalle) |
+| Formato de pesos | Núcleos FLARE (formato propietario del runtime `flare`); no safetensors/GGUF estándar |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos derivada de mistralai/NemoChonk-Flash-422B-A24B-Preview, con 422B parametros totales y 24B activos. La card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; toda esa informacion figura como no disponible. Lo que si se documenta es el proceso de compresion aplicado por eidonix: BVT v3.1 sobre los expertos enrutados, con asignacion asimetrica w1 > w2 para la activacion clamped_relu2 (w2_importance_mult = 0,35), proteccion de capas tempranas mediante lsqrt, plegado de ganancia H_mid(A_hat) y beta_e por experto, y una tasa efectiva de 2,499997 bpw con cero QAD.
+El modelo es una variante MoE del backbone `NemoChonk-Flash-422B-A24B-Preview` de Mistral, con enrutamiento disperso que activa ~24B de los 422B parámetros. Sobre esa base, eidonix aplica una compresión específica: cuantización BVT v3.1 de los expertos enrutados con 1 bit e2m1 y tasas mixtas (esquema `all7`, entre 2,00 y 4,00 bpw según capa, media efectiva 2,499997 bpw), asignación asimétrica `w1 > w2` para la activación `clamped_relu2` (`w2_importance_mult = 0.35`, con protección `lsqrt` en capas tempranas) y plegado de ganancias por experto (`H_mid(A_hat)` y `beta_e`). Las capas GDP se mantienen en MXFP8, la capa densa compartida y la cabeza LM en BF16 sin pérdida, y la cabeza draft MTP-5 en NVFP4.
 
-El empaquetado FLARE incluye tensor parallelism TP=2 y context parallelism DCP=2 (context_parallel_size=2), con chunk de prefill de 4096 y concurrencia maxima de 16. La cabeza de borrador MTP-5 en NVFP4 permite decodificacion especulativa con verificacion adaptativa (--mtp-adaptive-verification, 5 tokens de borrador). El modulo de vision Pixtral se ejecuta tambien en TP2 con concurrencia de imagen 1. La integridad se garantiza con pesos safetensors firmados offline con Ed25519 y un publisher.json en la raiz del repositorio y en la carpeta @gb202.
+El autor describe el entrenamiento/ajuste de cuantización como un proceso de cuantización post-entrenamiento con optimización tipo Viterbi (trellis de Korobov-Weyl, "Zero-SMEM"). No hay datos en la material disponible sobre el entrenamiento base del modelo original, el dataset de entrenamiento o el uso de RLHF/DPO en el original. La release integra decodificación especulativa MTP-5 con anchos 1, 2, 4 y 6 y verificación adaptativa, además de visión Pixtral en TP2, y corrige dos problemas de fiabilidad: un bug de barrera PDL en kernels BVT v3 y una regresión de rollback de estado especulativo en `ConvSpeculativeState`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un modelo MoE de 422B con 24B parametros activos.
-- Codigo y matematicas: la suite Gate B reporta 5/5 en matematicas y 3/3 en Python, con KLD de codigo de 0,02888 nats.
-- Soporte de tool calling / function calling: 2/2 en JSON exacto de herramientas, con KLD de tools de 0,01259 nats.
-- Razonamiento multi-paso y agentes: la decodificacion especulativa MTP-5 con verificacion adaptativa esta orientada a cargas de agente y chat multi-turno.
-- Capacidades multimodales: vision Pixtral con entrada de imagen [IMG], con prueba de OCR exacta en TP2 en 0,421 s.
-- Contexto largo: prueba de aguja exacta a 32K y mas de 3 millones de tokens de cache KV en VRAM pura.
-- Modo de pensamiento: no disponible de forma explicita en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
+- Generación de texto en inglés o multilingüe (idiomas exactos no disponibles).
+- Razonamiento matemático de nivel avanzado (MATH-500 99,80%, AIME 96,67% en pruebas del autor).
+- Generación de código (suite `EidoCat` puntúa tool_call 99,33% y code 97,27% T1).
+- Razonamiento de conocimiento (MMLU-Pro 86,60%, GPQA Diamond 87,37%).
+- Cumplimiento de instrucciones (IFBench 69,00% strict / 76,00% loose).
+- Razonamiento sobre contexto largo (AA-LCR ~95,3K con 77%, pruebas needle 32K y 128K).
+- Visión: torre Pixtral (`[IMG]`) con OCR y procesamiento de imágenes en TP2.
+- Tool calling / function calling (integración con el runtime FLARE y suite EidoCat).
+- Decodificación especulativa MTP-5 (`--mtp-draft-tokens 5`, `--mtp-adaptive-verification`).
+- Ejecución con concurrencia hasta 24 peticiones simultáneas.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con mas de 3 millones de tokens de cache KV en VRAM pura y concurrencia de hasta 16, el modelo puede mantener conversaciones multi-turno con historiales largos sin desbordar a memoria host, lo que reduce la latencia de recuperacion de contexto.
-- Generacion de codigo en produccion: el soporte de tool calling con JSON exacto (2/2 en la suite Gate B) y el KLD de codigo de 0,02888 nats permiten integrarlo en pipelines de CI/CD para revision, generacion de parches y llamadas a herramientas.
-- Analisis de documentos con OCR: el modulo Pixtral en TP2 lee imagenes y texto con readback exacto en 0,421 s, adecuado para extraccion de datos de facturas, formularios o capturas.
-- Agentes autonomos multi-paso: la decodificacion especulativa MTP-5 con verificacion adaptativa y mas de 1.000 tokens/s agregados en concurrencia 16 lo hacen viable para bucles de agente con muchas llamadas a herramientas.
-- Razonamiento matematico asistido: la suite Gate B pasa 5/5 en matematicas y el KLD de math es 0,00738 nats, apropiado para tutoria o resolucion de problemas con verificacion.
-- Servicio de chat de alto rendimiento en un nodo de dos GPU: con 165,19 tok/s en concurrencia 1 y 951,5 tok/s de comunicacion en concurrencia 16, encaja en despliegues on-premise de dos RTX PRO 6000 Blackwell.
-- Analisis de codigo sobre repositorios largos: la ventana de contexto efectiva (prueba de aguja exacta a 32K y cache KV de millones de tokens) permite indexar y razonar sobre codebases extensos.
+- Razonamiento matemático de producción: usar el modelo para resolver problemas de matemáticas competitivas o de ingeniería (el autor reporta 99,8% en MATH-500 y 96,7% en AIME) como servicio interno con FLARE y MTP-5 activado para reducir latencia.
+- Agente de código con tool calling: integrar en pipelines dE revisión o generación de parches, aprovechando el 99,33% de tool_call en EidoCat y la capacidad de concurrencia 24 para múltiples requests.
+- Razonamiento sobre documentos largos: análisis de informes de ~95K tokens (AA-LCR 77%) o búsqueda needle en 32K y 128K, sirviendo 2,7M tokens de KV en VRAM sin spill a host.
+- Asistente multimodal con imágenes: OCR, extracción de tablas o resúmenes visuales; el autor reporta OCR TP2 en ~0,356 s, adecuado para clasificación documental.
+- Evaluación de conocimiento científico: para preguntas de dominio en física, química o biología (GPQA 87,37%, MMLU-Pro 86,60%), sirviendo como modelo de referencia interno.
+- Cumplimiento estricto de instrucciones: tareas de generación con formato o restricciones (IFBench 69% strict, 76% loose), útil en extracción estructurada o generación de JSON controlado.
+- Auto-hospedaje de un 422B en dos GPU Blackwell: escenarios de empresa con hardware RTX PRO 6000 o DGX Spark GB10 que quieran ejecutar un modelo grande de uso interno sin API externa.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado medido | Notas |
-|---|---|---|
-| EidoCat v2.2.0 ctrl32 KLD (0 rondas spec) | 0,031363 nats, 91,406% Top-1 | Supera a BVT v2.2 2,55 bpw Top-1 (90,63%) en +0,78 pp |
-| KLD por dominio | code 0,02888 (-30,3%), tools 0,01259, math 0,00738 | Medido en vivo con flare 0.7.7 --verify-weights |
-| Gate B Behavioral Suite | 100% PASS | 5/5 Math, 3/3 Python, 32K Needle exact, 2/2 Tools JSON exact |
-| OCR Pixtral Vision [IMG] en TP2 | PASS en 0,421 s | Readback multimodal exacto |
-| Cache KV en VRAM pura (0,0 GiB host, DCP=2) | 3.063.808 tokens (MTP-5) / 3.096.576 (MTP-0) | +394K (+14,8%) frente a BVT v2.7 (2,67M) |
-| Prefill en frio 2K / 8K / 32K | 9.305 / 9.547 / 10.297 tok/s | TTFT a 32K de 3,31 s (+21%-66% frente a BVT v2.7) |
-| Decode real-chat C=1 Std / Coding (384 tok) | 165,19 / 161,40 tok/s | MTP-5 Adaptive ON |
-| Decode real-chat C=4 / C=8 / C=16 (384 tok) | 477,7 / 691,0 / 951,5 tok/s de comunicacion (492,4 / 734,0 / 1.044,1 tok/s suma) | >1.044 tok/s agregados en 422B a TP2 |
+Datos del autor (ficha del modelo, sobre EidoCat v2.2.0 del mismo publicador):
+
+| Benchmark | BVT3 (2,50 bpw) | CPTC-2,55 | BVT v2.2 (2,55) |
+|---|---:|---:|---:|
+| EidoCat full256 (KLD, nats) | 0,030841 | 0,020826 | 0,023557 |
+| EidoCat ctrl32 (KLD) | 0,027039 | 0,023181 | 0,024809 |
+| MATH-500 | 99,80 ± 0,20 | 99,40 | 99,60 |
+| AIME 24+25 | 96,67 ± 2,32 | 93,33 | 95,00 |
+| IFBench (strict / loose) | 69,00 / 76,00 | 68,33 / 75,33 | 69,33 / 75,67 |
+| MMLU-Pro | 86,60 ± 1,52 | 86,60 | 87,40 |
+| GPQA Diamond | 87,37 ± 2,36 | 89,39 | 87,37 |
+| AA-LCR v1.1 | 77,00 ± 4,27 | — | — |
+| AA-Omniscience | +10,67 ± 3,54 (43,50% acc) | — | — |
+
+Nota: los benchmarks ev alúan el esquema de cuantización BVT3 aplicado a este modelo, no solo la base original. El autor declara mediciones KLD sin especulación y 174.992 rondas especulativas sin errores CUDA ni bucles de repetición; la aceptación de draft es 55,83% y el tiempo de ejecución de las 7 suites es 2h 23m (2,96× más rápido que CPTC-2,55 a 300 W Max-Q). No hay benchmarks de terceros independientes disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 152,616 GiB de payload del nucleo, aproximadamente 76,3 GiB por GPU en TP=2, sin extensiones externas.
-- GPU recomendadas: 2x NVIDIA RTX PRO 6000 Blackwell (sm_120a, gb202) con TP=2 y DCP=2; es el unico objetivo declarado en la model card.
-- Cabe en GPU consumer: no en GPUs consumer convencionales; requiere el nodo Blackwell especificado (dos RTX PRO 6000).
-- Opciones de despliegue: runtime FLARE 0.7.7 o superior, con el comando `flare run ...@gb202 --gpus 0,1 --mtp-draft-tokens 5 --mtp-adaptive-verification --verify-weights`.
-- Latencia y throughput: prefill de 9.305-10.297 tok/s segun longitud; TTFT de 3,31 s a 32K; decode de 165,19 tok/s en C=1 y hasta 1.044,1 tok/s agregados en C=16.
-- Memoria de contexto: mas de 3 millones de tokens de cache KV en VRAM pura con 0,0 GiB en host.
+- VRAM: el repo pesa 330 GB; requiere en el perfil `@gb202` dos NVIDIA RTX PRO 6000 Blackwell (97,9 GiB cada una), un total de ~196 GiB brutos en GPU.
+- Perfil `@gb10`: dos NVIDIA DGX Spark GB10 con RoCE, TP=2, concurrencia C=16.
+- No cabe en una única GPU consumer; solo en RTX PRO 6000 / GB10 en pareja. Con otras consumer (RTX 4090, 5090) no está soportado por los kernels `sm_120a`/`sm_121a`.
+- Despliegue: exclusivamente runtime FLARE `0.7.8+` (`flare run ... --verify-weights`), tensor parallelism TP2, `DCP=2`, `--prefill-chunk-size 4096`, `--max-concurrency 24`, MTP-5. No hay soporte vLLM, llama.cpp, Ollama ni TGI documentado en la información disponible.
+- Latencia/throughput: el autor reporta KV cache de 2.703.360 tokens en MTP-5 con C=24 (24,6 GiB, 21.120 páginas de 128 tokens) y 2.736.128 en No-MTP (24,9 GiB); aceptación especulativa del 55,83%; OCR TP2 en 0,356 s. No se detallan cifras de tokens/s cerradas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Esquema | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE | 422B totales / 24B activos | No disponible; >3M tokens de cache KV en VRAM | 91,406% Top-1, KLD 0,031363 nats; 165,19 tok/s en C=1 | other | Hugging Face (eidonix) |
-| BVT v2.2 2,55 bpw (variante previa del mismo base) | 422B / 24B | No disponible | Top-1 90,63% | other | Segun la card, referencia interna de eidonix |
-| BVT v2.7 (variante previa del mismo base) | 422B / 24B | 2,67M tokens de cache KV | Prefill y decode inferiores en un 21%-66% | other | Segun la card, referencia interna de eidonix |
+| NemoChonk-Flash-422B (BVT3 2,50 bpw) | 422B / 24B activos | no disponible | BVT v3.1 | other | HF, repo 330 GB |
+| NemoChonk-Flash-422B (CPTC-2,55) | 422B / 24B activos | no disponible | CPTC | other | no disponible como artefacto público en la información |
+| NemoChonk-Flash-422B (BVT v2.2 2,55 bpw) | 422B / 24B activos | no disponible | BVT v2.2 | other | no disponible |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview (base) | 422B / 24B activos | no disponible | MXFP8/NF4 no especificado | según model card del base | HF |
 
-No se dispone de comparativas con modelos externos de otros autores en la informacion proporcionada.
+El comparativo de la información disponible es dentro de la misma familia de cuantizaciones del autor; no se han publicado comparativas independientes con otros modelos MoE de 422B. Igualmente, alternativas como Mixtral o DeepSeek no se comparan aquí porque no hay datos de la model card que lo respalden.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" sin terminos detallados en la model card: es necesario revisar el repositorio del modelo base antes de cualquier uso comercial.
-- Hardware muy especifico: el empaquetado depende de sm_120a (RTX PRO 6000 Blackwell) y del runtime FLARE 0.7.7+; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingue.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; la KLD de 0,031363 nats indica degradacion respecto al modelo base, aunque el impacto en tareas abiertas no se detalla.
-- La cuantizacion a 2,499997 bpw introduce perdida respecto al modelo base; las metricas reportadas son internas de eidonix (EidoCat v2.2.0 y Gate B), no benchmarks publicos estandar como MMLU o HumanEval.
-- El modelo base es un "Preview": puede haber cambios de API o comportamiento entre versiones.
-- La firma Ed25519 y el publisher.json son mecanismos de integridad del publicador, no garantizan la calidad del modelo.
-- La ventana de contexto no se declara de forma explicita; la evidencia de 32K procede de una prueba de aguja, no de una especificacion oficial.
+- Licencia "other": no se detallan términos comerciales, restricciones de redistribución ni atribuciones obligatorias; hay que consultar la licencia del modelo base y del runtime FLARE antes de uso comercial.
+- Dependencia exclusiva del runtime FLARE: no hay export a safetensors/GGUF ni a formatos estándar; imposibilidad de uso con vLLM, llama.cpp, Ollama o TGI documentado.
+- Requisitos de hardware muy específicos (GB202/GB10, `sm_120a`/`sm_121a`): no apto para GPU NVIDIA anteriores ni para equipo sin dos GPU con tensor parallelism.
+- El modelo es una cuantización agresiva (~2,5 bits por peso) del original; el autor mide penalización de fidelidad (KLD 0,030841 vs 0,020826 de CPTC), lo que indica pérdida de fidelidad respecto al profesor nativo.
+- Benchmarks del autor: hay riesgo de sesgo de selección y no se aporta validación independiente; AA-LCR y AA-Omniscience son solo del modelo BVT3 sin línea base comparativa.
+- La model card declara idiomas no disponibles: no se conoce el rendimiento real en castellano u otros idiomas.
+- Riesgo de alucinación inherente a un modelo de 422B cuantizado: no hay un estudio de hallucination rate en la información disponible.
+- El repo ocupa 330 GB: no es practicable en entornos con disco limitado; la inferencia con concurrencia 24 necesita >25 GiB de KV cache además de los pesos.
+- Las etiquetas `blackwell`, `sm120` y `sm121` son del autor; compatibilidad con otras GPU Blackwell no documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Referencias en la model card: `hyperflare-recipes@main` PR #610, PR #630 (sin URLs en la información)
+- Runtime FLARE: no se incluye URL en la información; se menciona `flare 0.7.8`

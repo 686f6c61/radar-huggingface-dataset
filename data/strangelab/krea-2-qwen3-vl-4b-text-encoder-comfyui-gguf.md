@@ -2,114 +2,128 @@
 
 ## Resumen
 
-Krea 2 Qwen3-VL-4B Text Encoder ComfyUI GGUF es una cuantización en formato GGUF del codificador de texto Qwen3-VL-4B-Instruct, empaquetada por el usuario strangelab para su uso como encoder de prompts en los flujos de trabajo de Krea 2 dentro de ComfyUI. El modelo base, Qwen3-VL-4B-Instruct, es un transformer multimodal de aproximadamente 4.400 millones de parámetros desarrollado por Qwen (Alibaba), que combina un backbone de lenguaje con una torre de visión.
+Krea-2-Qwen3-VL-4B-Text-Encoder-ComfyUI-GGUF es una cuantización en formato GGUF del codificador de texto y visión Qwen3-VL-4B-Instruct de Alibaba, empaquetada por el usuario strangelab para su uso como codificador de prompts en flujos de trabajo de generación de imágenes Krea 2 dentro de ComfyUI. El archivo único de 3,75 GB sustituye al codificador FP8 estándar de ComfyUI (5,24 GB), con un ahorro de 1,49 GB, e incluye los pesos de visión en el mismo fichero, por lo que no requiere un `mmproj` independiente.
 
-El propósito de esta ficha no es la generación de texto conversacional, sino servir como encoder de condición para modelos de difusión Krea 2: transforma prompts textuales e imágenes de referencia en embeddings que alimentan al modelo de difusión. La aportación concreta de esta versión es reducir el peso del encoder de 5,24 GB (FP8) a 3,75 GB en un único fichero GGUF, manteniendo la torre de visión integrada y sin necesidad de un fichero mmproj separado, con una similitud coseno media de 0,9953 frente a BF16 en prompts de texto.
+El modelo resuelve un problema operativo concreto: la dispersión de archivos que requiere Krea 2 (difusión, codificador de texto/visión, VAE y adaptador de estilo) y la incompatibilidad de los ficheros GGUF separados de Qwen cuando el cargador detecta un modelo solo de texto (2.560 características en lugar de 30.720). Esta cuantización Q4_K_M, con la matriz de embeddings de la primera y última capa en Q8, conserva las doce capas y produce una similitud coseno media de 0,995 frente al BF16 en cinco prompts de texto.
 
-El modelo se publica bajo licencia Apache 2.0, soporta inglés y chino, y está orientado específicamente al plugin ComfyUI-GGUF. Su relevancia actual radica en que permite ejecutar el pipeline completo de Krea 2 en equipos con VRAM limitada, incluido hardware Apple Silicon en CPU, con una pérdida de fidelidad de embeddings muy contenida.
+Es relevante porque permite ejecutar el codificador de Krea 2 en GPUs con menos VRAM y, según las pruebas del autor, incluso en CPU Apple Silicon (M4) con una mediana de 3,06 segundos por imagen de referencia, manteniendo el plugin ComfyUI-GGUF original sin modificaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL-4B-Instruct): backbone de lenguaje más torre de visión |
-| Parametros totales | 4.437.815.808 (metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M en bloques de lenguaje 0-16 con matrices Q8_0 (119 matrices), torre de visión en Q8_0 |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Transformer de Qwen3-VL (variante multimodal texto+visión), 12 capas; cuantizado con Q4_K_M y embeddings Q8 |
+| Parametros totales | 4.437.815.808 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (Q8 en early layers / embeddings); comparado con FP8 e INT8 de ComfyUI |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero único de 3.752.356.224 bytes) |
+| Formato de pesos | GGUF (un único fichero CLIPLoaderGGUF, sin mmproj separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del Qwen3-VL-4B-Instruct original. La arquitectura subyacente es un transformer multimodal con un backbone de lenguaje de 4.400 millones de parámetros y una torre de visión que procesa imágenes de referencia. En esta versión GGUF, el autor ha aplicado una cuantización mixta: los bloques de lenguaje 0-16 usan Q4_K_M, mientras que 119 matrices se mantienen en Q8_0, y la torre de visión completa se empaqueta en Q8_0 bajo los nombres de tensor que espera ComfyUI, con los pesos de patch reensamblados.
+El modelo es una cuantización GGUF de `Qwen/Qwen3-VL-4B-Instruct`, la variante instruct de 4B de la familia Qwen3-VL de Alibaba. La arquitectura corresponde a un transformer multimodal con torre de visión integrada en el mismo tensor: en Krea 2 actúa como codificador de prompts que recibe tanto texto como imágenes de referencia (los pesos de visión están dentro del GGUF y se suplen todas las doce capas). La cuantización emplea Q4_K_M como formato principal y mantiene en Q8 las capas iniciales y los embeddings.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO. La innovación técnica destacable de esta ficha es el empaquetado en un único fichero GGUF que incluye la torre de visión, lo que evita el fichero mmproj separado y corrige un problema de detección: si el loader interpreta el fichero como un modelo de texto plano, Krea 2 reporta 2.560 características en lugar de 30.720. El autor verificó que su fichero suministra las doce capas necesarias, mientras que los ficheros separados de Qwen con el loader de city96 reproducían el fallo.
+No se han publicado detalles sobre el entrenamiento del modelo base en la información disponible (número de tokens, composición del dataset, uso de RLHF o DPO). El trabajo de cuantización de strangelab se valida mediante comparación de similitud coseno por tensor completa contra la referencia BF16 y contra la variante INT8 de ComfyUI, no contra el modelo original en su entrenamiento.
 
 ## Capacidades
 
-- Codificación de prompts textuales para modelos de difusión Krea 2, generando embeddings de 30.720 características por posición.
-- Codificación de imágenes de referencia (torre de visión integrada) para tareas de estilo y edición, mediante el nodo TextEncodeQwenImageEditPlus.
-- Generación de texto auxiliar mediante TextGenerateV2, con muestreo y modo thinking desactivables.
-- Soporte de conversación multi-turno heredado del modelo base (etiqueta conversational).
+- Codificación de prompts de texto para Krea 2: convierte instrucciones textuales en condicionamientos para el modelo de difusión.
+- Codificación de imágenes de referencia: los pesos de visión integrados permiten usar fotos como entrada del codificador (por ejemplo, importación de estilo en el flujo de Krea 2 Turbo).
+- Generación de condicionamientos equivalentes al BF16: similitud coseno media de 0,9953 en prompts de texto y 0,9909 en tensores completos con ocho fotos reservadas.
+- Compatibilidad con ComfyUI-GGUF original: se carga con el nodo `CLIPLoaderGGUF` sin parches ni mmproj adicional.
+- Soporte del plugin de Krea 2 (`krea2`) con doble entrada de prompt mediante el flujo de trabajo incluido.
+- Capacidad de conversación genérica heredada de Qwen3-VL-4B-Instruct (etiquetado `conversational`), aunque su uso previsto es como codificador.
 - Capacidades multilingües limitadas a inglés y chino.
-- Integración con el plugin ComfyUI-GGUF mediante el nodo CLIPLoader (GGUF) con tipo krea2.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso en la información disponible.
+- Modo de razonamiento *thinking*: no disponible en esta ficha (no se documenta en la información proporcionada).
 
 ## Casos de uso
 
-- Generación de imágenes texto-a-imagen en ComfyUI: sustituir el encoder FP8 de 5,24 GB por este GGUF de 3,75 GB en la plantilla Krea 2 Turbo, conectando el CLIPLoader (GGUF) a CLIPTextEncode y TextGenerateV2 para reducir el consumo de VRAM sin cambiar el modelo de difusión ni el VAE.
-- Edición guiada por imagen de referencia: usar la torre de visión integrada con TextEncodeQwenImageEditPlus para transferir colores o estilo de una foto a una generación, sin fichero mmproj adicional, con una similitud coseno media de 0,9909 frente a BF16 en ocho fotos Kodak.
-- Despliegue en equipos con VRAM limitada: ejecutar el encoder en CPU (mediana de 3,07 segundos por imagen en Apple M4) o en GPU consumer, liberando memoria para el modelo de difusión y el VAE.
-- Pipelines de generación por lotes en servidores sin GPU dedicada: codificar prompts y referencias en CPU con latencias de unos 3 segundos por imagen, adecuado para procesos offline de producción de imágenes.
-- Prototipado de flujos Krea 2 en estaciones de trabajo con tarjetas de 8-12 GB: el ahorro de 1,49 GB respecto al encoder FP8 permite cargar el pipeline completo en configuraciones ajustadas.
-- Evaluación y comparación de encoders: usar las métricas de similitud coseno publicadas (0,9953 en texto, 0,9909 en imagen) como referencia para validar sustituciones de encoder en flujos existentes.
+- Despliegue de Krea 2 en equipos con VRAM limitada: sustituir el codificador FP8 de 5,24 GB por este GGUF de 3,75 GB reduce la huella del codificador 1,49 GB, manteniendo la salida de condicionamiento (coseno 0,995 vs BF16).
+- Ejecución en estaciones Apple Silicon: las pruebas en M4 CPU muestran 3,06 s por imagen de referencia, lo que permite generar con el codificador sin GPU NVIDIA.
+- Flujos de estilo de Krea 2 Turbo: usar el workflow `Krea-2-Turbo-GGUF-Style.json` para cargar una foto de referencia, ejecutar el codificador Q4 y encadenar con un modelo de difusión Q3_K_M (3,91 bits/parámetro) y el VAE de Qwen Image.
+- Producción con ComfyUI 0.50.0 y plugin 1.1.10: integración directa en el nodo `CLIPLoaderGGUF` configurado como `krea2`, sin modificar nodos del grafo.
+- Importación reproducible de estilos: el flujo de importación Q4 generó imágenes idénticas píxel a píxel a la ruta manual Q4 en dos fotos Kodak de prueba (512 × 512, 8 pasos, un prompt y una semilla).
+- Evaluación de calidad frente a FP8: el ajuste permite comparar salidas Q4 e FP8 con el mismo modelo de difusión Q3 para dimensionar pérdidas de fidelidad antes de migrar.
+- Escenarios con presupuesto de descarga reducido: un único fichero de 3,75 GB evita descargar codificadores separados de texto y visión (el repositorio completo mide 3,8 GB).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en ComfyUI 0.49.0 sobre CPU Apple M4, con cinco prompts de texto y ocho fotos Kodak reservadas (03, 05, 08, 10, 12, 13, 16 y 20). Solo encoder, sin muestreo de difusión.
+Datos declarados por el autor (métricas `verified: false`).
 
-| Metrica | Valor |
-|---|---|
-| Tamano del fichero GGUF único (bytes) | 3.752.356.224 |
-| Tamano del fichero FP8 de ComfyUI (bytes) | 5.242.467.968 |
-| Tamano del fichero INT8 de ComfyUI (bytes) | 4.858.559.240 |
-| Coseno medio vs BF16, cinco prompts de texto | 0,995341 |
-| Coseno medio de tensor completo vs BF16, ocho fotos | 0,99088 |
-| Coseno mínimo de tensor completo vs BF16, ocho fotos | 0,945327 |
-| Mediana de segundos por foto en CPU, ocho llamadas | 3,0658 |
-| Coseno medio INT8 vs BF16, mismas ocho entradas | 0,999876 |
+| Prueba | Métrica | Valor |
+|---|---|---|
+| ComfyUI 0.49.0, M4 CPU, codificador solo, 5 prompts de texto | Coseno medio frente a BF16 | 0,995341 |
+| ComfyUI 0.49.0, M4 CPU, 8 fotos Kodak reservadas | Coseno medio de tensor completo frente a BF16 | 0,99088 |
+| ComfyUI 0.49.0, M4 CPU, 8 fotos Kodak reservadas | Coseno mínimo de tensor completo frente a BF16 | 0,945327 |
+| ComfyUI 0.49.0, M4 CPU, 8 llamadas | Mediana de tiempo por imagen (s) | 3,0658 |
+| ComfyUI 0.49.0, M4 CPU | INT8 coseno medio frente a BF16 (mismas 8 entradas) | 0,999876 |
+| Tamaño de fichero | GGUF único (bytes) | 3.752.356.224 |
+| Tamaño de fichero | FP8 de ComfyUI (bytes) | 5.242.467.968 |
+| Tamaño de fichero | INT8 de ComfyUI (bytes) | 4.858.559.240 |
+| Linux L40S, ComfyUI 0.50.0, 2 fotos Kodak, 1 prompt, 1 semilla | Imágenes idénticas al Q4 manual (de 2) | 2 |
+| Linux L40S, ComfyUI 0.50.0 | Bytes totales de cuatro ficheros con Q4 (bytes) | 10.724.793.622 |
+| Linux L40S, ComfyUI 0.50.0 | Bytes totales de cuatro ficheros con FP8 (bytes) | 12.214.905.366 |
+| Linux L40S, ComfyUI 0.50.0 | Primera imagen con Q4 importado (s) | 29,488 |
+| Linux L40S, ComfyUI 0.50.0 | Primera imagen con FP8 (s) | 19,923 |
 
-Comparativa de encoders publicada por el autor en el mismo test de fotos:
+Tabla de rendimiento del workflow Krea 2 Turbo GGUF (pruebas del autor, L40S, misma difusión Q3):
 
-| Encoder | Descarga | Coseno medio | Coseno mínimo | Mediana (s) |
+| Configuración | Codificador | Cuatro ficheros | Primera imagen | Segunda imagen |
 |---|---:|---:|---:|---:|
-| Q4_K_M con visión Q8 | 2,95 GB | 0,9203 | 0,4001 | 3,52 |
-| Este fichero mixto | 3,75 GB | 0,9909 | 0,9453 | 3,07 |
-| INT8 rotado de serie | 4,86 GB | 0,9999 | 0,9998 | 3,70 |
-| Referencia BF16 | 8,88 GB | 1,0000 | 1,0000 | 2,31 |
+| Plantilla FP8 con difusión Q3 | 5,24 GB | 12,21 GB | 19,9 s | 14,2 s |
+| Q4 manual con difusión Q3 | 3,75 GB | 10,72 GB | 26,2 s | 14,5 s |
+| Flujo Q4 importado con difusión Q3 | 3,75 GB | 10,72 GB | 29,5 s | 14,5 s |
+
+Las dos rutas Q4 produjeron píxeles idénticos en ambas referencias; las imágenes FP8 difirieron. El autor indica que este test (un prompt, dos fotos, una semilla, ocho pasos, 512 × 512) solo valida instalación y render, no la calidad general ni los requisitos de memoria.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) del codificador en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF ocupa 3,75 GB; en GPU se recomienda al menos 5-6 GB de VRAM libres para el encoder, dejando espacio para el modelo de difusión y el VAE del pipeline Krea 2.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090, A100, H100). El autor no publica requisitos específicos de GPU.
-- Cabe en GPU consumer: sí, en tarjetas con 8 GB o más, siempre que el resto del pipeline se ajuste a la VRAM restante.
-- Ejecución en CPU: verificada en Apple M4 con una mediana de 3,07 segundos por imagen de referencia.
-- Opciones de despliegue: ComfyUI con el plugin ComfyUI-GGUF (nodo CLIPLoader GGUF, tipo krea2) y ComfyUI v0.49.0 como versión probada. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI para este uso como encoder.
-- Latencia y throughput: 3,07 segundos medianos por imagen en CPU M4; no hay datos de latencia en GPU.
+- VRAM del codificador: 3,75 GB en disco para el GGUF Q4_K_M, frente a 5,24 GB del FP8 y 4,86 GB del INT8 de ComfyUI.
+- Cuatro ficheros del pipeline completo (difusión Q3 + codificador Q4 + VAE + adaptador de estilo): 10,72 GB con Q4, frente a 12,21 GB con FP8.
+- CPU: el autor reporta 3,06 s medianos por imagen de referencia en Apple M4, lo que confirma su viabilidad en CPU, aunque las pruebas en Mac no completaron una imagen FP8 dentro de los límites del autor.
+- GPU: la validación de calidad de render se hizo en NVIDIA L40S (Linux), con primera imagen de 29,5 s (Q4 importado) y 19,9 s (FP8). No se publican resultados en A100, H100 ni RTX 4090.
+- GPU de consumo: no disponible; no se publicaron mediciones en tarjetas RTX.
+- Opciones de despliegue: ComfyUI 0.50.0 con frontend 1.62.3 y plugin ComfyUI-GGUF 1.1.10 (rama `6ea2651e7df66d7585f6ffee804b20e92fb38b8a`), nodo `CLIPLoaderGGUF`. No se documenta despliegue con vLLM, llama.cpp u Ollama en la información disponible.
+- Notas de instalación: copiar el GGUF a `models/text_encoders/`, la difusión Q3 a `models/diffusion_models/`, el VAE a `models/vae/` y el adaptador de estilo a `models/loras/`. En este frontend, "Download all" omite ambos ficheros GGUF.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Tamano | Coseno medio (fotos) | Licencia |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este fichero (strangelab) | 4,44 B | GGUF mixto Q4_K_M/Q8_0 | 3,75 GB | 0,9909 | Apache 2.0 |
-| Encoder FP8 de ComfyUI | 4,44 B | safetensors FP8 | 5,24 GB | no disponible | Apache 2.0 |
-| Encoder INT8 de ComfyUI | 4,44 B | safetensors INT8 | 4,86 GB | 0,9999 | Apache 2.0 |
-| Qwen3-VL-4B-Instruct GGUF (oficial) | 4,44 B | GGUF | no disponible | no disponible | Apache 2.0 |
-| Referencia BF16 | 4,44 B | safetensors BF16 | 8,88 GB | 1,0000 | Apache 2.0 |
+| Este GGUF (Krea-2-Qwen3-VL-4B-Text-Encoder-ComfyUI) | 4.437.815.808 | no disponible | GGUF Q4_K_M + Q8 | Apache 2.0 | Incluye visión; 3,75 GB; coseno 0,9953 vs BF16 |
+| Qwen3-VL-4B-Instruct (base) | 4B | no disponible | safetensors | Apache 2.0 | Modelo base sin cuantizar; el autor indica que su GGUF separado del cargador detecta 2.560 features |
+| Codificador FP8 de ComfyUI (misma familia) | no disponible | no disponible | no disponible | no disponible | 5,24 GB; primera imagen 19,9 s en L40S; imágenes distintas frente al Q4 |
+| Codificador INT8 de ComfyUI | no disponible | no disponible | no disponible | no disponible | 4,86 GB; coseno 0,999876 vs BF16; sin datos de tiempo |
 
 ## Limitaciones y advertencias
 
-- El fichero está diseñado específicamente para el plugin ComfyUI-GGUF y el pipeline Krea 2; para aplicaciones de chat se recomienda usar los ficheros originales de Qwen.
-- Si el loader detecta el modelo como texto plano, Krea 2 reporta 2.560 características en lugar de 30.720; es necesario seleccionar el tipo krea2 en CLIPLoader (GGUF).
-- En el test de fotos, el coseno mínimo baja a 0,9453 (foto 12), por debajo del 0,9998 del INT8 de serie; si la fidelidad es crítica y hay espacio para 4,86 GB, el autor recomienda el INT8.
-- Los benchmarks son declarados por el autor y no están verificados; se ejecutaron solo en CPU Apple M4 y con ocho imágenes de referencia.
-- El modelo base está entrenado principalmente en inglés y chino; el rendimiento en otros idiomas no está documentado.
-- No hay información sobre sesgos, tasa de alucinación ni comportamiento en contextos largos para esta cuantización.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero debe conservarse el aviso de licencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validación comunitaria independiente.
+- Solo cubre el codificador de prompts; no sustituye al modelo de difusión, su cargador ni el VAE de Krea 2.
+- La métrica de fidelidad es similitud coseno por tensor, no evaluación perceptual; solo se publican pruebas sobre cinco prompts de texto y ocho fotos Kodak, con un prompt, una semilla y 512 × 512 por configuración. No hay evidencia de calidad general.
+- La cuantización Q4 introduce deriva máxima de coseno de 0,9453 en el peor caso entre las fotos reservadas, frente a la FP8; nombres de objetos y colores pueden variar en la imagen generada.
+- El autor reporta que las imágenes generadas pueden omitir objetos presentes en la foto de referencia.
+- El flujo de trabajo descarta la previsualización de texto porque podía finalizar sin guardar imagen; requiere seleccionar una foto antes de encolar a través de la comprobación del nodo.
+- Los modelos GGUF separados de Qwen para el cargador pueden detectarse como texto solo (2.560 features en lugar de 30.720); usar este fichero evita ese fallo.
+- Advertencia operativa: `Download all` no descarga ficheros GGUF en el frontend indicado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con las obligaciones de atribución y aviso de cambios; el propósito del repositorio (`text-to-image`) no restringe el uso del códec per se.
+- Idiomas: solo inglés y chino; los prompts en castellano pueden degradar el condicionamiento aunque no se aportan datos al respecto.
+- Sesgos y alucinaciones: no se documentan análisis de sesgo del modelo base en la información disponible; al tratarse de un codificador, el riesgo se manifiesta como condicionamientos imprecisos más que como texto inventado.
+- No hay datos de requisitos de VRAM en GPU NVIDIA de consumo para el pipeline completo, ni de latencia de extremo a extremo en hardware distinto del L40S y el M4.
+- El autor indica que ni el modelo de difusión ni el VAE son suyos y proporciona enlaces a versiones específicas de terceros; fijar revisiones concretas al reproducir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/strangelab/Krea-2-Qwen3-VL-4B-Text-Encoder-ComfyUI-GGUF
+- Modelo en Hugging Face: https://huggingface.co/strangelab/Krea-2-Qwen3-VL-4B-Text-Encoder-ComfyUI-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- GGUF oficial de Qwen: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF
+- GGUF separado de Qwen (citado como caso de detección incorrecta): https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF
 - Plugin ComfyUI-GGUF: https://github.com/city96/ComfyUI-GGUF/tree/6ea2651e7df66d7585f6ffee804b20e92fb38b8a
-- Loader alternativo ChrisColeTech: https://github.com/ChrisColeTech/ComfyUI-GGUF-Loader/tree/109a281b1a49570cb708f8543efea6383baba40a
-- ComfyUI v0.49.0: https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.49.0
-- Encoders INT8 de Comfy-Org: https://huggingface.co/Comfy-Org/Krea-2/tree/main/text_encoders
-- Dataset Kodak: https://huggingface.co/datasets/msdkhairi/kodak
-- Plantilla texto Krea 2 Turbo: https://raw.githubusercontent.com/Comfy-Org/workflow_templates/b6cb76fd3a58c9ef8d7e8884cb8b32e3507623b9/templates/image_krea2_turbo_t2i.json
-- Plantilla Image Style Reference: https://raw.githubusercontent.com/Comfy-Org/workflow_templates/b6cb76fd3a58c9ef8d7e8884cb8b32e3507623b9/templates/image_krea2_turbo_int8_image_style_reference.json
-- Documentación de subgrafos en ComfyUI: https://docs.comfy.org/interface/features/subgraph
+- Registro del nodo comfyui-gguf: https://registry.comfy.org/nodes/comfyui-gguf
+- Modelo de difusión Krea-2-Turbo-GGUF (byteshape): https://huggingface.co/byteshape/Krea-2-Turbo-GGUF
+- Difusión Q3_K_M (revisión 086f4b9): https://huggingface.co/byteshape/Krea-2-Turbo-GGUF/resolve/086f4b961740a430c8799cdf8441dc3bea57a47a/Krea-2-Turbo-Q3_K_M-3.91bpw.gguf
+- VAE de Qwen Image (Comfy-Org/Krea-2): https://huggingface.co/Comfy-Org/Krea-2/resolve/588feaf955b08b9ac4723eeb751752ab045dba71/vae/qwen_image_vae.safetensors
+- Adaptador de estilo Krea 2 (Comfy-Org/Krea-2): https://huggingface.co/Comfy-Org/Krea-2/resolve/588feaf955b08b9ac4723eeb751752ab045dba71/loras/krea2_style_reference.safetensors
+- Workflow de estilo Krea 2 Turbo GGUF: ./workflows/Krea-2-Turbo-GGUF-Style.json
+- Ajustes y resultados del test de estilo: ./workflows/style-check.json

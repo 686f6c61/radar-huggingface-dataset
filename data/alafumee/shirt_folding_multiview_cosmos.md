@@ -2,80 +2,98 @@
 
 ## Resumen
 
-`alafumee/shirt_folding_multiview_cosmos` es un modelo de tipo world model orientado a robótica, publicado por el usuario alafumee como un fine-tuning de `nvidia/Cosmos3-Nano`. Su propósito declarado, según el identificador y las etiquetas del repositorio, es la predicción de vídeo multivista aplicada a la tarea de plegado de camisetas (shirt folding), un caso clásico de manipulación deformable en robótica. El modelo se distribuye en la librería `cosmos` y está etiquetado con el pipeline `robotics`.
+`alafumee/shirt_folding_multiview_cosmos` es un fine-tuning del modelo base `nvidia/Cosmos3-Nano` especializado en la predicción de vídeo multivista para la tarea robótica de plegado de camisetas (*shirt folding*). Lo publica el usuario `alafumee` en Hugging Face y se distribuye como modelo de tipo *world model* orientado a robótica, con pipeline declarado `robotics` y librería `cosmos`. El repositorio ocupa 91,2 GB y la descarga está restringida: requiere aceptar las condiciones de acceso en Hugging Face antes de obtener los pesos.
 
-El repositorio ocupa 91,2 GB, lo que sugiere pesos de gran tamaño derivados del modelo base de NVIDIA, aunque no se especifica el número de parámetros. El acceso está restringido (gated): es necesario aceptar las condiciones en Hugging Face para descargarlo. La licencia declarada es `openmdw1.1-license` (Open Model Development Workflow), con la etiqueta adicional `license:other`.
+La relevancia de este modelo reside en su enfoque: en lugar de entrenar un generador de acciones directamente, se ajusta un modelo del mundo que predice la evolución visual de la escena desde múltiples cámaras durante una manipulación de ropa. Ese tipo de *world model* permite planificar y evaluar trayectorias de agarre y plegado en simulación o en bucle cerrado con un robot real. El modelo base, Cosmos3-Nano de NVIDIA, aporta la arquitectura de generación de vídeo de la familia Cosmos; este checkpoint concreto sustituye o especializa el dominio hacia una única tarea de deformación de tela, con muy poca información pública adicional disponible (0 descargas y 0 likes en el momento de redactar).
 
-Su relevancia radica en que ejemplifica el uso de world models de vídeo como sustrato para políticas robóticas: en lugar de entrenar un generador de vídeo genérico, se especializa en predecir la evolución visual de una tarea concreta desde múltiples cámaras, lo que permite planificación y evaluación de políticas sin necesidad de un simulador físico completo. No obstante, la información pública disponible es mínima: no hay model card detallada, benchmarks ni métricas de rendimiento.
+Al no existir *model card* detallada con hiperparámetros, datos de entrenamiento ni resultados, esta ficha marca explícitamente como «no disponible» todo aquello que no puede verificarse en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: nvidia/Cosmos3-Nano, world model de vídeo) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | openmdw1.1-license (etiqueta `license:other`) |
-| Formato de pesos | no disponible (repo de 91,2 GB, librería `cosmos`) |
+| Arquitectura | Modelo de mundo / generador de vídeo de la familia Cosmos (base `nvidia/Cosmos3-Nano`); detalles internos no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (tarea visual, sin indicación de idiomas) |
+| Licencia | `openmdw1.1-license` (etiquetada como `license:other` en los tags de Hugging Face) |
+| Formato de pesos | No disponible (repo de 91,2 GB; no se enumera el formato en la información dada) |
+
+Otros datos verificables del repositorio:
+
+| Campo | Valor |
+|---|---|
+| ID en Hugging Face | `alafumee/shirt_folding_multiview_cosmos` |
+| Autor | `alafumee` |
+| Modelo base | `nvidia/Cosmos3-Nano` |
+| Tipo de relación | Fine-tuning del base (`base_model:finetune`) |
+| Pipeline | `robotics` |
+| Librería | `cosmos` |
+| Acceso | Restringido (*gated*): requiere aceptar condiciones en Hugging Face |
+| Tamaño del repositorio | 91,2 GB |
+| Fecha de creación | 2026-12-21 |
+| Fecha de última actualización | 2026-12-22 |
+| Descargas | 0 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura en la información disponible. Por las etiquetas del repositorio (`cosmos`, `world-model`, `video-prediction`, `robotics`) y el modelo base `nvidia/Cosmos3-Nano`, cabe inferir que se trata de un modelo de difusión o de predicción de vídeo condicionado por observaciones, adaptado mediante fine-tuning para la tarea de plegado de camisetas con múltiples vistas. Sin embargo, no se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras.
+El modelo hereda la arquitectura del base `nvidia/Cosmos3-Nano`, un modelo de la familia Cosmos de NVIDIA orientada a *world models* y predicción/generación de vídeo. No se ha publicado en la información disponible la configuración interna del checkpoint (número de capas, dimensión del modelo, mecanismo de atención, resolución o número de fotogramas por predicción). Lo que sí se infiere de los tags y del nombre es que el ajuste introduce una condición **multivista**: el modelo trabaja con varias cámaras para representar la escena de plegado de una camiseta, lo cual es coherente con un entorno robótico instrumentado con varias vistas.
 
-Tampoco se documentan innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.) ni detalles sobre cómo se combinan las vistas múltiples en la entrada o la salida del modelo.
+No hay datos disponibles sobre el conjunto de entrenamiento (número de trayectorias, horas de vídeo, número de vistas, si es real o sintético), ni sobre el procedimiento de ajuste (fine-tuning supervisado, LoRA, *alignment* con RLHF/DPO). Tampoco consta información sobre innovaciones técnicas específicas en el checkpoint. Cualquier afirmación adicional sobre el proceso de entrenamiento sería especulativa y no se incluye.
 
 ## Capacidades
 
-- Predicción de vídeo multivista para robótica: generación de secuencias visuales futuras desde varias cámaras.
-- Modelado de dinámica de objetos deformables aplicado al plegado de camisetas.
-- Uso como world model para planificación y evaluación de políticas robóticas.
-- Integración con la librería `cosmos` de NVIDIA.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no es un modelo de lenguaje).
-- Capacidades especiales (modo thinking, visión, audio): visión de vídeo multivista; no disponible para audio o texto.
+- Predicción de vídeo en el dominio de la manipulación de tela, específicamente plegado de camisetas.
+- Modelado multivista de la escena robótica (varias cámaras como entrada/salida, según sugiere el sufijo `multiview` del nombre).
+- Simulación predictiva (*world model*) orientada a planificación robótica: dados un estado visual y una posible acción o secuencia, predecir la evolución de la escena.
+- Integración declarada con el ecosistema `cosmos` de NVIDIA y con el pipeline `robotics` de Hugging Face.
+- No consta soporte de *tool calling*, ni de agentes, ni capacidades de razonamiento textual, código, matemáticas o multilingüismo.
+- No consta modo de razonamiento ni etiquetas *think* en la información disponible.
 
 ## Casos de uso
 
-- Planificación de trayectorias en plegado de ropa: el modelo predice el resultado visual de una acción de manipulación desde varias cámaras, permitiendo seleccionar la acción que maximiza la probabilidad de completar el plegado.
-- Evaluación offline de políticas robóticas: antes de desplegar una política en un brazo real, se generan rollouts sintéticos con el world model para estimar la tasa de éxito.
-- Aumento de datos de entrenamiento: generar secuencias de vídeo plausibles de plegado para ampliar el dataset de una política de imitación.
-- Detección de fallos en manipulación: comparar la predicción del modelo con la observación real para detectar desviaciones (por ejemplo, una manga mal colocada).
-- Simulación visual ligera: sustituir parcialmente un simulador físico en entornos donde la fidelidad de contacto no es crítica.
-- Investigación en world models para tareas deformables: servir como baseline reproducible para comparar arquitecturas de predicción multivista.
+- Planificación de trayectorias de plegado: dado el estado inicial de la camiseta desde varias cámaras, usar el modelo para predecir el resultado visual de varias secuencias de agarre y elegir la que lleva la prenda a la configuración plegada de forma más fiable.
+- Evaluación previa en simulación de políticas de manipulación: desplegar el modelo del mundo como sustituto del entorno real para puntuar políticas candidatas antes de ejecutarlas en hardware, reduciendo el desgaste del robot y el tiempo de calibración.
+- Aumento de datos para entrenamiento de políticas: generar roll-outs sintéticos de plegado desde nuevos ángulos o configuraciones iniciales de la prenda, de modo que la política pueda entrenarse con más cobertura visual.
+- Monitorización y detección de fallos: comparar la predicción del modelo con la observación real de las cámaras y usar la discrepancia como señal de anomalía (por ejemplo, la prenda se engancha o resbala de forma distinta a lo esperado).
+- Investigación en modelos del mundo para deformables: tela arrugada, pliegues y autocaliciones son casos difíciles para la predicción visual; este checkpoint es un banco de pruebas concreto para medir hasta dónde llega un Cosmos3-Nano ajustado en este dominio.
+- Reproducción y reentrenamiento: al estar basado en un modelo abierto de NVIDIA y liberado con `openmdw1.1-license`, sirve como punto de partida para quien quiera ajustar la misma arquitectura a otras tareas de manipulación de ropa (doblar pantalones, alisar prendas, etc.).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. No hay métricas de calidad de predicción (PSNR, LPIPS, SSIM, FVD), ni de éxito en tarea de plegado, ni comparativas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 91,2 GB, por lo que se requiere un sistema con capacidad de almacenamiento y memoria acorde; no se especifica la cuantización.
-- GPU recomendadas: no disponible. Por el tamaño del modelo base (Cosmos3-Nano) y el peso del repositorio, es probable que requiera GPUs de datacenter (A100, H100) o, como mínimo, GPUs de gama alta con gran VRAM, pero no hay datos confirmados.
-- Cabe en consumer GPU: no disponible; el tamaño del repositorio sugiere que no es viable en GPUs de consumo sin cuantización agresiva.
-- Opciones de despliegue: librería `cosmos` (NVIDIA); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- El repositorio pesa 91,2 GB, lo que da una cota inferior del almacenamiento necesario para descargar los pesos; no se especifica el formato de los mismos ni el número de parámetros, por lo que no puede calcularse con precisión la VRAM de inferencia.
+- Con un tamaño de pesos de decenas de GB, la inferencia en precisión nativa previsiblemente no cabe en GPUs de consumo (RTX 4090, 24 GB); sería necesaria cuantización, a tamaño de cuantización no disponible.
+- Para despliegue en precisión completa o semi-precisión se apunta a GPU de datacenter con memoria amplia (A100 80 GB, H100 80 GB o similares con memoria ≥ 80 GB), aunque esta recomendación es una estimación indirecta a partir del tamaño del repo y no consta confirmación en la documentación.
+- Opciones de despliegue: la librería indicada es `cosmos`, por lo que la ruta de ejecución prevista es el ecosistema Cosmos de NVIDIA. No consta soporte confirmado para vLLM, llama.cpp, Ollama ni TGI; son modelos de vídeo, así que los *servers* de texto habituales no aplican directamente.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para elaborar una comparativa fiable. El modelo base `nvidia/Cosmos3-Nano` es el único punto de referencia directo, y no se han encontrado datos públicos de rendimiento de este fine-tuning ni de alternativas comparables en la información proporcionada.
+| Modelo | Parametros | Contexto / salida | Licencia | Acceso |
+|---|---|---|---|---|
+| `alafumee/shirt_folding_multiview_cosmos` | No disponible (repo 91,2 GB) | Salida de vídeo multivista; contexto no disponible | `openmdw1.1-license` | Gated |
+| `nvidia/Cosmos3-Nano` (modelo base) | No disponible en la información dada | No disponible | No disponible en la información dada | No disponible en la información dada |
+| Otros modelos de world model robótico | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| alafumee/shirt_folding_multiview_cosmos | no disponible | no disponible | no disponible | openmdw1.1-license | gated en Hugging Face |
-| nvidia/Cosmos3-Nano (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas de world models robóticos | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes para comparar rendimiento con alternativas concretas; la única comparación defendible es con su propio modelo base, del que este checkpoint es un fine-tuning de la tarea de plegado multivista.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al estar especializado en plegado de camisetas, es probable que generalice mal a otras tareas de manipulación.
-- Riesgo de alucinación visual: como world model generativo, puede producir predicciones visualmente plausibles pero físicamente incorrectas, especialmente en contactos y deformaciones.
-- Limitaciones de contexto o idioma: no aplica (no es un modelo de lenguaje); no se documenta el horizonte temporal de predicción.
-- Restricciones de licencia: `openmdw1.1-license` con etiqueta `license:other`; el acceso está restringido (gated) y requiere aceptar condiciones. Es necesario revisar los términos antes de uso comercial.
-- Caveats para producción: no hay model card detallada, ni benchmarks, ni documentación de cuantizaciones; el repositorio de 91,2 GB implica requisitos de infraestructura considerables. La ausencia de métricas publicadas impide validar su fiabilidad antes de desplegarlo.
+- Acceso restringido: es un repositorio *gated*; hay que aceptar las condiciones en Hugging Face antes de descargar. Si se automatiza el despliegue, conviene contemplar este paso previo con un token con permisos adecuados.
+- Licencia: la ministerot orgánica `openmdw1.1-license` (etiquetada como `license:other`) debe revisarse con detalle antes de cualquier uso comercial; las condiciones exactas (incluidos posibles requisitos de atribución o limitaciones de uso de modelos derivados) no están resumidas en la información proporcionada.
+- Sobreespecialización: el ajuste está orientado a una tarea y una prenda concretas (plegado de camisetas); el rendimiento fuera de ese dominio será, previsiblemente, muy inferior al del modelo base.
+- Sin métricas: no hay evaluación publicada, lo que impide estimar fiabilidad real en producción.
+- Repositorio muy reciente y sin tracción (0 descargas, 0 likes al redactar): no existe evidencia de terceros sobre su funcionamiento.
+- Riesgo de deriva visual en predicciones largas: como todo modelo del mundo autorregresivo de vídeo, errores de predicción pueden acumularse en roll-outs largos; no se ha publicado información que cuantifique este efecto.
+- Sesgos y limitaciones idiomáticas: no disponibles; la tarea es visual, pero el ajuste a una única prenda puede no generalizar a otros tejidos, colores o condiciones de iluminación.
+- Caveat de producción: no se ha documentado el formato de pesos ni su precisión, por lo que hay que validar el proceso de carga con la librería `cosmos` antes de integrarlo.
 
 ## Enlaces
 
